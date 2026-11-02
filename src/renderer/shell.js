@@ -2004,6 +2004,22 @@ sidebar.addEventListener('dragenter', overSidebar);
 // here; a mouse move (none comes during a drag) is the fallback.
 document.addEventListener('dragleave', (e) => { if (drag && drag.ext && !drag.settling && !e.relatedTarget) endDrag(); });
 addEventListener('mousemove', () => { if (drag && drag.ext && !drag.settling) endDrag(); }, true);
+// Sidebar hidden: the pointer in the window's left margin (the shell lies under the pages there)
+// brings the floating sidebar out; leaving the floating sidebar sends it back (window.js `edgeEnter`).
+// Events only: nothing checks the pointer while it is elsewhere.
+let atEdge = false;
+addEventListener('mousemove', (e) => {
+  if (!S) return;
+  if (!FLOATING) {
+    // Sidebar shown (docked or floating): the next arrival at the edge counts again.
+    if (S.sidebar.visible || S.sidebar.peek) { atEdge = false; return; }
+    const edge = e.clientX <= 5;
+    if (edge && !atEdge) send('edgeEnter');
+    atEdge = edge;
+  } else if (S.sidebar.peek && e.clientX > S.sidebar.width + 5) send('edgeLeave');
+}, { passive: true });
+if (FLOATING) document.documentElement.addEventListener('mouseleave', () => { if (S && S.sidebar.peek) send('edgeLeave'); });
+else document.documentElement.addEventListener('mouseleave', () => { atEdge = false; });
 
 // Finder files and folders: a tab each, where they are dropped. Their paths come from the
 // dropped files themselves (the preload asks Electron), never from a file: address, which a

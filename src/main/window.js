@@ -30,6 +30,7 @@ const GAP = 8;
 const WINDOW_RADIUS = Number(String(typeof process.getSystemVersion === 'function' ? process.getSystemVersion() : '').split('.')[0]) >= 26 ? 16 : 10;
 const RADIUS = Math.max(6, WINDOW_RADIUS - PAD);
 const TOOLBAR_H = 40;
+const PEEK_CHECK = 250; // ms : vérification lente tant que la barre flottante est sortie (voir syncPeekTimer)
 const SPLIT_BAR = 28; // petite barre de chaque volet d'une vue scindée (adresse, options, fermer)
 // Feux tricolores : bouton de fermeture à (12, 16), comme dans Arc (cadres d’accessibilité).
 const TRAFFIC = { x: 13, y: 17 }; // Electron les pose 1 pt plus haut et plus à gauche que demandé
@@ -150,7 +151,7 @@ const INTERNAL_PAGES = new Set(['shortcuts.html', 'welcome.html', 'tasks.html'])
 const webUrl = (u) => (/^https?:\/\//i.test(u || '') ? u : null);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // Messages de l'interface qui ne sont pas un geste de l'utilisateur (aucun son ne les suit).
-const QUIET_ACTIONS = new Set(['ready', 'battery', 'themeGet', 'suggest', 'select', 'dragZone', 'dragZoneOver', 'sidebarWidth', 'splitResize']);
+const QUIET_ACTIONS = new Set(['ready', 'battery', 'themeGet', 'suggest', 'select', 'dragZone', 'dragZoneOver', 'sidebarWidth', 'splitResize', 'edgeEnter', 'edgeLeave']);
 // Ce que l'interface reçoit du thème d'un Espace (voir src/renderer/theme.js).
 const themeFields = (s) => ({ color: s.color, color2: s.color2 || '', color3: s.color3 || '', plain: !!s.plain, intensity: typeof s.intensity === 'number' ? s.intensity : 0.5, mode: s.mode || 'auto' });
 
@@ -998,13 +999,15 @@ class OrbeWindow {
     OrbeWindow.pushAll();
   }
 
-  // The left edge is watched only while the sidebar is hidden and this window has
-  // focus (the only time pollPeek acts), so a background window never wakes 60 times a second.
+  // Sidebar hidden: the pointer reaching the left edge is reported by the shell itself, which
+  // lies under the pages and receives the pointer in their margin (`edgeEnter`), and leaving
+  // the floating sidebar by that view (`edgeLeave`). Nothing polls the pointer in between.
+  // While the floating sidebar is out, a slow check catches what no event reports (a menu
+  // closed with the pointer elsewhere, a held reveal ending).
   syncPeekTimer(focusOnly) {
     const hidden = !this.sidebarVisible && !this.win.isDestroyed();
-    const needed = hidden && this.win.isFocused();
-    // One frame (16 ms): as in Arc, the sidebar appears as soon as the pointer touches the edge.
-    if (needed && !this.peekTimer) this.peekTimer = setInterval(() => this.pollPeek(), 16);
+    const needed = hidden && this.peek && this.win.isFocused();
+    if (needed && !this.peekTimer) this.peekTimer = setInterval(() => this.pollPeek(), PEEK_CHECK);
     else if (!needed && this.peekTimer) { clearInterval(this.peekTimer); this.peekTimer = null; }
     if (hidden && !focusOnly) this.fillSpares(); // the floating sidebar gets ready as soon as the sidebar hides
   }
@@ -1012,6 +1015,7 @@ class OrbeWindow {
   setPeek(on) {
     if (this.peek === on || this.sidebarVisible) return;
     this.peek = on;
+    this.syncPeekTimer(true);
     this.setButtons(on);
     // Comme dans Arc : la barre revient en flottant par-dessus la page, qui ne
     // bouge pas. Elle vit dans sa propre vue, posée au-dessus des onglets.
@@ -1035,6 +1039,17 @@ class OrbeWindow {
   // Vue qui affiche la barre latérale en ce moment (ancrée ou flottante).
   get shellView() {
     return this.peek && this.floatView ? this.floatView : this.ui;
+  }
+
+  // The shell reports the pointer at the left edge (`edgeEnter`) or leaving the floating sidebar (`edgeLeave`).
+  edgeEnter() {
+    if (this.sidebarVisible || this.peek || this.win.isDestroyed() || !this.win.isFocused() || this.modalMode || this.menuOpen || this.htmlFullscreen) return;
+    this.setPeek(true);
+  }
+
+  edgeLeave() {
+    if (!this.peek || this.menuOpen || this.peekHeld) return;
+    this.pollPeek();
   }
 
   pollPeek() {
@@ -4599,6 +4614,8 @@ class OrbeWindow {
       case 'select': this.selection = this.checkIds(a); return undefined;
       case 'openCommand': return this.openCommand(a);
       case 'toggleSidebar': return this.toggleSidebar();
+      case 'edgeEnter': return this.edgeEnter();
+      case 'edgeLeave': return this.edgeLeave();
       case 'sidebarWidth': return this.setSidebarWidth(a);
       case 'switchSpace': return this.switchSpace(a);
       case 'stepSpace': return this.stepSpace(a);
