@@ -119,7 +119,7 @@ class Store {
 
   normalize(s) {
     const from = s.version || 0;
-    s.version = 2;
+    s.version = 3;
     const fresh = !(s.settings && s.settings.lang);
     const old = s.settings || {};
     s.settings = { ...DEFAULT_SETTINGS, ...old };
@@ -130,6 +130,13 @@ class Store {
     if (fresh && s.settings.lang === 'en') s.settings.lang = systemLang();
     // Arc's defaults, for new installs only: a saved settings file keeps what its user had. Tests keep the old ones.
     if (fresh && !TEST) Object.assign(s.settings, { warnOnQuit: true, restoreSession: false });
+    // Fewer tabs kept awake, put to sleep sooner (each awake page costs about 90 MB): 14 tabs and
+    // 1 hour, for new installs and for a profile still on the old defaults (30 tabs, 3 hours) when it
+    // was last saved by an older version. Values the user chose are kept. Tests keep the old ones.
+    if (!TEST && (fresh || from < 3)) {
+      if (fresh || s.settings.maxLiveTabs === 30) s.settings.maxLiveTabs = 14;
+      if (fresh || s.settings.sleepAfterHours === 3) s.settings.sleepAfterHours = 1;
+    }
     s.tabs = s.tabs || {};
     // Pages removed from Drift (Library, Notes, Easels): a tab left on one by an older version is dropped
     // (the lists below then forget it).
