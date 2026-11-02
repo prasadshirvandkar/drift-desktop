@@ -766,6 +766,10 @@ html[data-family="dark"] body.blurred.no-tab #card { box-shadow: 0 0 0 200vmax r
 /* Arc (thème sombre) : le cadre s’assombrit (ombre étendue de #card), le texte reste ;
    icônes à 25 % de blanc au lieu de 59 %, adresse vide à 30 % au lieu de 60 %. */
 html:not([data-family="dark"]) body.blurred #sidebar > * { opacity: 0.7; }
+/* Window in the background (another app has the keyboard): the animations that last as long as a
+   state does (a favourite playing, a screen being shared) hold still. Each frame of them would
+   recompose the dimmed sidebar group: 107 to 193 ms/s of GPU time (ENER-7). They resume on return. */
+body.blurred :is(#capture-note, .row.capturing .act.cap, .tile.audible .dot i) { animation-play-state: paused; }
 html[data-family="dark"] body.blurred #sidebar .ib:not([disabled]) { opacity: 0.41; }
 html[data-family="dark"] body.blurred #url:has(.placeholder) > * { opacity: 0.55; }
 
