@@ -128,8 +128,8 @@ const COMMANDS = [
   // Archive
   { name: 'back', label: 'archive.back', accel: 'Cmd+[', keys: '⌘[', palette: false, run: (w) => wc(w) && wc(w).navigationHistory.goBack() },
   { name: 'forward', label: 'archive.forward', accel: 'Cmd+]', keys: '⌘]', palette: false, run: (w) => wc(w) && wc(w).navigationHistory.goForward() },
-  // ⌘Y : la barre de commande, qui cherche aussi dans l'historique.
-  { name: 'history', label: 'archive.history', accel: 'Cmd+Y', keys: '⌘Y', run: (w) => w.openCommand('new') },
+  // ⌘Y : la page d'historique, avec sa recherche en langue naturelle (src/main/history.js).
+  { name: 'history', label: 'archive.history', accel: 'Cmd+Y', keys: '⌘Y', run: (w) => w.openInternal('history.html') },
   { name: 'clearArchive', label: 'archive.clear', run: (w) => clearArchive(w) },
   // Fenêtre
   { name: 'downloads', label: 'window.downloads', accel: 'Shift+Cmd+J', keys: '⇧⌘J', run: () => shell.openPath(prefs.downloadDirFor('default') || app.getPath('downloads')) },

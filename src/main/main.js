@@ -339,6 +339,7 @@ function setupIpc() {
     if (!ok(e) || typeof action !== 'string') return undefined;
     if (action.startsWith('pw:')) return passwords.action(action, payload, e.sender);
     if (action.startsWith('pip:')) return pip.action(action);
+    if (action.startsWith('history:')) return require('./history').action(action, payload, OrbeWindow.ownerOf(e.sender) || OrbeWindow.primary);
     if (action.startsWith('sheet:')) return essentials.sheets.action(action, payload, e.sender);
     if (action.startsWith('dl:')) return downloads.action(action, payload, e.sender);
     if (action.startsWith('import:')) return imports.action(action, payload, e.sender);

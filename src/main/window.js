@@ -146,7 +146,7 @@ function spaceLabel(sp, data = store.state, from = null, gap = ' ') {
 const isInternal = (url) => (url || '').startsWith(INTERNAL);
 const isErrorPage = (url) => (url || '').startsWith(INTERNAL + 'error.html');
 // Pages internes pouvant s'ouvrir dans un onglet, avec accès à l'interface.
-const INTERNAL_PAGES = new Set(['shortcuts.html', 'welcome.html', 'tasks.html']);
+const INTERNAL_PAGES = new Set(['shortcuts.html', 'welcome.html', 'tasks.html', 'history.html']);
 // Adresse fournie par une page web (lien, image, glisser-déposer) : seuls
 // http et https sont acceptés, jamais file:, orbe: ou chrome:.
 const webUrl = (u) => (/^https?:\/\//i.test(u || '') ? u : null);

@@ -5,6 +5,8 @@
 //   { "id": 1, "task": "status" }                          → { "id": 1, "available": true|false, "reason": "…" }
 //   { "id": 2, "task": "group", "tabs": [{ "title", "host" }] } → { "id": 2, "groups": [{ "name", "items": [index…] }] }
 //   { "id": 3, "task": "label", "tabs": [{ "title", "host" }] } → { "id": 3, "labels": ["…", …] }
+//   { "id": 4, "task": "historyQuery", "query": "…" }       → { "id": 4, "terms": ["…"], "withinDays": n }
+//     (la question est réécrite en mots à chercher : l'historique lui-même n'est jamais montré au modèle)
 //   en cas d'échec : { "id": …, "error": "…" }
 //
 // Regrouper se fait en deux temps, ce qui convient à un petit modèle : il nomme d'abord deux à
@@ -22,6 +24,13 @@ import FoundationModels
 @Generable struct Labels {
   @Guide(description: "One short name per tab, in the same order as the list: 2 to 5 words saying what the page is, without the site name")
   var labels: [String]
+}
+
+@Generable struct HistoryQuery {
+  @Guide(description: "One to six lowercase words or site names to look for in page titles and addresses, including likely synonyms")
+  var terms: [String]
+  @Guide(description: "How many days back the person means (today 1, yesterday 2, last week 14, last month 45), or 0 when no time is mentioned")
+  var withinDays: Int
 }
 
 func emit(_ obj: [String: Any]) {
@@ -77,6 +86,12 @@ func label(_ tabs: [[String: Any]]) async throws -> [String: Any] {
   return ["labels": r.labels.map { clean($0, 48) }]
 }
 
+func historyQuery(_ query: String) async throws -> [String: Any] {
+  let session = LanguageModelSession(instructions: "You turn a person's description of a web page they visited into words to search for in their browser history.")
+  let r = try await session.respond(to: "Description: \(query)", generating: HistoryQuery.self, options: GenerationOptions(temperature: 0)).content
+  return ["terms": r.terms.map { clean($0, 40).lowercased() }.filter { !$0.isEmpty }.prefix(6).map { $0 }, "withinDays": max(0, min(r.withinDays, 3650))]
+}
+
 // Questions traitées une à une, dans l'ordre d'arrivée.
 @main struct DriftAI {
   static func main() async {
@@ -90,6 +105,7 @@ func label(_ tabs: [[String: Any]]) async throws -> [String: Any] {
         case "status": out = status()
         case "group": out = try await group(tabs)
         case "label": out = try await label(tabs)
+        case "historyQuery": out = try await historyQuery(clean(q["query"], 300))
         default: out = ["error": "unknown task"]
         }
         out["id"] = id

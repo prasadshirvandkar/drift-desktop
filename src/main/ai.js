@@ -106,6 +106,15 @@ async function label(list) {
   return labels.length === Math.min(list.length, 40) ? labels : null;
 }
 
+// Une description en langue naturelle (« la recette vue la semaine dernière ») devient des mots à
+// chercher et une durée : { terms, withinDays }. L'historique n'est jamais donné au modèle.
+async function historyQuery(query) {
+  const r = await ask('historyQuery', { query: String(query || '').slice(0, 300) });
+  const terms = (Array.isArray(r.terms) ? r.terms : []).map((s) => String(s || '').toLowerCase().trim().slice(0, 40)).filter(Boolean).slice(0, 6);
+  const withinDays = Number.isInteger(r.withinDays) && r.withinDays > 0 ? Math.min(r.withinDays, 3650) : 0;
+  return { terms, withinDays };
+}
+
 app.on('will-quit', stop);
 
-module.exports = { available, group, label, stop, present, get reason() { return known ? known.reason : ''; } };
+module.exports = { available, group, label, historyQuery, stop, present, get reason() { return known ? known.reason : ''; } };
