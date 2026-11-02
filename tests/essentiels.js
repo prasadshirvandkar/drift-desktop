@@ -271,8 +271,8 @@ module.exports = async function essentielsTests(ctx) {
       w.popup = (tpl) => { menu = tpl; };
       await act(panel, 'more');
       w.popup = popup0;
-      check('More menu: Clear Cache, Clear Cookies (with the count), extensions, All Site Settings…',
-        !!menu && menu.filter((x) => x.label).map((x) => x.label).join('|') === ['ctl.clearCache', 'ctl.clearCookies', 'ext.manage', 'ext.add', 'adblock.everywhere', 'ctl.allSettings'].map((k) => t(k)).join('|')
+      check('More menu: Clear Cache, Clear Cookies (with the count), Forget This Site, extensions, All Site Settings…',
+        !!menu && menu.filter((x) => x.label).map((x) => x.label).join('|') === ['ctl.clearCache', 'ctl.clearCookies', 'forget.menu', 'ext.manage', 'ext.add', 'adblock.everywhere', 'ctl.allSettings'].map((k) => t(k)).join('|')
         && menu[1].sublabel === t('ctl.cookieCount', { n: 1 }) && !panel.closed, menu && menu.map((x) => x.label).join('|'));
     }
     // Garde : une action qui change quelque chose est refusée dans la demi-seconde qui suit l'apparition.
