@@ -726,6 +726,20 @@ el('never-sleep-add').onclick = async () => {
 };
 el('never-sleep-site').addEventListener('keydown', (e) => { if (e.key === 'Enter') el('never-sleep-add').click(); });
 
+// Listes de filtres du bloqueur (src/main/filter-lists.js) : lesquelles, et de quand.
+function drawFilterLists(f) {
+  if (!f) return;
+  const when = f.updated ? new Date(f.updated).toLocaleDateString(lang, { day: 'numeric', month: 'long' }) : '';
+  el('filterListsHint').textContent = f.updating ? t('set.filterUpdating') : `${f.lists.join(', ')} — ${when ? t('set.filterUpdated', { date: when }) : t('set.filterNever')}`;
+  el('filterUpdate').disabled = !!f.updating;
+}
+el('filterUpdate').onclick = async () => {
+  drawFilterLists({ ...(DATA && DATA.filterLists), updating: true });
+  const f = await O.send('filters:update');
+  if (DATA) DATA.filterLists = f;
+  drawFilterLists(f);
+};
+
 // --- Chargement ---------------------------------------------------------------------------------
 function draw(data) {
   DATA = data;
@@ -736,6 +750,7 @@ function draw(data) {
   drawExternal();
   fill(data.settings);
   drawProfiles(data.profiles);
+  drawFilterLists(data.filterLists);
   drawRoutes();
   drawDefault();
   drawAllow();

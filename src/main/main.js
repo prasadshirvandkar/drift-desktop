@@ -252,7 +252,11 @@ async function globalAction(action, a, sender) {
     case 'tasks:list': case 'tasks:end':
       return require('./tasks').handle(action, a);
     case 'settings:get':
-      return { settings: s.settings, spaces: s.spaces.map((sp) => ({ id: sp.id, name: `${sp.icon} ${sp.name}` })), profiles: profileList(), engines: Object.entries(suggest.ENGINES).map(([id, e]) => ({ id, name: e.name })), version: app.getVersion(), chrome: process.versions.chrome, pipNative: pip.nativeAvailable(), aiAvailable: await require('./ai').available({ refresh: true }), ...panes.info() };
+      return { settings: s.settings, spaces: s.spaces.map((sp) => ({ id: sp.id, name: `${sp.icon} ${sp.name}` })), profiles: profileList(), engines: Object.entries(suggest.ENGINES).map(([id, e]) => ({ id, name: e.name })), version: app.getVersion(), chrome: process.versions.chrome, pipNative: pip.nativeAvailable(), aiAvailable: await require('./ai').available({ refresh: true }), filterLists: require('./filter-lists').status(), ...panes.info() };
+    // Listes de filtres : mise à jour tout de suite (réglages).
+    case 'filters:update':
+      await require('./filter-lists').update();
+      return require('./filter-lists').status();
     case 'settings:set':
       for (const [k, v] of Object.entries(a || {})) if (Object.hasOwn(SETTABLE, k) && SETTABLE[k](v)) s.settings[k] = v;
       store.save();
@@ -351,7 +355,7 @@ function setupIpc() {
     if (action.startsWith('dl:')) return downloads.action(action, payload, e.sender);
     if (action.startsWith('import:')) return imports.action(action, payload, e.sender);
     if (action.startsWith('welcome:')) return welcomeAction(action, e.sender);
-    if (/^(settings|shortcuts|ext|tasks):/.test(action)) return globalAction(action, payload, e.sender);
+    if (/^(settings|shortcuts|ext|tasks|filters):/.test(action)) return globalAction(action, payload, e.sender);
     const owner = OrbeWindow.ownerOf(e.sender) || OrbeWindow.primary;
     return owner ? owner.handle(action, payload) : undefined;
   });
@@ -419,6 +423,8 @@ app.whenReady().then(async () => {
   });
   // Liste chargée peu après le démarrage, pour ne pas le ralentir.
   setTimeout(() => adblock.load(), 1200);
+  // Listes de filtres (EasyList…) : celles du disque, puis téléchargement si besoin (pas en test).
+  setTimeout(() => require('./filter-lists').start({ download: !SELFTEST }), 1500);
   sessions.setupDefaultSession();
   setupIpc();
 
@@ -519,4 +525,6 @@ app.on('before-quit', () => store.flush());
 app.on('web-contents-created', (e, wc) => {
   // Aucune page web ne doit pouvoir ouvrir une <webview>.
   wc.on('will-attach-webview', (ev) => ev.preventDefault());
+  // Masquage des emplacements publicitaires (src/main/filter-lists.js).
+  require('./filter-lists').watch(wc);
 });

@@ -1,4 +1,8 @@
-// Bloqueur de publicités et de traqueurs : blocage par nom de domaine.
+// Bloqueur de publicités et de traqueurs.
+// Avec les listes de filtres téléchargées (src/main/filter-lists.js, moteur
+// src/main/filters.js), c'est leur verdict qui compte d'abord : règles d'adresse,
+// exceptions, masquage d'éléments. La liste de domaines ci-dessous reste en renfort,
+// et seule en attendant les listes (premier lancement, pas de réseau).
 //
 // Une requête est annulée quand son hôte (ou l'un de ses domaines parents)
 // figure dans assets/blocklist.txt ET qu'elle part vers un autre site que la
@@ -38,6 +42,7 @@ let onCount = null;
 // Règle d'un autre module, consultée avant le blocage (src/main/privacy.js : HTTPS d'abord).
 // Elle renvoie une réponse (redirection…) ou rien ; l'écouteur reste posé tant qu'elle existe.
 let before = null;
+let engine = null; // moteur de filtres (setEngine), ou null
 
 const verdicts = new Map(); // hôte -> listé ? (évite de remonter les parents à chaque requête)
 const attached = new WeakSet();
@@ -213,6 +218,9 @@ function shouldBlock(url, { firstPartyUrl, resourceType } = {}) {
 //   3. `initiatorOrigin` puis `referrer` — service workers, qui n'ont ni cadre
 //      ni webContents : leur origine est celle du site qui les a installés.
 function firstPartyHost(details) {
+  return hostOf(firstPartyUrl(details)) || hostOf(details.initiatorOrigin) || hostOf(details.referrer);
+}
+function firstPartyUrl(details) {
   let url = '';
   const frame = details.frame;
   if (frame) {
@@ -224,7 +232,7 @@ function firstPartyHost(details) {
       try { if (!wc.isDestroyed()) url = wc.getURL(); } catch {}
     }
   }
-  return hostOf(url) || hostOf(details.initiatorOrigin) || hostOf(details.referrer);
+  return url || details.initiatorOrigin || details.referrer || '';
 }
 
 // Décision pour un `details` de webRequest, compteurs compris. La recherche
@@ -232,12 +240,35 @@ function firstPartyHost(details) {
 // là, sans jamais interroger le cadre ni l'onglet.
 function decide(details) {
   if (!enabled || details.resourceType === 'mainFrame') return false;
-  if (!domains) { load(); return false; }
   const host = hostOf(details.url);
-  if (!host || !isListed(host)) return false;
+  if (!host) return false;
+  if (engine) {
+    const page = firstPartyUrl(details);
+    const top = hostOf(page);
+    if (top && allow.size && allow.has(registrableDomain(top))) return false;
+    const verdict = engine.match({ url: details.url, type: details.resourceType, firstPartyUrl: page, thirdParty: !top || !sameSite(host, top) });
+    if (verdict === 'allow') return false;
+    if (verdict === 'block') { count(details); return true; }
+  }
+  if (!domains) { load(); return false; }
+  if (!isListed(host)) return false;
   if (!isThirdParty(host, firstPartyHost(details))) return false;
   count(details);
   return true;
+}
+
+// Moteur de filtres prêt (ou null pour revenir à la seule liste de domaines).
+function setEngine(e) {
+  engine = e || null;
+}
+const getEngine = () => engine;
+
+// Feuille de style de masquage pour la page `url` ('' : rien à masquer, bloqueur coupé ou site en exception).
+function cssFor(url) {
+  if (!enabled || !engine) return '';
+  const host = hostOf(url);
+  if (!host || (allow.size && allow.has(registrableDomain(host)))) return '';
+  return engine.css(url);
 }
 
 function listener(details, callback) {
@@ -382,7 +413,7 @@ function configure(opts = {}) {
 const info = () => ({ loaded: !!domains, domains: domains ? domains.size : 0, loadMs, listPath });
 
 module.exports = {
-  attach, configure, setEnabled, setBefore, isEnabled, allowSite, isSiteAllowed, stats, resetTab, shouldBlock,
+  attach, configure, setEnabled, setBefore, setEngine, getEngine, cssFor, isEnabled, allowSite, isSiteAllowed, stats, resetTab, shouldBlock,
   // Pour composer avec un autre écouteur onBeforeRequest, et pour les outils :
-  decide, FILTER, firstPartyHost, sameSite, load, loadSync, setDomains, info, hostOf, registrableDomain, isSuffix,
+  decide, FILTER, firstPartyHost, firstPartyUrl, sameSite, load, loadSync, setDomains, info, hostOf, registrableDomain, isSuffix,
 };
