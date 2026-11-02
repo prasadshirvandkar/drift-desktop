@@ -110,7 +110,7 @@ const COMMANDS = [
   { name: 'duplicate', label: 'tabs.duplicateTab', run: (w) => w.duplicate() },
   { name: 'renameTab', label: 'tabs.renameTab', run: (w) => { if (w.activeId && w.locate(w.activeId).list !== 'favorites') w.askRename(w.activeId); } },
   // Le libellé suit l'onglet affiché : favori ou non, sorti de son adresse épinglée ou non.
-  { name: 'toggleFavorite', label: 'tabs.addFavorite', paletteLabel: (w) => (w.incognito || !w.activeId ? '' : (w.locate(w.activeId).list === 'favorites' ? 'tabs.removeFavorite' : 'tabs.addFavorite')), run: (w) => w.toggleFavorite() },
+  { name: 'toggleFavorite', label: 'tabs.addFavorite', paletteLabel: (w) => (w.incognito || !w.activeId || !w.locate(w.activeId) ? '' : (w.locate(w.activeId).list === 'favorites' ? 'tabs.removeFavorite' : 'tabs.addFavorite')), run: (w) => w.toggleFavorite() },
   { name: 'resetTab', label: 'tabs.resetPinned', paletteLabel: (w) => (strayed(w) ? 'tabs.resetPinned' : ''), run: (w) => w.resetPinned() },
   { name: 'replacePin', label: 'tabs.replacePinned', paletteLabel: (w) => (strayed(w) ? 'tabs.replacePinned' : ''), run: (w) => replacePin(w) },
   // Actions à paramètre de la barre de commande (voir palette.js) : l'argument est vérifié là-bas.
