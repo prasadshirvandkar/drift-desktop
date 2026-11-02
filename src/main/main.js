@@ -375,6 +375,9 @@ app.on('continue-activity', (e, type, userInfo, details) => {
   openUrl(url);
 });
 app.on('second-instance', (e, argv) => {
+  // Lanceur d'un site installé comme app (src/main/webapps.js).
+  const appId = require('./webapps').fromArgv(argv);
+  if (appId) { if (app.isReady()) require('./webapps').open(appId); return; }
   const url = argv.find((x) => /^https?:\/\//i.test(x));
   if (url) openUrl(url);
   else if (OrbeWindow.primary) OrbeWindow.primary.win.focus();
@@ -475,6 +478,9 @@ app.whenReady().then(async () => {
   const [first] = OrbeWindow.reopening().map((opts) => newWindow(opts));
   if (firstRun && !SELFTEST && !process.env.ORBE_NO_WELCOME) { store.state.window.welcomed = true; require('./starter').seed(first); first.openInternal('welcome.html'); }
   for (const [url] of pendingUrls.splice(0)) openUrl(url);
+  // Lancé par le lanceur d'un site installé comme app (src/main/webapps.js).
+  const appId = require('./webapps').fromArgv(process.argv);
+  if (appId) require('./webapps').open(appId);
 
   // L'historique se charge une fois la fenêtre affichée et la coque peinte.
   setTimeout(() => store.warmHistory(), 400);

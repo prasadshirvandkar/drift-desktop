@@ -1015,6 +1015,8 @@ module.exports = async function selftest(ctx) {
   await require('./passkeys')({ ...ctx, check });
   // Confidentialité du réseau (tests/privacy.js)
   await require('./privacy')({ ...ctx, check });
+  // Sites installés comme apps (tests/webapps.js)
+  await require('./webapps')({ ...ctx, check });
 
   // Page d'historique et sa recherche en langue naturelle, l'IA de l'appareil remplacée (tests/history.js)
   await require('./history')({ ...ctx, check });

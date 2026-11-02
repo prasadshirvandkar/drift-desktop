@@ -28,6 +28,14 @@ const COMMANDS = [
   { name: 'commandBar', label: 'file.commandBar', accel: 'Cmd+L', keys: '⌘L', palette: false, run: (w) => w.openCommand('edit') },
   { name: 'closeTab', label: 'file.closeTab', accel: 'Cmd+W', keys: '⌘W', run: (w) => ((w.selected().length ? w.closeMany(w.selected()) : (w.activeId ? w.close() : w.win.close()))) },
   { name: 'closeWindow', label: 'file.closeWindow', accel: 'Shift+Cmd+W', keys: '⇧⌘W', run: (w) => w.win.close() },
+  // Site installé comme app (src/main/webapps.js) : la page de l'onglet actif.
+  { name: 'installApp', label: 'apps.install', run: async (w) => {
+    const c = wc(w);
+    if (!c || !/^https?:/i.test(c.getURL())) return;
+    const e = await require('./webapps').install({ name: c.getTitle(), url: c.getURL(), wc: c, profile: w.space.profileId });
+    w.toast(store.t(e ? 'apps.installed' : 'apps.failed', null, { name: e ? e.name : '' }));
+    if (e) require('./webapps').open(e.id);
+  } },
   { name: 'savePage', label: 'file.savePage', accel: 'Shift+Cmd+S', keys: '⇧⌘S', run: (w) => w.savePage() },
   { name: 'print', label: 'file.print', accel: 'Cmd+P', keys: '⌘P', run: (w) => wc(w) && wc(w).print() },
   // « Share… » dans Arc : la feuille de partage de macOS, pour l'adresse de la page.

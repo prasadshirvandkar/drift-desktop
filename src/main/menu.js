@@ -86,7 +86,7 @@ function build() {
         item('newTab'), item('newWindow'), item('newBlank', { toolTip: t('blank.body') }), item('newIncognito'), item('reopen'),
         sep, item('commandBar'), item('newProfile', { enabled: !!w && w.shared }),
         sep, item('closeTab'), item('closeWindow'),
-        sep, ...(platform.isMac ? [item('share', { enabled: !!tab && /^https?:/i.test(tab.url) })] : []), item('savePage'), item('print'),
+        sep, ...(platform.isMac ? [item('share', { enabled: !!tab && /^https?:/i.test(tab.url) })] : []), item('savePage'), item('installApp', { enabled: !!tab && /^https?:/i.test(tab.url) }), item('print'),
       ],
     },
     {
