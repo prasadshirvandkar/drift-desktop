@@ -359,6 +359,7 @@ function render(s) {
   b.classList.toggle('open', open);
   if (!open) plusClose();
   b.classList.toggle('docked', s.sidebar.visible);
+  if (s.radius) document.documentElement.style.setProperty('--card-radius', s.radius + 'px');
   b.classList.toggle('translucent', s.translucent);
   b.classList.toggle('incognito', s.incognito);
   b.classList.toggle('share-on', !!s.nav.sharing);

@@ -25,8 +25,10 @@ const palette = require('./palette');
 // Marge autour de la page : 4 pt (10 pt dans Arc), pour laisser plus de place à la page.
 const PAD = 4;
 const GAP = 8;
-// Coins de la carte : 6 pt (courbe continue dans Arc ; ici un arc de cercle, le plus proche).
-const RADIUS = 6;
+// Coins de la carte : concentriques avec ceux de la fenêtre, qu'elle suit à PAD du bord.
+// macOS arrondit les fenêtres de 16 pt depuis macOS 26, de 10 pt avant.
+const WINDOW_RADIUS = Number(String(typeof process.getSystemVersion === 'function' ? process.getSystemVersion() : '').split('.')[0]) >= 26 ? 16 : 10;
+const RADIUS = Math.max(6, WINDOW_RADIUS - PAD);
 const TOOLBAR_H = 40;
 const SPLIT_BAR = 28; // petite barre de chaque volet d'une vue scindée (adresse, options, fermer)
 // Feux tricolores : bouton de fermeture à (12, 16), comme dans Arc (cadres d’accessibilité).
@@ -4501,6 +4503,7 @@ class OrbeWindow {
       blank: this.blank,
       tracing: require('./trace').state.on, // trace de Chromium en cours : la barre le montre
       sidebar: { visible: this.sidebarVisible, peek: this.peek, width: this.sidebarWidth },
+      radius: RADIUS, // coins de la carte (shell.css, --card-radius)
       toolbar,
       fullUrl: settings.showFullUrl !== false || (!!tab && prefs.devMode(tab.url)),
       devMode: !!tab && prefs.devMode(tab.url),

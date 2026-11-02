@@ -594,9 +594,9 @@ body.dev-site .row.tab.active .host { display: block; position: absolute; left: 
 /* The bar itself (live capture, docs/parity/captures/live/devmode.md): 40 pt across the top of the page
    card, 45° stripes of rgba(76, 84, 251, 0.81) laid over the page's own colour (light bands ≈ 21 pt and
    dark ≈ 24 pt measured across), a 1 px lighter bottom line, white glyphs, the URL in SF Mono. */
-body.dev-site #toolbar { top: 4px; height: 40px; gap: 0; padding: 0 5px 0 8px; border-radius: 6px 6px 0 0; box-shadow: inset 0 -1px rgba(255, 255, 255, 0.12); }
+body.dev-site #toolbar { top: 4px; height: 40px; gap: 0; padding: 0 5px 0 8px; border-radius: var(--card-radius, 12px) var(--card-radius, 12px) 0 0; box-shadow: inset 0 -1px rgba(255, 255, 255, 0.12); }
 body.dev-site.toolbar:not(.docked):not(.fullscreen) #toolbar { padding-left: 8px; }
-body.dev-site #toolbar::before { opacity: 1; inset: 0 0 -12px 0; border-radius: 6px 6px 0 0; background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.02) 0 15px, transparent 15px 32px), linear-gradient(rgba(76, 84, 251, 0.81) 0 0), var(--page, #fff); }
+body.dev-site #toolbar::before { opacity: 1; inset: 0 0 -12px 0; border-radius: var(--card-radius, 12px) var(--card-radius, 12px) 0 0; background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.02) 0 15px, transparent 15px 32px), linear-gradient(rgba(76, 84, 251, 0.81) 0 0), var(--page, #fff); }
 body.dev-site #toolbar, body.dev-site #toolbar.tinted.on-dark { --fg: #fff; --dim: #fff; --faint: rgba(255, 255, 255, 0.45); --hover: rgba(255, 255, 255, 0.14); --pill: rgba(255, 255, 255, 0.12); color: var(--fg); }
 body.dev-site #toolbar svg.i { width: 20px; height: 20px; stroke-width: 1.2; }
 body.dev-site.toolbar #card { top: 4px; }
@@ -664,7 +664,7 @@ body.toolbar:not(.docked):not(.fullscreen) #toolbar { padding-left: 70px; }
   gap: 14px;
   color: var(--dim);
   /* Arc : sans onglet, pas de carte ; la place de la page montre le fond de la fenêtre. */
-  border-radius: 6px;
+  border-radius: var(--card-radius, 12px);
   transition: left var(--sidebar-out);
   -webkit-app-region: drag;
 }
@@ -673,9 +673,9 @@ body.no-tab.docked #empty { left: var(--sw); }
 body.toolbar #empty { top: 44px; }
 #empty .mark { display: none; }
 #empty p { margin: 0; font-size: 13.5px; color: var(--faint); }
-/* Ombre de la carte, relevée dans Arc : noir à 25 %, flou de 6, 1 pt vers le bas ; coins de 6 pt
+/* Ombre de la carte, relevée dans Arc : noir à 25 %, flou de 6, 1 pt vers le bas ; coins concentriques
    (window.js, RADIUS). Elle suit le bord gauche de la page comme #empty. */
-#card { position: absolute; inset: 4px; border-radius: 6px; pointer-events: none; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25); transition: left var(--sidebar-out); }
+#card { position: absolute; inset: 4px; border-radius: var(--card-radius, 12px); pointer-events: none; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25); transition: left var(--sidebar-out); }
 body.docked #card { left: var(--sw); transition: left var(--sidebar-in); }
 body.no-anim #card { transition: none; }
 body.toolbar #card { top: 44px; }
