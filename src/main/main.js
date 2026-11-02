@@ -153,6 +153,7 @@ function applyAppearance() {
 function broadcastSettings() {
   applyAppearance();
   if (adblock.isEnabled() !== store.state.settings.adblock) adblock.setEnabled(store.state.settings.adblock);
+  require('./privacy').apply();
   for (const wc of webContents.getAllWebContents()) {
     if (trusted.has(wc) && !wc.isDestroyed()) wc.send('settings', store.state.settings);
   }
@@ -184,6 +185,7 @@ const SETTABLE = {
   passwordSave: (v) => typeof v === 'boolean',
   passwordFill: (v) => typeof v === 'boolean',
   autofill: (v) => typeof v === 'boolean',
+  secureDns: (v) => require('./privacy').DNS_MODES.includes(v),
   routes: prefs.routes,
 };
 
@@ -379,6 +381,8 @@ app.whenReady().then(async () => {
   store.load(app.getPath('userData'));
   // Clés d'accès avec Touch ID (src/main/passkeys.js) : avant le premier site.
   require('./passkeys').configure();
+  // DNS sécurisé et autres réglages du réseau (src/main/privacy.js).
+  require('./privacy').apply();
   // Règles d'aiguillage d'avant (« l'adresse contient… ») : mises sous leur forme d'aujourd'hui.
   if (prefs.migrateRoutes()) store.save();
   // Sauvegardes locales de l'état : au lancement, puis toutes les heures (pas pendant les tests).

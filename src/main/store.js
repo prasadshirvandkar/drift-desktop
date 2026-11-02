@@ -81,6 +81,7 @@ const DEFAULT_SETTINGS = {
   passwordSave: true,
   passwordFill: true,
   autofill: true, // adresses et cartes (src/main/autofill.js)
+  secureDns: 'auto', // src/main/privacy.js
   // Téléchargements : demander où enregistrer, PDF ouverts dans un onglet (le dossier : `downloadDir`, plus haut).
   downloadAsk: false,
   downloadOpenPdf: true,

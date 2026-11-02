@@ -1013,6 +1013,8 @@ module.exports = async function selftest(ctx) {
   await require('./autofill')({ ...ctx, check });
   // Clés d'accès (tests/passkeys.js)
   await require('./passkeys')({ ...ctx, check });
+  // Confidentialité du réseau (tests/privacy.js)
+  await require('./privacy')({ ...ctx, check });
 
   // Page d'historique et sa recherche en langue naturelle, l'IA de l'appareil remplacée (tests/history.js)
   await require('./history')({ ...ctx, check });
