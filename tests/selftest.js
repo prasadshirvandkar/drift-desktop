@@ -1019,6 +1019,8 @@ module.exports = async function selftest(ctx) {
   await require('./webapps')({ ...ctx, check });
   // Listes de filtres du bloqueur (tests/filter-lists.js)
   await require('./filter-lists')({ ...ctx, check });
+  // Oublier un site (tests/forget.js)
+  await require('./forget')({ ...ctx, check });
 
   // Page d'historique et sa recherche en langue naturelle, l'IA de l'appareil remplacée (tests/history.js)
   await require('./history')({ ...ctx, check });

@@ -128,6 +128,8 @@ function siteControl(w, deps = {}) {
         if (fresh()) wc.reloadIgnoringCache();
         return null;
       case 'dev': w.toggleDevMode(); return again();
+      // Tout ce qui reste du site (src/main/forget.js) : le panneau se ferme, la question suit.
+      case 'forget': self.close(null); require('./forget').forgetActive(w).catch(() => {}); return null;
       case 'refresh': await count(); return fresh() ? again() : null;
       // Arc's More (…) menu, with Drift's blocker switch in its groups. Its items go
       // through `handle` like the buttons, so they are checked again when chosen.
@@ -138,6 +140,7 @@ function siteControl(w, deps = {}) {
         w.popup([
           { label: t('ctl.clearCache'), click: run('cache') },
           { label: t('ctl.clearCookies'), ...(cookies == null ? null : { sublabel: t('ctl.cookieCount', { n: cookies }) }), click: run('cookies') },
+          { label: t('forget.menu'), click: run('forget') },
           sep,
           { label: t('ext.manage'), click: run('manageExt') },
           { label: t('ext.add'), click: run('manageExt') },

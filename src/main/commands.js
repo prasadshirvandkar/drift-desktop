@@ -36,6 +36,7 @@ const COMMANDS = [
     w.toast(store.t(e ? 'apps.installed' : 'apps.failed', null, { name: e ? e.name : '' }));
     if (e) require('./webapps').open(e.id);
   } },
+  { name: 'forgetSite', label: 'forget.menu', run: (w) => require('./forget').forgetActive(w) },
   { name: 'savePage', label: 'file.savePage', accel: 'Shift+Cmd+S', keys: '⇧⌘S', run: (w) => w.savePage() },
   { name: 'print', label: 'file.print', accel: 'Cmd+P', keys: '⌘P', run: (w) => wc(w) && wc(w).print() },
   // « Share… » dans Arc : la feuille de partage de macOS, pour l'adresse de la page.
