@@ -13,7 +13,7 @@
   else root.OrbeTheme = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, () => {
   const HEX = /^#[0-9a-f]{6}$/i;
-  const DEFAULT_COLOR = '#7c6cf0';
+  const DEFAULT_COLOR = '#8b9bff'; // the top wave of Drift's icon
   const MODES = ['auto', 'light', 'dark'];
   const MAX_COLORS = 3;
   const MIN_CONTRAST = 4.5;
@@ -21,7 +21,7 @@
 
   // Thème du premier Espace : celui mesuré dans Arc (en sombre, #232537 → #371937 en sRGB ;
   // les relevés de docs/parity/captures/colors/spec.md sont des valeurs d'écran, converties).
-  const FIRST = ['#9aa3f2', '#f26ef2'];
+  const FIRST = ['#1b1f45', '#262b5e'];
 
   // Thèmes prêts à l'emploi (couleurs, intensité).
   const PRESETS = [
@@ -197,7 +197,13 @@
     // Texte discret : l'opacité la plus faible qui reste lisible partout.
     let dim = fam.dim;
     while (dim < DIM_MAX && stops.some((s) => worstSeen(s, dim) < TARGET)) dim = Math.round((dim + 0.01) * 100) / 100;
-    const accent = rgb(focusOf(theme.accent));
+    // A dark theme colour (Drift's navy) would vanish as an accent on its own background:
+    // it is brightened, keeping its hue, until it stands out clearly (4.5:1), like the waves of the icon.
+    let accent = rgb(focusOf(theme.accent));
+    for (let i = 0; i < 40 && lum(rgb(focusOf(theme.accent))) < 0.08 && stops.some((s) => contrast(accent, s) < 4.5); i++) {
+      const c = hexToHsv(hex(accent));
+      accent = rgb(hsvToHex(c.h, Math.max(0.3, c.s - 0.01), Math.min(1, c.v + 0.03)));
+    }
     // Couleur employée comme texte sur une pastille (compteur du bouclier, « Non
     // sécurisé ») : rapprochée du texte tant qu'elle ne s'y lit pas.
     const legible = (color) => {

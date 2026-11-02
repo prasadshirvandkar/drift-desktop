@@ -725,18 +725,22 @@ module.exports = async function selftest(ctx) {
     Theme.apply(sp, { preset: 'lagon' });
     check('thème prêt : couleurs et intensité appliquées d’un coup', sp.color === '#3b82f6' && sp.color3 === '#9fdcc4' && sp.intensity === 0.62);
     check('huit thèmes prêts, d’une à trois couleurs valides', Theme.PRESETS.length === 8 && Theme.PRESETS.every((x) => x.colors.every(Theme.isHex) && x.colors.length <= 3));
-    // Thème du premier Espace, en sombre : les couleurs relevées dans Arc (fond, texte, accent).
+    // Thème du premier Espace : le bleu nuit de l'icône de Drift, en clair comme en sombre.
     const first = (mode, dark, intensity = 0.5) => Theme.palette({ colors: Theme.FIRST, accent: Theme.FIRST[0], intensity, mode }, dark);
-    const near = (a, b) => Theme.rgb(a).every((v, i) => Math.abs(v - Theme.rgb(b)[i]) <= 10);
-    const fd = first('auto', true);
-    check('thème du premier Espace, en sombre : dégradé #232537 → #371937, texte #dddfff, accent #464ddc (relevés dans Arc, en sRGB)',
-      fd.stops.join() === '#232537,#371937' && near(fd.fg, '#dddfff') && near(fd.accent, '#464ddc') && fd.hover === 'rgba(255, 255, 255, 0.1)' && fd.active === 'rgba(255, 255, 255, 0.2)', JSON.stringify(fd));
+    const near = (a, b) => Theme.rgb(a).every((v, i) => Math.abs(v - Theme.rgb(b)[i]) <= 12);
+    const fd = first('auto', false);
+    const fn = first('auto', true);
+    check('thème du premier Espace : bleu nuit de l’icône (#1b1f45 → #262b5e), texte clair, dans les deux apparences du système',
+      fd.stops.join() === '#1b1f45,#262b5e' && fd.family === 'dark' && fn.family === 'dark' && Theme.lum(Theme.rgb(fn.stops[0])) < 0.02 && fd.hover === 'rgba(255, 255, 255, 0.1)' && fd.active === 'rgba(255, 255, 255, 0.2)', JSON.stringify([fd.stops, fn.stops]));
+    check('thème du premier Espace : l’accent est le bleu des vagues de l’icône, lisible sur le fond ; les autres thèmes gardent le leur',
+      near(fd.accent, '#8b9bff') && fd.stops.every((s) => Theme.contrast(Theme.rgb(fd.accent), Theme.rgb(s)) >= 4.5)
+      && Theme.palette({ colors: ['#10b981'], accent: '#10b981', intensity: 0.5, mode: 'light' }, false).accent === '#10b981', fd.accent);
     const light = (intensity) => Theme.palette({ colors: ['#97dfa6', '#94bbd5'], accent: '#97dfa6', intensity, mode: 'light' }, false);
     const dist = (p) => Math.hypot(...Theme.rgb(p.stops[0]).map((v, i) => v - Theme.NEUTRAL.light[i]));
     check('thème : en clair, la couleur telle quelle à mi-intensité ; plus neutre en dessous, plus saturée au-dessus',
       light(0.5).stops.join() === '#97dfa6,#94bbd5' && light(0).stops.join() === '#eeeeee,#eeeeee' && dist(light(0.2)) < dist(light(0.5)) && dist(light(0.5)) < dist(light(1)));
     check('variables d’Arc pour les pages : palette, couleur simple, un arrêt de dégradé par couleur',
-      fd.page['--arc-palette-background'] === '#232537FF' && fd.page['--arc-background-gradient-color1'] === '#371937FF' && fd.page['--arc-palette-focus'] === fd.accent.toUpperCase() + 'FF'
+      fd.page['--arc-palette-background'] === '#1B1F45FF' && fd.page['--arc-background-gradient-color1'] === '#262B5EFF' && fd.page['--arc-palette-focus'] === fd.accent.toUpperCase() + 'FF'
       && Object.keys(fd.page).length === 17 && !('--arc-background-gradient-color1' in Theme.palette({ color: '#10b981' }, true).page));
     // Lisibilité : thèmes prêts et 3 000 thèmes au hasard, en clair et en sombre.
     let seed = 20261009;
@@ -754,7 +758,7 @@ module.exports = async function selftest(ctx) {
     const navy = Theme.palette({ colors: ['#0b1d4a'], accent: '#0b1d4a', intensity: 1, mode: 'light' }, false);
     const lemon = Theme.palette({ colors: ['#fff27a'], accent: '#fff27a', intensity: 1, mode: 'dark' }, true);
     const lemonLight = Theme.palette({ colors: ['#fff27a'], accent: '#fff27a', intensity: 1, mode: 'light' }, false);
-    check('thème : fond foncé en mode clair = texte clair ; fond pâle = texte sombre ; en mode sombre, le fond reste sombre ; texte sur l’accent choisi de même', navy.family === 'dark' && navy.onAccent === '#ffffff' && lemonLight.family === 'light' && lemonLight.fg === '#1d1d1f' && lemonLight.onAccent === '#0a0a0c' && lemon.family === 'dark');
+    check('thème : fond foncé en mode clair = texte clair ; fond pâle = texte sombre ; en mode sombre, le fond reste sombre ; texte sur l’accent choisi de même', navy.family === 'dark' && Theme.contrast(Theme.rgb(navy.onAccent), Theme.rgb(navy.accent)) >= 4.5 && lemonLight.family === 'light' && lemonLight.fg === '#1d1d1f' && lemonLight.onAccent === '#0a0a0c' && lemon.family === 'dark');
     // L'état transmis à la barre porte le thème entier, pour l'Espace affiché et ses voisins.
     w.setTheme({ colors: ['#10b981', '#3b82f6', '#f59e0b'], intensity: 0.7, mode: 'dark' });
     await until(() => ui('S.space.color3 === "#f59e0b" && S.space.mode === "dark" && S.space.intensity === 0.7'), 'thème transmis');

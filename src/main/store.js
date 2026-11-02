@@ -10,7 +10,7 @@ const HISTORY_MAX = 8000;
 const ARCHIVE_MAX = 2000;
 const DOWNLOADS_MAX = 300;
 
-const SPACE_COLORS = ['#7c6cf0', '#3b82f6', '#06b6d4', '#10b981', '#84cc16', '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#a855f7', '#64748b', '#78716c'];
+const SPACE_COLORS = ['#1b1f45', '#3b82f6', '#06b6d4', '#10b981', '#84cc16', '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#a855f7', '#64748b', '#78716c'];
 
 const uid = () => crypto.randomBytes(6).toString('base64url');
 // Une icône « data: » volumineuse n'a pas sa place dans l'historique.
@@ -171,8 +171,13 @@ class Store {
     s.window = s.window || {};
     // Every normal window open at quit, in order (see `remember` in window.js); missing before Drift saved it.
     s.windows = Array.isArray(s.windows) ? s.windows.filter((e) => e && typeof e === 'object' && !Array.isArray(e)) : [];
+    // Espaces restés sur l'ancien thème de départ (violet et rose d'Arc) : le bleu nuit de Drift.
+    const theme = require('../renderer/theme');
+    for (const sp of Array.isArray(s.spaces) ? s.spaces : []) {
+      if (sp && sp.color === '#9aa3f2' && sp.color2 === '#f26ef2' && !sp.color3) [sp.color, sp.color2] = theme.FIRST;
+    }
     if (!Array.isArray(s.spaces) || !s.spaces.length) {
-      // Premier Espace : le thème violet relevé dans Arc (deux couleurs, src/renderer/theme.js).
+      // Premier Espace : le bleu nuit de l'icône de Drift (deux couleurs, src/renderer/theme.js).
       const [color, color2] = require('../renderer/theme').FIRST;
       s.spaces = [Object.assign(this.makeSpace(this.t('spaces.firstName', s.settings.lang), '🏠', color), { color2 })];
     }
