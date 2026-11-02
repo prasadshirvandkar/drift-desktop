@@ -27,13 +27,14 @@ const reset = () => {
   suggest.forget();
 };
 const local = (q, more = {}) => suggest.local(q, { tabs: [], commands: [], activeId: null, ...more });
-const urls = (items) => items.filter((i) => i.kind === 'history').map((i) => i.url);
+const urls = (items) => items.filter((i) => i.kind === 'history' || (i.kind === 'url' && i.complete)).map((i) => i.url);
 
-// Nothing learned: the prefix match is completed inline, first.
+// Nothing learned: the site whose name the typing starts is completed inline, first.
 reset();
 let out = local('mail');
 assert.equal(out[0].url, MAIL);
 assert.equal(out[0].complete, 'mail.example.com');
+assert.equal(out[0].kind, 'url');
 assert.equal(out[1].kind, 'search');
 assert.deepEqual(urls(out), [MAIL, HOT, GMAIL]);
 
@@ -96,6 +97,32 @@ for (const q of ['a', 'b', 'c', 'd', 'e', 'c']) suggest.learn(q, GMAIL);
 assert.deepEqual(store.state.history[GMAIL].picks.map((p) => p.slice(0, 2)), [['c', 2], ['e', 1], ['d', 1], ['b', 1]]);
 suggest.learn('x'.repeat(500), GMAIL);
 assert.equal(store.state.history[GMAIL].picks[0][0].length, 64);
+
+// Completion goes to the site, not to one of its pages: the most visited site wins, its root opens.
+store.state.history = {
+  'https://www.youtube.com/watch?v=1': entry('https://www.youtube.com/watch?v=1', 'A video', 2, 0),
+  'https://www.youtube.com/watch?v=2': entry('https://www.youtube.com/watch?v=2', 'Another video', 2, 0),
+  'https://yourdomain.example/deep/page': entry('https://yourdomain.example/deep/page', 'Yours', 3, 0),
+};
+suggest.forget();
+out = local('you');
+assert.deepEqual([out[0].kind, out[0].url, out[0].complete], ['url', 'https://www.youtube.com/', 'youtube.com']);
+assert.ok(out.some((i) => i.url === 'https://www.youtube.com/watch?v=1')); // its pages are still listed
+// With a path, the page itself is completed, as before.
+out = local('youtube.com/watch?v=2');
+assert.equal(out[0].kind, 'url'); // a typed address
+out = local('yourdomain.example/de');
+assert.equal(out[0].kind, 'url');
+// A site never visited: a well-known one by its name (two letters at least), nothing for one letter.
+store.state.history = {};
+suggest.forget();
+out = local('git');
+assert.deepEqual([out[0].kind, out[0].url, out[0].complete], ['url', 'https://github.com/', 'github.com']);
+assert.equal(local('gma')[0].complete, 'gmail.com');
+assert.equal(local('maps')[0].complete, 'maps.google.com');
+assert.equal(local('g')[0].kind, 'search');
+assert.equal(local('zzqx')[0].kind, 'search');
+assert.equal(local('git hub')[0].kind, 'search'); // words: a search
 
 // Cleared with history: nothing is kept anywhere else.
 store.state.history = {};

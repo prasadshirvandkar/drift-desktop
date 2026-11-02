@@ -148,7 +148,7 @@ module.exports = async function selftest(ctx) {
   w.openCommand('new');
   check('⌘T ouvre la barre de commande', w.modalMode === 'command');
   const sugg = await w.suggest('127');
-  check('suggestions issues de l’historique', sugg.some((i) => i.kind === 'history' && i.url.startsWith(base)));
+  check('suggestions issues de l’historique : le site visité, complété jusqu’à son nom', sugg[0].kind === 'url' && sugg[0].url === base + '/' && sugg[0].complete === base.replace('http://', ''));
   const cmds = await w.suggest('scind');
   check('la barre de commande propose des actions', cmds.some((i) => i.kind === 'command' && i.command === 'addSplit'));
   const sw = await w.suggest('Page B');

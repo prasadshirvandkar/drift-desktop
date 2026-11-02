@@ -220,16 +220,16 @@ module.exports = {
       await fermee();
     });
 
-    await t.verifier('complétion automatique depuis l’historique : la suite de l’adresse est proposée et sélectionnée', async () => {
+    await t.verifier('complétion automatique depuis l’historique : le nom du site visité est proposé et sélectionné', async () => {
       await ctx.nouvelOnglet();
       await modal.keyboard.type('127', { delay: 30 });
       await jusqua(async () => (await champ()).length > 3, 'adresse complétée');
       const v = await champ();
-      assert.match(v, new RegExp('^' + hote.replace(/\./g, '\\.') + '/[abc]$'));
+      assert.equal(v, hote, 'complété jusqu’au nom du site, pas jusqu’à l’une de ses pages');
       const sel = await modal.evaluate(() => { const i = document.getElementById('cmd-input'); return [i.selectionStart, i.selectionEnd]; });
       assert.deepEqual(sel, [3, v.length], 'seule la partie ajoutée est sélectionnée');
       assert.equal(await ctx.selection(), 0);
-      assert.match(await modal.locator('#cmd-list .cmd.sel .sub').textContent(), new RegExp(v.replace(/[.]/g, '\\.')));
+      assert.match(await modal.locator('#cmd-list .cmd.sel').textContent(), new RegExp(v.replace(/[.]/g, '\\.')));
     });
 
     await t.verifier('retour arrière : la complétion disparaît et ne revient pas', async () => {
@@ -242,13 +242,13 @@ module.exports = {
       assert.equal(await champ(), '12');
     });
 
-    await t.verifier('complétion puis Entrée : la page de l’historique s’ouvre dans un nouvel onglet', async () => {
+    await t.verifier('complétion puis Entrée : le site s’ouvre dans un nouvel onglet', async () => {
       await modal.keyboard.type('7', { delay: 30 });
       await jusqua(async () => (await champ()).length > 3, 'adresse complétée');
       const v = await champ();
       await modal.keyboard.press('Enter');
       await fermee();
-      await jusqua(async () => (await ctx.etat()).actifUrl === 'http://' + v, 'page ouverte : ' + v);
+      await jusqua(async () => (await ctx.etat()).actifUrl === 'http://' + v + '/', 'site ouvert : ' + v);
       assert.equal((await ctx.etat()).aujourdhui.length, 3);
     });
 

@@ -61,6 +61,42 @@ function dedupKey(c) {
   return c.dedup;
 }
 
+// Sites courants, pour compléter un nom de site que l'historique ne connaît pas encore
+// (« git » → github.com), du plus visité au moins visité. Liste écrite ici : rien n'est
+// demandé au réseau pendant la frappe.
+const KNOWN_SITES = [
+  'google.com', 'youtube.com', 'gmail.com', 'github.com', 'wikipedia.org', 'reddit.com', 'amazon.com', 'instagram.com',
+  'facebook.com', 'x.com', 'linkedin.com', 'netflix.com', 'chatgpt.com', 'claude.ai', 'apple.com', 'microsoft.com',
+  'outlook.com', 'office.com', 'notion.so', 'figma.com', 'slack.com', 'discord.com', 'spotify.com', 'twitch.tv',
+  'stackoverflow.com', 'medium.com', 'yahoo.com', 'bing.com', 'duckduckgo.com', 'whatsapp.com', 'pinterest.com',
+  'paypal.com', 'dropbox.com', 'zoom.us', 'canva.com', 'ebay.com', 'imdb.com', 'nytimes.com', 'bbc.com', 'cnn.com',
+  'maps.google.com', 'drive.google.com', 'docs.google.com', 'calendar.google.com', 'translate.google.com',
+];
+
+// Saisie qui commence un nom de site (« you », « github », « mail.goo ») : ce site, complété
+// jusqu'à son nom comme dans Chrome — le plus visité de l'historique, sinon un site courant
+// (deux lettres au moins). `pool` : les entrées d'historique qui contiennent la saisie.
+function siteCompletion(q, pool) {
+  if (!q || /[\s/?#:]/.test(q)) return null;
+  let best = null;
+  const visits = new Map();
+  for (const h of pool) {
+    const host = fields(h).u.split(/[/?#]/, 1)[0];
+    if (!host.startsWith(q)) continue;
+    const v = visits.get(host) || { host, n: 0, url: h.url, favicon: h.favicon || '' };
+    v.n += h.visits || 1;
+    visits.set(host, v);
+    if (!best || v.n > best.n) best = v;
+  }
+  if (best) {
+    let origin = '';
+    try { origin = new URL(best.url).origin + '/'; } catch { return null; }
+    return { host: best.host, url: origin, favicon: best.favicon };
+  }
+  const known = q.length >= 2 && KNOWN_SITES.find((d) => d.startsWith(q));
+  return known ? { host: known, url: 'https://' + known + '/', favicon: '' } : null;
+}
+
 // Titre d'une action, prêt à comparer : calculé une fois par action (les listes sont gardées par palette.js).
 const actionKey = (c) => (c.n === undefined ? (c.n = norm(c.title)) : c.n);
 const actionItem = (c) => ({ kind: 'command', command: c.command, arg: c.arg, title: c.title, subtitle: c.shortcut || c.sub || store.t('cmd.action'), shortcut: c.shortcut || '' });
@@ -143,18 +179,22 @@ function local(query, { tabs, commands, activeId, scope }) {
 
   const best = hist[0];
   const search = searchUrl(query.trim());
-  // First row after a typed address: the best page if it completes the typing (inline
-  // completion) or was picked for it before; a learned pick of this very search leaves the search first.
-  const top = !url && best && (best.learned ? best.h.url !== search : best.prefix) ? best : null;
+  // First row after a typed address: a page picked for it before wins; otherwise the site whose
+  // name it starts (inline completion to the site, not to one of its pages); otherwise the best
+  // page if it completes the typing (« youtube.com/wat… »). A learned pick of this very search leaves the search first.
+  const learnedTop = !url && best && best.learned;
+  const site = !url && !learnedTop ? siteCompletion(q, kept) : null;
+  const top = !url && !site && best && (best.learned ? best.h.url !== search : best.prefix) ? best : null;
   if (url) out.push({ kind: 'url', url, title: strip(url), subtitle: store.t('cmd.open') });
+  else if (site) out.push({ kind: 'url', url: site.url, title: site.host, subtitle: store.t('cmd.open'), favicon: site.favicon, complete: site.host });
   else if (top) {
     out.push({ kind: 'history', url: top.h.url, title: top.h.title || strip(top.h.url), subtitle: strip(top.h.url), favicon: top.h.favicon, ...(top.prefix ? { complete: strip(top.h.url) } : null), deletable: true });
     hist.shift();
   }
   out.push({ kind: 'search', url: search, title: query.trim(), subtitle: store.t('cmd.search', null, { engine: engine().name }) });
   // La saisie désigne un site (« youtube », « yt ») : ⇥ ou espace cherche dedans.
-  const site = palette.siteHint(q);
-  if (site) out.push(site);
+  const hint = palette.siteHint(q);
+  if (hint) out.push(hint);
 
   const seen = new Set(out.map((o) => o.url));
   const titles = new Set(); // « site + titre » déjà proposés (sites de DEDUP_HOSTS)
@@ -168,7 +208,7 @@ function local(query, { tabs, commands, activeId, scope }) {
       if (out.length >= 4) break;
     }
   }
-  const room = site ? 7 : 6;
+  const room = hint ? 7 : 6;
   for (const c of commands) {
     if (actionKey(c).includes(q)) {
       out.push(actionItem(c));
