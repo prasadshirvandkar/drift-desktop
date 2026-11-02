@@ -584,6 +584,8 @@ module.exports = {
   'ctx.inspect': 'Untersuchen',
   'ctx.pip': 'Bild-im-Bild',
   'ctx.pipAuto': 'Automatisch beim Verlassen des Tabs, auf {site}',
+  'set.thirdPartyCookies': 'Drittanbieter-Cookies blockieren',
+  'set.thirdPartyCookiesHint': 'Andere in eine Seite eingebettete Websites können keine Cookies lesen oder setzen und dir so nicht von Website zu Website folgen. Manche Anmeldungen in eingebetteten Rahmen funktionieren dann evtl. nicht.',
   'set.httpsFirst': 'HTTPS zuerst',
   'set.httpsFirstHint': 'Öffnet Websites über eine sichere Verbindung, wenn sie eine anbieten, und warnt, wenn eine Website nur ohne lädt.',
   'https.fallback': '{site} unterstützt keine sichere Verbindung',

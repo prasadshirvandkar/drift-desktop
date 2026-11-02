@@ -8,7 +8,10 @@
 //   ne répond pas en HTTPS, ou renvoie lui-même vers http://, la page se charge en http://
 //   avec un avertissement, et le site reste en http:// jusqu'à la fermeture de Drift.
 //   Jamais pour les adresses locales (localhost, réseau privé, noms sans point).
-const { app } = require('electron');
+// - Cookies tiers bloqués (`blockThirdPartyCookies`) : une requête vers un autre site que
+//   celui de l'onglet part sans ses cookies et n'en reçoit aucun ; dans un cadre d'un autre
+//   site, `document.cookie` et `cookieStore` sont vides (src/preload/page.js).
+const { app, ipcMain } = require('electron');
 const net = require('net');
 const { store } = require('./store');
 const adblock = require('./adblock');
@@ -20,13 +23,16 @@ const DNS = {
 };
 const DNS_MODES = ['auto', 'off', ...Object.keys(DNS)];
 
-const applied = { dns: null, httpsFirst: null };
+const applied = { dns: null, httpsFirst: null, cookies: null };
 const hooks = { local: null, toast: null }; // pour les tests : (host) => adresse locale ?
 const plainOk = new Set(); // hôtes restés en http:// (pas de HTTPS, ou renvoi vers http://)
 const upgraded = new Map(); // hôte -> moment de la dernière montée en https://
 const LOOP_MS = 4000;
 // Échecs qui disent « pas de HTTPS ici » (et non « pas de réseau »).
 const NO_HTTPS = new Set([-100, -101, -102, -107, -109, -113, -117, -118, -324, -501]);
+const sessions = []; // WeakRef des sessions des pages
+const attachedSes = new WeakSet();
+const COOKIE_CHANNEL = 'orbe-3pc';
 const isNoHttps = (code) => NO_HTTPS.has(code) || (code <= -200 && code > -300);
 
 // { secureDnsMode, secureDnsServers } pour app.configureHostResolver.
@@ -112,10 +118,77 @@ function applyHttpsFirst() {
   applied.httpsFirst = on;
 }
 
+// --- Cookies tiers ---------------------------------------------------------------
+const blocking = () => store.state.settings.blockThirdPartyCookies !== false;
+
+// Requête d'un site vers un autre (jamais la page elle-même).
+function crossSite(details) {
+  if (details.resourceType === 'mainFrame') return false;
+  const host = adblock.hostOf(details.url);
+  const top = adblock.firstPartyHost(details);
+  return !!host && !!top && !adblock.sameSite(host, top);
+}
+
+function stripRequest(details, callback) {
+  if (!crossSite(details)) return callback({});
+  const headers = { ...details.requestHeaders };
+  for (const k of Object.keys(headers)) if (k.toLowerCase() === 'cookie') delete headers[k];
+  callback({ requestHeaders: headers });
+}
+
+function stripResponse(details, callback) {
+  if (!details.responseHeaders || !crossSite(details)) return callback({});
+  const headers = { ...details.responseHeaders };
+  let changed = false;
+  for (const k of Object.keys(headers)) if (k.toLowerCase() === 'set-cookie') { delete headers[k]; changed = true; }
+  callback(changed ? { responseHeaders: headers } : {});
+}
+
+function hookCookies(ses, on) {
+  try {
+    ses.webRequest.onBeforeSendHeaders(on ? adblock.FILTER : null, on ? stripRequest : null);
+    ses.webRequest.onHeadersReceived(on ? adblock.FILTER : null, on ? stripResponse : null);
+  } catch (err) { console.error('[orbe] cookies tiers', err.message); }
+}
+
+function eachSession(fn) {
+  for (let i = sessions.length - 1; i >= 0; i--) { const s = sessions[i].deref(); if (s) fn(s); else sessions.splice(i, 1); }
+}
+
+// Sessions des pages (src/main/sessions.js).
+function attach(ses) {
+  if (!ses || attachedSes.has(ses)) return;
+  attachedSes.add(ses);
+  sessions.push(new WeakRef(ses));
+  if (applied.cookies) hookCookies(ses, true);
+}
+
+// Un cadre demande s'il doit cacher ses cookies : il est d'un autre site que l'onglet.
+ipcMain.on(COOKIE_CHANNEL, (e) => {
+  let hide = false;
+  try {
+    const f = e.senderFrame;
+    if (blocking() && f && f.top && f !== f.top) {
+      const host = adblock.hostOf(f.url);
+      const top = adblock.hostOf(f.top.url);
+      hide = !!host && !!top && !adblock.sameSite(host, top);
+    }
+  } catch {}
+  e.returnValue = hide;
+});
+
+function applyCookies() {
+  const on = blocking();
+  if (applied.cookies === on) return;
+  applied.cookies = on;
+  eachSession((ses) => hookCookies(ses, on));
+}
+
 function apply() {
   if (!app.isReady()) return;
   applyDns();
   applyHttpsFirst();
+  applyCookies();
 }
 
-module.exports = { apply, recover, dnsOptions, DNS, DNS_MODES, applied, hooks, upgrade, isLocal, plainOk, upgraded };
+module.exports = { attach, crossSite, apply, recover, dnsOptions, DNS, DNS_MODES, applied, hooks, upgrade, isLocal, plainOk, upgraded };

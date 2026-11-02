@@ -584,6 +584,8 @@ module.exports = {
   'ctx.inspect': 'Ispeziona',
   'ctx.pip': 'Picture in Picture',
   'ctx.pipAuto': 'Automatico quando lasci la scheda, su {site}',
+  'set.thirdPartyCookies': 'Blocca i cookie di terze parti',
+  'set.thirdPartyCookiesHint': 'Altri siti incorporati in una pagina non possono leggere né impostare cookie, quindi non ti seguono da un sito all’altro. Alcuni accessi in riquadri incorporati potrebbero non funzionare.',
   'set.httpsFirst': 'Prima HTTPS',
   'set.httpsFirstHint': 'Apre i siti con connessione sicura quando la offrono e avvisa quando un sito si carica solo senza.',
   'https.fallback': '{site} non supporta una connessione sicura',

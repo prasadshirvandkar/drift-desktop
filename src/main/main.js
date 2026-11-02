@@ -186,6 +186,7 @@ const SETTABLE = {
   passwordFill: (v) => typeof v === 'boolean',
   autofill: (v) => typeof v === 'boolean',
   httpsFirst: (v) => typeof v === 'boolean',
+  blockThirdPartyCookies: (v) => typeof v === 'boolean',
   secureDns: (v) => require('./privacy').DNS_MODES.includes(v),
   routes: prefs.routes,
 };

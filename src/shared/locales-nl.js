@@ -584,6 +584,8 @@ module.exports = {
   'ctx.inspect': 'Inspecteer',
   'ctx.pip': 'Scherm-in-scherm',
   'ctx.pipAuto': 'Automatisch bij het verlaten van het tabblad, op {site}',
+  'set.thirdPartyCookies': 'Blokkeer cookies van derden',
+  'set.thirdPartyCookiesHint': 'Andere sites in een pagina kunnen geen cookies lezen of zetten, en je dus niet van site naar site volgen. Enkele aanmeldingen in ingesloten kaders werken dan misschien niet.',
   'set.httpsFirst': 'Eerst HTTPS',
   'set.httpsFirstHint': 'Opent sites via een beveiligde verbinding als ze die bieden, en waarschuwt als een site alleen zonder laadt.',
   'https.fallback': '{site} ondersteunt geen beveiligde verbinding',

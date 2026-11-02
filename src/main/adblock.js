@@ -384,5 +384,5 @@ const info = () => ({ loaded: !!domains, domains: domains ? domains.size : 0, lo
 module.exports = {
   attach, configure, setEnabled, setBefore, isEnabled, allowSite, isSiteAllowed, stats, resetTab, shouldBlock,
   // Pour composer avec un autre écouteur onBeforeRequest, et pour les outils :
-  decide, FILTER, load, loadSync, setDomains, info, hostOf, registrableDomain, isSuffix,
+  decide, FILTER, firstPartyHost, sameSite, load, loadSync, setDomains, info, hostOf, registrableDomain, isSuffix,
 };

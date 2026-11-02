@@ -87,6 +87,7 @@ function configure(ses, { persist }) {
   displayMedia.attach(ses);
   certs.attach(ses);
   require('./passkeys').attach(ses); // choix du compte d'une clé d'accès
+  require('./privacy').attach(ses); // cookies tiers
   downloads.attach(ses, { persist, hooks });
   swipe.attach(ses); // balayage à deux doigts : précédent / suivant
   // JSON documents drawn as a collapsible tree, as Arc's JSON Formatter does.

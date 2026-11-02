@@ -464,6 +464,12 @@ function notificationHook(clicked) {
   Object.defineProperty(window, 'Notification', desc);
 }
 
+// Exécuté dans le monde de la page : `document.cookie` vide et sans effet, pas de `cookieStore`.
+function hideCookies() {
+  Object.defineProperty(Document.prototype, 'cookie', { get: () => '', set: () => {}, configurable: false });
+  try { delete window.cookieStore; Object.defineProperty(window, 'cookieStore', { value: undefined, configurable: false }); } catch {}
+}
+
 // Pages web seulement : ni l'interface d'Orbe, ni les extensions, ni about:blank.
 if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) {
   // The clicked notification's tab comes forward (src/main/permissions.js).
@@ -472,6 +478,12 @@ if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) {
   }
   start();
   startAutofill();
+  // Cookies tiers bloqués (src/main/privacy.js) : un cadre d'un autre site n'en voit aucun.
+  if (!process.isMainFrame) {
+    let hide = false;
+    try { hide = ipcRenderer.sendSync('orbe-3pc') === true; } catch {}
+    if (hide) try { contextBridge.executeInMainWorld({ func: hideCookies }); } catch {}
+  }
   // Main frame only: the quote is copied from it (window.js `copyQuote`).
   if (process.isMainFrame) watchSelection();
 }

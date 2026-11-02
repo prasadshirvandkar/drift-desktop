@@ -45,6 +45,38 @@ module.exports = async function privacyTests(ctx) {
   check('réglage coupé : plus de montée en https://', privacy.applied.httpsFirst === false);
   await globalAction('settings:set', { httpsFirst: saved.httpsFirst !== false });
 
+  // --- Cookies tiers : une page de 127.0.0.1 qui inclut un cadre de localhost (autre site) ---
+  const seen = [];
+  const srv = http.createServer((req, res) => {
+    seen.push({ path: req.url, cookie: req.headers.cookie || '' });
+    res.setHeader('content-type', 'text/html');
+    if (req.url === '/cadre') { res.setHeader('set-cookie', 'pose=1; Path=/'); return res.end('<!doctype html><script>document.cookie = "js=1"; window.vu = document.cookie;</script>cadre'); }
+    res.end(`<!doctype html><title>Hôte</title><iframe id="f" src="http://localhost:${srv.address().port}/cadre"></iframe>`);
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const port = srv.address().port;
+  const ses = w.sessionFor();
+  await ses.cookies.set({ url: `http://localhost:${port}/`, name: 'deja', value: '1' });
+  const hostUrl = `http://127.0.0.1:${port}/`;
+  const t3 = w.newTab(hostUrl);
+  await until(() => win.live.get(t3.id) && !win.live.get(t3.id).loading && seen.some((x) => x.path === '/cadre'), 'page avec un cadre tiers');
+  const wc3 = win.live.get(t3.id).wc;
+  const frame = wc3.mainFrame.frames[0];
+  await until(async () => frame && (await frame.executeJavaScript('typeof window.vu')) === 'string', 'script du cadre');
+  const inFrame = await frame.executeJavaScript('window.vu');
+  const jar = (await ses.cookies.get({ url: `http://localhost:${port}/` })).map((c) => c.name).sort();
+  const sent = seen.find((x) => x.path === '/cadre').cookie;
+  check('cookies tiers : le cadre d’un autre site part sans cookie, n’en pose aucun, et document.cookie y est vide',
+    sent === '' && inFrame === '' && jar.join() === 'deja', JSON.stringify({ sent, inFrame, jar }));
+  w.close(t3.id, { silent: true, ask: false });
+  seen.length = 0;
+  const t4 = w.newTab(`http://localhost:${port}/cadre`);
+  await until(() => seen.length > 0 && win.live.get(t4.id) && !win.live.get(t4.id).loading, 'site ouvert lui-même');
+  check('le même site ouvert dans l’onglet reçoit ses cookies', seen[0].cookie.includes('deja=1'), seen[0].cookie);
+  w.close(t4.id, { silent: true, ask: false });
+  await ses.cookies.remove(`http://localhost:${port}/`, 'deja');
+  srv.close();
+
   await globalAction('settings:set', { secureDns: saved.secureDns || 'auto' });
   if (!ctx.check && failed) throw new Error(`${failed} vérification(s) en échec`);
 };
