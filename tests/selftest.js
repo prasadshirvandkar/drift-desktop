@@ -1007,6 +1007,9 @@ module.exports = async function selftest(ctx) {
   // Derniers points : onglet réveillé puis arrêté, raccourcis dans la barre de commande, nouvel Espace au bout de la rangée… (tests/derniers.js)
   await require('./derniers')({ ...ctx, check });
 
+  // Page des téléchargements (tests/downloads-page.js)
+  await require('./downloads-page')({ ...ctx, check });
+
   // Page d'historique et sa recherche en langue naturelle, l'IA de l'appareil remplacée (tests/history.js)
   await require('./history')({ ...ctx, check });
 

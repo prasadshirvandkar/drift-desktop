@@ -132,7 +132,8 @@ const COMMANDS = [
   { name: 'history', label: 'archive.history', accel: 'Cmd+Y', keys: '⌘Y', run: (w) => w.openInternal('history.html') },
   { name: 'clearArchive', label: 'archive.clear', run: (w) => clearArchive(w) },
   // Fenêtre
-  { name: 'downloads', label: 'window.downloads', accel: 'Shift+Cmd+J', keys: '⇧⌘J', run: () => shell.openPath(prefs.downloadDirFor('default') || app.getPath('downloads')) },
+  { name: 'downloadsFolder', label: 'downloads.openFolder', run: () => shell.openPath(prefs.downloadDirFor('default') || app.getPath('downloads')) },
+  { name: 'downloads', label: 'window.downloads', accel: 'Shift+Cmd+J', keys: '⇧⌘J', run: (w) => w.openInternal('downloads.html') },
   { name: 'stayOnTop', label: 'window.onTop', palette: false, run: (w) => { w.win.setAlwaysOnTop(!w.win.isAlwaysOnTop()); hooks.menuChanged(); } },
   // Application
   { name: 'settings', label: 'app.settings', accel: 'Cmd+,', keys: '⌘,', global: true, run: () => hooks.openSettings() },

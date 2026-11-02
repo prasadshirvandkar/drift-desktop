@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Drift</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="page.css">
+<style>
+.head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.head h1 { margin: 0; flex: 1; }
+.line .name { cursor: default; }
+.line.done .name { cursor: pointer; }
+.line.done .name:hover { text-decoration: underline; }
+.line.gone .name { text-decoration: line-through; color: var(--dim); }
+.line .sub.danger { color: var(--danger, #e5484d); }
+.line .ib { width: 26px; height: 26px; border-radius: 6px; color: var(--dim); display: grid; place-items: center; flex: none; }
+.line .ib:hover { background: var(--hover); color: var(--fg); }
+.line .ib[hidden] { display: none; }
+.line .ib svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+</head>
+<body>
+<main>
+  <div class="head">
+    <h1 data-t="window.downloads"></h1>
+    <button class="btn" id="folder" data-t="downloads.folder"></button>
+    <button class="btn" id="clear" data-t="downloads.clear"></button>
+  </div>
+  <input class="search" id="q" type="search" spellcheck="false" autocomplete="off" data-t-ph="downloads.search">
+  <div id="list"></div>
+</main>
+<script src="common.js"></script>
+<script src="downloads.js"></script>
+</body>
+</html>

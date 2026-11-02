@@ -564,9 +564,22 @@ function menuTemplate(d, { parent = null } = {}) {
   return tpl;
 }
 
-// Messages de la Bibliothèque et des réglages.
+// Une ligne de la page des téléchargements (src/renderer/downloads.html) : le nom vient du site, posé comme du texte.
+function rowOf(d) {
+  const exists = d.state === 'completed' && !!d.path && fs.existsSync(d.path);
+  return {
+    id: String(d.id), name: String(d.name || '').slice(0, 300), url: typeof d.url === 'string' ? d.url.slice(0, 2000) : '',
+    state: String(d.state || ''), received: Number(d.received) || 0, total: Number(d.total) || 0, at: Number(d.at) || 0,
+    paused: !!d.paused, exists, danger: !!d.danger, canResume: !!d.canResume, left: d.state === 'progressing' ? eta(d) : null,
+  };
+}
+
+// Messages de la page des téléchargements et des réglages.
 async function action(name, a, sender) {
   const parent = (sender && env.ownerWindow(sender)) || BaseWindow.getFocusedWindow();
+  if (name === 'dl:list') return store.state.downloads.slice(0, 500).map(rowOf);
+  // « Effacer la liste » : tout ce qui ne télécharge plus ; les fichiers restent sur le disque.
+  if (name === 'dl:clear') { for (const d of store.state.downloads.slice()) if (d.state !== 'progressing') forget(d); return true; }
   const d = findRecord(String(a));
   if (!d) return false;
   if (name === 'dl:pause') { const item = items.get(d.id); if (item && !item.isPaused()) { item.pause(); d.paused = true; } return !!item; }
@@ -576,6 +589,7 @@ async function action(name, a, sender) {
   if (name === 'dl:remove') return forget(d);
   if (name === 'dl:trash') return trash(d);
   if (name === 'dl:copy') return copyFile(d, { parent });
+  if (name === 'dl:reveal') { if (d.path && fs.existsSync(d.path)) env.reveal(d.path); return true; }
   if (name === 'dl:menu') { await env.popup(menuTemplate(d, { parent }), parent); return true; }
   return undefined;
 }

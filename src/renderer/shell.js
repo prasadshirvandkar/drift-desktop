@@ -890,7 +890,7 @@ $('toolbar').addEventListener('contextmenu', (e) => { e.preventDefault(); send('
 $('b-newtab').onclick = () => send('openCommand', 'new');
 $('b-clear').onclick = () => send('command', 'clearToday');
 $('b-tidy').onclick = () => { if (!S || !S.tidying) send('tidy'); };
-// Downloads: the folder, in the Finder.
+// Downloads: the list of downloads (⇧⌘J).
 $('b-library').onclick = () => send('command', 'downloads');
 // Bottom "+": Arc's navy menu above it, New Tab highlighted; the "+" turns into "✕" while it is open.
 // Each item runs an existing command; one that cannot run here is dimmed.
