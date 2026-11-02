@@ -86,6 +86,7 @@ const DEFAULT_SETTINGS = {
   stripTracking: true,
   trimReferrer: true,
   webrtcProtect: true,
+  bounceProtect: true,
   blockThirdPartyCookies: true,
   globalPrivacyControl: true,
   // Téléchargements : demander où enregistrer, PDF ouverts dans un onglet (le dossier : `downloadDir`, plus haut).

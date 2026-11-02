@@ -17,6 +17,10 @@
 // - WebRTC (`webrtcProtect`) : un appel vidéo ou une page qui ouvre une connexion WebRTC
 //   n'apprend pas l'adresse IP locale du Mac (réseau privé, VPN) : seule l'interface
 //   publique par défaut sert (« default_public_interface_only »). Les appels marchent.
+// - Rebonds (`bounceProtect`) : un lien qui passe par un redirecteur connu
+//   (google.com/url?q=, l.facebook.com/l.php?u=…) va droit à sa destination ; et un site
+//   traversé seulement au milieu d'une chaîne de redirections, jamais visité pour de bon
+//   (absent de l'historique), voit ses cookies et ses données effacés peu après.
 // - Cookies tiers bloqués (`blockThirdPartyCookies`) : une requête vers un autre site que
 //   celui de l'onglet part sans ses cookies et n'en reçoit aucun ; dans un cadre d'un autre
 //   site, `document.cookie` et `cookieStore` sont vides (src/preload/page.js).
@@ -35,7 +39,7 @@ const DNS = {
 };
 const DNS_MODES = ['auto', 'off', ...Object.keys(DNS)];
 
-const applied = { dns: null, httpsFirst: null, stripTracking: null, cookies: null, gpc: null, referrer: null, webrtc: null };
+const applied = { dns: null, httpsFirst: null, stripTracking: null, cookies: null, gpc: null, referrer: null, webrtc: null, bounce: null };
 const hooks = { local: null, toast: null }; // pour les tests : (host) => adresse locale ?
 const plainOk = new Set(); // hôtes restés en http:// (pas de HTTPS, ou renvoi vers http://)
 const upgraded = new Map(); // hôte -> moment de la dernière montée en https://
@@ -130,22 +134,100 @@ function stripped(details) {
   return clean !== details.url ? clean : null;
 }
 
-// Règle passée au bloqueur (une seule redirection pour les deux) : liens nettoyés, puis HTTPS.
+// --- Rebonds ----------------------------------------------------------------------
+// Redirecteurs connus : hôte (ou son domaine) -> chemin -> paramètre qui porte la destination.
+const REDIRECTORS = [
+  [/(^|\.)google\.[a-z.]+$/, /^\/url$/, ['q', 'url']],
+  [/^l\.facebook\.com$|^lm\.facebook\.com$|^l\.messenger\.com$/, /^\/l\.php$/, ['u']],
+  [/^l\.instagram\.com$/, /^\/$/, ['u']],
+  [/(^|\.)youtube\.com$/, /^\/redirect$/, ['q']],
+  [/^out\.reddit\.com$/, /^\/.*/, ['url']],
+  [/^(www\.)?linkedin\.com$/, /^\/redir\/redirect/, ['url']],
+  [/^steamcommunity\.com$/, /^\/linkfilter\/?$/, ['url', 'u']],
+  [/^(www\.)?bing\.com$/, /^\/ck\/a$/, ['u']],
+  [/(^|\.)duckduckgo\.com$/, /^\/l\/?$/, ['uddg']],
+  [/^click\.linksynergy\.com$/, /.*/, ['murl']],
+  [/^(www\.)?awin1\.com$/, /^\/cread\.php$/, ['ued', 'p']],
+  [/^disq\.us$/, /^\/url$/, ['url']],
+];
+
+// Destination d'un lien de redirecteur connu, ou null.
+function unwrap(url) {
+  let u;
+  try { u = new URL(url); } catch { return null; }
+  const host = u.hostname.toLowerCase();
+  for (const [h, p, keys] of REDIRECTORS) {
+    if (!h.test(host) || !p.test(u.pathname)) continue;
+    for (const k of keys) {
+      let v = u.searchParams.get(k);
+      if (!v) continue;
+      // Bing encode la destination en base64 précédée de « a1 ».
+      if (k === 'u' && /bing\.com$/.test(host) && v.startsWith('a1')) { try { v = Buffer.from(v.slice(2).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString(); } catch { continue; } }
+      if (/^https?:\/\//i.test(v) && !/^https?:\/\/[^/]*@/i.test(v)) return v;
+    }
+  }
+  return null;
+}
+
+const bounce = { delay: 30e3, pending: new Map(), cleared: [] }; // site -> minuteur
+const visitedSite = (site) => Object.values(store.state.history || {}).some((h) => h && h.url && (adblock.hostOf(h.url) === site || adblock.hostOf(h.url).endsWith('.' + site)));
+
+// Les sites du milieu d'une chaîne : ni celui d'où part la navigation, ni celui où elle arrive.
+function bounced(chain, from, to) {
+  const site = (h) => adblock.registrableDomain(h) || h;
+  const ends = new Set([from, to].filter(Boolean).map(site));
+  return [...new Set(chain.filter(Boolean).map(site))].filter((s) => !ends.has(s));
+}
+
+function scheduleClear(ses, site) {
+  if (bounce.pending.has(site) || visitedSite(site)) return;
+  bounce.pending.set(site, setTimeout(async () => {
+    bounce.pending.delete(site);
+    // Visité entre-temps : c'est un vrai site pour l'utilisateur.
+    if (visitedSite(site)) return;
+    await require('./forget').forget(ses, `https://${site}/`, { history: false }).catch(() => {});
+    bounce.cleared.push(site);
+    if (bounce.cleared.length > 100) bounce.cleared.shift();
+  }, bounce.delay));
+}
+
+function watchBounces(wc) {
+  let nav = null;
+  wc.on('did-start-navigation', (e, url, inPlace, isMain) => {
+    if (!isMain || inPlace) return;
+    nav = { from: adblock.hostOf(wc.getURL()), chain: [adblock.hostOf(url)] };
+  });
+  wc.on('did-redirect-navigation', (e, url, inPlace, isMain) => {
+    if (isMain && nav) nav.chain.push(adblock.hostOf(url));
+  });
+  wc.on('did-navigate', (e, url) => {
+    const n = nav;
+    nav = null;
+    if (!n || !applied.bounce || n.chain.length < 2) return;
+    for (const site of bounced(n.chain.slice(0, -1), n.from, adblock.hostOf(url))) scheduleClear(wc.session, site);
+  });
+}
+
+// Règle passée au bloqueur (une seule redirection pour tout) : redirecteur sauté, lien nettoyé, HTTPS.
 function before(details) {
+  const target = applied.bounce && details.resourceType === 'mainFrame' && details.method === 'GET' ? unwrap(details.url) : null;
+  if (target) details = { ...details, url: target };
   const clean = applied.stripTracking ? stripped(details) : null;
   const d = clean ? { ...details, url: clean } : details;
   const up = applied.httpsFirst ? upgrade(d) : null;
   if (up) return up;
-  return clean ? { redirectURL: clean } : null;
+  return clean ? { redirectURL: clean } : target ? { redirectURL: target } : null;
 }
 
 function applyHttpsFirst() {
   const on = store.state.settings.httpsFirst !== false;
   const strip = store.state.settings.stripTracking !== false;
-  if (applied.httpsFirst === on && applied.stripTracking === strip) return;
+  const b = store.state.settings.bounceProtect !== false;
+  if (applied.httpsFirst === on && applied.stripTracking === strip && applied.bounce === b) return;
   applied.httpsFirst = on;
   applied.stripTracking = strip;
-  adblock.setBefore(on || strip ? before : null);
+  applied.bounce = b;
+  adblock.setBefore(on || strip || b ? before : null);
 }
 
 // --- Cookies tiers ---------------------------------------------------------------
@@ -245,7 +327,7 @@ function rtc(wc) {
   try { if (!wc.isDestroyed()) wc.setWebRTCIPHandlingPolicy(rtcPolicy()); } catch {}
 }
 // Chaque page à sa création (main.js `web-contents-created`).
-function watchContents(wc) { rtc(wc); }
+function watchContents(wc) { rtc(wc); watchBounces(wc); }
 function applyRtc() {
   const p = rtcPolicy();
   if (applied.webrtc === p) return;
@@ -261,4 +343,4 @@ function apply() {
   applyHeaders();
 }
 
-module.exports = { watchContents, trimmed, before, stripped, attach, crossSite, apply, recover, dnsOptions, DNS, DNS_MODES, applied, hooks, upgrade, isLocal, plainOk, upgraded };
+module.exports = { unwrap, bounced, bounce, watchContents, trimmed, before, stripped, attach, crossSite, apply, recover, dnsOptions, DNS, DNS_MODES, applied, hooks, upgrade, isLocal, plainOk, upgraded };

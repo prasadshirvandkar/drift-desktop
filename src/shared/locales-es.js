@@ -584,6 +584,8 @@ module.exports = {
   'ctx.inspect': 'Inspeccionar',
   'ctx.pip': 'Imagen en imagen',
   'ctx.pipAuto': 'Automática al salir de la pestaña, en {site}',
+  'set.bounce': 'Protección contra rebotes',
+  'set.bounceHint': 'Los enlaces que pasan por redirectores como google.com/url van directo a su destino, y los sitios que solo atraviesas en una redirección pierden sus cookies.',
   'set.webrtc': 'Ocultar tu IP local a WebRTC',
   'set.webrtcHint': 'Las videollamadas siguen funcionando, pero los sitios no ven la dirección del Mac en tu red ni tras una VPN.',
   'forget.menu': 'Olvidar este sitio…',

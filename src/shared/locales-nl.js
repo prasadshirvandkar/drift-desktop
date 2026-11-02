@@ -584,6 +584,8 @@ module.exports = {
   'ctx.inspect': 'Inspecteer',
   'ctx.pip': 'Scherm-in-scherm',
   'ctx.pipAuto': 'Automatisch bij het verlaten van het tabblad, op {site}',
+  'set.bounce': 'Bescherming tegen bounce-tracking',
+  'set.bounceHint': 'Links via doorverwijzers zoals google.com/url gaan direct naar hun bestemming, en sites die je alleen passeert bij een doorverwijzing verliezen hun cookies.',
   'set.webrtc': 'Verberg je lokale IP voor WebRTC',
   'set.webrtcHint': 'Videogesprekken werken nog, maar sites zien het adres van je Mac op je netwerk of achter een VPN niet.',
   'forget.menu': 'Vergeet deze site…',

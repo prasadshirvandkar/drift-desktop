@@ -110,6 +110,33 @@ module.exports = async function privacyTests(ctx) {
   await globalAction('settings:set', { webrtcProtect: saved.webrtcProtect !== false });
   rtcPage.close();
 
+  // --- Rebonds ---
+  check('redirecteurs connus : la destination directement ; un lien ordinaire inchangé',
+    privacy.unwrap('https://www.google.com/url?q=https%3A%2F%2Fexemple.fr%2Fa&sa=D') === 'https://exemple.fr/a'
+      && privacy.unwrap('https://l.facebook.com/l.php?u=https%3A%2F%2Fexemple.fr%2F&h=AT0') === 'https://exemple.fr/'
+      && privacy.unwrap('https://www.youtube.com/redirect?q=http://exemple.fr') === 'http://exemple.fr'
+      && privacy.unwrap('https://www.google.com/search?q=https://exemple.fr') === null && privacy.unwrap('https://www.google.com/url?q=javascript:alert(1)') === null);
+  check('sites du milieu d’une chaîne : ni le départ ni l’arrivée',
+    JSON.stringify(privacy.bounced(['www.journal.fr', 'clic.traceur.net', 'r.regie.com', 'boutique.fr'], 'journal.fr', 'boutique.fr')) === '["traceur.net","regie.com"]');
+  const bs = http.createServer((req, res) => {
+    const p = bs.address().port;
+    if (req.url === '/depart') { res.writeHead(302, { location: `http://rebond.localhost:${p}/r` }); return res.end(); }
+    if (req.url === '/r') { res.writeHead(302, { location: `http://arrivee.localhost:${p}/fin`, 'set-cookie': 'pistage=1; Path=/' }); return res.end(); }
+    res.setHeader('content-type', 'text/html'); res.end('<!doctype html><title>Fin</title>ok');
+  });
+  await new Promise((r) => bs.listen(0, '127.0.0.1', r));
+  const bp = bs.address().port;
+  const bses = w.sessionFor();
+  privacy.bounce.delay = 50;
+  const bt = w.newTab(`http://depart.localhost:${bp}/depart`);
+  await until(() => win.live.get(bt.id) && !win.live.get(bt.id).loading && win.live.get(bt.id).wc.getURL().endsWith('/fin'), 'chaîne de redirections');
+  await until(() => privacy.bounce.cleared.includes('rebond.localhost'), 'site traversé effacé');
+  const leftover = await bses.cookies.get({ domain: 'rebond.localhost' });
+  check('un site seulement traversé (jamais visité) : ses cookies effacés peu après', leftover.length === 0, JSON.stringify(leftover));
+  w.close(bt.id, { silent: true, ask: false });
+  privacy.bounce.delay = 30e3;
+  bs.close();
+
   // --- Cookies tiers : une page de 127.0.0.1 qui inclut un cadre de localhost (autre site) ---
   const seen = [];
   const srv = http.createServer((req, res) => {

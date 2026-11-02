@@ -584,6 +584,8 @@ module.exports = {
   'ctx.inspect': 'Untersuchen',
   'ctx.pip': 'Bild-im-Bild',
   'ctx.pipAuto': 'Automatisch beim Verlassen des Tabs, auf {site}',
+  'set.bounce': 'Schutz vor Bounce-Tracking',
+  'set.bounceHint': 'Links über Weiterleiter wie google.com/url gehen direkt zum Ziel, und Websites, die du nur bei einer Weiterleitung durchläufst, verlieren ihre Cookies.',
   'set.webrtc': 'Lokale IP vor WebRTC verbergen',
   'set.webrtcHint': 'Videoanrufe funktionieren weiter, aber Websites erfahren die Adresse deines Macs im Netzwerk oder hinter einem VPN nicht.',
   'forget.menu': 'Diese Website vergessen …',
