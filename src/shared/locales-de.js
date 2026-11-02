@@ -584,6 +584,8 @@ module.exports = {
   'ctx.inspect': 'Untersuchen',
   'ctx.pip': 'Bild-im-Bild',
   'ctx.pipAuto': 'Automatisch beim Verlassen des Tabs, auf {site}',
+  'set.trimReferrer': 'Referrer kürzen',
+  'set.trimReferrerHint': 'Andere Websites erfahren nur, von welcher Website du kommst – nie die Seite oder deine Suche.',
   'set.stripTracking': 'Tracking aus Links entfernen',
   'set.stripTrackingHint': 'Entfernt Kennungen wie utm_source, fbclid und gclid aus Adressen, bevor die Seite lädt – Websites erhalten sie nie.',
   'set.filterLists': 'Filterlisten',

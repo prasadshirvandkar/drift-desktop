@@ -11,6 +11,9 @@
 // - Liens nettoyés (`stripTracking`) : les paramètres de suivi (utm_*, fbclid, gclid…,
 //   liste de window.js `cleanUrl`) sont retirés de l'adresse d'une page ou d'un cadre
 //   avant que la requête ne parte ; le site ne les reçoit jamais.
+// - Référent réduit (`trimReferrer`) : vers un autre site, l'en-tête Referer ne donne que
+//   l'origine de la page (https://site.fr/), jamais son chemin ni ses paramètres, même si
+//   la page demande « unsafe-url ».
 // - Cookies tiers bloqués (`blockThirdPartyCookies`) : une requête vers un autre site que
 //   celui de l'onglet part sans ses cookies et n'en reçoit aucun ; dans un cadre d'un autre
 //   site, `document.cookie` et `cookieStore` sont vides (src/preload/page.js).
@@ -29,7 +32,7 @@ const DNS = {
 };
 const DNS_MODES = ['auto', 'off', ...Object.keys(DNS)];
 
-const applied = { dns: null, httpsFirst: null, stripTracking: null, cookies: null, gpc: null };
+const applied = { dns: null, httpsFirst: null, stripTracking: null, cookies: null, gpc: null, referrer: null };
 const hooks = { local: null, toast: null }; // pour les tests : (host) => adresse locale ?
 const plainOk = new Set(); // hôtes restés en http:// (pas de HTTPS, ou renvoi vers http://)
 const upgraded = new Map(); // hôte -> moment de la dernière montée en https://
@@ -154,11 +157,26 @@ function crossSite(details) {
   return !!host && !!top && !adblock.sameSite(host, top);
 }
 
+// Referer d'une requête vers un autre site, réduit à l'origine ; null s'il n'y a rien à changer.
+function trimmed(referrer, url) {
+  if (!referrer) return null;
+  let r;
+  try { r = new URL(referrer); } catch { return null; }
+  const host = adblock.hostOf(url);
+  if (!host || adblock.sameSite(host, r.hostname)) return null;
+  const origin = r.origin + '/';
+  return referrer === origin ? null : origin;
+}
+
 function onRequest(details, callback) {
   const strip = applied.cookies && crossSite(details);
-  if (!strip && !applied.gpc) return callback({});
+  const keys = Object.keys(details.requestHeaders);
+  const refKey = applied.referrer ? keys.find((k) => k.toLowerCase() === 'referer') : null;
+  const ref = refKey ? trimmed(details.requestHeaders[refKey], details.url) : null;
+  if (!strip && !applied.gpc && !ref) return callback({});
   const headers = { ...details.requestHeaders };
-  if (strip) for (const k of Object.keys(headers)) if (k.toLowerCase() === 'cookie') delete headers[k];
+  if (strip) for (const k of keys) if (k.toLowerCase() === 'cookie') delete headers[k];
+  if (ref) headers[refKey] = ref;
   if (applied.gpc) headers['Sec-GPC'] = '1';
   callback({ requestHeaders: headers });
 }
@@ -174,7 +192,7 @@ function stripResponse(details, callback) {
 // Un seul écouteur par sorte et par session (comme onBeforeRequest) : posé tant qu'il sert.
 function hookHeaders(ses) {
   try {
-    const req = applied.cookies || applied.gpc;
+    const req = applied.cookies || applied.gpc || applied.referrer;
     ses.webRequest.onBeforeSendHeaders(req ? adblock.FILTER : null, req ? onRequest : null);
     ses.webRequest.onHeadersReceived(applied.cookies ? adblock.FILTER : null, applied.cookies ? stripResponse : null);
   } catch (err) { console.error('[orbe] en-têtes', err.message); }
@@ -189,7 +207,7 @@ function attach(ses) {
   if (!ses || attachedSes.has(ses)) return;
   attachedSes.add(ses);
   sessions.push(new WeakRef(ses));
-  if (applied.cookies || applied.gpc) hookHeaders(ses);
+  if (applied.cookies || applied.gpc || applied.referrer) hookHeaders(ses);
 }
 
 // Un cadre demande s'il doit cacher ses cookies : il est d'un autre site que l'onglet.
@@ -210,9 +228,11 @@ ipcMain.on(COOKIE_CHANNEL, (e) => {
 function applyHeaders() {
   const cookies = blocking();
   const g = gpc();
-  if (applied.cookies === cookies && applied.gpc === g) return;
+  const ref = store.state.settings.trimReferrer !== false;
+  if (applied.cookies === cookies && applied.gpc === g && applied.referrer === ref) return;
   applied.cookies = cookies;
   applied.gpc = g;
+  applied.referrer = ref;
   eachSession(hookHeaders);
 }
 
@@ -223,4 +243,4 @@ function apply() {
   applyHeaders();
 }
 
-module.exports = { before, stripped, attach, crossSite, apply, recover, dnsOptions, DNS, DNS_MODES, applied, hooks, upgrade, isLocal, plainOk, upgraded };
+module.exports = { trimmed, before, stripped, attach, crossSite, apply, recover, dnsOptions, DNS, DNS_MODES, applied, hooks, upgrade, isLocal, plainOk, upgraded };

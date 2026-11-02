@@ -584,6 +584,8 @@ module.exports = {
   'ctx.inspect': 'Inspeccionar',
   'ctx.pip': 'Imagen en imagen',
   'ctx.pipAuto': 'Automática al salir de la pestaña, en {site}',
+  'set.trimReferrer': 'Recortar el referente',
+  'set.trimReferrerHint': 'Otros sitios solo saben de qué sitio vienes, nunca la página ni lo que buscabas.',
   'set.stripTracking': 'Quitar el rastreo de los enlaces',
   'set.stripTrackingHint': 'Quita etiquetas como utm_source, fbclid o gclid de las direcciones antes de cargar la página, así los sitios nunca las reciben.',
   'set.filterLists': 'Listas de filtros',

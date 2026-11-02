@@ -187,6 +187,7 @@ const SETTABLE = {
   autofill: (v) => typeof v === 'boolean',
   httpsFirst: (v) => typeof v === 'boolean',
   stripTracking: (v) => typeof v === 'boolean',
+  trimReferrer: (v) => typeof v === 'boolean',
   blockThirdPartyCookies: (v) => typeof v === 'boolean',
   globalPrivacyControl: (v) => typeof v === 'boolean',
   secureDns: (v) => require('./privacy').DNS_MODES.includes(v),

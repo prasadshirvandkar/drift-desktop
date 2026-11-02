@@ -64,6 +64,24 @@ module.exports = async function privacyTests(ctx) {
   w.close(tt.id, { silent: true, ask: false });
   ts.close();
 
+  // --- Référent réduit ---
+  check('référent : vers un autre site, l’origine seule ; vers le même site, inchangé',
+    privacy.trimmed('https://journal.fr/article/42?q=secret', 'https://cdn.autre.net/x.js') === 'https://journal.fr/'
+      && privacy.trimmed('https://journal.fr/article/42', 'https://img.journal.fr/a.png') === null && privacy.trimmed('https://journal.fr/', 'https://autre.net/') === null);
+  const refs = [];
+  const rs = http.createServer((req, res) => {
+    refs.push({ path: req.url, ref: req.headers.referer || '' });
+    res.setHeader('content-type', 'text/html');
+    res.end(`<!doctype html><meta name="referrer" content="unsafe-url"><title>Réf</title><img src="http://localhost:${rs.address().port}/pixel.gif">`);
+  });
+  await new Promise((r) => rs.listen(0, '127.0.0.1', r));
+  const rp = w.newTab(`http://127.0.0.1:${rs.address().port}/page/secrete?q=1`);
+  await until(() => refs.some((x) => x.path === '/pixel.gif'), 'requête vers un autre site');
+  const pix = refs.find((x) => x.path === '/pixel.gif');
+  check('de bout en bout : même avec « unsafe-url », l’autre site ne reçoit que l’origine', pix.ref === `http://127.0.0.1:${rs.address().port}/`, pix.ref);
+  w.close(rp.id, { silent: true, ask: false });
+  rs.close();
+
   // --- Cookies tiers : une page de 127.0.0.1 qui inclut un cadre de localhost (autre site) ---
   const seen = [];
   const srv = http.createServer((req, res) => {
@@ -89,9 +107,10 @@ module.exports = async function privacyTests(ctx) {
     sent === '' && inFrame === '' && jar.join() === 'deja', JSON.stringify({ sent, inFrame, jar }));
   w.close(t3.id, { silent: true, ask: false });
   seen.length = 0;
-  const t4 = w.newTab(`http://localhost:${port}/cadre`);
-  await until(() => seen.length > 0 && win.live.get(t4.id) && !win.live.get(t4.id).loading, 'site ouvert lui-même');
-  check('le même site ouvert dans l’onglet reçoit ses cookies', seen[0].cookie.includes('deja=1'), seen[0].cookie);
+  const t4 = w.newTab(`http://localhost:${port}/direct`);
+  await until(() => seen.some((x) => x.path === '/direct') && win.live.get(t4.id) && !win.live.get(t4.id).loading, 'site ouvert lui-même');
+  const direct = seen.find((x) => x.path === '/direct');
+  check('le même site ouvert dans l’onglet reçoit ses cookies', direct.cookie.includes('deja=1'), direct.cookie);
   w.close(t4.id, { silent: true, ask: false });
   await ses.cookies.remove(`http://localhost:${port}/`, 'deja');
   srv.close();

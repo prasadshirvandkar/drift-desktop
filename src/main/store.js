@@ -84,6 +84,7 @@ const DEFAULT_SETTINGS = {
   secureDns: 'auto', // src/main/privacy.js
   httpsFirst: true,
   stripTracking: true,
+  trimReferrer: true,
   blockThirdPartyCookies: true,
   globalPrivacyControl: true,
   // Téléchargements : demander où enregistrer, PDF ouverts dans un onglet (le dossier : `downloadDir`, plus haut).
