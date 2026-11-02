@@ -584,6 +584,8 @@ module.exports = {
   'ctx.inspect': 'Inspeccionar',
   'ctx.pip': 'Imagen en imagen',
   'ctx.pipAuto': 'Automática al salir de la pestaña, en {site}',
+  'set.fingerprint': 'Protección contra la huella digital',
+  'set.fingerprintHint': 'Añade un ruido invisible a lo que canvas, WebGL y el audio revelan de tu Mac, y oculta su GPU y núcleos, para que no lo reconozcan de un sitio a otro.',
   'report.others': 'Otros',
   'report.total': '{n} rastreadores y anuncios bloqueados desde el {date}',
   'set.bounce': 'Protección contra rebotes',

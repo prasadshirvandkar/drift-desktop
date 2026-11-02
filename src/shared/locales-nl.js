@@ -584,6 +584,8 @@ module.exports = {
   'ctx.inspect': 'Inspecteer',
   'ctx.pip': 'Scherm-in-scherm',
   'ctx.pipAuto': 'Automatisch bij het verlaten van het tabblad, op {site}',
+  'set.fingerprint': 'Bescherming tegen fingerprinting',
+  'set.fingerprintHint': 'Voegt onzichtbare ruis toe aan wat canvas, WebGL en audio over je Mac verraden, en verbergt GPU en kernen, zodat sites hem niet herkennen.',
   'report.others': 'Overige',
   'report.total': '{n} trackers en advertenties geblokkeerd sinds {date}',
   'set.bounce': 'Bescherming tegen bounce-tracking',

@@ -470,6 +470,58 @@ function hideCookies() {
   try { delete window.cookieStore; Object.defineProperty(window, 'cookieStore', { value: undefined, configurable: false }); } catch {}
 }
 
+// Exécuté dans le monde de la page, avant ses scripts : bruit infime sur ce que lisent canvas,
+// WebGL et audio, GPU générique, 8 cœurs. Les fonctions remplacées restent des Proxy des
+// originales (toString natif, même nom, même nombre d'arguments).
+function farble(seed) {
+  const mix = (i) => { let x = (i ^ seed) >>> 0; x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); return (x ^ (x >>> 16)) >>> 0; };
+  // Un pixel sur ~50 (positions tirées de la graine) voit le bit de poids faible d'une couleur
+  // basculer ; seuls ces pixels sont visités, une page qui lit son canvas à chaque image reste fluide.
+  const noise = (data) => {
+    for (let px = mix(0) % 50; px * 4 < data.length; px += 1 + (mix(px) % 99)) data[px * 4 + (mix(px + 1) % 3)] ^= 1;
+    return data;
+  };
+  const wrap = (proto, name, make) => {
+    const d = Object.getOwnPropertyDescriptor(proto, name);
+    if (!d || typeof d.value !== 'function') return;
+    Object.defineProperty(proto, name, { ...d, value: new Proxy(d.value, { apply: make(d.value) }) });
+  };
+  const C2D = CanvasRenderingContext2D.prototype;
+  const realGet = C2D.getImageData;
+  wrap(C2D, 'getImageData', (orig) => (fn, self, args) => { const img = Reflect.apply(orig, self, args); noise(img.data); return img; });
+  // Export d'un canvas : copie bruitée sur un canvas à part, l'original reste intact.
+  const noisyCopy = (canvas) => {
+    if (!canvas.width || !canvas.height) return null;
+    const copy = document.createElement('canvas');
+    copy.width = canvas.width; copy.height = canvas.height;
+    const cx = copy.getContext('2d');
+    cx.drawImage(canvas, 0, 0);
+    const img = Reflect.apply(realGet, cx, [0, 0, copy.width, copy.height]);
+    noise(img.data);
+    cx.putImageData(img, 0, 0);
+    return copy;
+  };
+  const HC = HTMLCanvasElement.prototype;
+  for (const name of ['toDataURL', 'toBlob']) {
+    wrap(HC, name, (orig) => (fn, self, args) => { let c = null; try { c = noisyCopy(self); } catch {} return Reflect.apply(orig, c || self, args); });
+  }
+  // WebGL : nom du GPU générique, lecture des pixels bruitée.
+  for (const G of [self.WebGLRenderingContext, self.WebGL2RenderingContext].filter(Boolean)) {
+    wrap(G.prototype, 'getParameter', (orig) => (fn, self_, args) => {
+      if (args[0] === 0x9245) return 'Google Inc. (Apple)'; // UNMASKED_VENDOR_WEBGL
+      if (args[0] === 0x9246) return 'ANGLE (Apple, ANGLE Metal Renderer: Apple GPU, Unspecified Version)'; // UNMASKED_RENDERER_WEBGL
+      return Reflect.apply(orig, self_, args);
+    });
+    wrap(G.prototype, 'readPixels', (orig) => (fn, self_, args) => { const out = Reflect.apply(orig, self_, args); const buf = args[6]; if (buf && buf.length) noise(buf); return out; });
+  }
+  // Audio : bruit de l'ordre de 1e-7, inaudible, qui change l'empreinte.
+  const shake = (arr) => { for (let i = 0; i < arr.length; i += 1) if (mix(i) % 20 === 0) arr[i] += ((mix(i + 7) % 2) ? 1 : -1) * 1e-7; return arr; };
+  if (self.AudioBuffer) wrap(AudioBuffer.prototype, 'getChannelData', (orig) => (fn, self_, args) => shake(Reflect.apply(orig, self_, args)));
+  if (self.AnalyserNode) wrap(AnalyserNode.prototype, 'getFloatFrequencyData', (orig) => (fn, self_, args) => { const out = Reflect.apply(orig, self_, args); if (args[0]) shake(args[0]); return out; });
+  // Matériel : la même valeur sur tous les Mac.
+  try { Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', { get: () => 8, configurable: true, enumerable: true }); } catch {}
+}
+
 function announceGpc() {
   Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get: () => true, configurable: true, enumerable: true });
 }
@@ -488,6 +540,7 @@ if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) {
   try { net = ipcRenderer.sendSync('orbe-3pc') || {}; } catch {}
   if (net.hide === true) try { contextBridge.executeInMainWorld({ func: hideCookies }); } catch {}
   if (net.gpc === true) try { contextBridge.executeInMainWorld({ func: announceGpc }); } catch {}
+  if (Number.isInteger(net.fp) && net.fp > 0) try { contextBridge.executeInMainWorld({ func: farble, args: [net.fp] }); } catch {}
   // Main frame only: the quote is copied from it (window.js `copyQuote`).
   if (process.isMainFrame) watchSelection();
 }

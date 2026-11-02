@@ -584,6 +584,8 @@ module.exports = {
   'ctx.inspect': 'Untersuchen',
   'ctx.pip': 'Bild-im-Bild',
   'ctx.pipAuto': 'Automatisch beim Verlassen des Tabs, auf {site}',
+  'set.fingerprint': 'Schutz vor Fingerprinting',
+  'set.fingerprintHint': 'Fügt dem, was Canvas, WebGL und Audio über deinen Mac verraten, unsichtbares Rauschen hinzu und verbirgt GPU und Kernzahl – Websites erkennen ihn nicht wieder.',
   'report.others': 'Andere',
   'report.total': '{n} Tracker und Anzeigen blockiert seit {date}',
   'set.bounce': 'Schutz vor Bounce-Tracking',

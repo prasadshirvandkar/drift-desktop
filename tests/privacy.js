@@ -137,6 +137,34 @@ module.exports = async function privacyTests(ctx) {
   privacy.bounce.delay = 30e3;
   bs.close();
 
+  // --- Empreinte : la même image lue sur deux sites, puis sans protection ---
+  const fpPage = http.createServer((req, res) => { res.setHeader('content-type', 'text/html'); res.end('<!doctype html><title>FP</title>ok'); });
+  await new Promise((r) => fpPage.listen(0, '127.0.0.1', r));
+  const FP = `(() => { const c = document.createElement('canvas'); c.width = 220; c.height = 40; const x = c.getContext('2d');
+    x.fillStyle = '#f60'; x.fillRect(10, 5, 120, 30); x.font = '18px Arial'; x.fillStyle = '#069'; x.fillText('Drift empreinte 😀', 4, 25);
+    const a = c.toDataURL(); const b = c.toDataURL(); const gl = document.createElement('canvas').getContext('webgl');
+    const dbg = gl && gl.getExtension('WEBGL_debug_renderer_info');
+    return { a: a.length + ':' + a.slice(-60), same: a === b, cores: navigator.hardwareConcurrency, gpu: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '',
+      native: HTMLCanvasElement.prototype.toDataURL.toString().includes('[native code]'), data: Array.from(x.getImageData(0, 0, 220, 40).data.slice(0, 4000)).join() }; })()`;
+  const fpOn = async (host) => {
+    const t = w.newTab(`http://${host}:${fpPage.address().port}/`);
+    await until(() => win.live.get(t.id) && !win.live.get(t.id).loading, 'page empreinte');
+    const r = await win.live.get(t.id).wc.executeJavaScript(FP);
+    w.close(t.id, { silent: true, ask: false });
+    return r;
+  };
+  const s1 = await fpOn('127.0.0.1');
+  const s1b = await fpOn('127.0.0.1');
+  const s2 = await fpOn('localhost');
+  check('empreinte : le même site lit toujours la même image, un autre site une autre', s1.same && s1.a === s1b.a && s1.a !== s2.a && s1.data !== s2.data, JSON.stringify([s1.a, s2.a]));
+  check('empreinte : 8 cœurs, GPU générique, fonctions toujours « natives »', s1.cores === 8 && (!s1.gpu || s1.gpu.startsWith('ANGLE (Apple, ANGLE Metal Renderer: Apple GPU')) && s1.native, JSON.stringify({ cores: s1.cores, gpu: s1.gpu }));
+  await globalAction('settings:set', { fingerprintProtect: false });
+  const o1 = await fpOn('127.0.0.1');
+  const o2 = await fpOn('localhost');
+  check('réglage coupé : les deux sites lisent la même image', o1.a === o2.a && o1.data === o2.data);
+  await globalAction('settings:set', { fingerprintProtect: saved.fingerprintProtect !== false });
+  fpPage.close();
+
   // --- Cookies tiers : une page de 127.0.0.1 qui inclut un cadre de localhost (autre site) ---
   const seen = [];
   const srv = http.createServer((req, res) => {

@@ -21,6 +21,10 @@
 //   (google.com/url?q=, l.facebook.com/l.php?u=…) va droit à sa destination ; et un site
 //   traversé seulement au milieu d'une chaîne de redirections, jamais visité pour de bon
 //   (absent de l'historique), voit ses cookies et ses données effacés peu après.
+// - Empreinte (`fingerprintProtect`) : ce que lisent canvas, WebGL et audio reçoit un bruit
+//   infime, tiré d'une graine propre au site et au lancement (stable pour le site le temps
+//   de la session, différente d'un site à l'autre et d'un lancement à l'autre) ; le nom du
+//   GPU est générique, le nombre de cœurs fixé à 8 (src/preload/page.js `farble`).
 // - Cookies tiers bloqués (`blockThirdPartyCookies`) : une requête vers un autre site que
 //   celui de l'onglet part sans ses cookies et n'en reçoit aucun ; dans un cadre d'un autre
 //   site, `document.cookie` et `cookieStore` sont vides (src/preload/page.js).
@@ -29,6 +33,7 @@
 //   vos données, que la loi oblige certains sites à respecter.
 const { app, ipcMain, webContents } = require('electron');
 const net = require('net');
+const crypto = require('crypto');
 const { store } = require('./store');
 const adblock = require('./adblock');
 
@@ -296,18 +301,26 @@ function attach(ses) {
 }
 
 // Un cadre demande s'il doit cacher ses cookies : il est d'un autre site que l'onglet.
-// Réponse : { hide, gpc } (src/preload/page.js).
+// Graine d'empreinte d'un site : clé tirée à chaque lancement, puis HMAC du site.
+const launchKey = crypto.randomBytes(32);
+const fpSeed = (host) => crypto.createHmac('sha256', launchKey).update(adblock.registrableDomain(host) || host).digest().readUInt32LE(0);
+
+// Réponse : { hide, gpc, fp } (src/preload/page.js) ; `fp` : graine, ou 0 sans protection.
 ipcMain.on(COOKIE_CHANNEL, (e) => {
   let hide = false;
+  let fp = 0;
   try {
     const f = e.senderFrame;
+    const top = f && (f.top || f);
+    const topHost = top ? adblock.hostOf(top.url) : '';
+    if (store.state.settings.fingerprintProtect !== false && topHost) fp = fpSeed(topHost) || 1;
     if (blocking() && f && f.top && f !== f.top) {
       const host = adblock.hostOf(f.url);
       const top = adblock.hostOf(f.top.url);
       hide = !!host && !!top && !adblock.sameSite(host, top);
     }
   } catch {}
-  e.returnValue = { hide, gpc: gpc() };
+  e.returnValue = { hide, gpc: gpc(), fp };
 });
 
 function applyHeaders() {
@@ -362,4 +375,4 @@ function apply() {
   applyHeaders();
 }
 
-module.exports = { report, saveTotal, unwrap, bounced, bounce, watchContents, trimmed, before, stripped, attach, crossSite, apply, recover, dnsOptions, DNS, DNS_MODES, applied, hooks, upgrade, isLocal, plainOk, upgraded };
+module.exports = { fpSeed, report, saveTotal, unwrap, bounced, bounce, watchContents, trimmed, before, stripped, attach, crossSite, apply, recover, dnsOptions, DNS, DNS_MODES, applied, hooks, upgrade, isLocal, plainOk, upgraded };

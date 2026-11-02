@@ -190,6 +190,7 @@ const SETTABLE = {
   trimReferrer: (v) => typeof v === 'boolean',
   webrtcProtect: (v) => typeof v === 'boolean',
   bounceProtect: (v) => typeof v === 'boolean',
+  fingerprintProtect: (v) => typeof v === 'boolean',
   blockThirdPartyCookies: (v) => typeof v === 'boolean',
   globalPrivacyControl: (v) => typeof v === 'boolean',
   secureDns: (v) => require('./privacy').DNS_MODES.includes(v),
