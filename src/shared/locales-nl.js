@@ -584,6 +584,8 @@ module.exports = {
   'ctx.inspect': 'Inspecteer',
   'ctx.pip': 'Scherm-in-scherm',
   'ctx.pipAuto': 'Automatisch bij het verlaten van het tabblad, op {site}',
+  'set.stripTracking': 'Verwijder tracking uit links',
+  'set.stripTrackingHint': 'Haalt labels zoals utm_source, fbclid en gclid uit adressen voordat de pagina laadt, zodat sites ze nooit krijgen.',
   'set.filterLists': 'Filterlijsten',
   'set.filterUpdate': 'Werk bij',
   'set.filterUpdated': 'bijgewerkt op {date}',

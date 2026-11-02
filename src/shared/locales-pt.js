@@ -584,6 +584,8 @@ module.exports = {
   'ctx.inspect': 'Inspecionar',
   'ctx.pip': 'Picture in Picture',
   'ctx.pipAuto': 'Automático ao sair da aba, em {site}',
+  'set.stripTracking': 'Remover rastreamento dos links',
+  'set.stripTrackingHint': 'Remove marcadores como utm_source, fbclid e gclid dos endereços antes do carregamento, então os sites nunca os recebem.',
   'set.filterLists': 'Listas de filtros',
   'set.filterUpdate': 'Atualizar',
   'set.filterUpdated': 'atualizadas em {date}',

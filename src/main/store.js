@@ -83,6 +83,7 @@ const DEFAULT_SETTINGS = {
   autofill: true, // adresses et cartes (src/main/autofill.js)
   secureDns: 'auto', // src/main/privacy.js
   httpsFirst: true,
+  stripTracking: true,
   blockThirdPartyCookies: true,
   globalPrivacyControl: true,
   // Téléchargements : demander où enregistrer, PDF ouverts dans un onglet (le dossier : `downloadDir`, plus haut).

@@ -8,6 +8,9 @@
 //   ne répond pas en HTTPS, ou renvoie lui-même vers http://, la page se charge en http://
 //   avec un avertissement, et le site reste en http:// jusqu'à la fermeture de Drift.
 //   Jamais pour les adresses locales (localhost, réseau privé, noms sans point).
+// - Liens nettoyés (`stripTracking`) : les paramètres de suivi (utm_*, fbclid, gclid…,
+//   liste de window.js `cleanUrl`) sont retirés de l'adresse d'une page ou d'un cadre
+//   avant que la requête ne parte ; le site ne les reçoit jamais.
 // - Cookies tiers bloqués (`blockThirdPartyCookies`) : une requête vers un autre site que
 //   celui de l'onglet part sans ses cookies et n'en reçoit aucun ; dans un cadre d'un autre
 //   site, `document.cookie` et `cookieStore` sont vides (src/preload/page.js).
@@ -26,7 +29,7 @@ const DNS = {
 };
 const DNS_MODES = ['auto', 'off', ...Object.keys(DNS)];
 
-const applied = { dns: null, httpsFirst: null, cookies: null, gpc: null };
+const applied = { dns: null, httpsFirst: null, stripTracking: null, cookies: null, gpc: null };
 const hooks = { local: null, toast: null }; // pour les tests : (host) => adresse locale ?
 const plainOk = new Set(); // hôtes restés en http:// (pas de HTTPS, ou renvoi vers http://)
 const upgraded = new Map(); // hôte -> moment de la dernière montée en https://
@@ -114,11 +117,29 @@ function watch(wc) {
   wc.on('did-navigate', (e, url) => { try { const u = new URL(url); if (u.protocol === 'https:') upgraded.delete(u.hostname.toLowerCase()); } catch {} });
 }
 
+// Adresse sans ses paramètres de suivi (page ou cadre, en GET), ou null si rien à retirer.
+function stripped(details) {
+  if ((details.resourceType !== 'mainFrame' && details.resourceType !== 'subFrame') || details.method !== 'GET' || !details.url.includes('?')) return null;
+  const clean = require('./window').cleanUrl(details.url, { product: false });
+  return clean !== details.url ? clean : null;
+}
+
+// Règle passée au bloqueur (une seule redirection pour les deux) : liens nettoyés, puis HTTPS.
+function before(details) {
+  const clean = applied.stripTracking ? stripped(details) : null;
+  const d = clean ? { ...details, url: clean } : details;
+  const up = applied.httpsFirst ? upgrade(d) : null;
+  if (up) return up;
+  return clean ? { redirectURL: clean } : null;
+}
+
 function applyHttpsFirst() {
   const on = store.state.settings.httpsFirst !== false;
-  if (applied.httpsFirst === on) return;
-  adblock.setBefore(on ? upgrade : null);
+  const strip = store.state.settings.stripTracking !== false;
+  if (applied.httpsFirst === on && applied.stripTracking === strip) return;
   applied.httpsFirst = on;
+  applied.stripTracking = strip;
+  adblock.setBefore(on || strip ? before : null);
 }
 
 // --- Cookies tiers ---------------------------------------------------------------
@@ -202,4 +223,4 @@ function apply() {
   applyHeaders();
 }
 
-module.exports = { attach, crossSite, apply, recover, dnsOptions, DNS, DNS_MODES, applied, hooks, upgrade, isLocal, plainOk, upgraded };
+module.exports = { before, stripped, attach, crossSite, apply, recover, dnsOptions, DNS, DNS_MODES, applied, hooks, upgrade, isLocal, plainOk, upgraded };

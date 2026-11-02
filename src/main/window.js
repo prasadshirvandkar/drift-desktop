@@ -202,7 +202,8 @@ const TRACKING = /^(utm_[a-z0-9_]+|fbclid|gclid|gclsrc|dclid|gbraid|wbraid|msclk
 // Domaines d'Amazon, nommés un par un : « amazon.<n'importe quoi> » ne suffit pas
 // (amazon.zip, amazon.attack… appartiennent à qui les achète).
 const AMAZON = /(^|\.)amazon\.(com|ca|com\.mx|com\.br|co\.uk|de|fr|it|es|nl|se|pl|com\.be|ie|com\.tr|ae|sa|eg|in|co\.jp|com\.au|sg|cn|co\.za)$/i;
-function cleanUrl(input) {
+// `product: false` : paramètres seulement (navigation, src/main/privacy.js), l'adresse reste entière.
+function cleanUrl(input, { product: keepProduct = true } = {}) {
   let u;
   try { u = new URL(input); } catch { return input; }
   if (!/^https?:$/.test(u.protocol)) return input;
@@ -214,7 +215,7 @@ function cleanUrl(input) {
     u.searchParams.delete(key);
     changed = true;
   }
-  const product = AMAZON.test(u.hostname) && /\/(?:dp|gp\/product)\/([A-Z0-9]{10})(?:[/?]|$)/.exec(u.pathname);
+  const product = keepProduct && AMAZON.test(u.hostname) && /\/(?:dp|gp\/product)\/([A-Z0-9]{10})(?:[/?]|$)/.exec(u.pathname);
   if (product) return `${u.origin}/dp/${product[1]}`;
   if (!changed) return input;
   return u.toString().replace(/\?(#|$)/, '$1');
@@ -4399,7 +4400,7 @@ class OrbeWindow {
         { label: t('ctx.openSplit'), click: () => { this.activate(rt.id); this.newTab(link, { split: true }); } },
       );
     }
-    if (p.linkURL) tpl.push({ label: t('ctx.copyLink'), click: () => clipboard.writeText(p.linkURL) });
+    if (p.linkURL) tpl.push({ label: t('ctx.copyLink'), click: () => clipboard.writeText(cleanUrl(p.linkURL)) });
     if (p.mediaType === 'image' && p.srcURL) {
       sep();
       tpl.push(

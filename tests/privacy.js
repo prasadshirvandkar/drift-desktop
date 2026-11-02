@@ -45,6 +45,25 @@ module.exports = async function privacyTests(ctx) {
   check('réglage coupé : plus de montée en https://', privacy.applied.httpsFirst === false);
   await globalAction('settings:set', { httpsFirst: saved.httpsFirst !== false });
 
+  // --- Liens nettoyés ---
+  const sx = (url, extra = {}) => privacy.stripped({ resourceType: 'mainFrame', method: 'GET', url, ...extra });
+  check('liens nettoyés : utm_*, fbclid, gclid retirés, le reste gardé ; pas pour une image ni un POST',
+    sx('https://exemple.fr/a?id=4&utm_source=x&fbclid=y#h') === 'https://exemple.fr/a?id=4#h' && sx('https://exemple.fr/a?gclid=1') === 'https://exemple.fr/a' && sx('https://exemple.fr/a?id=4') === null
+      && sx('https://exemple.fr/a?utm_source=x', { resourceType: 'image' }) === null && sx('https://exemple.fr/a?utm_source=x', { method: 'POST' }) === null);
+  check('une fiche Amazon garde son adresse en navigation', sx('https://www.amazon.fr/Livre-Truc/dp/B012345678/ref=x?utm_source=a&keywords=y') === 'https://www.amazon.fr/Livre-Truc/dp/B012345678/ref=x?keywords=y');
+  const both = privacy.before({ resourceType: 'mainFrame', method: 'GET', url: 'http://exemple.fr/a?utm_medium=e&p=2' });
+  check('une seule redirection pour le nettoyage et HTTPS d’abord', both && both.redirectURL === 'https://exemple.fr/a?p=2', JSON.stringify(both));
+  privacy.upgraded.clear();
+  const seenUrls = [];
+  const ts = http.createServer((req, res) => { seenUrls.push(req.url); res.setHeader('content-type', 'text/html'); res.end('<!doctype html><title>Net</title>ok'); });
+  await new Promise((r) => ts.listen(0, '127.0.0.1', r));
+  const tagged = `http://127.0.0.1:${ts.address().port}/article?id=7&utm_source=lettre&fbclid=abc`;
+  const tt = w.newTab(tagged);
+  await until(() => win.live.get(tt.id) && !win.live.get(tt.id).loading && seenUrls.length, 'lien marqué');
+  check('de bout en bout : le site reçoit l’adresse sans les marqueurs, l’onglet l’affiche ainsi', seenUrls[0] === '/article?id=7' && win.live.get(tt.id).wc.getURL().endsWith('/article?id=7'), JSON.stringify(seenUrls));
+  w.close(tt.id, { silent: true, ask: false });
+  ts.close();
+
   // --- Cookies tiers : une page de 127.0.0.1 qui inclut un cadre de localhost (autre site) ---
   const seen = [];
   const srv = http.createServer((req, res) => {
