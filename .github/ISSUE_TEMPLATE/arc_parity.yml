@@ -1,0 +1,93 @@
+name: Drift differs from Arc
+description: Drift looks, moves or behaves differently from Arc, or is missing an Arc feature.
+title: "[Arc]: "
+labels: ["arc-parity"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Drift should feel exactly like Arc, apart from the name, logo, icons and sounds. Every difference you spot helps.
+
+        Describe what you **observed** in Arc: screenshots, screen recordings, measurements, Arc's help pages or release notes. Please don't attach anything taken from Arc's app bundle (code, icons, images, sounds or animation files): Drift can't use it.
+
+        Check [docs/parity/features.md](https://github.com/prasadshirvandkar/drift-desktop/blob/main/docs/parity/features.md) and [existing issues](https://github.com/prasadshirvandkar/drift-desktop/issues?q=label%3Aarc-parity) first.
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of difference
+      options:
+        - Looks different (size, spacing, colour, font, icon)
+        - Moves differently (animation timing or curve)
+        - Behaves differently
+        - Shortcut or menu item differs
+        - Missing Arc feature
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - Sidebar and Spaces
+        - Tabs and archive
+        - Command Bar
+        - Peek, Split View or Little Drift
+        - Themes and motion
+        - Library, Easels, Notes or Boosts
+        - Extensions
+        - Menus and shortcuts
+        - Settings
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: arc
+    attributes:
+      label: What Arc does
+      description: As precisely as you can. Measurements, timings and links to Arc's help or release notes are very welcome.
+    validations:
+      required: true
+
+  - type: textarea
+    id: radian
+    attributes:
+      label: What Drift does
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      description: The same steps in both apps.
+      placeholder: |
+        1. Press ⌘T
+        2. Type "git"
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or recordings
+      description: Ideally Arc and Drift side by side, at the same window size. Drag files here.
+
+  - type: input
+    id: versions
+    attributes:
+      label: Arc version, Drift commit and macOS version
+      placeholder: Arc 1.170.0, Drift 892ffa4, macOS 26.1
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: pr
+    attributes:
+      label: Contribution
+      options:
+        - label: I'd like to fix this myself and open a pull request

@@ -1,0 +1,37 @@
+{
+  "name": "drift",
+  "productName": "Drift",
+  "version": "0.17.0",
+  "description": "Drift — an open-source macOS browser that works like Arc. Built on Orbe.",
+  "main": "src/main/main.js",
+  "license": "MIT",
+  "author": "Prasad Shirvandkar",
+  "repository": "github:prasadshirvandkar/drift-desktop",
+  "homepage": "https://github.com/prasadshirvandkar/drift-desktop#readme",
+  "bugs": {
+    "url": "https://github.com/prasadshirvandkar/drift-desktop/issues"
+  },
+  "keywords": [
+    "browser",
+    "web-browser",
+    "arc",
+    "arc-browser",
+    "electron",
+    "chromium",
+    "macos",
+    "sidebar",
+    "spaces"
+  ],
+  "scripts": {
+    "start": "node scripts/dev.js",
+    "test": "node scripts/dev.js --selftest",
+    "test:ui": "node scripts/test-ui.js",
+    "test:ext": "node scripts/test-ext.js",
+    "build": "node scripts/build-mac.js",
+    "dist": "node scripts/build-mac.js --dmg"
+  },
+  "orbe": {
+    "electron": "44.7.0",
+    "electronDrm": "44.5.1+wvcus"
+  }
+}

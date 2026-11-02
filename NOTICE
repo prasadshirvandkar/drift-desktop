@@ -1,0 +1,49 @@
+Drift
+Copyright (c) 2026 Prasad Shirvandkar
+https://github.com/prasadshirvandkar/drift-desktop
+
+Drift is released under the MIT License (see LICENSE). It includes or uses
+the third-party work listed below.
+
+--------------------------------------------------------------------------------
+Earlier open-source code
+
+Drift's code comes from earlier MIT-licensed open-source browser projects.
+Their copyright notices are kept in LICENSE, as the MIT license requires.
+
+--------------------------------------------------------------------------------
+Ad and tracker blocklist (assets/blocklist.txt)
+
+Merged from the lists below, which keep their own licenses. The full notice is
+at the top of assets/blocklist.txt.
+
+- Anudeep's Blacklist (adservers), https://github.com/anudeepND/blacklist
+  Copyright (c) 2018 Anudeep ND. License: MIT.
+- AdAway default blocklist, https://github.com/AdAway/adaway.github.io
+  Kicelo, Dominik Schuermann and contributors. License: CC BY 3.0
+  (https://creativecommons.org/licenses/by/3.0/).
+- Steven Black's ad-hoc list, https://github.com/StevenBlack/hosts
+  Copyright (c) Steven Black. License: MIT.
+
+--------------------------------------------------------------------------------
+Downloaded at development or run time (not stored in this repository)
+
+- Electron, https://www.electronjs.org. License: MIT.
+  Electron bundles Chromium (https://www.chromium.org) and other open-source
+  components; their licenses ship inside every Electron build
+  (LICENSES.chromium.html).
+- castLabs Electron for Content Security (ECS),
+  https://github.com/castlabs/electron-releases. Used only for the optional
+  Widevine build (ORBE_DRM=1). License: MIT. The Widevine module it installs
+  has its own terms.
+- playwright-core, https://github.com/microsoft/playwright. Used only by the
+  UI tests. License: Apache-2.0.
+
+--------------------------------------------------------------------------------
+Arc
+
+Drift recreates the look and behaviour of Arc by The Browser Company, by
+observing the app and its public documentation. Drift contains no code,
+icons, images, sounds or other assets from Arc. Drift is not affiliated with,
+endorsed by or sponsored by The Browser Company. Arc is a trademark of The
+Browser Company.

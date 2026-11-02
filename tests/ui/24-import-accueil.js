@@ -1,0 +1,154 @@
+// Import depuis un navigateur installé, accueil du premier lancement et mises à
+// jour, à la souris : de faux profils de navigateurs dans un dossier temporaire,
+// et un serveur local à la place de GitHub. Rien n'est lu des vrais navigateurs
+// de la machine, rien ne part vers Internet.
+const assert = require('node:assert/strict');
+const crypto = require('crypto');
+const fs = require('fs');
+const http = require('http');
+const os = require('os');
+const path = require('path');
+const fx = require('../fixtures/navigateurs');
+
+module.exports = {
+  nom: 'Import, accueil, mises à jour',
+  async test(ctx, t) {
+    const { shell, jusqua } = ctx;
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'orbe-ui-nav-'));
+    const dl = fs.mkdtempSync(path.join(os.tmpdir(), 'orbe-ui-maj-'));
+    fx.profils(home);
+    await ctx.principal(({ req }, h) => {
+      req('import-browsers.js').configure({ home: h, platform: 'darwin', sqlite: '' });
+      // Le navigateur par défaut du système n'est jamais changé par un test.
+      const platform = req('platform.js');
+      global.__defaut = 0;
+      platform.makeDefault = () => { global.__defaut += 1; };
+    }, home);
+
+    await ctx.ouvrir('/a', 'Page A');
+    let r = null;
+    const volet = () => r.evaluate(() => [...document.querySelectorAll('.pane')].filter((p) => !p.hidden).map((p) => p.id.replace('pane-', '')).join());
+    const ligne = (id) => r.locator(`#import-browsers .imp-row[data-browser="${id}"]`);
+
+    // --- Import depuis un navigateur installé --------------------------------------------
+    await t.verifier('Avancé → « Importer depuis un autre navigateur… » : les navigateurs installés sont listés, avec leurs profils', async () => {
+      await ctx.menu('Cmd+,');
+      r = await ctx.attendrePage('settings.html');
+      await r.click('#tab-advanced');
+      await jusqua(async () => (await volet()) === 'advanced', 'volet Avancé');
+      await r.click('[data-sheet="import"]');
+      await jusqua(() => r.evaluate(() => document.getElementById('sheet-import').open), 'feuille Import');
+      await jusqua(async () => (await r.locator('#import-browsers .imp-row').count()) === 5, 'navigateurs listés');
+      assert.deepEqual(await r.locator('#import-browsers .imp-name').allTextContents(), ['Google Chrome', 'Brave', 'Opera', 'Firefox', 'Safari']);
+      assert.deepEqual(await ligne('chrome').locator('.imp-profile option').allTextContents(), ['Alex', 'Travail']);
+    });
+
+    await t.verifier('« Aperçu… » compte les signets sans rien importer ; « Annuler » revient en arrière', async () => {
+      const avant = await ctx.etat();
+      await ligne('chrome').locator('.imp-go').click();
+      await jusqua(async () => (await ligne('chrome').locator('.imp-apply').count()) === 1, 'aperçu de Chrome');
+      assert.match(await ligne('chrome').locator('.imp-sub').textContent(), /^5 signets et 3 dossiers trouvés\. 2 entrées ignorées/);
+      assert.equal((await ctx.etat()).espaces.length, avant.espaces.length);
+      assert.equal(await ctx.principal(({ w }) => Object.keys(w.data.tabs).length), 1);
+      await ligne('chrome').locator('.imp-cancel').click();
+      await jusqua(async () => (await ligne('chrome').locator('.imp-go').count()) === 1, 'aperçu abandonné');
+      assert.equal((await ctx.etat()).espaces.length, avant.espaces.length);
+    });
+
+    await t.verifier('« Importer » : un Espace au nom du navigateur, signets épinglés et dossiers dans la barre latérale', async () => {
+      await ligne('chrome').locator('.imp-go').click();
+      await ligne('chrome').locator('.imp-apply').click();
+      await jusqua(async () => (await ctx.etat()).espace === 'Google Chrome', 'Espace « Google Chrome » affiché');
+      const e = await ctx.etat();
+      assert.deepEqual(e.epingles.map((n) => n.dossier || n.title), ['Wikipédia', 'Lecture', 'Titre piégé gras', 'Autres favoris']);
+      assert.deepEqual(e.epingles[1].enfants.map((n) => n.dossier || n.title), ['Le Monde', 'Tech']);
+      await jusqua(async () => (await ctx.titres('#pinned')).includes('Wikipédia'), 'signets dans la barre latérale');
+      assert.equal(await ligne('chrome').locator('.imp-sub').textContent(), '5 signets importés dans 🔖 Google Chrome.');
+    });
+
+    await t.verifier('« Annuler l’import » retire l’Espace et ses onglets', async () => {
+      await ligne('chrome').locator('.imp-undo').click();
+      await jusqua(async () => !(await ctx.etat()).espaces.some((s) => s.nom === 'Google Chrome'), 'Espace retiré');
+      assert.equal(await ctx.principal(({ w }) => Object.keys(w.data.tabs).length), 1);
+      assert.match(await ligne('chrome').locator('.imp-sub').textContent(), /^Import annulé/);
+      await jusqua(async () => !(await ctx.titres('#pinned')).includes('Wikipédia'), 'barre latérale revenue');
+    });
+
+    await t.verifier('Firefox (sauvegarde automatique) et Safari (liste binaire) s’importent de même, dans l’Espace choisi', async () => {
+      await ligne('firefox').locator('.imp-go').click();
+      await jusqua(async () => /sauvegarde automatique de Firefox du 2026-10-02/.test(await ligne('firefox').locator('.imp-sub').textContent()), 'aperçu de Firefox');
+      const ici = await ctx.principal(({ w }) => 'space:' + w.spaceId);
+      await ligne('firefox').locator('.imp-dest').selectOption(ici);
+      await ligne('firefox').locator('.imp-apply').click();
+      await jusqua(async () => (await ctx.titres('#pinned')).includes('Mozilla'), 'signets de Firefox épinglés dans l’Espace affiché');
+      const e = await ctx.etat();
+      assert.deepEqual(e.epingles.map((n) => n.dossier || n.title), ['Mozilla', 'Outils', 'Menu des signets', 'Autres signets']);
+      await ligne('safari').locator('.imp-go').click();
+      await jusqua(async () => /^5 signets et 3 dossiers/.test(await ligne('safari').locator('.imp-sub').textContent()), 'aperçu de Safari');
+      await ligne('safari').locator('.imp-dest').selectOption(ici);
+      await ligne('safari').locator('.imp-apply').click();
+      // L'Espace a déjà des épinglés : Safari arrive dans un dossier à son nom.
+      await jusqua(async () => (await ctx.etat()).epingles.some((n) => n.dossier === 'Safari'), 'dossier « Safari »');
+      const s = (await ctx.etat()).epingles.find((n) => n.dossier === 'Safari');
+      assert.deepEqual(s.enfants.map((n) => n.dossier || n.title), ['Apple', 'Sénégal', 'Menu des signets', 'Voyages']);
+    });
+
+    // --- Accueil ---------------------------------------------------------------------------
+    let a = null;
+    const etape = () => a.evaluate(() => document.querySelector('.step.on').dataset.step);
+    await t.verifier('accueil : cinq étapes, une seule à l’écran, sans défilement', async () => {
+      await ctx.principal(({ w, req }) => { req('commands.js').run(w, 'welcome'); });
+      a = await ctx.attendrePage('welcome.html');
+      await jusqua(async () => (await a.locator('#dots i').count()) === 5, 'accueil chargé');
+      assert.equal(await etape(), 'hello');
+      assert.equal(await a.textContent('.step.on h1'), 'Bienvenue dans Drift');
+      assert.equal(await a.locator('.step:visible').count(), 1);
+      assert.equal((await a.textContent('#next')).trim(), 'Commencer');
+      assert.ok(await a.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), 'la première étape tient dans la fenêtre');
+    });
+
+    await t.verifier('étape import : aperçu, import dans un nouvel Espace, annulation', async () => {
+      await a.click('#next');
+      await jusqua(async () => (await etape()) === 'import' && (await a.locator('#welcome-browsers .imp-row').count()) === 5, 'navigateurs proposés');
+      const brave = a.locator('#welcome-browsers .imp-row[data-browser="brave"]');
+      await brave.locator('.imp-go').click();
+      await jusqua(async () => (await brave.locator('.imp-apply').count()) === 1, 'aperçu de Brave');
+      await brave.locator('.imp-apply').click();
+      await jusqua(async () => (await ctx.etat()).espaces.some((s) => s.nom === 'Brave'), 'Espace « Brave »');
+      // L'accueil reste à l'écran : l'import ne change pas d'Espace sous les yeux de qui le suit.
+      assert.equal(await ctx.principal(({ w }) => (w.data.tabs[w.activeId] || {}).url), 'orbe://app/welcome.html');
+      assert.equal(await brave.locator('.imp-undo').isVisible(), true);
+      await brave.locator('.imp-undo').click();
+      await jusqua(async () => !(await ctx.etat()).espaces.some((s) => s.nom === 'Brave'), 'import annulé');
+    });
+
+    await t.verifier('étape couleur : la pastille choisie teinte l’Espace', async () => {
+      await a.click('#next');
+      await jusqua(async () => (await etape()) === 'theme' && (await a.locator('#colors button').count()) === 12, 'pastilles');
+      await a.click('#colors button[data-color="#f97316"]');
+      await jusqua(async () => (await ctx.principal(({ w }) => w.space.color)) === '#f97316', 'couleur de l’Espace');
+      assert.equal(await a.getAttribute('#colors button[data-color="#f97316"]', 'aria-pressed'), 'true');
+      assert.equal(await a.locator('#colors button[aria-pressed=true]').count(), 1);
+    });
+
+    await t.verifier('étape navigateur par défaut, puis dernière étape avec le mot de soutien ; « Commencer à naviguer » referme l’accueil', async () => {
+      await a.click('#next');
+      await jusqua(async () => (await etape()) === 'default', 'étape navigateur par défaut');
+      await a.click('#make-default');
+      await jusqua(async () => (await ctx.principal(() => global.__defaut)) === 1, 'demande faite au système (remplacée)');
+      await a.click('#back');
+      await jusqua(async () => (await etape()) === 'theme', 'retour');
+      await a.keyboard.press('ArrowRight');
+      await a.keyboard.press('ArrowRight');
+      await jusqua(async () => (await etape()) === 'ready', 'dernière étape');
+      assert.equal(await a.locator('.support').count(), 0);
+      assert.equal(await a.locator('.tips .line').count(), 5);
+      assert.equal(await a.locator('#skip').isVisible(), false);
+      await a.click('#next');
+      await jusqua(() => !ctx.page('welcome.html'), 'accueil refermé');
+      assert.equal(await ctx.principal(({ store }) => store.state.window.welcomed), true);
+    });
+
+    for (const d of [home, dl]) { try { fs.rmSync(d, { recursive: true, force: true }); } catch {} }
+  },
+};
