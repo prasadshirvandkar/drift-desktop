@@ -2,7 +2,7 @@
 // Tout champ listé ici (case à cocher ou liste dont l'id est la clé du réglage)
 // est rempli et enregistré automatiquement, quel que soit son volet.
 // Search engine, suggestions, archive delay and download location are set per profile (Profiles pane).
-const FIELDS = ['lang', 'maxLiveTabs', 'sleepAfterHours', 'memoryBudget', 'appearance', 'translucent', 'externalLinks', 'pipTrigger', 'pipStyle', 'tidyAuto', 'tabLabels', 'batterySaver', 'adblock', 'passwordSave', 'passwordFill', 'autofill', 'secureDns', 'httpsFirst', 'blockThirdPartyCookies', 'sounds', 'soundGestures', 'soundVolume',
+const FIELDS = ['lang', 'maxLiveTabs', 'sleepAfterHours', 'memoryBudget', 'appearance', 'translucent', 'externalLinks', 'pipTrigger', 'pipStyle', 'tidyAuto', 'tabLabels', 'batterySaver', 'adblock', 'passwordSave', 'passwordFill', 'autofill', 'secureDns', 'httpsFirst', 'blockThirdPartyCookies', 'globalPrivacyControl', 'sounds', 'soundGestures', 'soundVolume',
   'restoreSession', 'warnOnQuit', 'tabKeysFavorites', 'tabKeysNinthLast', 'showFullUrl', 'cookieBanners', 'themeData', 'devLocalhost', 'downloadOpenPdf'];
 const NUMERIC = new Set(['maxLiveTabs', 'sleepAfterHours', 'memoryBudget', 'soundVolume']);
 const el = (id) => document.getElementById(id);

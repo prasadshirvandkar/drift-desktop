@@ -11,6 +11,9 @@
 // - Cookies tiers bloqués (`blockThirdPartyCookies`) : une requête vers un autre site que
 //   celui de l'onglet part sans ses cookies et n'en reçoit aucun ; dans un cadre d'un autre
 //   site, `document.cookie` et `cookieStore` sont vides (src/preload/page.js).
+// - Global Privacy Control (`globalPrivacyControl`) : chaque requête porte « Sec-GPC: 1 »
+//   et `navigator.globalPrivacyControl` vaut true : le refus de la vente et du partage de
+//   vos données, que la loi oblige certains sites à respecter.
 const { app, ipcMain } = require('electron');
 const net = require('net');
 const { store } = require('./store');
@@ -23,7 +26,7 @@ const DNS = {
 };
 const DNS_MODES = ['auto', 'off', ...Object.keys(DNS)];
 
-const applied = { dns: null, httpsFirst: null, cookies: null };
+const applied = { dns: null, httpsFirst: null, cookies: null, gpc: null };
 const hooks = { local: null, toast: null }; // pour les tests : (host) => adresse locale ?
 const plainOk = new Set(); // hôtes restés en http:// (pas de HTTPS, ou renvoi vers http://)
 const upgraded = new Map(); // hôte -> moment de la dernière montée en https://
@@ -32,7 +35,7 @@ const LOOP_MS = 4000;
 const NO_HTTPS = new Set([-100, -101, -102, -107, -109, -113, -117, -118, -324, -501]);
 const sessions = []; // WeakRef des sessions des pages
 const attachedSes = new WeakSet();
-const COOKIE_CHANNEL = 'orbe-3pc';
+const COOKIE_CHANNEL = 'orbe-3pc'; // cookies tiers et GPC, pour chaque cadre
 const isNoHttps = (code) => NO_HTTPS.has(code) || (code <= -200 && code > -300);
 
 // { secureDnsMode, secureDnsServers } pour app.configureHostResolver.
@@ -120,6 +123,7 @@ function applyHttpsFirst() {
 
 // --- Cookies tiers ---------------------------------------------------------------
 const blocking = () => store.state.settings.blockThirdPartyCookies !== false;
+const gpc = () => store.state.settings.globalPrivacyControl !== false;
 
 // Requête d'un site vers un autre (jamais la page elle-même).
 function crossSite(details) {
@@ -129,10 +133,12 @@ function crossSite(details) {
   return !!host && !!top && !adblock.sameSite(host, top);
 }
 
-function stripRequest(details, callback) {
-  if (!crossSite(details)) return callback({});
+function onRequest(details, callback) {
+  const strip = applied.cookies && crossSite(details);
+  if (!strip && !applied.gpc) return callback({});
   const headers = { ...details.requestHeaders };
-  for (const k of Object.keys(headers)) if (k.toLowerCase() === 'cookie') delete headers[k];
+  if (strip) for (const k of Object.keys(headers)) if (k.toLowerCase() === 'cookie') delete headers[k];
+  if (applied.gpc) headers['Sec-GPC'] = '1';
   callback({ requestHeaders: headers });
 }
 
@@ -144,11 +150,13 @@ function stripResponse(details, callback) {
   callback(changed ? { responseHeaders: headers } : {});
 }
 
-function hookCookies(ses, on) {
+// Un seul écouteur par sorte et par session (comme onBeforeRequest) : posé tant qu'il sert.
+function hookHeaders(ses) {
   try {
-    ses.webRequest.onBeforeSendHeaders(on ? adblock.FILTER : null, on ? stripRequest : null);
-    ses.webRequest.onHeadersReceived(on ? adblock.FILTER : null, on ? stripResponse : null);
-  } catch (err) { console.error('[orbe] cookies tiers', err.message); }
+    const req = applied.cookies || applied.gpc;
+    ses.webRequest.onBeforeSendHeaders(req ? adblock.FILTER : null, req ? onRequest : null);
+    ses.webRequest.onHeadersReceived(applied.cookies ? adblock.FILTER : null, applied.cookies ? stripResponse : null);
+  } catch (err) { console.error('[orbe] en-têtes', err.message); }
 }
 
 function eachSession(fn) {
@@ -160,10 +168,11 @@ function attach(ses) {
   if (!ses || attachedSes.has(ses)) return;
   attachedSes.add(ses);
   sessions.push(new WeakRef(ses));
-  if (applied.cookies) hookCookies(ses, true);
+  if (applied.cookies || applied.gpc) hookHeaders(ses);
 }
 
 // Un cadre demande s'il doit cacher ses cookies : il est d'un autre site que l'onglet.
+// Réponse : { hide, gpc } (src/preload/page.js).
 ipcMain.on(COOKIE_CHANNEL, (e) => {
   let hide = false;
   try {
@@ -174,21 +183,23 @@ ipcMain.on(COOKIE_CHANNEL, (e) => {
       hide = !!host && !!top && !adblock.sameSite(host, top);
     }
   } catch {}
-  e.returnValue = hide;
+  e.returnValue = { hide, gpc: gpc() };
 });
 
-function applyCookies() {
-  const on = blocking();
-  if (applied.cookies === on) return;
-  applied.cookies = on;
-  eachSession((ses) => hookCookies(ses, on));
+function applyHeaders() {
+  const cookies = blocking();
+  const g = gpc();
+  if (applied.cookies === cookies && applied.gpc === g) return;
+  applied.cookies = cookies;
+  applied.gpc = g;
+  eachSession(hookHeaders);
 }
 
 function apply() {
   if (!app.isReady()) return;
   applyDns();
   applyHttpsFirst();
-  applyCookies();
+  applyHeaders();
 }
 
 module.exports = { attach, crossSite, apply, recover, dnsOptions, DNS, DNS_MODES, applied, hooks, upgrade, isLocal, plainOk, upgraded };

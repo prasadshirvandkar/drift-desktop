@@ -584,6 +584,8 @@ module.exports = {
   'ctx.inspect': 'Untersuchen',
   'ctx.pip': 'Bild-im-Bild',
   'ctx.pipAuto': 'Automatisch beim Verlassen des Tabs, auf {site}',
+  'set.gpc': 'Global Privacy Control',
+  'set.gpcHint': 'Fordert jede besuchte Website auf, deine Daten nicht zu verkaufen oder weiterzugeben. Mancherorts sind Websites gesetzlich verpflichtet, das zu beachten.',
   'set.thirdPartyCookies': 'Drittanbieter-Cookies blockieren',
   'set.thirdPartyCookiesHint': 'Andere in eine Seite eingebettete Websites können keine Cookies lesen oder setzen und dir so nicht von Website zu Website folgen. Manche Anmeldungen in eingebetteten Rahmen funktionieren dann evtl. nicht.',
   'set.httpsFirst': 'HTTPS zuerst',

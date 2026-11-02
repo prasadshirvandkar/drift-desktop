@@ -584,6 +584,8 @@ module.exports = {
   'ctx.inspect': 'Inspecionar',
   'ctx.pip': 'Picture in Picture',
   'ctx.pipAuto': 'Automático ao sair da aba, em {site}',
+  'set.gpc': 'Global Privacy Control',
+  'set.gpcHint': 'Pede a cada site visitado que não venda nem compartilhe seus dados. Em alguns lugares, a lei obriga os sites a respeitar.',
   'set.thirdPartyCookies': 'Bloquear cookies de terceiros',
   'set.thirdPartyCookiesHint': 'Outros sites incorporados numa página não podem ler nem criar cookies, então não seguem você de site em site. Alguns logins em quadros incorporados podem parar de funcionar.',
   'set.httpsFirst': 'HTTPS primeiro',

@@ -470,6 +470,10 @@ function hideCookies() {
   try { delete window.cookieStore; Object.defineProperty(window, 'cookieStore', { value: undefined, configurable: false }); } catch {}
 }
 
+function announceGpc() {
+  Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get: () => true, configurable: true, enumerable: true });
+}
+
 // Pages web seulement : ni l'interface d'Orbe, ni les extensions, ni about:blank.
 if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) {
   // The clicked notification's tab comes forward (src/main/permissions.js).
@@ -478,12 +482,12 @@ if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) {
   }
   start();
   startAutofill();
-  // Cookies tiers bloqués (src/main/privacy.js) : un cadre d'un autre site n'en voit aucun.
-  if (!process.isMainFrame) {
-    let hide = false;
-    try { hide = ipcRenderer.sendSync('orbe-3pc') === true; } catch {}
-    if (hide) try { contextBridge.executeInMainWorld({ func: hideCookies }); } catch {}
-  }
+  // Cookies tiers bloqués : un cadre d'un autre site n'en voit aucun ; Global Privacy
+  // Control annoncé à la page (src/main/privacy.js).
+  let net = {};
+  try { net = ipcRenderer.sendSync('orbe-3pc') || {}; } catch {}
+  if (net.hide === true) try { contextBridge.executeInMainWorld({ func: hideCookies }); } catch {}
+  if (net.gpc === true) try { contextBridge.executeInMainWorld({ func: announceGpc }); } catch {}
   // Main frame only: the quote is copied from it (window.js `copyQuote`).
   if (process.isMainFrame) watchSelection();
 }

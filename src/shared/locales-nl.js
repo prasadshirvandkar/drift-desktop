@@ -584,6 +584,8 @@ module.exports = {
   'ctx.inspect': 'Inspecteer',
   'ctx.pip': 'Scherm-in-scherm',
   'ctx.pipAuto': 'Automatisch bij het verlaten van het tabblad, op {site}',
+  'set.gpc': 'Global Privacy Control',
+  'set.gpcHint': 'Vraagt elke site die je bezoekt je gegevens niet te verkopen of te delen. Op sommige plaatsen zijn sites wettelijk verplicht dit te respecteren.',
   'set.thirdPartyCookies': 'Blokkeer cookies van derden',
   'set.thirdPartyCookiesHint': 'Andere sites in een pagina kunnen geen cookies lezen of zetten, en je dus niet van site naar site volgen. Enkele aanmeldingen in ingesloten kaders werken dan misschien niet.',
   'set.httpsFirst': 'Eerst HTTPS',

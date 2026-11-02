@@ -77,6 +77,25 @@ module.exports = async function privacyTests(ctx) {
   await ses.cookies.remove(`http://localhost:${port}/`, 'deja');
   srv.close();
 
+  // --- Global Privacy Control ---
+  const gpcSeen = [];
+  const g = http.createServer((req, res) => { gpcSeen.push(req.headers['sec-gpc'] || ''); res.setHeader('content-type', 'text/html'); res.end('<!doctype html><title>GPC</title>ok'); });
+  await new Promise((r) => g.listen(0, '127.0.0.1', r));
+  const gpcPage = async () => {
+    const t = w.newTab(`http://127.0.0.1:${g.address().port}/?${Date.now()}`);
+    await until(() => win.live.get(t.id) && !win.live.get(t.id).loading && gpcSeen.length, 'page GPC');
+    const v = await win.live.get(t.id).wc.executeJavaScript('navigator.globalPrivacyControl');
+    w.close(t.id, { silent: true, ask: false });
+    return { header: gpcSeen.splice(0)[0], js: v };
+  };
+  const on = await gpcPage();
+  await globalAction('settings:set', { globalPrivacyControl: false });
+  const off = await gpcPage();
+  check('Global Privacy Control : « Sec-GPC: 1 » et navigator.globalPrivacyControl, rien une fois coupé',
+    on.header === '1' && on.js === true && off.header === '' && off.js !== true, JSON.stringify({ on, off }));
+  await globalAction('settings:set', { globalPrivacyControl: saved.globalPrivacyControl !== false });
+  g.close();
+
   await globalAction('settings:set', { secureDns: saved.secureDns || 'auto' });
   if (!ctx.check && failed) throw new Error(`${failed} vérification(s) en échec`);
 };
