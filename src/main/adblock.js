@@ -35,6 +35,9 @@ let enabled = true;
 let allow = new Set(); // domaines enregistrables où rien n'est bloqué
 let onChange = null;
 let onCount = null;
+// Règle d'un autre module, consultée avant le blocage (src/main/privacy.js : HTTPS d'abord).
+// Elle renvoie une réponse (redirection…) ou rien ; l'écouteur reste posé tant qu'elle existe.
+let before = null;
 
 const verdicts = new Map(); // hôte -> listé ? (évite de remonter les parents à chaque requête)
 const attached = new WeakSet();
@@ -238,8 +241,11 @@ function decide(details) {
 }
 
 function listener(details, callback) {
-  callback(decide(details) ? CANCEL : PASS);
+  let r = null;
+  if (before) { try { r = before(details); } catch (err) { console.error('[orbe] adblock before', err); } }
+  callback(r || (decide(details) ? CANCEL : PASS));
 }
+const needed = () => enabled || !!before;
 
 // --- Compteurs --------------------------------------------------------------
 
@@ -303,7 +309,7 @@ function attach(ses) {
   if (!ses || attached.has(ses)) return ses;
   attached.add(ses);
   sessions.push(new WeakRef(ses));
-  if (enabled) hook(ses, true);
+  if (needed()) hook(ses, true);
   return ses;
 }
 
@@ -319,15 +325,21 @@ function changed() {
   try { onChange({ enabled, allowlist: [...allow].sort() }); } catch (err) { console.error('[orbe] adblock onChange', err); }
 }
 
-// Désactivé, l'écouteur est retiré : plus aucun coût par requête. La bascule
+// Désactivé (et sans règle `before`), l'écouteur est retiré : plus aucun coût par requête. La bascule
 // vaut tout de suite pour les pages déjà ouvertes (vérifié sous Electron 44) ;
 // ce qui est déjà chargé reste affiché jusqu'au rechargement de l'onglet.
 function apply(value) {
   value = !!value;
   if (value === enabled) return false;
   enabled = value;
-  eachSession((ses) => hook(ses, enabled));
+  eachSession((ses) => hook(ses, needed()));
   return true;
+}
+
+function setBefore(fn) {
+  const was = needed();
+  before = typeof fn === 'function' ? fn : null;
+  if (needed() !== was) eachSession((ses) => hook(ses, needed()));
 }
 
 function setEnabled(value) {
@@ -370,7 +382,7 @@ function configure(opts = {}) {
 const info = () => ({ loaded: !!domains, domains: domains ? domains.size : 0, loadMs, listPath });
 
 module.exports = {
-  attach, configure, setEnabled, isEnabled, allowSite, isSiteAllowed, stats, resetTab, shouldBlock,
+  attach, configure, setEnabled, setBefore, isEnabled, allowSite, isSiteAllowed, stats, resetTab, shouldBlock,
   // Pour composer avec un autre écouteur onBeforeRequest, et pour les outils :
   decide, FILTER, load, loadSync, setDomains, info, hostOf, registrableDomain, isSuffix,
 };

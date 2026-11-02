@@ -1303,6 +1303,8 @@ class OrbeWindow {
       if (!isMainFrame || code === -3 || isInternal(url)) return;
       // Lien vers une autre application (mailto:, tel:…) : la page affichée reste en place.
       if (!/^(https?|file|view-source|about|data|blob|chrome):/i.test(url)) return;
+      // HTTPS d'abord : le site n'a pas répondu en https://, la page repart en http:// (privacy.js).
+      if (require('./privacy').recover(wc, code, url)) return;
       tab.url = url;
       // Certificat refusé : avertissement d'Orbe, pas la page d'erreur ordinaire.
       if (hooks.failed(rt, { code, desc, url })) { rt.failed = true; touch(); return; }
