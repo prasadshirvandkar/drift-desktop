@@ -1007,6 +1007,9 @@ module.exports = async function selftest(ctx) {
   // Derniers points : onglet réveillé puis arrêté, raccourcis dans la barre de commande, nouvel Espace au bout de la rangée… (tests/derniers.js)
   await require('./derniers')({ ...ctx, check });
 
+  // Rangement des onglets du jour et noms courts, l'IA de l'appareil remplacée (tests/tidy.js)
+  await require('./tidy')({ ...ctx, check });
+
   // Correctifs de la revue de sécurité : quarantaine, sauvegardes, aiguillage, adresses étroites.
   await require('./securite')({ ...ctx, check });
 

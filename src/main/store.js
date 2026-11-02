@@ -59,6 +59,10 @@ const DEFAULT_SETTINGS = {
   warnOnQuit: false,
   restoreSession: true,
   cookieBanners: false,
+  // Onglets du jour rangés d'eux-mêmes en groupes (à partir de six hors groupe), et titres longs
+  // raccourcis, par l'IA de l'appareil (src/main/tidy.js).
+  tidyAuto: false,
+  tabLabels: true,
   themeData: true, // Arc always exposes the --arc-* theme variables to pages
   tabKeysFavorites: true,
   tabKeysNinthLast: true,

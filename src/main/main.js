@@ -246,7 +246,7 @@ async function globalAction(action, a, sender) {
     case 'tasks:list': case 'tasks:end':
       return require('./tasks').handle(action, a);
     case 'settings:get':
-      return { settings: s.settings, spaces: s.spaces.map((sp) => ({ id: sp.id, name: `${sp.icon} ${sp.name}` })), profiles: profileList(), engines: Object.entries(suggest.ENGINES).map(([id, e]) => ({ id, name: e.name })), version: app.getVersion(), chrome: process.versions.chrome, pipNative: pip.nativeAvailable(), ...panes.info() };
+      return { settings: s.settings, spaces: s.spaces.map((sp) => ({ id: sp.id, name: `${sp.icon} ${sp.name}` })), profiles: profileList(), engines: Object.entries(suggest.ENGINES).map(([id, e]) => ({ id, name: e.name })), version: app.getVersion(), chrome: process.versions.chrome, pipNative: pip.nativeAvailable(), aiAvailable: await require('./ai').available({ refresh: true }), ...panes.info() };
     case 'settings:set':
       for (const [k, v] of Object.entries(a || {})) if (Object.hasOwn(SETTABLE, k) && SETTABLE[k](v)) s.settings[k] = v;
       store.save();

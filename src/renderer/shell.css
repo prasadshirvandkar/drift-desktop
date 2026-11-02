@@ -443,6 +443,17 @@ body.parting #scroll .row, body.parting #divider { transform: translateY(0); tra
 #scroll:hover #b-clear.can { opacity: 1; }
 #b-clear:hover { color: var(--fg); background: var(--hover); }
 #b-clear:active { transform: scale(0.94); }
+/* Tidy (src/main/tidy.js): like Clear, shown on hover; while the model works it stays visible, dimmed (no endless animation, ENER-0). */
+#b-tidy { font-size: 11px; font-weight: 600; color: var(--dim); opacity: 0; transition: opacity 120ms; padding: 2px 4px; border-radius: 5px; display: inline-flex; align-items: center; gap: 3px; }
+#b-tidy svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
+#b-tidy:not(.can) { display: none; }
+#scroll:hover #b-tidy.can, #b-tidy.busy { opacity: 1; }
+#b-tidy:hover { color: var(--fg); background: var(--hover); }
+#b-tidy:active { transform: scale(0.94); }
+#b-tidy.busy { pointer-events: none; color: var(--faint); }
+/* Group of Today tabs: its name sits above its first tab. */
+.row.tab.group-start { margin-top: 18px; content-visibility: visible; }
+.row.tab.group-start::before { content: attr(data-group); position: absolute; left: 10px; right: 10px; top: -16px; font-size: 11px; font-weight: 600; line-height: 14px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 
 #blank { flex: 1; min-height: 40px; }
 

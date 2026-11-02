@@ -18,6 +18,7 @@ const suggest = require('./suggest');
 const adblock = require('./adblock');
 const pageCss = require('./page-css');
 const pip = require('./pip');
+const tidy = require('./tidy');
 const platform = require('./platform');
 const prefs = require('./prefs');
 const palette = require('./palette');
@@ -298,6 +299,16 @@ function tabMemory() {
 const THUMBS = 5;
 const THUMB_FRESH = 30e3; // ms : vignette d’une même page gardée sans nouvelle capture
 const thumbIds = [];
+// Groupes du jour (src/main/tidy.js) : le nom d'un groupe s'affiche au-dessus du premier de ses
+// onglets qui se suivent, pourvu qu'ils soient au moins deux à se suivre.
+function groupLabels(rows) {
+  rows.forEach((r, i) => {
+    const g = r.group;
+    if (g && (i === 0 || rows[i - 1].group !== g) && rows[i + 1] && rows[i + 1].group === g) r.groupStart = g;
+  });
+  return rows;
+}
+
 function keepThumb(rt, data) {
   rt.thumb = data;
   const i = thumbIds.indexOf(rt.id);
@@ -1214,7 +1225,12 @@ class OrbeWindow {
     // event, so it steps on load milestones; only the shown tab's steps are sent, small ones dropped.
     const progress = (p) => { if (p - rt.progress < 0.05) return; rt.progress = p; if (rt.owner.activeRt === rt) OrbeWindow.pushAll(); };
     wc.on('did-start-loading', () => { rt.loading = true; rt.progress = 0.15; OrbeWindow.pushAll(); });
-    wc.on('did-stop-loading', () => { rt.loading = false; rt.progress = 1; OrbeWindow.pushAll(); });
+    wc.on('did-stop-loading', () => {
+      rt.loading = false;
+      rt.progress = 1;
+      OrbeWindow.pushAll();
+      if (!incognito) tidy.labelSoon(rt.owner, tab); // nom court d'un titre long (src/main/tidy.js)
+    });
     wc.on('dom-ready', () => progress(0.6));
     wc.on('did-frame-finish-load', (e, isMainFrame) => progress(isMainFrame ? 0.9 : rt.progress + (0.9 - rt.progress) / 4));
     // Share Quote: the page preload says whether the page has selected text (src/preload/page.js).
@@ -1591,6 +1607,7 @@ class OrbeWindow {
     if (i >= 0) at = i + 1;
     if (typeof index === 'number') at = clamp(index, 0, space.today.length);
     space.today.splice(at, 0, tab.id);
+    tidy.maybeAuto(this); // rangement automatique quand les onglets hors groupe s'accumulent
     return tab;
   }
 
@@ -3409,7 +3426,7 @@ class OrbeWindow {
     const items = s.ids.map((id) => {
       const tab = this.data.tabs[id];
       const thumb = live.get(id) && live.get(id).thumb;
-      return { id, title: tab.customTitle || tab.title || suggest.strip(tab.url), favicon: this.incognito ? '' : tab.favicon, thumb: thumb ? 'data:image/jpeg;base64,' + thumb : '' };
+      return { id, title: tidy.shownTitle(tab) || suggest.strip(tab.url), favicon: this.incognito ? '' : tab.favicon, thumb: thumb ? 'data:image/jpeg;base64,' + thumb : '' };
     });
     // La vue de la bascule prend le clavier : c'est elle qui verra le
     // relâchement de ⌃ (remettre une vue au premier plan retire le clavier à la page).
@@ -4170,6 +4187,7 @@ class OrbeWindow {
       { label: t('tabs.duplicate'), click: () => this.duplicate(id) },
       { label: t('tabs.rename'), visible: !fav, click: () => this.askRename(id) },
       { label: t('tabs.changeIcon'), click: () => this.openIcons('tab', id) },
+      { label: t('tidy.ungroup'), visible: !!tab.group, click: () => tidy.ungroup(this, id) },
       { label: t('tabs.resetNameIcon'), visible: !!(tab.customTitle || tab.icon), click: () => this.resetNameIcon(id) },
       { type: 'separator' },
       { label: t(pinned ? 'tabs.unpin' : 'tabs.pin'), visible: !fav, click: () => this.togglePin(id) },
@@ -4468,7 +4486,8 @@ class OrbeWindow {
       return {
         type: 'tab',
         id,
-        title: tab.customTitle || tab.title || suggest.strip(tab.url) || '…',
+        title: tidy.shownTitle(tab) || suggest.strip(tab.url) || '…',
+        ...(tab.group ? { group: tab.group } : null),
         url: tab.url,
         favicon: tab.favicon,
         ...(tab.icon ? { icon: tab.icon } : null),
@@ -4505,7 +4524,7 @@ class OrbeWindow {
       return {
         space: { id: s.id, name: s.name, icon: s.icon, ...themeFields(s) },
         pinned: s.pinned.map(nodeVM).map(mark),
-        today: s.today.map(tabVM).map(mark),
+        today: groupLabels(s.today.map(tabVM)).map(mark),
       };
     };
     const spaceIndex = d.spaces.indexOf(space);
@@ -4535,7 +4554,8 @@ class OrbeWindow {
       near: { prev: near(d.spaces[spaceIndex - 1]), next: near(d.spaces[spaceIndex + 1]) },
       favorites: this.favorites.map(tabVM),
       pinned: space.pinned.map(nodeVM),
-      today: space.today.map(tabVM),
+      today: groupLabels(space.today.map(tabVM)),
+      tidying: !!this.tidying,
       activeId,
       selRev: this.selRev || 0,
       // Barre latérale : fenêtre au premier plan ou non, Espaces à l'en-tête masqué ou à la section épinglée repliée, ligne à montrer.
@@ -4617,6 +4637,7 @@ class OrbeWindow {
       case 'activate': return a === this.activeId && live.has(a) ? undefined : this.activate(a);
       // Variante { ids } : l'action porte sur la sélection (liste vérifiée par checkIds).
       case 'close': return a && typeof a === 'object' ? this.closeMany(a.ids) : this.close(a);
+      case 'tidy': return tidy.tidy(this);
       case 'select': this.selection = this.checkIds(a); return undefined;
       case 'openCommand': return this.openCommand(a);
       case 'toggleSidebar': return this.toggleSidebar();

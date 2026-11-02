@@ -85,6 +85,8 @@ fs.copyFileSync(path.join(root, 'assets', 'blocklist.txt'), path.join(target, 'a
 fs.copyFileSync(path.join(root, 'assets', 'drift.icns'), path.join(resources, 'drift.icns'));
 if (process.env.DRIFT_PIP) fs.copyFileSync(process.env.DRIFT_PIP, path.join(contents, 'MacOS', 'drift-pip'));
 else console.log('No swiftc: building without macOS Picture in Picture (Drift’s own PiP window still works).');
+if (process.env.DRIFT_AI) fs.copyFileSync(process.env.DRIFT_AI, path.join(contents, 'MacOS', 'drift-ai'));
+else console.log('No on-device AI helper: Tidy will group tabs by site only.');
 
 plutil('CFBundleName', '-string', 'Drift');
 plutil('CFBundleDisplayName', '-string', 'Drift');

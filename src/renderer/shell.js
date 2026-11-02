@@ -62,7 +62,9 @@ function tabRow(el, it) {
   el.className = 'row tab' + (it.active ? ' active' : '') + (it.shown ? ' shown' : '') + (it.live ? ' live' : '')
     + (it.audible ? ' audible' : '') + (it.muted ? ' muted' : '') + (it.changed ? ' changed' : '') + (it.partners ? ' split' : '') + (it.grouped ? ' grouped' : '')
     + (it.capture && it.capture.length ? ' capturing' : '') + (it.shared ? ' sharing' : '') + (/^https?:/i.test(it.url) ? ' web' : '')
-    + (sel.has(it.id) ? ' sel' : '') + (flashId === it.id ? ' flash' : '');
+    + (sel.has(it.id) ? ' sel' : '') + (flashId === it.id ? ' flash' : '') + (it.groupStart ? ' group-start' : '');
+  // Premier onglet d'un groupe du jour (src/main/tidy.js) : le nom du groupe au-dessus de lui.
+  if (it.groupStart) el.dataset.group = it.groupStart; else delete el.dataset.group;
   // Témoin de capture : écran, caméra ou micro (le premier de la liste).
   const cap = (it.capture && it.capture[0]) || '';
   if (el._c !== cap) { el._c = cap; if (cap) { el._cap.setAttribute('href', '#i-' + cap); el._cap.closest('button').title = it.capture.map((k) => t('capture.' + k)).join(' · '); } }
@@ -95,7 +97,7 @@ function tabRow(el, it) {
 // que rien d'autre n'a touché la ligne depuis (classes posées par un geste, une
 // animation, la sélection), elle est laissée telle quelle. Comparaison champ par
 // champ, sans rien allouer : à 1 000 onglets, c'est ce passage qui coûtait.
-const ROW_FIELDS = ['title', 'url', 'favicon', 'icon', 'loading', 'audible', 'muted', 'live', 'changed', 'grouped', 'active', 'shown', 'split', 'noBadge', 'shared'];
+const ROW_FIELDS = ['title', 'url', 'favicon', 'icon', 'loading', 'audible', 'muted', 'live', 'changed', 'grouped', 'active', 'shown', 'split', 'noBadge', 'shared', 'groupStart'];
 const rowStats = { drawn: 0, kept: 0 };
 function keepRow(el, it) {
   el._vm = it;
@@ -449,6 +451,9 @@ function render(s) {
   reconcile($('today'), s.today);
   if (flip) { const f = flip; flip = null; flipPlay(f); }
   $('b-clear').classList.toggle('can', s.today.length > (s.today.some((x) => x.active) ? 1 : 0));
+  // Tidy: shown once there is something to group; while the on-device model works, it says so.
+  $('b-tidy').classList.toggle('can', s.today.filter((x) => /^https?:/i.test(x.url)).length >= 2 || !!s.tidying);
+  $('b-tidy').classList.toggle('busy', !!s.tidying);
 
   drawSpaces(s.spaces, s.space.id);
 
@@ -884,6 +889,7 @@ $('tb-site').onclick = () => send('siteControl', 'reveal');
 $('toolbar').addEventListener('contextmenu', (e) => { e.preventDefault(); send('toolbarMenu'); });
 $('b-newtab').onclick = () => send('openCommand', 'new');
 $('b-clear').onclick = () => send('command', 'clearToday');
+$('b-tidy').onclick = () => { if (!S || !S.tidying) send('tidy'); };
 // Downloads: the folder, in the Finder.
 $('b-library').onclick = () => send('command', 'downloads');
 // Bottom "+": Arc's navy menu above it, New Tab highlighted; the "+" turns into "✕" while it is open.

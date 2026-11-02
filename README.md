@@ -74,8 +74,8 @@ and drag Drift to Applications, replacing the old one.
 ### Build from source
 
 You need [Node.js](https://nodejs.org) 20 or newer. The Xcode Command Line Tools
-(`xcode-select --install`) add macOS's Picture in Picture window; without them,
-Picture in Picture uses Drift's own window.
+(`xcode-select --install`) add macOS's Picture in Picture window and the on-device
+AI helper; without them, Picture in Picture uses Drift's own window and Tidy groups tabs by site.
 
 ```sh
 git clone https://github.com/prasadshirvandkar/drift-desktop.git
@@ -104,6 +104,7 @@ measured against Arc 1.170, live. Progress against Arc, feature by feature, is i
 <tr><td><b>Command Bar</b></td><td>⌘T and ⌘L open one bar for addresses, search, open tabs, history, actions (with their shortcuts) and search suggestions, styled like Arc's. It learns which result you pick for what you type, and you can add your own Site Search shortcuts.</td></tr>
 <tr><td><b>Split View</b></td><td>Split View holds up to four panes (⌃⇧= / ⌃⇧-); ⌥-click a tab or a link to open it beside the page. Incognito windows with ⇧⌘N.</td></tr>
 <tr><td><b>Themes and motion</b></td><td>A gradient theme per Space: one to three colours picked on a colour field, intensity, and light, dark or automatic. Text stays readable on any colour (contrast of at least 4.5:1). Pages can read the theme through <code>--arc-*</code> CSS variables. Rows slide, the top glow follows page loading, lists bounce, and Reduce Motion is respected.</td></tr>
+<tr><td><b>Tidy Tabs</b></td><td>"Tidy" on the Today section groups its tabs into named groups by topic, and long page titles get a short name in the sidebar. Both run on Apple's on-device model (Apple Intelligence, macOS 26 or later); titles and site names never leave the Mac. Without it, Tidy groups tabs by site. ⌘Z undoes a Tidy; tidying can also run on its own (Settings → Advanced).</td></tr>
 <tr><td><b>Picture in Picture</b></td><td>A playing video follows you when you switch tabs and goes back into its page when you return, or opens only when you ask (Settings → Advanced). ⇧⌘P or a video's menu opens it either way. Shown in Drift's own floating window (play, pause, ±10 s, back to tab) or in macOS's Picture in Picture window.</td></tr>
 <tr><td><b>Extensions</b></td><td>Install from the Chrome Web Store, with signatures checked. Pinned extension buttons sit inside the address pill, as in Arc, with a side panel. Tested on real pages with Dark Reader, Wappalyzer, uBlock Origin Lite, CSS Peeper and GoFullPage.</td></tr>
 <tr><td><b>Import from Arc</b></td><td><i>Drift → Import from Arc…</i> brings over Spaces, pinned tabs, folders, favorites and profiles. Run it again later and it updates Drift from Arc without deleting anything, after a backup. A second step brings over Arc's history, saved passwords and logins. Bookmarks import from Chrome, Brave, Edge, Vivaldi, Opera, Firefox and Safari.</td></tr>

@@ -207,7 +207,7 @@ const GROUPS = [
   ['menu.view', ['toggleSidebar', 'toggleToolbar', 'collapsePinned', 'togglePip', 'stop', 'reload', 'forceReload', 'clearCookies', 'clearCache', 'addSplit', 'addSplitRight', 'addSplitLeft', 'addSplitTop', 'addSplitBottom', 'splitDirection', 'closeSplit', 'separateSplit', 'separateAll', 'expandSplit', 'nextPane', 'prevPane', 'pane1', 'pane2', 'pane3', 'pane4', 'actualSize', 'zoomIn', 'zoomOut', 'fullscreen']],
   ['view.developer', ['source', 'devtools', 'inspect', 'console', 'network', 'toggleDevMode', 'taskManager']],
   ['menu.spaces', ['newSpace', 'editTheme', 'renameSpace', 'newProfile', 'deleteSpace', 'nextSpace', 'prevSpace']],
-  ['menu.tabs', ['togglePin', 'newFolder', 'duplicate', 'toggleMute', 'nextTab', 'prevTab', 'revealTab', 'clearToday', 'resetTabs', 'expandFolders', 'collapseFolders']],
+  ['menu.tabs', ['togglePin', 'newFolder', 'duplicate', 'toggleMute', 'nextTab', 'prevTab', 'revealTab', 'tidyTabs', 'clearToday', 'resetTabs', 'expandFolders', 'collapseFolders']],
   ['menu.archive', ['back', 'forward', 'history', 'clearArchive']],
   ['menu.window', ['stayOnTop', 'downloads']],
   ['menu.extensions', ['cycleExtensions']],

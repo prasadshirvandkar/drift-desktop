@@ -35,7 +35,20 @@ function ensure() {
     npm(['install', spec, '--no-audit', '--no-fund'], runtime);
   }
   process.env.DRIFT_PIP = pipHelper(); // read by src/main/pip.js in the launched app
+  process.env.DRIFT_AI = aiHelper(); // read by src/main/ai.js
   return path.join(runtime, 'node_modules', 'electron', 'cli.js');
+}
+
+// On-device AI helper (native/ai.swift, Apple's Foundation Models: macOS 26 or later), rebuilt when
+// its source changes. Without it (no swiftc, or an older SDK) Tidy groups tabs by site only.
+function aiHelper() {
+  if (process.platform !== 'darwin') return '';
+  const src = path.join(root, 'native', 'ai.swift');
+  const bin = path.join(runtime, 'drift-ai');
+  try {
+    if (!fs.existsSync(bin) || fs.statSync(bin).mtimeMs < fs.statSync(src).mtimeMs) execFileSync('swiftc', ['-O', '-parse-as-library', '-o', bin, src], { stdio: 'ignore' });
+    return bin;
+  } catch { return ''; }
 }
 
 // macOS Picture in Picture helper (native/pip.swift), rebuilt when its source changes.
@@ -126,4 +139,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { ensure, pipHelper, npm, runtime, version, root, drm, supervise };
+module.exports = { ensure, pipHelper, aiHelper, npm, runtime, version, root, drm, supervise };

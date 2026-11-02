@@ -197,7 +197,7 @@ function build() {
         item('duplicate'),
         item('toggleMute', { labelKey: tab && tab.muted ? 'tabs.unmute' : 'tabs.mute' }),
         sep, item('nextTab'), item('prevTab'), item('revealTab', { enabled: !!tab }),
-        sep, item('clearToday'), item('resetTabs'),
+        sep, item('tidyTabs'), item('clearToday'), item('resetTabs'),
         // ⌘1…⌘9 : accès direct aux onglets, dans l'ordre de la barre latérale.
         ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({
           label: `Tab ${n}`,

@@ -2,7 +2,7 @@
 // Tout champ listé ici (case à cocher ou liste dont l'id est la clé du réglage)
 // est rempli et enregistré automatiquement, quel que soit son volet.
 // Search engine, suggestions, archive delay and download location are set per profile (Profiles pane).
-const FIELDS = ['lang', 'maxLiveTabs', 'sleepAfterHours', 'memoryBudget', 'appearance', 'translucent', 'externalLinks', 'pipTrigger', 'pipStyle', 'batterySaver', 'adblock', 'passwordSave', 'passwordFill', 'sounds', 'soundGestures', 'soundVolume',
+const FIELDS = ['lang', 'maxLiveTabs', 'sleepAfterHours', 'memoryBudget', 'appearance', 'translucent', 'externalLinks', 'pipTrigger', 'pipStyle', 'tidyAuto', 'tabLabels', 'batterySaver', 'adblock', 'passwordSave', 'passwordFill', 'sounds', 'soundGestures', 'soundVolume',
   'restoreSession', 'warnOnQuit', 'tabKeysFavorites', 'tabKeysNinthLast', 'showFullUrl', 'cookieBanners', 'themeData', 'devLocalhost', 'downloadOpenPdf'];
 const NUMERIC = new Set(['maxLiveTabs', 'sleepAfterHours', 'memoryBudget', 'soundVolume']);
 const el = (id) => document.getElementById(id);
@@ -35,6 +35,7 @@ const ICONS = {
   doc: '<path d="M7 3.5h6.5L18 8v12.5H7z"/><path d="M13.5 3.5V8H18"/>',
   play: '<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path class="f" d="M10 8.5v7l6-3.5z"/>',
   player: '<rect x="3" y="5" width="18" height="14" rx="2"/><rect class="f" x="12" y="12" width="7" height="5" rx="1"/>',
+  sparkle: '<path d="M12 3.5l1.9 5 5 1.9-5 1.9-1.9 5-1.9-5-5-1.9 5-1.9z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
   palette: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.3 0 1.8-.9 1.4-1.9-.5-1.2.2-2.4 1.6-2.4H17a3.5 3.5 0 0 0 3.5-3.5c0-5.1-3.8-9.2-8.5-9.2z"/><circle class="f" cx="8" cy="11" r="1.2"/><circle class="f" cx="11" cy="7.6" r="1.2"/><circle class="f" cx="15.2" cy="8.6" r="1.2"/>',
   brush: '<path d="M19.5 4.5 11 13"/><path class="f" d="M10.4 13.2c-2-.4-3.9 1-4.1 3l-.3 2.3c-.1.6-.6 1-1.2 1H4c1.2 1.3 3 1.9 4.8 1.6 2.4-.4 3.9-2.7 3.3-5z"/>',
   moon: '<path class="f" d="M15.8 15.4A7.4 7.4 0 0 1 8.6 5a7.4 7.4 0 1 0 10.4 8.9 7.4 7.4 0 0 1-3.2 1.5z"/>',
@@ -65,6 +66,10 @@ function fill(s) {
   const native = !DATA || DATA.pipNative !== false;
   el('pipStyle').querySelector('option[value=system]').disabled = !native;
   el('pipStyleHint').textContent = t(native ? 'set.pipStyleHint' : 'set.pipNoSystem');
+  // No Apple Intelligence here: Tidy groups tabs by site, and tabs keep their own titles.
+  const ai = !DATA || DATA.aiAvailable !== false;
+  el('tabLabels').disabled = !ai;
+  el('aiHint').textContent = t(ai ? 'set.aiHint' : 'set.aiMissing');
   titled();
   drawDev();
   drawSleep();

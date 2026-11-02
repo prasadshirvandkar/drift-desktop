@@ -101,6 +101,8 @@ const COMMANDS = [
   { name: 'newFolder', label: 'tabs.newFolder', run: (w) => w.newFolder() },
   { name: 'nextTab', label: 'tabs.next', accel: 'Alt+Cmd+Down', keys: '⌥⌘↓', run: (w) => w.stepTab(1) },
   { name: 'prevTab', label: 'tabs.prev', accel: 'Alt+Cmd+Up', keys: '⌥⌘↑', run: (w) => w.stepTab(-1) },
+  // Range les onglets du jour en groupes nommés, par l'IA de l'appareil (src/main/tidy.js).
+  { name: 'tidyTabs', label: 'tidy.command', run: (w) => require('./tidy').tidy(w) },
   { name: 'clearToday', label: 'tabs.clearToday', accel: 'Shift+Cmd+K', keys: '⇧⌘K', run: (w) => w.clearToday() },
   { name: 'toggleMute', label: 'tabs.mute', run: (w) => w.toggleMute() },
   // Image dans l'image à la demande, que l'ouverture automatique soit active ou non (src/main/pip.js).
