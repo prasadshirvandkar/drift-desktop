@@ -52,7 +52,7 @@ function open(owner, rt, { auto = false, mark = '' } = {}) {
   const on = (event, fn) => { rt.wc.on(event, fn); s.offs.push([event, fn]); };
   on('destroyed', () => { if (session === s) close(); });
   on('did-start-navigation', (d) => { if (session === s && d.isMainFrame && !d.isSameDocument) close(); });
-  rt.wc.postMessage('drift-pip', { cmd: 'start', mark, maxWidth: FRAME_WIDTH }, [control.port1, frames.port1]);
+  rt.wc.postMessage('drift-pip', { cmd: 'start', mark, maxWidth: FRAME_WIDTH, transfer: s.style === 'drift' }, [control.port1, frames.port1]);
   // Sans réponse (page qui n'est pas un site web, script absent) : l'image dans l'image de Chromium.
   s.timer = setTimeout(() => { if (session === s && !s.meta) fallback(s); }, 1500);
   env.changed();

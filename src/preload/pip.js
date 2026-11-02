@@ -42,14 +42,14 @@ function stop() {
   try { s.frames.close(); } catch {}
 }
 
-function start({ mark, maxWidth }, control, frames) {
+function start({ mark, maxWidth, transfer }, control, frames) {
   stop();
   const fail = (reason) => { control.postMessage({ type: 'error', reason }); control.close(); frames.close(); };
   const video = pickVideo(mark);
   if (!video) return fail('none');
   if (video.mediaKeys) return fail('protected');
   const canvas = new OffscreenCanvas(2, 2);
-  const g = canvas.getContext('2d', { willReadFrequently: true, alpha: false });
+  const g = canvas.getContext('2d', { alpha: false });
   const size = () => {
     const w = Math.max(2, Math.min(maxWidth || 720, video.videoWidth) & ~1);
     const h = Math.max(2, Math.round((w * video.videoHeight) / video.videoWidth) & ~1);
@@ -76,8 +76,10 @@ function start({ mark, maxWidth }, control, frames) {
     try { img = grab(); } catch { stop(); return; }
     s.last = video.currentTime;
     s.inFlight += 1;
-    // Copied, not transferred: the main process (macOS window) drops messages that transfer a buffer.
-    frames.postMessage({ type: 'frame', width: img.width, height: img.height, data: img.data.buffer });
+    // Handed over to Drift's window without a copy; copied for the macOS window, whose frames go
+    // through the main process, which drops messages that transfer a buffer.
+    const msg = { type: 'frame', width: img.width, height: img.height, data: img.data.buffer };
+    if (transfer) frames.postMessage(msg, [img.data.buffer]); else frames.postMessage(msg);
   }, FRAME_MS);
   const state = () => {
     if (current !== s) return;
