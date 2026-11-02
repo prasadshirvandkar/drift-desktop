@@ -1,6 +1,6 @@
 # Arc 1.170.0: theme picker swatches
 
-Arc's theme picker ("Edit Theme Color…") has **5 pages of 9 swatches (45)**, paged with ‹ ›. Radian's `SWATCHES` in `src/renderer/theme.js` uses these values, in this order.
+Arc's theme picker ("Edit Theme Color…") has **5 pages of 9 swatches (45)**, paged with ‹ ›. Drift's `SWATCHES` in `src/renderer/theme.js` uses these values, in this order.
 
 ## Sources and method
 
@@ -31,7 +31,7 @@ Swatch 1 is a colour (warm off-white), not "no theme". Arc's default theme is re
 
 ## Page 2: three-colour gradients (approximation)
 
-Each swatch is a diagonal three-band gradient. The values are the bands **as drawn in the 24 pt swatch** (top-left → centre → bottom-right). The colours Arc applies to the window may be more saturated than these. **Approximation:** the exact preset colours cannot be read without applying a swatch, which the capture did not do. The accessibility labels on this page repeat `ColorPickerBrand1…9`. Radian applies these as three-colour themes at 131°, in the same order.
+Each swatch is a diagonal three-band gradient. The values are the bands **as drawn in the 24 pt swatch** (top-left → centre → bottom-right). The colours Arc applies to the window may be more saturated than these. **Approximation:** the exact preset colours cannot be read without applying a swatch, which the capture did not do. The accessibility labels on this page repeat `ColorPickerBrand1…9`. Drift applies these as three-colour themes at 131°, in the same order.
 
 | # | Top-left | Centre | Bottom-right |
 |---|---|---|---|
@@ -67,7 +67,7 @@ Each swatch is a diagonal three-band gradient. The values are the bands **as dra
 
 - Values are on-screen sRGB samples of the swatch fill. Arc's catalog colours may differ by a level or two, and the swatch ring was avoided by sampling the centre.
 - Page 2 is an approximation (see above).
-- Every swatch keeps Radian's text readable: worst contrast 4.56 over all 45 swatches, intensities 0, 0.5 and 1, every mode, light and dark.
+- Every swatch keeps Drift's text readable: worst contrast 4.56 over all 45 swatches, intensities 0, 0.5 and 1, every mode, light and dark.
 
 [GIGA]: https://i.gzn.jp/img/2023/07/27/arc-web-browser/57.png (from https://gigazine.net/gsc_news/en/20230727-arc-web-browser)
 [ARC-IMG]: https://web.archive.org/web/20250531172436im_/https://arc.net/_next/image?url=%2Ftheme-picker.png&w=1920&q=100

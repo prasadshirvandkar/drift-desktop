@@ -49,7 +49,7 @@ function esc(s) {
 function host(url) {
   try {
     const u = new URL(url);
-    if (u.protocol === 'orbe:') return 'Radian';
+    if (u.protocol === 'orbe:') return 'Drift';
     return u.host.replace(/^www\./, '') || url;
   } catch {
     return url || '';

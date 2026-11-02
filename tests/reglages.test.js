@@ -12,7 +12,7 @@ test('a new install gets Arc\'s defaults; a saved settings file keeps its own va
   const saved = store.normalize({ settings: { lang: 'en', warnOnQuit: false, restoreSession: true } }).settings;
   assert.equal(saved.warnOnQuit, false);
   assert.equal(saved.restoreSession, true);
-  const older = store.normalize({ settings: { lang: 'fr' } }).settings; // saved before these keys existed: Radian's old defaults
+  const older = store.normalize({ settings: { lang: 'fr' } }).settings; // saved before these keys existed: Drift's old defaults
   assert.equal(older.warnOnQuit, false);
   assert.equal(older.restoreSession, true);
 });
@@ -26,7 +26,7 @@ test('per-profile values, with the old general value as the fallback ("Ask every
   assert.equal(prefs.PROFILE_KEYS.downloadAsk('yes'), false);
 });
 
-test('Little Radian archive delays: Arc\'s 1, 6 and 12 hours, and Radian\'s longer ones', () => {
+test('Little Drift archive delays: Arc\'s 1, 6 and 12 hours, and Drift\'s longer ones', () => {
   for (const h of [1, 6, 12, 24, 168, 720, 0]) assert.equal(prefs.SETTABLE.littleArchiveHours(h), true, String(h));
   for (const h of [2, 3, '6', null]) assert.equal(prefs.SETTABLE.littleArchiveHours(h), false, String(h));
 });

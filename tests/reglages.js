@@ -15,7 +15,7 @@ function serve() {
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     if (url.pathname === '/f.txt') { res.setHeader('content-disposition', 'attachment; filename="reglages-essai.txt"'); return res.end('bonjour'); }
-    if (url.pathname === '/data.json') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ name: '<b>Radian</b>', list: [1, 2], site: 'https://example.com/' })); }
+    if (url.pathname === '/data.json') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ name: '<b>Drift</b>', list: [1, 2], site: 'https://example.com/' })); }
     res.setHeader('content-type', 'text/html; charset=utf-8');
     return res.end(`<!doctype html><meta charset="utf-8"><title>Page réglages${url.search}</title><body style="font:16px sans-serif">
       <div id="onetrust-banner-sdk" style="height:60px;background:#fc0">Nous utilisons des cookies</div><p>contenu</p></body>`);
@@ -351,7 +351,7 @@ module.exports = async function reglagesTests(ctx) {
   await until(async () => (await css(banner)) === 'block', 'bandeau rétabli');
   check('bandeaux de cookies : masqués quand le réglage est actif, rétablis sinon', shown === 'block');
   const themeVar = 'getComputedStyle(document.documentElement).getPropertyValue("--radian-theme-color").trim()';
-  // On by default in Radian, as in Arc: the page already has the colour exactly when the setting was on.
+  // On by default in Drift, as in Arc: the page already has the colour exactly when the setting was on.
   const noTheme = await css(themeVar);
   await set({ themeData: true });
   await until(async () => (await css(themeVar)).toLowerCase() === s2.color.toLowerCase(), 'couleur du thème');
@@ -659,7 +659,7 @@ module.exports = async function reglagesTests(ctx) {
   const fresh = added[added.length - 1];
   check('Profils : « + » ajoute un profil sans Espace, que « − » peut retirer', added.length === w.data.profiles.length && !fresh.spaces.length
     && !(await globalAction('settings:deleteProfile', fresh.id, null)).some((x) => x.id === fresh.id));
-  // A pane Radian had before (here, Extensions): its pane now, with the sheet that holds the control.
+  // A pane Drift had before (here, Extensions): its pane now, with the sheet that holds the control.
   openSettings('extensions');
   await until(async () => (await js('document.getElementById("sheet-extensions").open && document.querySelector("#tabs [aria-selected=true]").dataset.pane').catch(() => '')) === 'advanced', 'feuille des extensions');
   check('ancien volet demandé (menu Extensions) : Avancé, feuille « Gérer les extensions… » ouverte', store.state.window.settingsPane === 'advanced');

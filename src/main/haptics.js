@@ -15,7 +15,7 @@ function perform(kind) {
   if (off || store.state.settings.haptics === false) return;
   if (!child) {
     // Packaged: next to the main executable (scripts/build-mac.js). From source: built by scripts/dev.js.
-    const bin = app.isPackaged ? path.join(path.dirname(process.execPath), 'radian-haptics') : process.env.RADIAN_HAPTICS;
+    const bin = app.isPackaged ? path.join(path.dirname(process.execPath), 'drift-haptics') : process.env.DRIFT_HAPTICS;
     if (!bin || !fs.existsSync(bin)) { off = true; return; }
     child = spawn(bin, [], { stdio: ['pipe', 'ignore', 'ignore'] });
     child.on('error', () => { off = true; child = null; });

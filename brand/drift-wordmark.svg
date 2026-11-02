@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="545" viewBox="200 240 1460 545">
+  <g fill="none" stroke-width="66" transform="translate(0 -38)" stroke-linecap="round">
+    <path d="M285 417C330 375 365 360 400 360S470 380 512 417S590 473 625 473S700 455 740 417" stroke="#8B9BFF"/>
+    <path d="M285 417C330 375 365 360 400 360S470 380 512 417S590 473 625 473S700 455 740 417" stroke="#C6A8FE" transform="translate(0 133)"/>
+    <path d="M285 417C330 375 365 360 400 360S470 380 512 417S590 473 625 473S700 455 740 417" stroke="#6FD6CE" transform="translate(0 266)"/>
+  </g>
+  <text x="880" y="655" font-family="-apple-system, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif" font-size="360" font-weight="700" letter-spacing="-8" fill="#1B1F45">Drift</text>
+</svg>

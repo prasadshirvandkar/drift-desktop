@@ -1,4 +1,4 @@
-# Builds Radian.app on Apple Silicon and publishes the DMG and the zip to a
+# Builds Drift.app on Apple Silicon and publishes the DMG and the zip to a
 # GitHub Release when a version tag (vX.Y.Z) is pushed. A manual run builds the
 # same files and keeps them as workflow artifacts, without publishing.
 #
@@ -56,23 +56,23 @@ jobs:
           security default-keychain -s "$keychain"
           identity=$(security find-identity -v -p codesigning "$keychain" | grep -o '"Developer ID Application: [^"]*"' | head -1 | tr -d '"')
           if [ -z "$identity" ]; then echo "No Developer ID Application identity in the certificate"; exit 1; fi
-          echo "RADIAN_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+          echo "DRIFT_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
           if [ -n "$APPLE_ID" ]; then
             xcrun notarytool store-credentials radian --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD"
-            echo "RADIAN_NOTARY_PROFILE=radian" >> "$GITHUB_ENV"
+            echo "DRIFT_NOTARY_PROFILE=radian" >> "$GITHUB_ENV"
           fi
 
-      - name: Build Radian.app, the DMG and the zip
+      - name: Build Drift.app, the DMG and the zip
         run: npm run dist
 
       - name: Keep the files (manual runs)
         if: "!startsWith(github.ref, 'refs/tags/')"
         uses: actions/upload-artifact@v4
         with:
-          name: Radian-mac-arm64
+          name: Drift-mac-arm64
           path: |
-            ~/.orbe-dev/dist/Radian-*.dmg
-            ~/.orbe-dev/dist/Radian-*.zip
+            ~/.orbe-dev/dist/Drift-*.dmg
+            ~/.orbe-dev/dist/Drift-*.zip
           compression-level: 0
 
       - name: Publish the release
@@ -80,5 +80,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" ~/.orbe-dev/dist/Radian-*.dmg ~/.orbe-dev/dist/Radian-*.zip \
-            --title "Radian ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag
+          gh release create "$GITHUB_REF_NAME" ~/.orbe-dev/dist/Drift-*.dmg ~/.orbe-dev/dist/Drift-*.zip \
+            --title "Drift ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag

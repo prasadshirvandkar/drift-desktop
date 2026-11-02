@@ -22,7 +22,7 @@ All numbers are in points (pt), relative to the window's top-left corner, unless
 
 | Item | Value | Tag |
 |---|---|---|
-| Window | 1280×800. System corner radius ≈17 pt (macOS 26 chrome; Radian gets it free with a native frame) | AX / px |
+| Window | 1280×800. System corner radius ≈17 pt (macOS 26 chrome; Drift gets it free with a native frame) | AX / px |
 | Web content (sidebar shown) | x 228, y 10, w 1042, h 780. Insets: top 10, right 10, bottom 10; left edge at 228 | AX + px |
 | Web content (sidebar hidden) | x 10, y 10, w 1260, h 780 (10 on every side) | AX + px |
 | Card corner radius | **6 pt, continuous (squircle) curve**. Fit error 0.15 against 0.62 for the best circular fit (6.25 pt). In CSS, `border-radius: 6px` is the closest; a squircle mask matches exactly | fit |

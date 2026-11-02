@@ -1,5 +1,5 @@
 // macOS-specific pieces gathered in one place: window chrome, default browser, Arc paths.
-// Radian runs on macOS only.
+// Drift runs on macOS only.
 const os = require('os');
 const path = require('path');
 

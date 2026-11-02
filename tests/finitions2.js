@@ -598,12 +598,12 @@ module.exports = async function finitions2Tests(ctx) {
       const el = document.getElementById('page-drag');
       const r = el.getBoundingClientRect();
       const cs = getComputedStyle(el);
-      const hit = document.elementFromPoint(S.sidebar.width + 200, 4);
+      const hit = document.elementFromPoint(S.sidebar.width + 200, 2);
       return { region: cs.getPropertyValue('app-region') || cs.getPropertyValue('-webkit-app-region'), left: Math.round(r.left), top: r.top, height: r.height, right: Math.round(innerWidth - r.right), sw: S.sidebar.width, hit: hit && hit.id };
     })()`);
     const page = w.contentRect();
     check('bande au-dessus de la page : elle déplace la fenêtre, de la barre latérale au bord droit, sans mordre sur la page',
-      band.region === 'drag' && band.left === band.sw && band.top === 0 && band.height > 0 && band.height <= page.y && band.right === 10 && band.hit === 'page-drag', JSON.stringify([band, page]));
+      band.region === 'drag' && band.left === band.sw && band.top === 0 && band.height > 0 && band.height <= page.y && band.right === 4 && band.hit === 'page-drag', JSON.stringify([band, page]));
   }
 
   // --- Fenêtre → Médias (MEN-87) ---------------------------------------------------------------------

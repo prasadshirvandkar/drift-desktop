@@ -72,11 +72,11 @@ function savedSize() {
     height: ok ? Math.max(MIN.height, Math.min(3000, Math.round(s.height))) : SIZE.height,
   };
 }
-// Shown on the desktop the user is on and above Radian's own full-screen window, without
-// macOS first switching to the desktop of Radian's other windows (Arc 2023 notes: "Little
+// Shown on the desktop the user is on and above Drift's own full-screen window, without
+// macOS first switching to the desktop of Drift's other windows (Arc 2023 notes: "Little
 // Arc will now always appear above your full screen window", "opens in the correct macOS
 // space"). The window joins every desktop only until it takes the focus, then stays where
-// it opened. skipTransformProcessType: otherwise Electron hides Radian's Dock icon.
+// it opened. skipTransformProcessType: otherwise Electron hides Drift's Dock icon.
 function showHere(win, show) {
   if (win.isFocused()) return show();
   const all = (on) => win.setVisibleOnAllWorkspaces(on, { visibleOnFullScreen: true, skipTransformProcessType: true });
@@ -409,7 +409,7 @@ class LittleWindow {
 
 // ⌥⌘N, as in Arc 1.170 (live capture, docs/parity/captures/live/chrome.md): a borderless 490 × 329 pt Command
 // Bar 20 pt from the right and 50 pt from the top of the display the pointer is on. It opens at once (no
-// motion); a result opens a full Little Radian window. Escape or ✕: the contents go blank, then after an
+// motion); a result opens a full Little Drift window. Escape or ✕: the contents go blank, then after an
 // 80 ms hold the window fades out in 100 ms (motion.md). Same suggestions as the Command Bar (suggest.js).
 const COMMAND = { width: 490, height: 329, right: 20, top: 50, rows: 5, hold: 80, fade: 100 };
 let command = null; // the open command window

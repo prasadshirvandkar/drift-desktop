@@ -70,7 +70,7 @@ function tabs() {
   return out;
 }
 
-// Little Radian windows (little.js) that show a page: extensions see that page as the window's one active tab.
+// Little Drift windows (little.js) that show a page: extensions see that page as the window's one active tab.
 const littles = () => require('./little').LittleWindow.all.filter((l) => !l.win.isDestroyed() && l.view && !l.view.webContents.isDestroyed());
 const isLittle = (w) => !!w.win.orbeLittle;
 
@@ -114,7 +114,7 @@ function currentWindowId(wc) {
     const owner = W().OrbeWindow.ownerOf(wc) || littles().find((l) => l.view.webContents === wc);
     if (owner) return owner.win.id;
   }
-  // A focused Little Radian window (or its popup) is the current one, though never `lastWindow()`.
+  // A focused Little Drift window (or its popup) is the current one, though never `lastWindow()`.
   if (focusedId !== -1) return focusedId;
   const w = lastWindow();
   return w ? w.win.id : -1;
@@ -291,7 +291,7 @@ function openPopup(w, id, anchor, options = {}) {
     access.offer(ses, id).then(() => { if (!w.win.isDestroyed()) openPopup(w, id, anchor, options); }).catch((err) => console.error('[orbe] extension', id, err));
     return true;
   }
-  // L'extension a demandé que son bouton ouvre son panneau latéral (Little Radian has no room for one).
+  // L'extension a demandé que son bouton ouvre son panneau latéral (Little Drift has no room for one).
   if (!isLittle(w) && panel.actionClick(w, ses, id, tab)) return true;
   const what = api.clickAction(ses, id, tab);
   if (what !== 'popup') return what === 'clicked';

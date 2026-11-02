@@ -33,7 +33,7 @@ const env = {
   // Temps écoulé (ms) depuis la dernière vraie entrée de l'utilisateur dans cet
   // onglet ; Infinity s'il n'y en a pas eu ; null si ce n'est pas un onglet.
   gesture: () => null,
-  // Brings a page forward: Radian, its window, its Space, its tab (or its Little Radian window).
+  // Brings a page forward: Drift, its window, its Space, its tab (or its Little Drift window).
   showPage: () => false,
 };
 const GESTURE = 5000; // durée de l'activation passagère de Chromium

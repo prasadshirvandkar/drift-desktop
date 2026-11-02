@@ -1,4 +1,4 @@
-# Arc for macOS: feature inventory for Radian
+# Arc for macOS: feature inventory for Drift
 
 Built from public sources only (October 2026). Paraphrased, never copied. Covers Arc for macOS up to 1.170.0.
 
@@ -727,7 +727,7 @@ Built from public sources only (October 2026). Paraphrased, never copied. Covers
 - What: Alternative Dock icons.
 - Trigger: Settings > Icon.
 - Defaults: All icons available since Nov 2024.
-- Edge cases: The quit dialog shows the chosen icon. Radian needs its own art.
+- Edge cases: The quit dialog shows the chosen icon. Drift needs its own art.
 - Sources: [ICON] [RN24]
 
 ### 54. Haptics and sounds
@@ -856,7 +856,7 @@ All of these are turned on in Settings > Max, together or one by one ([MAX]).
 - What: Imports bookmarks, logins and history at onboarding. Arc then suggests Favorites and pinned tabs from the imported history.
 - Trigger: Onboarding, or Arc > Import from Another Browser.
 - Defaults: Part of onboarding.
-- Edge cases: Radian's key importer is "from Arc" (see [docs/plan.md](../plan.md)). The data-export article lists what Arc can export.
+- Edge cases: Drift's key importer is "from Arc" (see [docs/plan.md](../plan.md)). The data-export article lists what Arc can export.
 - Sources: [RN22] [RN23] [EXP]
 
 ### 69. Session restore
@@ -887,7 +887,7 @@ All of these are turned on in Settings > Max, together or one by one ([MAX]).
 - Edge cases:
   - Does not sync history, passwords, extensions, Favorites, Profiles, shortcuts or Air Traffic Control.
   - A green dot shows when sync is on; hover it for the last sync time.
-  - Arc's own sync ends with the sunset, so Radian needs its own.
+  - Arc's own sync ends with the sunset, so Drift needs its own.
 - Sources: [SYNC] [RN23] [RN24]
 
 ### 73. Auto-update and update banner
@@ -926,7 +926,7 @@ All of these are turned on in Settings > Max, together or one by one ([MAX]).
 - Sources: [RN21] [RN23]
 
 ### 78. Default keyboard shortcuts (macOS)
-- What: The defaults Radian should ship. They match the official table except where marked "(3P)" or "(unverified)".
+- What: The defaults Drift should ship. They match the official table except where marked "(3P)" or "(unverified)".
 - Trigger: As listed.
 - Defaults: As listed.
 - Edge cases: None.

@@ -1,6 +1,6 @@
 # Security Policy
 
-Radian is a web browser, so it handles untrusted content all day. Security
+Drift is a web browser, so it handles untrusted content all day. Security
 reports are taken seriously and handled before other work.
 
 ## Supported versions
@@ -37,9 +37,9 @@ prefer not to be.
 
 ## Scope
 
-In scope: Radian's own code, for example
+In scope: Drift's own code, for example
 
-- isolation between web pages, Radian's internal pages and the main process
+- isolation between web pages, Drift's internal pages and the main process
   (preload bridges, IPC, custom URL schemes);
 - the password manager and the Arc import, including how secrets are read,
   stored and encrypted;
@@ -50,13 +50,13 @@ Out of scope:
 
 - Bugs in Chromium or Electron themselves. Please report those upstream to
   [Chromium](https://www.chromium.org/Home/chromium-security/reporting-security-bugs/)
-  or [Electron](https://github.com/electron/electron/security). Radian picks up
+  or [Electron](https://github.com/electron/electron/security). Drift picks up
   their fixes by moving to new Electron releases.
 - Attacks that need someone who already controls your Mac or your user
   account.
 - Arc itself.
 
-## How Radian is hardened
+## How Drift is hardened
 
 The threat models inherited from Orbe are in French, in
 [docs/orbe/securite-navigation.md](docs/orbe/securite-navigation.md) (everyday

@@ -207,7 +207,7 @@ module.exports = async function extApiTest({ first: w, OrbeWindow, win, little, 
   await until(() => pop.isDestroyed(), 'fermeture de la fenêtre surgissante');
   check('closePopup la referme', extHost.popups.size === 0);
 
-  // Little Radian (PET-9) : sa page est un onglet pour les extensions, dans leur session, et
+  // Little Drift (PET-9) : sa page est un onglet pour les extensions, dans leur session, et
   // son bouton d'extensions ouvre la fenêtre surgissante contre elle.
   const lw = new little.LittleWindow(base + '/petite');
   await until(() => lw.title === 'Page petite', 'petite fenêtre');
@@ -610,7 +610,7 @@ module.exports = async function extApiTest({ first: w, OrbeWindow, win, little, 
     await until(() => menus.length === 1, 'menu contextuel du bouton');
     const labels = menus[0].filter((i) => i.type !== 'separator').map((i) => i.label);
     check('clic droit sur le bouton : nom, Options, Détacher, Désactiver, « Retirer d’Orbe… », Gérer',
-      labels.join('|') === ['Orbe — extension d\'essai', 'Options', 'Détacher de la barre latérale', 'Désactiver', 'Retirer de Radian…', 'Gérer les extensions…'].join('|') && menus[0][0].enabled === false, labels.join('|'));
+      labels.join('|') === ['Orbe — extension d\'essai', 'Options', 'Détacher de la barre latérale', 'Désactiver', 'Retirer de Drift…', 'Gérer les extensions…'].join('|') && menus[0][0].enabled === false, labels.join('|'));
     const item = (label) => menus[0].find((i) => i.label === label);
     const tabsBefore = Object.keys(w.data.tabs).length;
     item('Options').click();
@@ -734,11 +734,11 @@ module.exports = async function extApiTest({ first: w, OrbeWindow, win, little, 
     dialog.showMessageBox = async (...args) => { boxes.push(args[args.length - 1]); return { response: boxes.length === 1 ? 1 : 0 }; };
     await require('../src/main/panes').handle('shortcuts:assign', { name: keyName('essai'), accel: 'Ctrl+Alt+F9' });
     extUi.setPinned(ext.id, false);
-    await item('Retirer de Radian…').click();
+    await item('Retirer de Drift…').click();
     await until(() => boxes.length === 1, 'question posée');
     await sleep(100);
     const kept = !!extensions.get(ext.id);
-    await item('Retirer de Radian…').click();
+    await item('Retirer de Drift…').click();
     await until(() => !extensions.get(ext.id), 'extension retirée');
     check('« Retirer d’Orbe… » : la question nomme l’extension ; « Annuler » garde tout ; confirmé, elle est désinstallée, ses raccourcis et son réglage d’épingle oubliés',
       boxes[0].message === 'Retirer l’extension « Orbe — extension d\'essai » ?' && boxes[0].cancelId === 1 && kept && extUi.list().length === 0 && !fs.existsSync(path.join(dirExt, ext.id))

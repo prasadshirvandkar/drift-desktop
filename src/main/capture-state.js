@@ -9,7 +9,7 @@
 //    détruite, ou arrêtée par l'utilisateur ;
 //  - when a tab is shared (the page's own, or another one through "Share this tab
 //    instead"), that tab's `webContents.isBeingCaptured()` shows the end: the
-//    indicator goes off once nothing captures it. The count includes Radian's own
+//    indicator goes off once nothing captures it. The count includes Drift's own
 //    captures (thumbnails, `capturePage`), so it can delay the end, never fake it.
 // Il peut donc rester allumé après qu'une page a rendu la caméra d'elle-même
 // (jamais l'inverse) : un témoin qu'une page pourrait éteindre ne vaudrait rien.

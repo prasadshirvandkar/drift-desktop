@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
-<title>Radian</title>
+<title>Drift</title>
 <link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="page.css">
 <link rel="stylesheet" href="settings.css">
@@ -13,7 +13,7 @@
      un groupe de réglages = une <div class="card"> ; un réglage = une <div class="line">.
      Une case à cocher ou une liste dont l'id est une clé de réglage (voir FIELDS dans settings.js)
      est enregistrée toute seule. Arc's order: General, Profiles, Links, Shortcuts, Icon, Advanced
-     (docs/parity/settings-spec.md). Radian-only controls sit after Arc's, or in a sheet (<dialog class="sheet">)
+     (docs/parity/settings-spec.md). Drift-only controls sit after Arc's, or in a sheet (<dialog class="sheet">)
      opened by a button with data-sheet. data-icon elements get their glyph from ICONS in settings.js. -->
 <header id="bar">
   <div id="title"></div>
@@ -152,7 +152,7 @@
   <p class="muted note" data-t="set.appIconHint"></p>
   </section>
 
-  <!-- ===== Advanced: Arc's three cards, then Radian's own ===== -->
+  <!-- ===== Advanced: Arc's three cards, then Drift's own ===== -->
   <section class="pane" id="pane-advanced" role="tabpanel" hidden>
   <div class="card">
     <div class="line"><i class="tile blue" data-icon="speaker"></i><span class="grow" data-t="set.sounds" data-t-title="set.soundsHint"></span><input type="checkbox" id="sounds"></div>

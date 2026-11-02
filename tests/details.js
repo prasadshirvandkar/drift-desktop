@@ -39,7 +39,7 @@ module.exports = async function detailsTests(ctx) {
     const floatOf = (l, js) => l.float.webContents.executeJavaScript(js);
     await until(() => l1.float && floatOf(l1, 'typeof O === "object" && !document.getElementById("coach").hidden').catch(() => false), 'coach mark shown');
     await until(() => l1.float.getVisible() && l1.float.getBounds().width > 200, 'coach mark placed');
-    check('first Little Radian window: the coach mark “Links Open in Little Radian” floats over the page, top right, and is remembered',
+    check('first Little Drift window: the coach mark “Links Open in Little Drift” floats over the page, top right, and is remembered',
       l1.hint === true && store.state.window.littleSeen === true && (await floatOf(l1, 'document.getElementById("coach").textContent')).includes(store.t('little.coachBody'))
       && l1.float.getBounds().y === little.BAR && l1.float.getBounds().x + l1.float.getBounds().width === l1.win.getContentSize()[0]);
     l1.load('http://127.0.0.1:9/petite');

@@ -25,7 +25,7 @@ O.on('state', (s) => {
   copy.disabled = !s.url;
   copy.title = `${t('edit.copyUrl')}  ${KEYS.copyUrl || ''}`.trim(); // Arc: "Copy URL ⇧⌘C"
   exts.hidden = !s.extensions;
-  document.title = s.title || 'Radian';
+  document.title = s.title || 'Drift';
   // Comme dans Arc : la fenêtre prend les couleurs de l'Espace où ⌘O enverra la page, et le bouton le nomme.
   if (s.target) {
     const vars = OrbeTheme.cssVars(OrbeTheme.palette(s.target.space, s.target.dark));

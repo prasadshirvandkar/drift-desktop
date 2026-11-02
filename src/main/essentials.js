@@ -133,7 +133,7 @@ function siteControl(w, deps = {}) {
       case 'boost': w.toggleBoost(); return again();
       case 'dev': w.toggleDevMode(); return again();
       case 'refresh': await count(); return fresh() ? again() : null;
-      // Arc's More (…) menu, with Radian's Zap and blocker switch in its groups. Its items go
+      // Arc's More (…) menu, with Drift's Zap and blocker switch in its groups. Its items go
       // through `handle` like the buttons, so they are checked again when chosen.
       case 'more': {
         const run = (n) => async () => { const out = await handle(n, undefined, self); if (out && !self.closed) self.update(out); };
@@ -211,7 +211,7 @@ function setup({ win, sessions, test = false }) {
   // Geste récent de l'utilisateur dans un onglet (relevé par popups.gesture) : sert au partage d'écran et aux liens externes.
   const gesture = (wc) => { const where = locate(wc); if (!where) return null; return where.rt.gesture ? Date.now() - where.rt.gesture : Infinity; };
   // Notification clicked (permissions.js): its tab is selected, in its Space and window, and
-  // Radian comes forward with that window; a Little Radian page brings its own window.
+  // Drift comes forward with that window; a Little Drift page brings its own window.
   const showPage = (wc) => {
     const where = locate(wc);
     const little = where ? null : require('./little').LittleWindow.all.find((l) => l.view && l.view.webContents === wc);

@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Radian is broken, crashes or behaves incorrectly.
+description: Something in Drift is broken, crashes or behaves incorrectly.
 title: "[Bug]: "
 labels: ["bug"]
 body:
@@ -10,7 +10,7 @@ body:
 
         - Search [existing issues](https://github.com/amsultan2010/radian-browser/issues) to avoid duplicates.
         - Check the bug still happens in the latest release or on the latest commit of `main`.
-        - If Radian works but does something differently from Arc, use the **Radian differs from Arc** template instead.
+        - If Drift works but does something differently from Arc, use the **Drift differs from Arc** template instead.
         - Security problems go to [Security Advisories](https://github.com/amsultan2010/radian-browser/security/advisories/new), not here.
 
   - type: textarea
@@ -49,7 +49,7 @@ body:
         - Sidebar and Spaces
         - Tabs and archive
         - Command Bar
-        - Peek, Split View or Little Radian
+        - Peek, Split View or Little Drift
         - Themes and motion
         - Library, Easels, Notes or Boosts
         - Extensions
@@ -63,8 +63,8 @@ body:
   - type: input
     id: commit
     attributes:
-      label: Radian version or commit
-      description: The commit you built from (`git rev-parse --short HEAD`), or the version in Radian → About Radian.
+      label: Drift version or commit
+      description: The commit you built from (`git rev-parse --short HEAD`), or the version in Drift → About Drift.
       placeholder: "892ffa4"
     validations:
       required: true
@@ -80,7 +80,7 @@ body:
   - type: dropdown
     id: build
     attributes:
-      label: How you run Radian
+      label: How you run Drift
       options:
         - Downloaded release (DMG)
         - npm start

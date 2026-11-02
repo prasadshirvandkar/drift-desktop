@@ -392,7 +392,7 @@ function render(s) {
   copy.setAttribute('aria-label', t(copy.dataset.tip));
   $('url-copy-icon').setAttribute('href', quote ? '#i-quote' : '#i-link');
 
-  const label = s.nav.internal ? (s.nav.title || 'Radian') : host(s.nav.url);
+  const label = s.nav.internal ? (s.nav.title || 'Drift') : host(s.nav.url);
   $('url-text').textContent = label || t('side.search');
   $('url-text').classList.toggle('placeholder', !label);
   // Lueur de chargement le long du bord haut de la page.

@@ -392,7 +392,7 @@ async function action(name, a, sender) {
     case 'lib:close':
       if (w) w.closeLibrary();
       return !!w;
-    // An Easel or a Note opens in Peek, as in Arc. Only an id found in Radian's own data makes the page.
+    // An Easel or a Note opens in Peek, as in Arc. Only an id found in Drift's own data makes the page.
     case 'lib:peek': {
       const o = a && typeof a === 'object' ? a : {};
       const board = typeof o.easel === 'string' ? require('./easels').list().find((b) => b.id === o.easel) : null;
