@@ -44,7 +44,7 @@ module.exports = async function majTests(ctx) {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const release = (over = {}) => ({
-    tag_name: 'v9.9.9', name: 'Radian 9.9.9', draft: false, prerelease: false, published_at: '2026-10-01T10:00:00Z',
+    tag_name: 'v9.9.9', name: 'Drift 9.9.9', draft: false, prerelease: false, published_at: '2026-10-01T10:00:00Z',
     html_url: 'https://exemple.invalid/ailleurs',
     body: 'Nouveautés\r\n- import depuis Chrome\n<img src=x onerror="document.title=\'piégé\'"><script>document.title="piégé"</script>‮',
     assets: mine ? [{ name: mine, size: zip.length, digest: 'sha256:' + sha, browser_download_url: 'https://pirate.example/ignoree.zip' }] : [],
@@ -57,11 +57,11 @@ module.exports = async function majTests(ctx) {
     updates.compare('0.12.1', '0.12.0') > 0 && updates.compare('0.9.0', '0.12.0') < 0 && updates.compare('v1.0.0', '0.99.99') > 0 && updates.compare('0.12.0', 'v0.12.0') === 0
     && updates.compare('1.0.0-beta', '0.1.0') === 0 && updates.compare('abc', '0.1.0') === 0 && updates.compare('', '') === 0);
   const gh = (over) => updates.parseRelease({ tag_name: 'v1.2.3', body: 'x', assets: [], ...over }, { platform: 'darwin', arch: 'arm64' });
-  const macAsset = { name: 'Radian-1.2.3-mac-arm64.zip', size: 10, browser_download_url: 'https://github.com/amsultan2010/radian-browser/releases/download/v1.2.3/Radian-1.2.3-mac-arm64.zip' };
+  const macAsset = { name: 'Drift-1.2.3-mac-arm64.zip', size: 10, browser_download_url: 'https://github.com/amsultan2010/radian-browser/releases/download/v1.2.3/Drift-1.2.3-mac-arm64.zip' };
   const dg = 'sha256:' + 'a'.repeat(64);
   const good = gh({ assets: [{ ...macAsset, digest: dg }], html_url: 'https://pirate.example/' });
   check('version publiée : numéro, page reconstruite dans le dépôt d’Orbe, archive de ce système',
-    good.version === '1.2.3' && good.url === 'https://github.com/amsultan2010/radian-browser/releases/tag/v1.2.3' && good.asset.name === 'Radian-1.2.3-mac-arm64.zip' && good.asset.digest === 'a'.repeat(64)
+    good.version === '1.2.3' && good.url === 'https://github.com/amsultan2010/radian-browser/releases/tag/v1.2.3' && good.asset.name === 'Drift-1.2.3-mac-arm64.zip' && good.asset.digest === 'a'.repeat(64)
     && updates.parseRelease({ tag_name: '1.2.3', assets: [{ ...macAsset, digest: dg }] }, { platform: 'linux', arch: 'x64' }).asset === null, JSON.stringify(good));
   check('brouillon, préversion, numéro illisible ou réponse qui n’est pas un objet : ignorés',
     gh({ draft: true }) === null && gh({ prerelease: true }) === null && gh({ tag_name: 'v1.2' }) === null && gh({ tag_name: '1.2.3; rm -rf' }) === null && gh({ tag_name: 12 }) === null
@@ -69,16 +69,16 @@ module.exports = async function majTests(ctx) {
   // L'adresse de l'archive n'est jamais reprise de la réponse : elle est reconstruite (finding 4).
   const real0 = updates.internals();
   updates.configure({ test: false });
-  const rebuilt = 'https://github.com/amsultan2010/radian-browser/releases/download/v1.2.3/Radian-1.2.3-mac-arm64.zip';
+  const rebuilt = 'https://github.com/amsultan2010/radian-browser/releases/download/v1.2.3/Drift-1.2.3-mac-arm64.zip';
   const urlOf = (u) => { const r = gh({ assets: [{ ...macAsset, digest: dg, browser_download_url: u }] }); return r.asset && r.asset.url; };
   check('adresse de l’archive reconstruite à partir de l’étiquette et du nom : ce que dit la réponse (autre dépôt, « ../ », HTTP, autre hôte) est ignoré',
-    urlOf('https://github.com/amsultan2010/radian-browser/releases/download/../../../../pirate/depot/releases/download/v1.2.3/Radian-1.2.3-mac-arm64.zip') === rebuilt
-    && urlOf('https://github.com/pirate/orbe/releases/download/v1.2.3/Radian-1.2.3-mac-arm64.zip') === rebuilt && urlOf('http://github.com/amsultan2010/radian-browser/releases/download/v1.2.3/x.zip') === rebuilt
+    urlOf('https://github.com/amsultan2010/radian-browser/releases/download/../../../../pirate/depot/releases/download/v1.2.3/Drift-1.2.3-mac-arm64.zip') === rebuilt
+    && urlOf('https://github.com/pirate/orbe/releases/download/v1.2.3/Drift-1.2.3-mac-arm64.zip') === rebuilt && urlOf('http://github.com/amsultan2010/radian-browser/releases/download/v1.2.3/x.zip') === rebuilt
     && urlOf('https://github.com.pirate.example/x.zip') === rebuilt && urlOf(42) === rebuilt && updates.parseRelease({ tag_name: '1.2.3', assets: [{ ...macAsset, digest: dg }] }, { platform: 'darwin', arch: 'arm64' }).asset.url === rebuilt.replace('/v1.2.3/', '/1.2.3/')
-    && updates.assetUrl('v1.2.3/../x', 'Radian-1.2.3-mac-arm64.zip') === '' && updates.assetUrl('v1.2.3', '../x.zip') === '' && updates.assetUrl('v1.2.3', 'a/b.zip') === '');
+    && updates.assetUrl('v1.2.3/../x', 'Drift-1.2.3-mac-arm64.zip') === '' && updates.assetUrl('v1.2.3', '../x.zip') === '' && updates.assetUrl('v1.2.3', 'a/b.zip') === '');
   check('archive de taille folle, d’un autre nom, ou sans empreinte publiée : pas de téléchargement proposé (la page de la version reste)',
     gh({ assets: [{ ...macAsset, digest: dg, size: 5e12 }] }).asset === null && gh({ assets: [{ ...macAsset, digest: dg, size: -1 }] }).asset === null && gh({ assets: [{ ...macAsset, digest: dg, size: '10' }] }).asset === null
-    && gh({ assets: [{ ...macAsset, digest: dg, name: 'Radian-1.2.3-mac-arm64.zip.exe' }] }).asset === null && gh({ assets: 'x' }).asset === null && gh({ assets: [null, 4, 'a'] }).asset === null
+    && gh({ assets: [{ ...macAsset, digest: dg, name: 'Drift-1.2.3-mac-arm64.zip.exe' }] }).asset === null && gh({ assets: 'x' }).asset === null && gh({ assets: [null, 4, 'a'] }).asset === null
     && gh({ assets: [macAsset] }).asset === null && gh({ assets: [{ ...macAsset, digest: 'sha256:xyz' }] }).asset === null && gh({ assets: [{ ...macAsset, digest: 'md5:' + 'a'.repeat(32) }] }).asset === null
     && gh({ assets: [macAsset] }).url === 'https://github.com/amsultan2010/radian-browser/releases/tag/v1.2.3');
   // Chaque requête, chaque saut de redirection : HTTPS et hôte exact (finding 1).
@@ -120,12 +120,12 @@ module.exports = async function majTests(ctx) {
   check('une version plus récente est annoncée, avec ses notes', r1.state === 'available' && st1.available && st1.latest.version === '9.9.9' && st1.latest.notes.startsWith('Nouveautés\n- import depuis Chrome') && !/‮/.test(st1.latest.notes)
     && st1.latest.url === 'https://github.com/amsultan2010/radian-browser/releases/tag/v9.9.9' && st1.checkedAt === now, JSON.stringify(st1));
   check('la question ne porte aucun identifiant : ni cookie, ni référent, ni version, agent « Orbe »',
-    seen.length === 1 && seen[0].url === '/repos/amsultan2010/radian-browser/releases/latest' && h['user-agent'] === 'Radian' && !h.cookie && !h.referer && !h.authorization && !/\?/.test(seen[0].url)
+    seen.length === 1 && seen[0].url === '/repos/amsultan2010/radian-browser/releases/latest' && h['user-agent'] === 'Drift' && !h.cookie && !h.referer && !h.authorization && !/\?/.test(seen[0].url)
     && !JSON.stringify(h).includes('0.12') && !/electron|chrome/i.test(h['user-agent']), JSON.stringify(h));
 
   // Note de la barre latérale.
   await until(() => ui('!document.getElementById("update-note").hidden'), 'note de mise à jour affichée');
-  check('barre latérale : une ligne discrète annonce la version', (await ui('document.getElementById("update-open").textContent')) === 'Radian 9.9.9 est disponible');
+  check('barre latérale : une ligne discrète annonce la version', (await ui('document.getElementById("update-open").textContent')) === 'Drift 9.9.9 est disponible');
   check('le cœur de la note bat quelques fois puis se repose : pas d’animation sans fin (ENER-2)',
     Number(await ui('getComputedStyle(document.getElementById("update-open"), "::before").animationIterationCount')) <= 5);
   await ui('document.getElementById("update-open").click()');
@@ -198,7 +198,7 @@ module.exports = async function majTests(ctx) {
     dl: !document.getElementById('update-download').hidden, page: document.getElementById('update-page').textContent, check: document.getElementById('update-check').textContent,
   })`));
   check('réglages : version en cours, version disponible, notes de version',
-    card.version === 'Radian 0.12.0' && card.state === 'Radian 9.9.9 est disponible' && card.head.startsWith('Radian 9.9.9 est disponible') && card.notes.includes('import depuis Chrome') && card.box === true && card.page === 'Page de téléchargement' && card.check === 'Rechercher' && card.dl === !!mine, JSON.stringify(card));
+    card.version === 'Drift 0.12.0' && card.state === 'Drift 9.9.9 est disponible' && card.head.startsWith('Drift 9.9.9 est disponible') && card.notes.includes('import depuis Chrome') && card.box === true && card.page === 'Page de téléchargement' && card.check === 'Rechercher' && card.dl === !!mine, JSON.stringify(card));
   check('les notes venues de GitHub sont du texte : aucune balise n’est interprétée', card.html === 0 && card.notes.includes('<img src=x onerror=') && card.title !== 'piégé');
   await js('document.getElementById("update-page").click()');
   await until(() => opened.length === 1, 'page de téléchargement demandée');
@@ -238,7 +238,7 @@ module.exports = async function majTests(ctx) {
       d.path === path.join(tmp, mine) && fs.readFileSync(d.path).equals(zip) && d.verified && revealed.length === 1 && revealed[0] === d.path && !fs.existsSync(d.path + '.part')
       && (await js('!document.getElementById("update-reveal").hidden && document.getElementById("update-download").hidden')), JSON.stringify(d));
     const dlReq = seen.filter((x) => x.url.startsWith('/releases/download/')).pop();
-    check('le téléchargement non plus ne porte ni cookie ni référent', !!dlReq && !dlReq.headers.cookie && !dlReq.headers.referer && dlReq.headers['user-agent'] === 'Radian');
+    check('le téléchargement non plus ne porte ni cookie ni référent', !!dlReq && !dlReq.headers.cookie && !dlReq.headers.referer && dlReq.headers['user-agent'] === 'Drift');
     const again2 = await updates.fetchAsset();
     check('second téléchargement : rangé à côté, sans écraser le premier', again2.ok && again2.path === path.join(tmp, mine.replace('.zip', ' (1).zip')) && fs.existsSync(path.join(tmp, mine)));
     served = Buffer.concat([zip.subarray(0, zip.length - 1), Buffer.from([zip[zip.length - 1] ^ 1])]);
@@ -258,7 +258,7 @@ module.exports = async function majTests(ctx) {
     const kept = path.join(tmp, mine);
     if (process.platform === 'darwin') {
       const q = require('child_process').execFileSync('/usr/bin/xattr', ['-p', 'com.apple.quarantine', kept], { encoding: 'utf8' }).trim();
-      check('macOS : l’archive porte l’attribut de quarantaine (Gatekeeper et XProtect la contrôleront)', /^0081;[0-9a-f]{8};Radian;$/.test(q) && q === updates.quarantineValue(now), q);
+      check('macOS : l’archive porte l’attribut de quarantaine (Gatekeeper et XProtect la contrôleront)', /^0081;[0-9a-f]{8};Drift;$/.test(q) && q === updates.quarantineValue(now), q);
     } else ignorer('marque « venu d’Internet » sur l’archive', 'hors macOS');
     const openedBefore = opened.length;
     updates.configure({ mark: () => false });

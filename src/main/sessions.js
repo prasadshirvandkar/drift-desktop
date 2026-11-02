@@ -68,7 +68,7 @@ function serveInternal(request) {
 
 // Les sites (Google, banques…) refusent parfois les agents « Electron ».
 function cleanUserAgent(ses) {
-  return ses.getUserAgent().replace(/\sElectron\/\S+/, '').replace(/\s(Radian|radian)\/\S+/, '');
+  return ses.getUserAgent().replace(/\sElectron\/\S+/, '').replace(/\s(Drift|radian)\/\S+/, '');
 }
 
 const originOf = permissions.originOf;

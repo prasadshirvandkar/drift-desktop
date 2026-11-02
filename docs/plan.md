@@ -1,6 +1,6 @@
-# Radian — plan
+# Drift — plan
 
-Radian is a macOS browser that an Arc user can switch to without noticing a difference, apart from the name, logo, icons and sounds. Same layout, features, shortcuts, menus, themes and animations. It's just a browser: no AI features and no accounts or sync for now.
+Drift is a macOS browser that an Arc user can switch to without noticing a difference, apart from the name, logo, icons and sounds. Same layout, features, shortcuts, menus, themes and animations. It's just a browser: no AI features and no accounts or sync for now.
 
 This file is the hand-off for a new session. Read it top to bottom before writing code.
 
@@ -38,12 +38,12 @@ Things to know about Orbe's code:
 
 | # | Gap | Workaround | Can it be identical to Arc? |
 |---|---|---|---|
-| 1 | Google can block sign-in in embedded browsers ("This browser or app may not be secure") | Present as plain Chrome: strip `Electron/` and `Radian/` from the user agent and make the `Sec-CH-UA` client hints match. If still blocked, send a Firefox UA to `accounts.google.com` only (Min's approach). | Yes, if Google accepts it. **Gate test in Phase 1.** |
+| 1 | Google can block sign-in in embedded browsers ("This browser or app may not be secure") | Present as plain Chrome: strip `Electron/` and `Drift/` from the user agent and make the `Sec-CH-UA` client hints match. If still blocked, send a Firefox UA to `accounts.google.com` only (Min's approach). | Yes, if Google accepts it. **Gate test in Phase 1.** |
 | 2 | Stock Electron has no Widevine (Netflix etc.) | castLabs ECS + free EVS signing (on macOS, sign with EVS before Apple codesign). Lags Chrome by a few weeks. | Yes. Netflix caps Chrome on Mac at 1080p, same as Arc. |
 | 3 | Partial Chrome extension APIs | Fill the gaps ourselves: `chrome.commands` (extension shortcuts), the Bitwarden polyfill, native messaging (1Password desktop unlock, Apple's iCloud Passwords extension). Keep an automated test of the top ~20 extensions and only upgrade Electron when they pass. | Mostly. A rare extension may still fail. |
 | 4 | Passkeys | Touch ID passkeys (Electron 41.5+) and passkeys in 1Password or Bitwarden work. iCloud Keychain passkeys on any site need Apple's browser passkey entitlement: apply; Apple may refuse (it refused Nook). | Yes, unless Apple refuses. |
 | 5 | No built-in password manager, no macOS Password AutoFill | Orbe's own manager, restyled to look like Arc's save/fill popups. One-click import of Arc's saved passwords (keychain prompt for "Arc Safe Storage"). Try Apple's iCloud Passwords Chrome extension once native messaging works. | Yes. |
-| 6 | No Google Safe Browsing | Safe Browsing Update API (free for non-commercial use; Radian is free) with a Chrome-style red warning page. | Yes. |
+| 6 | No Google Safe Browsing | Safe Browsing Update API (free for non-commercial use; Drift is free) with a Chrome-style red warning page. | Yes. |
 | 7 | Security patches | Auto-updater plus a routine to move to every new Electron/ECS release quickly. | n/a |
 | 8 | Tabs can't be discarded natively | Arc-style sleep: destroy idle tabs' web views, keep a snapshot image and the URL, restore on click. | Yes. |
 | 9 | Chrome-provided UI that Arc got for free | Rebuild each one to Arc's look: save-password bubble, autofill dropdown, permission prompts, red warning page, extensions menu and popups, downloads popup, find bar, site info / "control center", right-click menus (use native `Menu`). | Yes. |
@@ -68,7 +68,7 @@ Things to know about Orbe's code:
     - Spaces have `containerIDs` as `["pinned", id, "unpinned", id]`, `customInfo.iconType`, and `profile`.
   - Other files: `StorableKeyBindings.json`, `StorableWindows.json`, `StorableArchive.json`, `StorableLinkRouting.json` (Air Traffic Control).
   - `~/Library/Application Support/Arc/User Data/` is a standard Chromium profile (History, Login Data, Cookies, Extensions). Passwords and cookies are encrypted with the keychain item "Arc Safe Storage".
-- **Arc's AppleScript dictionary** (`Arc.app/Contents/Resources/Arc.sdef`) is used by Raycast and Alfred. Matching it lets those tools work with Radian. It needs a small native module, because Electron can't load an `.sdef` on its own. P2.
+- **Arc's AppleScript dictionary** (`Arc.app/Contents/Resources/Arc.sdef`) is used by Raycast and Alfred. Matching it lets those tools work with Drift. It needs a small native module, because Electron can't load an `.sdef` on its own. P2.
 - **Deadline**: Arc announced its shutdown on 2026-10-22 and stops working on **2026-12-22**. Every measurement of real Arc has to happen before then.
 
 ## Rules
@@ -85,7 +85,7 @@ REA (the reverse-engineer-anything MCP server) is the observation toolkit. Use i
 
 - **UI structure and screenshots per interaction**: `observe_native_ui` and `capture_native_ui_scenario` give the accessibility tree plus screenshots before and after each step (click, scroll, wait). They need **Accessibility** and **Screen Recording** permission for the Claude app: System Settings → Privacy & Security. `osascript` was denied Accessibility on 2026-10-22, so grant it first.
 - **Our own data formats**: `inspect_sqlite_database` (Arc's History / Login Data schema for the importer) and `inspect_plist`.
-- **Comparing Radian to Arc**: the same scenario run in both apps, screenshots diffed. Use Orbe's `scripts/mesures.js` and `tests/` as the starting harness.
+- **Comparing Drift to Arc**: the same scenario run in both apps, screenshots diffed. Use Orbe's `scripts/mesures.js` and `tests/` as the starting harness.
 - **Not for**: decompiling Arc (`analyze_function`, `batch_decompile`, `procedure_pseudo_code` and friends are off limits for Arc's binaries), and not for extracting assets (`inspect_asset_catalog` is metadata only).
 
 Other capture tools:
@@ -100,8 +100,8 @@ Each phase ends with its check passing and a commit.
 ### Phase 0 — Bring Orbe in
 1. Branch `orbe-import`. Add Orbe as the `upstream` remote and merge its history (`git merge --allow-unrelated-histories upstream/main`), so its future fixes can be pulled later.
 2. Keep `PLAN.md`, `parity/`, `reports/` and `research_notes/` (now `docs/plan.md`, `docs/parity/` and `docs/research/`); resolve any `.gitignore` conflict by merging both lists.
-3. Rename Orbe → Radian everywhere a user can see it: app name, bundle id `com.radian.browser`, user-data folder, menus, About window, window titles. Default language English.
-4. Check: `npm start` opens Radian in English, and `npm test` passes.
+3. Rename Orbe → Drift everywhere a user can see it: app name, bundle id `dev.drift.browser.mac`, user-data folder, menus, About window, window titles. Default language English.
+4. Check: `npm start` opens Drift in English, and `npm test` passes.
 
 ### Phase 1 — Gate tests (decide whether Electron is good enough)
 Run on the DRM build (castLabs), since that's what ships:
@@ -159,7 +159,7 @@ Own app icon. Signing and notarization once the Apple Developer account exists. 
 
 ## Open items for the owner
 
-- Apple Developer account ($99/yr): needed before giving Radian to anyone else, and for the passkey entitlement application.
+- Apple Developer account ($99/yr): needed before giving Drift to anyone else, and for the passkey entitlement application.
 - Logo and app icon: coming later.
 - Safe Browsing API key (free Google Cloud project).
 

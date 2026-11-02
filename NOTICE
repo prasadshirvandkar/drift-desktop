@@ -1,8 +1,8 @@
-Radian
+Drift
 Copyright (c) 2026 Abdullah Sultan
 https://github.com/amsultan2010/radian-browser
 
-Radian is released under the MIT License (see LICENSE). It includes or uses
+Drift is released under the MIT License (see LICENSE). It includes or uses
 the third-party work listed below.
 
 --------------------------------------------------------------------------------
@@ -11,7 +11,7 @@ https://github.com/amadoubaui/orbe
 Copyright (c) 2026 Amadou Ba (PIXEWORK)
 License: MIT
 
-Radian is a fork of Orbe. Most of Radian's code, its original sounds
+Drift is a fork of Orbe. Most of Drift's code, its original sounds
 (scripts/make-sounds.js), theme textures (scripts/make-textures.js) and the
 documents in docs/orbe/ come from Orbe. Orbe's copyright notice is kept in
 LICENSE, as its MIT license requires.
@@ -47,8 +47,8 @@ Downloaded at development or run time (not stored in this repository)
 --------------------------------------------------------------------------------
 Arc
 
-Radian recreates the look and behaviour of Arc by The Browser Company, by
-observing the app and its public documentation. Radian contains no code,
-icons, images, sounds or other assets from Arc. Radian is not affiliated with,
+Drift recreates the look and behaviour of Arc by The Browser Company, by
+observing the app and its public documentation. Drift contains no code,
+icons, images, sounds or other assets from Arc. Drift is not affiliated with,
 endorsed by or sponsored by The Browser Company. Arc is a trademark of The
 Browser Company.

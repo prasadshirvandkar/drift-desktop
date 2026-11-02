@@ -11,11 +11,11 @@ module.exports = {
     await jusqua(() => ctx.shell.evaluate(() => document.querySelectorAll('#spaces [data-space]').length === 2), 'second Espace dans la barre');
     let barre = null;
 
-    await t.verifier('⌥⌘N opens Little Radian’s command window; an address typed then Enter opens it in a Little Radian window', async () => {
+    await t.verifier('⌥⌘N opens Little Drift’s command window; an address typed then Enter opens it in a Little Drift window', async () => {
       await ctx.menu('Alt+Cmd+N');
       const commande = await ctx.attendrePage('overlay.html#little');
       await jusqua(() => commande.evaluate(() => document.activeElement === document.getElementById('cmd-input')), 'command field ready');
-      assert.deepEqual(await petites(), [], 'no Little Radian window yet');
+      assert.deepEqual(await petites(), [], 'no Little Drift window yet');
       await commande.keyboard.type(ctx.hote + '/c', { delay: 8 });
       await commande.keyboard.press('Enter');
       await jusqua(async () => { const p = await petites(); return p.length === 1 && p[0].titre === 'Page C'; }, 'page chargée dans la petite fenêtre');

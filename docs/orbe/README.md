@@ -1,9 +1,9 @@
 # Orbe's original docs
 
 These are the docs of [Orbe](https://github.com/amadoubaui/orbe), the browser
-Radian is forked from, written by Amadou Ba. They are in French and describe
-Orbe as it was when Radian forked it (version 0.15.5), so they say "Orbe"
-where the app is now called Radian. They are kept because they explain how
+Drift is forked from, written by Amadou Ba. They are in French and describe
+Orbe as it was when Drift forked it (version 0.15.5), so they say "Orbe"
+where the app is now called Drift. They are kept because they explain how
 much of the code works and why.
 
 | File | What it covers |
@@ -18,4 +18,4 @@ much of the code works and why.
 | [suivi/](suivi/) | Checklists of Arc features and improvements, with their status in Orbe. `node scripts/suivi.js` counts and ticks them. |
 | [captures/](captures/) | Screenshots of Orbe's interface. |
 
-Radian's own plan and Arc specs are in the [parent folder](../README.md).
+Drift's own plan and Arc specs are in the [parent folder](../README.md).

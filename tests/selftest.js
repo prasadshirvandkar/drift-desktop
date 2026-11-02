@@ -214,7 +214,7 @@ module.exports = async function selftest(ctx) {
   w.run('toggleSidebar');
   await arrived();
   const x1 = win.live.get(w.activeId).view.getBounds().x;
-  check('⌘S masque la barre latérale', !w.sidebarVisible && x1 < x0 && x1 === 10);
+  check('⌘S masque la barre latérale', !w.sidebarVisible && x1 < x0 && x1 === 4);
   w.run('toggleSidebar');
   await arrived();
   check('⌘S la réaffiche', w.sidebarVisible && win.live.get(w.activeId).view.getBounds().x === x0);
@@ -258,7 +258,7 @@ module.exports = async function selftest(ctx) {
     const settled = async () => { const t = Date.now(); await until(() => !flying(), 'arrivée des pages', 6000); return Date.now() - t; };
     w.toggleSidebar(false);
     const hidden = pane();
-    check('barre masquée : la page s’élargit par une animation du système, vers la pleine largeur', same(win.boundsOf(view()), hidden) && win.inFlight(view()) === moving && hidden.x === 10);
+    check('barre masquée : la page s’élargit par une animation du système, vers la pleine largeur', same(win.boundsOf(view()), hidden) && win.inFlight(view()) === moving && hidden.x === 4);
     await settled();
     check('barre masquée : la page finit à la pleine largeur', same(view().getBounds(), hidden));
     const before = { ...win.motionStats };
@@ -362,7 +362,7 @@ module.exports = async function selftest(ctx) {
     await settled();
     await sleep(150);
     const last = pane(1);
-    check('place réservée à droite respectée après le retour de la barre', same(win.live.get(ids[1]).view.getBounds(), last) && last.x + last.width === cw - 10 - 140);
+    check('place réservée à droite respectée après le retour de la barre', same(win.live.get(ids[1]).view.getBounds(), last) && last.x + last.width === cw - 4 - 140);
     win.hooks.rightInset = inset;
     w.closeSplitPane();
     w.activate(solo);
@@ -697,7 +697,7 @@ module.exports = async function selftest(ctx) {
   check('aiguillage : le lien s’ouvre dans l’Espace de la règle', w.space === s2 && tabs()[w.activeId].url === base + '/b');
   w.close(w.activeId);
   // "URL contains" and "URL is equal to" rules route the same way; a longer URL is not equal.
-  // Unrouted links must land in this window (not Little Radian, the default) so each one closes its own tab.
+  // Unrouted links must land in this window (not Little Drift, the default) so each one closes its own tab.
   const extBefore = store.state.settings.externalLinks;
   store.state.settings.externalLinks = 'window';
   const routedTo = (url) => { w.spaceAt(1); openUrl(url); const sp = w.space; w.close(w.activeId); return sp; };
@@ -980,7 +980,7 @@ module.exports = async function selftest(ctx) {
 
   // Page d'accueil
   const wel = w.openInternal('welcome.html');
-  await until(() => win.live.get(wel.id).wc.executeJavaScript('document.querySelector("h1").textContent === "Bienvenue dans Radian" && document.querySelectorAll("[data-cmd]").length >= 3'), 'page d’accueil');
+  await until(() => win.live.get(wel.id).wc.executeJavaScript('document.querySelector("h1").textContent === "Bienvenue dans Drift" && document.querySelectorAll("[data-cmd]").length >= 3'), 'page d’accueil');
   check('la page d’accueil s’affiche', tabs()[wel.id].internal === true);
   if (shots) fs.writeFileSync(path.join(shots, 'accueil.png'), (await win.live.get(wel.id).wc.capturePage()).toPNG());
   w.close(wel.id);

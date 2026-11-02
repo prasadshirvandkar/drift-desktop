@@ -6,14 +6,14 @@ https://github.com/amsultan2010/radian-browser/blob/main/CONTRIBUTING.md
 
 ## What this changes
 
-<!-- One or two sentences: what's different for someone using Radian, and why. -->
+<!-- One or two sentences: what's different for someone using Drift, and why. -->
 
 Fixes #
 
 ## Type of change
 
 - [ ] Bug fix
-- [ ] Arc parity (Radian now matches Arc more closely)
+- [ ] Arc parity (Drift now matches Arc more closely)
 - [ ] New feature
 - [ ] Documentation or tests only
 - [ ] Refactor (no behaviour change)
@@ -30,7 +30,7 @@ https://github.com/amsultan2010/radian-browser/security/advisories/new -->
 
 ## Screenshots or recording
 
-<!-- For anything visible: Radian before and after, ideally next to Arc doing the same thing. -->
+<!-- For anything visible: Drift before and after, ideally next to Arc doing the same thing. -->
 
 ## Arc reference
 

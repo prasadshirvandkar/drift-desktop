@@ -1,6 +1,6 @@
 # Fork Stedding on a rented Mac
 
-Building Radian on Chromium is not impractical for one person. It is impractical on this MacBook as configured, and fixing that costs about €7 a day or €199 a month. Two hard blockers stand in the way. Chromium's macOS SDK lookup only works inside a full Xcode install, so Command Line Tools fail. And the most Arc-complete solo fork, Stedding, refuses to sync with less than 150 GB free, against your 17 GB. Stedding also shows that one person can do it: a single developer working through Claude Code shipped 83 Chromium patches, Arc import, Spaces, split view and signed macOS releases in about eight weeks. That developer used a 64 GB M1 Max with 3.5-hour cold builds. Most of 2026's Claude-written Arc clones (Vela, Orbe, Yalqen, nyshk97/browser) chose Electron to avoid that build. They paid for it with fragile Chrome-extension support, no password manager, limited passkeys and unreliable Google sign-in.
+Building Drift on Chromium is not impractical for one person. It is impractical on this MacBook as configured, and fixing that costs about €7 a day or €199 a month. Two hard blockers stand in the way. Chromium's macOS SDK lookup only works inside a full Xcode install, so Command Line Tools fail. And the most Arc-complete solo fork, Stedding, refuses to sync with less than 150 GB free, against your 17 GB. Stedding also shows that one person can do it: a single developer working through Claude Code shipped 83 Chromium patches, Arc import, Spaces, split view and signed macOS releases in about eight weeks. That developer used a 64 GB M1 Max with 3.5-hour cold builds. Most of 2026's Claude-written Arc clones (Vela, Orbe, Yalqen, nyshk97/browser) chose Electron to avoid that build. They paid for it with fragile Chrome-extension support, no password manager, limited passkeys and unreliable Google sign-in.
 
 Ranked by how close each engine can get to Arc:
 
@@ -15,9 +15,9 @@ The shortest path to the closest result:
 - Build it on a rented Scaleway M4-M (10-core M4, 32 GB, 1 TB), with Claude Code working on that machine over SSH.
 - Port Mori's MIT-licensed SwiftUI code where native feel matters.
 - Skip the CEF spike in `docs/plan.md`, because Mori already ran that experiment in public and abandoned it.
-- Avoid GPL-3 bases unless Radian itself will be GPL-3.
+- Avoid GPL-3 bases unless Drift itself will be GPL-3.
 
-The deadline is Arc's. It stops working on **2026-12-22** ([Arc](https://resources.arc.net/hc/en-us/articles/44412972248471-Arc-Sunset-Key-Dates-and-What-to-Expect)). The next 61 days should go to recording Arc's behaviour so tests can compare Radian against it. That work needs no engine decision and can start on the laptop today.
+The deadline is Arc's. It stops working on **2026-12-22** ([Arc](https://resources.arc.net/hc/en-us/articles/44412972248471-Arc-Sunset-Key-Dates-and-What-to-Expect)). The next 61 days should go to recording Arc's behaviour so tests can compare Drift against it. That work needs no engine decision and can start on the laptop today.
 
 ## Claude wrote most of 2026's Arc clones, but only three compile Chromium
 
@@ -160,7 +160,7 @@ Browser-grade extensions come from `electron-chrome-extensions`. It is licensed 
 - 1Password and Obsidian Web Clipper stopped loading in Electron 40 ([#172](https://github.com/samuelmaddock/electron-browser-shell/issues/172)).
 - MV3 service-worker registration failed outright in Electron 43, and the fix was not backported ([electron#52265](https://github.com/electron/electron/issues/52265)).
 
-Electron's real strength is DRM. castLabs ECS plus its free EVS signing service runs Netflix, and the castLabs maintainer re-tested it in March 2026 ([castlabs#224](https://github.com/castlabs/electron-releases/issues/224)). Netflix caps Chrome on Mac at 1080p, so that matches Arc-class quality ([Netflix](https://help.netflix.com/en/node/23742)). The catch is lag. The newest stable ECS line is 44.x on Chromium 152, while Electron 45 shipped on 2026-10-21 on Chromium 156 ([ECS wiki](https://github.com/castlabs/electron-releases/wiki); [v45.0.0](https://github.com/electron/electron/releases/tag/v45.0.0)). Radian's `package.json` already pins stock `electron ^45.0.0`, which has no Widevine at all.
+Electron's real strength is DRM. castLabs ECS plus its free EVS signing service runs Netflix, and the castLabs maintainer re-tested it in March 2026 ([castlabs#224](https://github.com/castlabs/electron-releases/issues/224)). Netflix caps Chrome on Mac at 1080p, so that matches Arc-class quality ([Netflix](https://help.netflix.com/en/node/23742)). The catch is lag. The newest stable ECS line is 44.x on Chromium 152, while Electron 45 shipped on 2026-10-21 on Chromium 156 ([ECS wiki](https://github.com/castlabs/electron-releases/wiki); [v45.0.0](https://github.com/electron/electron/releases/tag/v45.0.0)). Drift's `package.json` already pins stock `electron ^45.0.0`, which has no Widevine at all.
 
 Other gaps:
 
@@ -208,17 +208,17 @@ That gives the final order. The Chromium fork comes first. Electron with ECS edg
 Arc stops working on 2026-12-22, and engine work can start later. Arc can only be measured before then. Over those 61 days:
 
 - Record every interaction that `docs/plan.md` lists: sidebar collapse, Little Arc, split view, Peek, the command bar and space swipes.
-- Save scripted screenshots for later visual comparison with Radian.
+- Save scripted screenshots for later visual comparison with Drift.
 - Export real `StorableSidebar.json` files to test the importer.
-- Record Arc's energy use with the per-process `proc_pid_rusage` energy counter that Nook documents. That gives Radian a battery target taken from the real app ([Nook CLAUDE.md](https://github.com/nook-browser/Nook/blob/develop/CLAUDE.md)).
+- Record Arc's energy use with the per-process `proc_pid_rusage` energy counter that Nook documents. That gives Drift a battery target taken from the real app ([Nook CLAUDE.md](https://github.com/nook-browser/Nook/blob/develop/CLAUDE.md)).
 
 None of this depends on the engine.
 
-### Build Radian: fork Stedding and build it on a rented Mac
+### Build Drift: fork Stedding and build it on a rented Mac
 
 Rent a Scaleway M4-M by the month (€199), install Xcode on it, and run Stedding's six scripts: `bootstrap-depot-tools`, `sync-chromium`, `apply-patches`, `apply-branding`, `build-chromium release` and `package-dmg` ([README](https://github.com/ysalitrynskyi/stedding-browser)). Day to day, use the release build with DCHECKs on, which rebuilds in 3 minutes. Keep Stedding's `AGENTS.md` rules: long builds run detached, failures are collected in one pass per run, and every number written in the docs comes from the tooling rather than being typed by hand.
 
-Keep Stedding as an upstream remote and carry Radian's patches on top of its series. While Stedding stays active (its last release shipped on 2026-10-22), it does the monthly Chromium rebases for you. If it stops, BSD-3 lets you take the series over.
+Keep Stedding as an upstream remote and carry Drift's patches on top of its series. While Stedding stays active (its last release shipped on 2026-10-22), it does the monthly Chromium rebases for you. If it stops, BSD-3 lets you take the series over.
 
 For release builds, use the rented Mac or Depot at about $34 per build. Stedding's weekly check that the patches still apply runs free on GitHub.
 
@@ -230,7 +230,7 @@ If testing against the Arc recordings shows that Views cannot match Arc's motion
 
 ### Netflix is a licensing problem, not an engineering one
 
-A self-built Chromium gets no Widevine. Stedding states "no Widevine and no Safe Browsing" ([README](https://github.com/ysalitrynskyi/stedding-browser)). Getting it means a Widevine agreement with Google through a registered company. A secondary source says the licence itself is free ([Nook#263](https://github.com/nook-browser/Nook/issues/263)). Until Radian has one, it matches Stedding and not Arc on streaming. That is the one dimension where Electron with ECS beats the recommended path out of the box.
+A self-built Chromium gets no Widevine. Stedding states "no Widevine and no Safe Browsing" ([README](https://github.com/ysalitrynskyi/stedding-browser)). Getting it means a Widevine agreement with Google through a registered company. A secondary source says the licence itself is free ([Nook#263](https://github.com/nook-browser/Nook/issues/263)). Until Drift has one, it matches Stedding and not Arc on streaming. That is the one dimension where Electron with ECS beats the recommended path out of the box.
 
 ### What each path costs
 
@@ -246,9 +246,9 @@ A self-built Chromium gets no Widevine. Stedding states "no Widevine and no Safe
 
 ### What the licences mean
 
-**MIT** (Mori, Orbe, Yalqen) and **BSD-3** (Stedding) both allow a closed or open Radian, as long as you keep the copyright notices. MIT code can go into a BSD-3 fork.
+**MIT** (Mori, Orbe, Yalqen) and **BSD-3** (Stedding) both allow a closed or open Drift, as long as you keep the copyright notices. MIT code can go into a BSD-3 fork.
 
-**GPL-3** (Nook, Vela, Refrax, Helium, nyshk97/browser and `electron-chrome-extensions`) makes Radian GPL-3 as soon as any of that code is included. Nook's README puts all its own code under GPL 3.0 ([Nook](https://github.com/nook-browser/Nook)).
+**GPL-3** (Nook, Vela, Refrax, Helium, nyshk97/browser and `electron-chrome-extensions`) makes Drift GPL-3 as soon as any of that code is included. Nook's README puts all its own code under GPL 3.0 ([Nook](https://github.com/nook-browser/Nook)).
 
 **AGPL-3** (BrowserOS) adds a network clause on top of GPL-3.
 
@@ -266,7 +266,7 @@ The bases not to fork, and why:
 
 Chromium's difficulty has changed character. Agents now write most of these browsers' code, so writing the code is no longer the bottleneck. A solo developer with Claude Code can carry an 83-patch Chromium fork across two platforms in two months. What still decides the outcome is infrastructure and licensing: a machine with Xcode, about 150 GB and 32 GB of RAM, which rents for €7 a day; and a Widevine agreement only a company can sign. That is why most hobby Arc clones are Electron apps. Their authors avoided the build machine, not the C++, and so took on an extension layer that breaks with each Electron major version. The cheapest way past both problems is to rent the machine and inherit Stedding's patch series, not to work around either.
 
-Two less obvious points follow. First, `docs/plan.md`'s CEF-versus-Chromium spike has already been run in public. Mori's CEF code comment and its migration two weeks later are the result, so Radian can skip it. Second, `docs/plan.md` gave the wrong reason for rejecting WebKit. WebKit can now run Chrome Web Store extensions; it loses on extension fidelity, passkeys and engine behaviour instead. For "identical to Arc" the conclusion stands, but Nook becomes a serious fallback if Chromium proves too costly to maintain.
+Two less obvious points follow. First, `docs/plan.md`'s CEF-versus-Chromium spike has already been run in public. Mori's CEF code comment and its migration two weeks later are the result, so Drift can skip it. Second, `docs/plan.md` gave the wrong reason for rejecting WebKit. WebKit can now run Chrome Web Store extensions; it loses on extension fidelity, passkeys and engine behaviour instead. For "identical to Arc" the conclusion stands, but Nook becomes a serious fallback if Chromium proves too costly to maintain.
 
 Some things are still unknown:
 

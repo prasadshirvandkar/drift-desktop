@@ -229,7 +229,7 @@
     const onAccent = white >= MIN_CONTRAST || white >= contrast([10, 10, 12], accent) ? [255, 255, 255] : [10, 10, 12];
     const rgba = (c, a) => `rgba(${c.map(Math.round).join(', ')}, ${a})`;
     // Variables qu'Arc donne aux pages (mêmes noms, lus par les Boosts et quelques sites),
-    // en « #RRGGBBAA ». Rôles d'après arc.net/colors.html ; les valeurs sont celles de Radian.
+    // en « #RRGGBBAA ». Rôles d'après arc.net/colors.html ; les valeurs sont celles de Drift.
     const AA = (c, a = 1) => (hex(c) + Math.round(a * 255).toString(16).padStart(2, '0')).toUpperCase();
     const on = (a) => AA(over(fam.ink, a, stops[0]));
     const max = name === 'dark' ? [255, 255, 255] : [0, 0, 0];

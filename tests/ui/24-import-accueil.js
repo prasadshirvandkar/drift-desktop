@@ -119,17 +119,17 @@ module.exports = {
       await jusqua(async () => (await volet()) === 'general', 'volet Général').catch(async () => { r = await ctx.attendrePage('settings.html'); });
       r = await ctx.attendrePage('settings.html');
       await jusqua(async () => (await volet()) === 'general' && (await r.locator('#update-new').isVisible()), 'carte de la nouvelle version');
-      assert.equal(await r.textContent('#update-version'), 'Radian 0.12.0');
-      assert.equal(await r.textContent('#update-state'), 'Radian 9.1.0 est disponible');
+      assert.equal(await r.textContent('#update-version'), 'Drift 0.12.0');
+      assert.equal(await r.textContent('#update-state'), 'Drift 9.1.0 est disponible');
       assert.match(await r.textContent('#update-notes'), /Import depuis Chrome, Firefox et Safari\n<b>pas du HTML<\/b>/);
       assert.equal(await r.locator('#update-notes b').count(), 0);
-      assert.equal(demandes[0].agent, 'Radian');
+      assert.equal(demandes[0].agent, 'Drift');
       assert.equal(demandes[0].cookie, '');
     });
 
     await t.verifier('barre latérale : note « Orbe 9.1.0 est disponible », sur une ligne au-dessus des Espaces ; × l’écarte', async () => {
       await jusqua(() => shell.locator('#update-note').isVisible(), 'note affichée');
-      assert.equal(await shell.textContent('#update-open'), 'Radian 9.1.0 est disponible');
+      assert.equal(await shell.textContent('#update-open'), 'Drift 9.1.0 est disponible');
       const b = await shell.locator('#update-note').boundingBox();
       const bas = await shell.locator('#bottom').boundingBox();
       assert.ok(b.y + b.height <= bas.y + 1 && b.height < 40, 'la note tient au-dessus des Espaces, sur une ligne : ' + JSON.stringify(b));
@@ -185,7 +185,7 @@ module.exports = {
       a = await ctx.attendrePage('welcome.html');
       await jusqua(async () => (await a.locator('#dots i').count()) === 5, 'accueil chargé');
       assert.equal(await etape(), 'hello');
-      assert.equal(await a.textContent('.step.on h1'), 'Bienvenue dans Radian');
+      assert.equal(await a.textContent('.step.on h1'), 'Bienvenue dans Drift');
       assert.equal(await a.locator('.step:visible').count(), 1);
       assert.equal((await a.textContent('#next')).trim(), 'Commencer');
       assert.ok(await a.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), 'la première étape tient dans la fenêtre');

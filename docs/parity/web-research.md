@@ -1,4 +1,4 @@
-# Arc for macOS: web research for Radian
+# Arc for macOS: web research for Drift
 
 Researched 2026-10-23, the day after the sunset was announced. This file only adds what `features.md`, `visual-spec.md` and `menus.md` do not already cover. Everything is paraphrased. Source keys link to the list at the bottom.
 
@@ -33,7 +33,7 @@ Researched 2026-10-23, the day after the sunset was announced. This file only ad
 | **Farewell hero.** The page stacks the outline and colour SVGs, and the logo can be grabbed and dragged (it has a grab cursor). | documented | [ARC] |
 | **macOS app icon.** The sticker mark sits on a white or very light grey squircle with a soft drop shadow. Where strokes overlap, the colours deepen, as if they were slightly translucent. Sampled colours: <br>- coral `#F07078`, darker overlap `#E05870` <br>- blue `#1848F0`, deeper overlap `#0830E8` <br>- pink `#FF9898` <br>- indigo `#2808A8` | observed (measured) | [ICON] |
 
-Do not ship any of these. Radian needs its own mark; this table is here so we know what to avoid copying.
+Do not ship any of these. Drift needs its own mark; this table is here so we know what to avoid copying.
 
 ### 1.2 Wordmark and fonts
 
@@ -253,7 +253,7 @@ These are documented ([RN22] [RN23] [RN24]) and missing from `visual-spec.md` §
 | Restore Data: Help > Restore Data, or "Restore Data" in the Command Bar, brings back earlier versions of the sidebar (snapshots). | documented | [CMD] [MENUS] |
 | Window > Stay On Top keeps an Arc window above other apps. It is listed in the menu but not in features. | observed | [MENUS] |
 | Edit > Copy URL as Quote, alongside Copy URL and Copy URL as Markdown. | observed | [MENUS] |
-| Settings > Advanced > Export Data saves Spaces and tabs as a list of links (added for the sunset). This is the format Radian's "import from Arc" must read. | documented | [ARC] |
+| Settings > Advanced > Export Data saves Spaces and tabs as a list of links (added for the sunset). This is the format Drift's "import from Arc" must read. | documented | [ARC] |
 | Built-in ad blocking: an onboarding choice, implemented first as uBlock Origin, then as a native blocker after MV3. | observed / documented | [GIGA] [MV3] [WR] |
 | Command Bar actions not listed in features: Reset Space (reset every pin in the Space), Replace Pin with Current Page, Switch to Light/Dark Mode, Report Bug or Feedback, Join Call, Common Shortcuts. | documented | [CMD] |
 | Cmd+Shift+[ / ] for previous / next tab. | observed (3P) | [HK] |
@@ -300,17 +300,17 @@ Where people are going:
 
 ---
 
-## Priorities for Radian
+## Priorities for Drift
 
 1. **Feel of the frame and sidebar (P0).** Match the §2.1 replica values: 10pt inset, 10px window radius, 8px card radius, 35–36pt URL well, 38pt rows on a 41pt pitch, 14pt/500 titles, near-white tinted selected row, 0.06-opacity grain. These are what screenshots get judged on.
 2. **Sidebar hide/show and Space swipe motion (P0).** Hide about 0.28 s with a strong ease-out; show about 0.4 s with a soft settle; no overshoot. On trackpad swipe, interpolate the theme colour across the whole window; on click, cut the content and slide only the list (about 170 ms). Never animate the Command Bar.
 3. **Peek, Little Arc and Air Traffic Control (P0).** These are the features departing users name most and Dia lacks. Little Arc's "Open in ‹Space› ⌘O" pill and frame tinted to the target Space are the visual hooks.
 4. **Theme Picker (P0).** Live recolour while dragging, up to three handles, nine presets with paging, Light/Auto/Dark icons, an intensity squiggle and a grain dial. Expose all `--arc-*` variables from §2.4 (three gradient stops, three overlay stops, simple colour) so existing Boosts keep working.
-5. **Import from Arc's Export Data and from Arc's local data (P0).** Account creation closed on Oct 22 and Dia import fails for some users. Radian should need no account (inferred).
+5. **Import from Arc's Export Data and from Arc's local data (P0).** Account creation closed on Oct 22 and Dia import fails for some users. Drift should need no account (inferred).
 6. **Nested folders, Tidy/Clear, Capture, Boosts and Split View polish (P1).** Pinned rows hover "−", Today rows hover "×", folders highlight in the focus colour on drop, and the drag chip morphs into a card for split.
 7. **Onboarding (P1).** Short and colourful: import, then pick a colour as an early win, then Favorites, then default browser, then teach new tab, pinning, Space swipe and split. Skip the account wall and the membership card, which reviewers found confusing.
 8. **Small delights (P2).** Status pill that dodges the pointer and shows the full URL after 1.5 s; Esc or double-click reload to stop; translate prompt in the URL row; a restart animation; our own two sounds (launch and capture).
-9. **Brand (P2).** Radian needs an original mark. Do not echo Arc's woven-stroke "A" or its coral/blue/pink palette.
+9. **Brand (P2).** Drift needs an original mark. Do not echo Arc's woven-stroke "A" or its coral/blue/pink palette.
 
 ---
 

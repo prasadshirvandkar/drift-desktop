@@ -26,5 +26,5 @@
     <path d="M370.3 326H474.3A112 140 0 0 1 546.3 573.2L608.2 697" stroke="#ED4A5F" mask="url(#radian-band)"/>
   </g>
   </g>
-  <text x="562" y="391" font-family="'Avenir Next', Avenir, Futura, 'Century Gothic', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="200" letter-spacing="-3" fill="#16131F">Radian</text>
+  <text x="562" y="391" font-family="'Avenir Next', Avenir, Futura, 'Century Gothic', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="200" letter-spacing="-3" fill="#16131F">Drift</text>
 </svg>

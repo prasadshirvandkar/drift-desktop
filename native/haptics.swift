@@ -1,4 +1,4 @@
-// Trackpad haptics for Radian (src/main/haptics.js): Electron has no haptics API.
+// Trackpad haptics for Drift (src/main/haptics.js): Electron has no haptics API.
 // Reads one word per line on stdin and plays it; exits when stdin closes.
 import AppKit
 

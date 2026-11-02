@@ -387,7 +387,7 @@ el('route-add').onclick = async () => {
 el('route-match').addEventListener('keydown', (e) => { if (e.key === 'Enter') el('route-add').click(); });
 
 // Default destination of links from other apps (Air Traffic Control's Default popup): the most
-// recent Space, Little Radian, or a given Space. The Links pane's switch is the Little Radian case.
+// recent Space, Little Drift, or a given Space. The Links pane's switch is the Little Drift case.
 function drawExternal() {
   const sel = el('externalLinks');
   for (const o of [...sel.options]) if (o.value.startsWith('space:')) o.remove();
@@ -397,7 +397,7 @@ function drawExternal() {
 }
 el('externalLittle').addEventListener('change', () => O.send('settings:set', { externalLinks: el('externalLittle').checked ? 'little' : 'window' }));
 
-// Global key for Little Radian: on is "a key is set"; turning it on records one in the Shortcuts pane.
+// Global key for Little Drift: on is "a key is set"; turning it on records one in the Shortcuts pane.
 function drawLittleKeys() {
   const keys = DATA.littleKeys || '';
   el('littleKeysLabel').textContent = keys ? t('set.littleKeys', { keys }) : t('set.littleKeysNone');
@@ -721,7 +721,7 @@ el('ext-add').onclick = async () => {
 function drawUpdate(u) {
   if (!u) return;
   drawUpdate.last = u;
-  el('update-version').textContent = 'Radian ' + u.current;
+  el('update-version').textContent = 'Drift ' + u.current;
   const when = u.checkedAt ? new Date(u.checkedAt).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' }) : '';
   el('update-state').textContent = u.checking ? t('update.checking') : u.error ? t('update.err.' + u.error) : u.available ? t('update.available', { version: u.latest.version }) : when ? t('update.upToDate', { when }) : t('update.never');
   el('update-check').disabled = !!u.checking;

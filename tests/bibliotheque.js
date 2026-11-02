@@ -374,7 +374,7 @@ module.exports = async function bibliothequeTests(ctx) {
     const got2 = await until(() => { const x = store.state.downloads[0]; return x && x !== before && x.state === 'completed' && x.marked !== undefined ? x : null; }, 'fichier téléchargé et marqué');
     if (mac) {
       const attr = require('child_process').execFileSync('/usr/bin/xattr', ['-p', 'com.apple.quarantine', got2.path]).toString().trim();
-      check('macOS : le fichier téléchargé porte la marque de quarantaine (avertissement du système à l’ouverture)', got2.marked === true && /^0081;[0-9a-f]{8};Radian;[0-9A-F-]{36}$/.test(attr), attr);
+      check('macOS : le fichier téléchargé porte la marque de quarantaine (avertissement du système à l’ouverture)', got2.marked === true && /^0081;[0-9a-f]{8};Drift;[0-9A-F-]{36}$/.test(attr), attr);
     }
     check('la marque ne touche pas au contenu du fichier', fs.readFileSync(got2.path, 'utf8') === 'bonjour');
     try { fs.unlinkSync(got2.path); } catch {}

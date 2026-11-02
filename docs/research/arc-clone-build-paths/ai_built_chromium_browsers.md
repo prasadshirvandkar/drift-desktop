@@ -1,6 +1,6 @@
-# AI-agent-built Chromium browsers (2025-2026), with fork suitability for Radian
+# AI-agent-built Chromium browsers (2025-2026), with fork suitability for Drift
 
-Research date: 2026-10-22. Repo metadata (stars, dates, licenses, commit trailers) was pulled live through the GitHub API (`gh api`) on that date. "AI share" is measured from `Co-Authored-By:` / `Claude-Session` trailers in each repo's last 100 commits, because no author gave a percentage. Radian's constraints are an M4 with 16 GB RAM, 17 GB free disk and no Xcode.
+Research date: 2026-10-22. Repo metadata (stars, dates, licenses, commit trailers) was pulled live through the GitHub API (`gh api`) on that date. "AI share" is measured from `Co-Authored-By:` / `Claude-Session` trailers in each repo's last 100 commits, because no author gave a percentage. Drift's constraints are an M4 with 16 GB RAM, 17 GB free disk and no Xcode.
 
 ## Which Chromium forks or Chromium-embedding browsers have been built substantially with AI agents?
 
@@ -51,7 +51,7 @@ Six public Arc-style projects show heavy, verifiable AI-agent authorship in 2026
 ## Per-project details: stack, build, requirements, extensions, license, activity, AI share, Arc-likeness
 
 ### Takeaway
-Every real Chromium build documented here needs full Xcode, roughly 100-200 GB of disk and hours of compile time. None fits Radian's 17 GB free disk with no Xcode. Stedding is the most Arc-complete and best-documented Chromium fork. Mori is the most "native SwiftUI Arc", but its repo cannot be reproduced on its own.
+Every real Chromium build documented here needs full Xcode, roughly 100-200 GB of disk and hours of compile time. None fits Drift's 17 GB free disk with no Xcode. Stedding is the most Arc-complete and best-documented Chromium fork. Mori is the most "native SwiftUI Arc", but its repo cannot be reproduced on its own.
 
 ### Cited Findings
 **Stedding**
@@ -164,7 +164,7 @@ The documented patterns are:
 ## Which project is the most complete, reproducible-from-repo, and permissively licensed base for an Arc-identical browser?
 
 ### Takeaway
-Stedding is the clear winner on all three criteria: BSD-3-Clause, the full patch series and build scripts are in the repo, and it is the most Arc-complete, with signed macOS releases on 2026-10-22. Mori (MIT) is the best reference for a native SwiftUI Arc look, but it is not reproducible from its repo. Neither can be built on Radian's current machine.
+Stedding is the clear winner on all three criteria: BSD-3-Clause, the full patch series and build scripts are in the repo, and it is the most Arc-complete, with signed macOS releases on 2026-10-22. Mori (MIT) is the best reference for a native SwiftUI Arc look, but it is not reproducible from its repo. Neither can be built on Drift's current machine.
 
 ### Cited Findings
 - **Stedding:**
@@ -182,12 +182,12 @@ Stedding is the clear winner on all three criteria: BSD-3-Clause, the full patch
 - **Sessionat:** MIT and Chromium-based with an Arc-style Workspaces sidebar, but dormant since 2026-06-05 and recommending 32 GB RAM and 200 GB disk. — [repo](https://github.com/dublyo/sessionat)
 
 ### Inferences
-- **Radian ranking:**
-  1. Stedding as the fork base, if Radian accepts Views C++ UI and can get about 150 GB of external disk, full Xcode and a 3.5 h-plus first build.
+- **Drift ranking:**
+  1. Stedding as the fork base, if Drift accepts Views C++ UI and can get about 150 GB of external disk, full Xcode and a 3.5 h-plus first build.
   2. Mori as a design and code reference for a SwiftUI chrome. Its MIT code can be lifted into a Stedding-like reproducible series once the GN and hook pieces are rewritten.
   3. If no Chromium build is acceptable at all, Orbe (MIT) or Yalqen (MIT) as an Electron base, accepting partial extension support. Vela is the most Arc-complete Electron option, but GPL-3.0.
-- Mixing licenses: MIT (Mori) code can go into a BSD-3 fork. GPL code (Refrax, Vela, Helium) cannot, without making Radian GPL.
-- Stedding's own disk floor (150 GB) is nearly 9 times Radian's free space. The deciding constraint for Radian is build infrastructure, not the choice of base.
+- Mixing licenses: MIT (Mori) code can go into a BSD-3 fork. GPL code (Refrax, Vela, Helium) cannot, without making Drift GPL.
+- Stedding's own disk floor (150 GB) is nearly 9 times Drift's free space. The deciding constraint for Drift is build infrastructure, not the choice of base.
 
 ### Gaps
 - Not done: a clean-machine reproduction of Stedding or Mori. That would need about 150 GB and many hours, outside this read-only scope.

@@ -277,7 +277,7 @@ const KINDS = {
   },
   // Centre de contrôle du site (bouclier). Arc 1.170's layout (docs/parity/captures/live/devmode.md):
   // four tiles (Share, New Boost, two captures), Extensions with "+", Settings rows, then the
-  // connection chip and More (…), a menu built by the main process. Radian's extra controls sit
+  // connection chip and More (…), a menu built by the main process. Drift's extra controls sit
   // where Arc puts site settings (blocker, Boost, permissions) or in More. Each click goes to the
   // main process, which checks the tab's site again before acting and sends back the state to show.
   control(p, body) {

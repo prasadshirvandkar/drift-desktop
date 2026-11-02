@@ -1,4 +1,4 @@
-# Arc for macOS: visual and feel spec for Radian
+# Arc for macOS: visual and feel spec for Drift
 
 Every visual or feel detail I could find in public sources, paraphrased. Source keys match `features.md`; the ones used here are listed at the bottom.
 

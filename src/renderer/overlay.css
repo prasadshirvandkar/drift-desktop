@@ -366,7 +366,7 @@ body.peek-out #backdrop, body.peek-out #peek { animation: fade-out var(--peek-ms
 .pk:hover { background: color-mix(in srgb, #050625 82%, #fff); }
 .pk:active { transform: scale(0.9); transition: transform var(--press); }
 
-/* Little Radian's command window (⌥⌘N, little.js): the bar fills its borderless 490 × 329 pt window,
+/* Little Drift's command window (⌥⌘N, little.js): the bar fills its borderless 490 × 329 pt window,
    five 50 pt rows under the field. Arc 1.170 (live capture): #262227 in dark mode, a 26 × 26 ✕ on the right. */
 body.little #command { inset: 0; left: 0 !important; width: auto; transform: none; border: 0; border-radius: 0; box-shadow: none; }
 :root[data-scheme="dark"] body.little #command { --cb-bg: #262227; }

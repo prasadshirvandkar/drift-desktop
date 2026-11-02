@@ -1,6 +1,6 @@
-# Contributing to Radian
+# Contributing to Drift
 
-Thanks for helping. Radian has one goal: an Arc user should be able to switch
+Thanks for helping. Drift has one goal: an Arc user should be able to switch
 to it without noticing a difference. The most useful contributions move it
 closer to that goal.
 
@@ -22,12 +22,12 @@ You don't have to write code to help.
 | You want to... | Do this |
 | --- | --- |
 | Report something broken | [Open a bug report](https://github.com/amsultan2010/radian-browser/issues/new?template=bug_report.yml) |
-| Point out where Radian differs from Arc | [Report an Arc difference](https://github.com/amsultan2010/radian-browser/issues/new?template=arc_parity.yml), with a screenshot or recording of Arc if you can |
+| Point out where Drift differs from Arc | [Report an Arc difference](https://github.com/amsultan2010/radian-browser/issues/new?template=arc_parity.yml), with a screenshot or recording of Arc if you can |
 | Suggest something new | [Open a feature request](https://github.com/amsultan2010/radian-browser/issues/new?template=feature_request.yml) |
 | Fix or build something | Read on, then open a pull request |
 
 **What to work on.** [docs/parity/status.md](docs/parity/status.md) lists
-every Arc feature and what Radian still lacks. Rows marked "Partial" are good
+every Arc feature and what Drift still lacks. Rows marked "Partial" are good
 places to start. In order of priority:
 
 1. **Arc differences**: a size, colour, animation, shortcut, menu item or
@@ -36,7 +36,7 @@ places to start. In order of priority:
 3. **Missing Arc features**, P0 first, then P1, then P2.
 4. **Performance**: memory, battery and speed.
 
-Out of scope for now: accounts, sync and AI features. Radian is Mac only, so
+Out of scope for now: accounts, sync and AI features. Drift is Mac only, so
 Windows and Linux support are out of scope too.
 
 **Before a big change**, open an issue first so we can agree on the approach.
@@ -63,13 +63,13 @@ newer. There are no npm dependencies to install and no build step.
    git checkout -b fix/folder-drag-on-pinned
    ```
 
-3. **Run Radian from source** to see your change as you work:
+3. **Run Drift from source** to see your change as you work:
 
    ```sh
    npm start
    ```
 
-   The first run downloads Electron (the engine Radian runs on) into
+   The first run downloads Electron (the engine Drift runs on) into
    `~/.orbe-dev`, outside the project. It takes a minute, once.
 
 4. **Make your change.** Keep it to one topic. [Where things live](#where-things-live)
@@ -119,7 +119,7 @@ newer. There are no npm dependencies to install and no build step.
 
 One line, **lowercase, imperative** ("add", "fix", "match", not "added" or
 "fixes"), no period at the end, about 70 characters at most. Say what the
-commit does for a person using Radian, not which lines changed.
+commit does for a person using Drift, not which lines changed.
 
 Good:
 
@@ -147,7 +147,7 @@ The 16 ms poll ran in every window with a hidden sidebar, even in the
 background, where it did nothing: about 60 wakeups a second per window.
 ```
 
-Each commit should do one thing and leave Radian working, with the tests
+Each commit should do one thing and leave Drift working, with the tests
 passing. Several small commits are better than one big one.
 
 ### Pull requests
@@ -178,7 +178,7 @@ passing. Several small commits are better than one big one.
 | The Mac build and DMG | `scripts/build-mac.js` |
 | What Arc does, measured | `docs/parity/` |
 
-Older code, comments and test names are in French: Radian is a fork of
+Older code, comments and test names are in French: Drift is a fork of
 [Orbe](https://github.com/amadoubaui/orbe), a French project. Write anything
 new in English. See [Code style](#code-style).
 
@@ -236,7 +236,7 @@ Not allowed:
 - Decompiling, disassembling or reading Arc's code.
 - Copying Arc's icons, images, sounds, Lottie animations, fonts or other
   assets, extracted or otherwise.
-- Using the Arc name or logo for Radian.
+- Using the Arc name or logo for Drift.
 
 Match motion by measurement, not by eye: record Arc, measure durations,
 distances and curves, then reproduce them. Put the numbers in a `spec.md`
@@ -260,9 +260,9 @@ Silicon Mac.
    git push origin vX.Y.Z
    ```
 
-The workflow builds Radian and attaches `Radian-X.Y.Z-mac-arm64.dmg` and
-`Radian-X.Y.Z-mac-arm64.zip` to a GitHub Release for the tag. You can also start
-it by hand from the Actions tab. Radian's update check finds the new release on
+The workflow builds Drift and attaches `Drift-X.Y.Z-mac-arm64.dmg` and
+`Drift-X.Y.Z-mac-arm64.zip` to a GitHub Release for the tag. You can also start
+it by hand from the Actions tab. Drift's update check finds the new release on
 its own.
 
 ### Signing and notarization
@@ -283,9 +283,9 @@ To sign and notarize a local build, store your notarization credentials in the
 keychain once, then set two environment variables before `npm run dist`:
 
 ```sh
-xcrun notarytool store-credentials radian-notary   # asks for your Apple ID, team ID and app-specific password
-export RADIAN_SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)"
-export RADIAN_NOTARY_PROFILE=radian-notary
+xcrun notarytool store-credentials drift-notary   # asks for your Apple ID, team ID and app-specific password
+export DRIFT_SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)"
+export DRIFT_NOTARY_PROFILE=drift-notary
 npm run dist
 ```
 

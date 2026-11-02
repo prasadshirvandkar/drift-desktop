@@ -21,8 +21,8 @@ const platform = require('./platform');
 const prefs = require('./prefs');
 const palette = require('./palette');
 
-// Marge autour de la page : 10 pt, comme mesuré dans Arc.
-const PAD = 10;
+// Marge autour de la page : 4 pt (10 pt dans Arc), pour laisser plus de place à la page.
+const PAD = 4;
 const GAP = 8;
 // Coins de la carte : 6 pt (courbe continue dans Arc ; ici un arc de cercle, le plus proche).
 const RADIUS = 6;
@@ -1414,7 +1414,7 @@ class OrbeWindow {
   // not reach) goes to sleep instead.
   static freezeView(id) {
     const rt = live.get(id);
-    // Radian's own pages (an Easel receiving a capture) must keep answering: only web pages freeze.
+    // Drift's own pages (an Easel receiving a capture) must keep answering: only web pages freeze.
     if (!rt || rt.wc.isDestroyed() || isInternal(rt.wc.getURL())) return;
     if (rt.frozen) { OrbeWindow.sleepView(id); return; }
     const dbg = rt.wc.debugger;
@@ -3399,7 +3399,7 @@ class OrbeWindow {
 
   // `point` : d'où part la carte (coordonnées de la fenêtre) ; à défaut, le
   // dernier clic dans la page d'origine s'il vient d'avoir lieu.
-  // `internal`: one of Radian's own pages (Easel, Note), set by Radian code only, never
+  // `internal`: one of Drift's own pages (Easel, Note), set by Drift code only, never
   // from an address: the view then gets the interface bridge, like an internal tab.
   openPeek(url, fromId, options, point, internal = false) {
     this.closePeek({ animate: false });
@@ -3428,7 +3428,7 @@ class OrbeWindow {
     on('did-navigate-in-page', (e, u, main) => { if (main) { state.url = u; this.peekAddress(); } });
     on('will-prevent-unload', (e) => { if (hooks.leave(this, wc)) e.preventDefault(); });
     on('destroyed', () => { if (this.peekState === state) this.closePeek(); });
-    // Same rules as an internal tab (see `wire`): it may only go to Radian's pages, a web link opens a tab.
+    // Same rules as an internal tab (see `wire`): it may only go to Drift's pages, a web link opens a tab.
     const guard = internal
       ? (e, u) => { if (isInternal(u)) return; e.preventDefault(); this.newTab(u); }
       : (e, u) => { if (isInternal(u)) e.preventDefault(); };
@@ -4317,7 +4317,7 @@ class OrbeWindow {
     const copy = () => { clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]).catch(() => {}); };
     const save = () => {
       const stamp = captureStamp();
-      require('./library').keepCapture(`Radian ${stamp}.png`, png, { incognito: !this.shared });
+      require('./library').keepCapture(`Drift ${stamp}.png`, png, { incognito: !this.shared });
     };
     const done = (what) => {
       if (what === 'copy') { copy(); this.toast(t('capture.copied')); }
@@ -4357,7 +4357,7 @@ class OrbeWindow {
     const png = out.toPNG();
     if (opts.write !== false) {
       clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]).catch(() => {});
-      require('./library').keepCapture(`Radian ${captureStamp()}.png`, png, { incognito: !this.shared });
+      require('./library').keepCapture(`Drift ${captureStamp()}.png`, png, { incognito: !this.shared });
     }
     this.toast(t('toast.captured'));
     return out;
@@ -4382,7 +4382,7 @@ class OrbeWindow {
       const png = Buffer.from(shot.data, 'base64');
       clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]).catch(() => {});
       const stamp = captureStamp();
-      require('./library').keepCapture(`Radian ${stamp}.png`, png, { incognito: !this.shared });
+      require('./library').keepCapture(`Drift ${stamp}.png`, png, { incognito: !this.shared });
       this.toast(t('toast.captured'));
     } catch (err) {
       console.error('[orbe] capture', err);

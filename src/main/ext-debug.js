@@ -48,7 +48,7 @@ function debuggee(ctx, target) {
   if (typeof id !== 'number' && typeof d.targetId === 'string' && /^orbe-tab-\d+$/.test(d.targetId)) id = Number(d.targetId.slice(9));
   if (typeof id !== 'number') throw X.fail('Only a tab can be debugged ("tabId").');
   const t = X.findTab(ctx, id);
-  // A Little Radian page has no room for the "is debugging this page" banner: it is never debugged unseen.
+  // A Little Drift page has no room for the "is debugging this page" banner: it is never debugged unseen.
   if (t.little) throw X.fail(`Cannot attach to the tab with id: ${id}.`);
   return t;
 }
@@ -120,7 +120,7 @@ api.extend({
     const t = debuggee(ctx, target);
     owned(ctx, t);
     if (typeof method !== 'string' || !/^[A-Za-z]+\.[A-Za-z]+$/.test(method)) throw X.fail('Invalid command.');
-    if (!allowed(ctx, method, params)) throw X.fail(`Command refused by Radian: ${method}`);
+    if (!allowed(ctx, method, params)) throw X.fail(`Command refused by Drift: ${method}`);
     const sessionId = target && typeof target.sessionId === 'string' ? target.sessionId : undefined;
     try {
       return await t.wc.debugger.sendCommand(method, params && typeof params === 'object' ? params : {}, sessionId);

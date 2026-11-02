@@ -1,6 +1,6 @@
-# Arc 1.170 Settings window: spec and Radian diff
+# Arc 1.170 Settings window: spec and Drift diff
 
-Arc's Settings window for macOS, pane by pane, then Radian's current settings and how each control maps across. Source keys are at the bottom. Items marked *(inferred)* were not seen directly; everything else was observed or is documented.
+Arc's Settings window for macOS, pane by pane, then Drift's current settings and how each control maps across. Source keys are at the bottom. Items marked *(inferred)* were not seen directly; everything else was observed or is documented.
 
 ## 1. Window chrome (Arc)
 
@@ -172,84 +172,84 @@ Bottom buttons: **More Settings…** (opens Chromium's settings; was "Advanced S
 - Native ad blocker: key `nativeAdBlockEnabled` = 0 [DEF]; strings "Ad Block Settings", "Advanced Ad Block Settings", "Choose an ad blocker to use for your %@ profile:" [STR]; an `AdBlockAdvancedSettingsDialog` [SRC]. Not visible in any pane on this profile; probably shown only once the native blocker is on *(inferred)*.
 - No setting exists in Arc for: language, light/dark appearance, sidebar translucency, toolbar visibility (View > Show Toolbar, ⇧⌘D [RN24]), tab sleep, extensions, import (File > Import from Another Browser…), Developer Mode (automatic on localhost, per site in Site Control Center [DEV]).
 
-## 4. Radian today
+## 4. Drift today
 
 Window: `src/main/panes.js` 720 px wide, height fits the pane (260 px min, screen − 60 max, animated resize), title "Settings", translucent background (`--base` 84%). Toolbar: custom HTML tabs (`settings.html` `#tabs`), 22 px SVG icons, 11 px weight-500 labels, min width 62, selected = `--pill` fill + accent colour. Panes fade in 160 ms. Cards radius 12, rows ≥ 44 px, headers 12 px uppercase, switches 34 × 20 (`settings.css`). Last pane remembered.
 
 Panes (10): General, Profiles, Tabs, Links, Shortcuts, Appearance, Privacy, Extensions, Import, Advanced. Controls and defaults (`src/main/store.js`) are in the mapping below.
 
-## 5. Mapping: every Radian control to Arc
+## 5. Mapping: every Drift control to Arc
 
-| Radian pane | Radian control (key, default) | Arc target | Action |
+| Drift pane | Drift control (key, default) | Arc target | Action |
 |---|---|---|---|
-| General | Language (`lang`, en) | none | Keep, Radian-only, put in General card 1 |
-| General | Default browser status + "Make Radian the default" | Account > top banner "…isn‘t your default browser." + "♥ Make … your default" | Move: banner at top of the first pane, hidden when default |
-| General | Pick up where you left off when Radian opens (`restoreSession`, on) | Advanced card 2 "When opening Arc, restore windows from previous session" (off) | Move + relabel; Arc default is off |
+| General | Language (`lang`, en) | none | Keep, Drift-only, put in General card 1 |
+| General | Default browser status + "Make Drift the default" | Account > top banner "…isn‘t your default browser." + "♥ Make … your default" | Move: banner at top of the first pane, hidden when default |
+| General | Pick up where you left off when Drift opens (`restoreSession`, on) | Advanced card 2 "When opening Arc, restore windows from previous session" (off) | Move + relabel; Arc default is off |
 | General | Warn before quitting (`warnOnQuit`, off) | General card 1 "Warn before quitting" (on) | Keep label; Arc default is on |
 | General | Search engine (`searchEngine`, google) | Profiles card A "Search engine" | Move to Profiles; no global value in Arc |
 | General | Search suggestions while typing (`suggestions`, on) | Profiles card A "Include search engine suggestions" | Move + relabel |
-| General | Archive inactive tabs after (`archiveAfterHours`, 12 h; +Never) | Profiles card B "Archive tabs after ⓘ" (12 hours (default), 24 hours, 7 days, 30 days) | Move + relabel; "Never" is Radian-only (keep or drop) |
+| General | Archive inactive tabs after (`archiveAfterHours`, 12 h; +Never) | Profiles card B "Archive tabs after ⓘ" (12 hours (default), 24 hours, 7 days, 30 days) | Move + relabel; "Never" is Drift-only (keep or drop) |
 | General | "These settings can differ…" + Open Profiles | General card 2 "Manage your default search engine, Auto-Archive, and downloads in Profile Settings." + **Profile Settings…** | Relabel |
 | General | Site Search list (`siteSearch`) | Profiles card A "Manage search" + **Search Settings…** | Move behind the button (sheet) *(target inferred)* |
 | General | Download location (`downloadDir`) | Profiles card B "Download location" popup: Downloads, Other…, —, Ask every time | Move; becomes a popup |
 | General | Always ask where to save (`downloadAsk`, off) | "Ask every time" item of that popup | Merge into the popup |
-| General | Open downloaded PDFs in a tab (`downloadOpenPdf`, on) | none | Keep, Radian-only, put in Advanced card 2 |
-| General | Footer "Radian is free software…" + version | none | Drop (About Radian shows it) |
+| General | Open downloaded PDFs in a tab (`downloadOpenPdf`, on) | none | Keep, Drift-only, put in Advanced card 2 |
+| General | Footer "Drift is free software…" + version | none | Drop (About Drift shows it) |
 | Profiles | One card per profile, editable name, Delete | Source list "Your Profiles" (name + "N Spaces"), +/− bar, detail on the right | Rebuild as list + detail; − disabled for Default |
 | Profiles | Per-profile Search engine / Search suggestions / Archive / Download location, each "Same as General" | Profiles cards A and B, plain values per profile | Drop the inheritance UI |
 | Profiles | Hints (`set.profilesHint`, `profilesHint2`) | Intro "Profiles help keep your data separate across Spaces…" | Replace |
-| Tabs | Put a tab to sleep once hidden for (`sleepAfterHours`, 3 h) | none | Keep, Radian-only, put in Advanced (new card after Arc's three) |
-| Tabs | Battery saver (`batterySaver`, on) | none | Keep, Radian-only, Advanced |
-| Tabs | Memory left to tabs (`memoryBudget`, 25%) | none | Keep, Radian-only, Advanced |
-| Tabs | Tabs kept in memory (`maxLiveTabs`, 30) | none | Keep, Radian-only, Advanced |
-| Tabs | Other sites that stay awake (`neverSleep`) | none | Keep, Radian-only, Advanced, behind a "…" button sheet |
+| Tabs | Put a tab to sleep once hidden for (`sleepAfterHours`, 3 h) | none | Keep, Drift-only, put in Advanced (new card after Arc's three) |
+| Tabs | Battery saver (`batterySaver`, on) | none | Keep, Drift-only, Advanced |
+| Tabs | Memory left to tabs (`memoryBudget`, 25%) | none | Keep, Drift-only, Advanced |
+| Tabs | Tabs kept in memory (`maxLiveTabs`, 30) | none | Keep, Drift-only, Advanced |
+| Tabs | Other sites that stay awake (`neverSleep`) | none | Keep, Drift-only, Advanced, behind a "…" button sheet |
 | Links | Open links from other apps in (`externalLinks`, little; or a Space) | Links card 1 "Links from other apps open in Little Arc" switch + ATC dialog **Default** popup | Split: switch in Links, destination in the ATC dialog |
-| Links | Link routing list (kind Site is / URL contains / URL is equal to, match, destination) | Links "Choose where links open inside Arc. ⓘ" + **Air Traffic Control…** dialog (New Route, contains / is equal to, destination, Default) | Move into a dialog; "Site is" kind is Radian-only (keep) |
+| Links | Link routing list (kind Site is / URL contains / URL is equal to, match, destination) | Links "Choose where links open inside Arc. ⓘ" + **Air Traffic Control…** dialog (New Route, contains / is equal to, destination, Default) | Move into a dialog; "Site is" kind is Drift-only (keep) |
 | Links | Peek links from pinned tabs (`peekLinks`, on) | Links card 2 "Open a Peek window when clicking on links to other sites" + italic note | Relabel |
 | Links | Peek at a link with ⇧-click (`peekShift`, on) | Links card 2 "Open a Peek window when clicking on links with Shift held" | Relabel |
-| Links | Little Radian with ⌥⌘-click on a link (`littleAltClick`, on) | Links card 1 "Open Little Arc when clicking on links with ⌥⌘ held" | Relabel |
-| Links | Global shortcut for Little Radian + Change… (`littleKeys`) | Links card 1 switch "Open Little Arc when I press ⌥⌘N in any app"; key itself edited in Shortcuts ("New Little Arc Window ⌥⌘N") | Becomes a switch; rebinding stays in Shortcuts |
-| Links | Close unused Little Radian windows after (`littleArchiveHours`, 6 h; 6h–30d, Never) | Links card 1 "Archive Little Arcs after:" (1 hour, 6 hours (default), 12 hours) | Relabel; options differ |
+| Links | Little Drift with ⌥⌘-click on a link (`littleAltClick`, on) | Links card 1 "Open Little Arc when clicking on links with ⌥⌘ held" | Relabel |
+| Links | Global shortcut for Little Drift + Change… (`littleKeys`) | Links card 1 switch "Open Little Arc when I press ⌥⌘N in any app"; key itself edited in Shortcuts ("New Little Arc Window ⌥⌘N") | Becomes a switch; rebinding stays in Shortcuts |
+| Links | Close unused Little Drift windows after (`littleArchiveHours`, 6 h; 6h–30d, Never) | Links card 1 "Archive Little Arcs after:" (1 hour, 6 hours (default), 12 hours) | Relabel; options differ |
 | Shortcuts | Search field | Same; placeholder "Type a feature name or shortcut (like “Command E”)" | Relabel placeholder |
 | Shortcuts | Reset All (top) | **Reset All Shortcuts** (bottom, disabled when nothing changed) | Move + relabel |
 | Shortcuts | Hint text | Right column "Custom Shortcuts" + text | Replace |
-| Shortcuts | Grouped list (h3 sections, extensions, global Little Radian) | One alphabetical list, header "Default Shortcuts", 48 pt rows, keycap boxes, "---" when unset; extensions behind `…` > **Extension Shortcuts…** | Flatten; extensions to a sheet |
+| Shortcuts | Grouped list (h3 sections, extensions, global Little Drift) | One alphabetical list, header "Default Shortcuts", 48 pt rows, keycap boxes, "---" when unset; extensions behind `…` > **Extension Shortcuts…** | Flatten; extensions to a sheet |
 | Shortcuts | Include favorites in ⌘1 … ⌘9 (`tabKeysFavorites`, on) | Per-row "Include Favorites in ordering." on "Go to Sidebar Item" rows | Move to a per-row option |
 | Shortcuts | ⌘9 goes to the last tab (`tabKeysNinthLast`, on) | Row "Go to last Sidebar Item ⌘9" (9th vs last choice) | Move to a per-row option |
 | Shortcuts | Essential shortcuts… (footer button) | Top banner "Start with the basics" + "⌘ Learn the Essential Shortcuts" | Move + relabel |
-| Appearance | Appearance Auto/Light/Dark (`appearance`, auto) | none (Arc: per-Space theme picker) | Keep, Radian-only, put in General |
-| Appearance | Translucent sidebar (`translucent`, off) | none | Keep, Radian-only, put in General |
+| Appearance | Appearance Auto/Light/Dark (`appearance`, auto) | none (Arc: per-Space theme picker) | Keep, Drift-only, put in General |
+| Appearance | Translucent sidebar (`translucent`, off) | none | Keep, Drift-only, put in General |
 | Appearance | Show the toolbar (`showToolbar`, off) | none (View > Show Toolbar ⇧⌘D) | Drop from Settings |
 | Appearance | Show full URL when the toolbar is enabled (`showFullUrl`, off) | Advanced card 2 "Show full URL when Toolbar is enabled" | Move + relabel |
-| Appearance | App icon grid (7 icons) + hint | Icon pane: single-column radio list, 64 pt previews, "CURRENT ICON" caption | Move to an Icon pane, list layout; Radian's own art |
+| Appearance | App icon grid (7 icons) + hint | Icon pane: single-column radio list, 64 pt previews, "CURRENT ICON" caption | Move to an Icon pane, list layout; Drift's own art |
 | Appearance | Space theme hint | none | Drop |
-| Privacy | Block ads and trackers (`adblock`, on) | Native ad blocker, location not seen (§3.9) | Keep, Radian-only, put in Profiles card B or Advanced *(placement inferred)* |
-| Privacy | Hide cookie banners (`cookieBanners`, off) | none | Keep, Radian-only, next to ad blocking |
+| Privacy | Block ads and trackers (`adblock`, on) | Native ad blocker, location not seen (§3.9) | Keep, Drift-only, put in Profiles card B or Advanced *(placement inferred)* |
+| Privacy | Hide cookie banners (`cookieBanners`, off) | none | Keep, Drift-only, next to ad blocking |
 | Privacy | Allow websites to get your theme colours (`themeData`, on) | Advanced card 3 "Allow websites to get your theme data" | Move + relabel |
-| Privacy | Allow JavaScript in Boosts (`boostsJs`, off) | none (Boosts with JS enabled per device via "View Boosts" [RN24]) | Keep, Radian-only, under the Boosts row in Advanced |
-| Privacy | Sites where blocking is off | none | Keep, Radian-only, sheet from the ad-block row |
+| Privacy | Allow JavaScript in Boosts (`boostsJs`, off) | none (Boosts with JS enabled per device via "View Boosts" [RN24]) | Keep, Drift-only, under the Boosts row in Advanced |
+| Privacy | Sites where blocking is off | none | Keep, Drift-only, sheet from the ad-block row |
 | Privacy | Offer to save passwords (`passwordSave`, on), Offer saved passwords (`passwordFill`, on), Saved passwords Manage… | Profiles "Your Data and Settings" > **Passwords** row | Move behind the Passwords row |
 | Privacy | Clear browsing data… | Profiles "Your Data and Settings" > **Clear Browsing Data** | Move to a row |
 | Privacy | Reset site permissions ↺ | Profiles "Your Data and Settings" > **Privacy and Security** | Move behind that row *(approximate match)* |
-| Extensions | Install by URL + extension list | none (no Extensions pane) | Keep, Radian-only; drop the pane only if Extensions > Add/Manage Extensions… (`menu.js` 231–232, which open this pane) get their own window |
+| Extensions | Install by URL + extension list | none (no Extensions pane) | Keep, Drift-only; drop the pane only if Extensions > Add/Manage Extensions… (`menu.js` 231–232, which open this pane) get their own window |
 | Import | From Arc, bookmarks HTML, destination profile, passwords CSV, installed browsers | none (File > Import from Another Browser…) | Drop the pane; keep the import flows on the menu (`menu.js` 72–74) |
 | Advanced | Updates card: version, Check now, release notes, download | none (Arc menu > Check for Updates…, sidebar banner) | Move to the Check for Updates… flow |
-| Advanced | Check for updates automatically (`updateCheck`, on) | General card 1 "Automatically update my Arc ⓘ" (off; installs) | Move to General card 1; keep Radian wording (Radian only checks) |
+| Advanced | Check for updates automatically (`updateCheck`, on) | General card 1 "Automatically update my Arc ⓘ" (off; installs) | Move to General card 1; keep Drift wording (Drift only checks) |
 | Advanced | Picture in picture for video (`autoPip`, on) | Advanced card 3 "Enable Picture in Picture when you leave a video tab" | Relabel |
-| Advanced | Mini player in the sidebar (`mediaControls`, on) | none | Keep, Radian-only, Advanced card 3 |
-| Advanced | Radian sounds (`sounds`, on) | Advanced card 1 "Play Arc sound effects" | Relabel ("Play Radian sound effects") |
-| Advanced | Gesture sounds (`soundGestures`, off), Sound volume (`soundVolume`, 50) | none | Keep, Radian-only, under the sounds row |
+| Advanced | Mini player in the sidebar (`mediaControls`, on) | none | Keep, Drift-only, Advanced card 3 |
+| Advanced | Drift sounds (`sounds`, on) | Advanced card 1 "Play Arc sound effects" | Relabel ("Play Drift sound effects") |
+| Advanced | Gesture sounds (`soundGestures`, off), Sound volume (`soundVolume`, 50) | none | Keep, Drift-only, under the sounds row |
 | Advanced | Haptic feedback when reordering tabs (`haptics`, on) | Advanced card 1, same label | Keep |
 | Advanced | Enable Boosts on websites (`boostsEnabled`, on) | Advanced card 3 "Enable Boosts on websites you visit" | Relabel |
-| Advanced | Developer mode: Automatic on local sites (`devLocalhost`, on) + site list | none (always automatic on localhost; per site in Site Control Center [DEV]) | Keep, Radian-only, Advanced last card |
+| Advanced | Developer mode: Automatic on local sites (`devLocalhost`, on) + site list | none (always automatic on localhost; per site in Site Control Center [DEV]) | Keep, Drift-only, Advanced last card |
 
-## 6. Arc controls Radian lacks
+## 6. Arc controls Drift lacks
 
 - Account pane (membership card, account menu, Sync Sidebar, Gift Arc): skip, no accounts. Only its default-browser banner applies.
 - General: **Previews Settings…** sheet (hover previews; ledger row 63 is Excluded, so drop).
-- Profiles: source list with +/−/Autofill; **Search Settings…**; **New documents** popup (ledger row 42 Partial); **Ask every time** in the download popup; "Your Data and Settings" rows for **Credit Cards** and **Notifications**; engines Microsoft Bing and Perplexity (Radian has Bing and Qwant instead).
+- Profiles: source list with +/−/Autofill; **Search Settings…**; **New documents** popup (ledger row 42 Partial); **Ask every time** in the download popup; "Your Data and Settings" rows for **Credit Cards** and **Notifications**; engines Microsoft Bing and Perplexity (Drift has Bing and Qwant instead).
 - Max pane: all of it (AI, ledger rows 57–62 Excluded).
-- Links: hero art and intro texts (draw Radian's own art); "Archive Little Arcs after" 1 hour option; ⓘ help buttons.
+- Links: hero art and intro texts (draw Drift's own art); "Archive Little Arcs after" 1 hour option; ⓘ help buttons.
 - Shortcuts: top banner, right-column illustration, per-shortcut Arc-vs-website priority (ledger row 51 gap).
 - Icon: list layout with radio buttons and captions.
 - Advanced: **Allow window dragging from the top of webpages**; **Enable Shared Quotes when highlighting text.** (ledger row 46 Partial); **More Settings…**; **Reset Translated-site Prompts** (drop: no Chrome translate in Electron); **Export Data**.

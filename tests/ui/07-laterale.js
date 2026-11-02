@@ -116,7 +116,7 @@ module.exports = {
       await shell.mouse.up();
       await ctx.sleep(150);
       // La page s'élargit en 60 ms, comme dans Arc : son arrivée est attendue.
-      const e = await jusqua(async () => { const x = await ctx.etat(); return x.vuePage.x === 10 ? x : null; }, 'page à 10 px du bord');
+      const e = await jusqua(async () => { const x = await ctx.etat(); return x.vuePage.x === 4 ? x : null; }, 'page à 4 px du bord');
       assert.equal(e.lateraleVisible, false);
       assert.equal(e.largeur, 228, 'la largeur réglée est conservée');
       assert.equal(await shell.evaluate(() => document.body.classList.contains('no-anim')), false);
@@ -137,7 +137,7 @@ module.exports = {
       await ctx.clic(shell, '#b-sidebar');
       await jusqua(async () => !(await shell.evaluate(() => document.body.classList.contains('open'))), 'barre masquée');
       assert.equal(await shell.evaluate(() => document.body.classList.contains('docked')), false);
-      await jusqua(async () => (await ctx.etat()).vuePage.x === 10, 'page à 10 px du bord');
+      await jusqua(async () => (await ctx.etat()).vuePage.x === 4, 'page à 4 px du bord');
       const e = await ctx.etat();
       assert.equal(e.lateraleVisible, false);
       const w = await shell.evaluate(() => innerWidth);

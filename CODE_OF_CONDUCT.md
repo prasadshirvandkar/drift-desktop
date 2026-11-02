@@ -59,7 +59,7 @@ representative at an online or offline event.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement. For Radian, that
+reported to the community leaders responsible for enforcement. For Drift, that
 is the maintainer, Abdullah Sultan. Reach him through his GitHub profile,
 [@amsultan2010](https://github.com/amsultan2010), or, when the report does not
 need to stay private, by opening an issue in

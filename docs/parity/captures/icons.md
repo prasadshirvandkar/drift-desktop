@@ -19,7 +19,7 @@ On this Mac, `defaults read company.thebrowser.Browser` gives `availableAppIconN
 
 There is no "Candy Arcade" or "Moonlight" icon in 1.170. Candy is `candy`, and `MoonLight` is an unrelated string.
 
-| Arc ID | What the name suggests (inferred, the artwork was not looked at) | Radian's echo |
+| Arc ID | What the name suggests (inferred, the artwork was not looked at) | Drift's echo |
 |---|---|---|
 | `original` | The default icon | `original` |
 | `candy` | Glossy sweets colours | `candy` |
@@ -30,11 +30,11 @@ There is no "Candy Arcade" or "Moonlight" icon in 1.170. Candy is `candy`, and `
 | `colorful` | A multicolour version | `sunset` |
 | `betterDaysSunIcon` | A sun | `sunset` |
 
-Radian-only variants: `midnight`, `sorbet`, `metal` (polished chrome on graphite) and `graphite` (monochrome).
+Drift-only variants: `midnight`, `sorbet`, `metal` (polished chrome on graphite) and `graphite` (monochrome).
 
 ## How Arc applies the icon
 
-`Info.plist` has `NSDockTilePlugIn = DockTilePlugIn.plugin`, and the binary has `apply(nsImageAppIcon:dockTile:appIconID:)`, `applyWithWorkspace(nsImageAppIcon:)` and `notifyDockTilePlugIn(dockTile:appIconID:)`. So Arc sets the Dock tile while it runs, sets the bundle's icon through NSWorkspace (Finder), and keeps a Dock tile plug-in that draws the chosen icon while Arc is closed. Radian only does the first: see the `shortcut:` comment in `src/main/app-icon.js`. That comment says Arc has the same limit, which is not the case.
+`Info.plist` has `NSDockTilePlugIn = DockTilePlugIn.plugin`, and the binary has `apply(nsImageAppIcon:dockTile:appIconID:)`, `applyWithWorkspace(nsImageAppIcon:)` and `notifyDockTilePlugIn(dockTile:appIconID:)`. So Arc sets the Dock tile while it runs, sets the bundle's icon through NSWorkspace (Finder), and keeps a Dock tile plug-in that draws the chosen icon while Arc is closed. Drift only does the first: see the `shortcut:` comment in `src/main/app-icon.js`. That comment says Arc has the same limit, which is not the case.
 
 Reddit says Arc does not take custom icon files: [RD-CUSTOM] blames Apple's NSDockTile API. [RD-TAHOE] notes Arc's alternate icons in Settings, in a thread about the icon on macOS Tahoe.
 

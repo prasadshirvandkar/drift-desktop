@@ -17,7 +17,7 @@ function isDir(p) {
 const downloadDir = (v) => typeof v === 'string' && (v === '' || (v.length < 1024 && path.isAbsolute(v) && isDir(v)));
 const searchEngine = (v) => typeof v === 'string' && Object.hasOwn(require('./suggest').ENGINES, v);
 
-// Arc's "Default Document App": the page New Note opens, by app. 'notes' keeps Radian's own Notes.
+// Arc's "Default Document App": the page New Note opens, by app. 'notes' keeps Drift's own Notes.
 const NOTE_APPS = { notion: 'https://notion.so/new', googleDocs: 'https://doc.new', word: 'https://word.new', confluence: 'https://confluence.new' };
 const noteApp = (v) => v === 'notes' || (typeof v === 'string' && Object.hasOwn(NOTE_APPS, v));
 

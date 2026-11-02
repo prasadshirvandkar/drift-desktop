@@ -721,20 +721,20 @@ module.exports = async function fenetresTests(ctx) {
     const calls = [];
     const openInOrbe = little.hooks.openInOrbe;
 
-    // ⌥⌘N: Little Radian's own Command Bar, as in Arc 1.170 (docs/parity/captures/live/chrome.md)
+    // ⌥⌘N: Little Drift's own Command Bar, as in Arc 1.170 (docs/parity/captures/live/chrome.md)
     {
       const { screen } = require('electron');
       commands.run(null, 'newLittle');
       const bar = little.LittleCommand.open(); // already open: the same window comes forward
       const barJs = (code) => bar.view.webContents.executeJavaScript(code);
-      await until(() => bar.win.isVisible() && barJs(`document.body.classList.contains('little') && !document.getElementById('command').hidden && document.activeElement === document.getElementById('cmd-input')`).catch(() => false), 'Little Radian command window');
+      await until(() => bar.win.isVisible() && barJs(`document.body.classList.contains('little') && !document.getElementById('command').hidden && document.activeElement === document.getElementById('cmd-input')`).catch(() => false), 'Little Drift command window');
       const b = bar.win.getBounds();
       const { bounds: d } = screen.getDisplayMatching(b);
       check('⌥⌘N: a borderless 490 × 329 Command Bar, 20 pt from the right and 50 pt from the top of the display, no full window yet',
         b.width === 490 && b.height === 329 && b.x + b.width === d.x + d.width - 20 && b.y === d.y + 50 && count() === 0 && await barJs(`getComputedStyle(document.getElementById('cmd-close')).display !== 'none'`), JSON.stringify([b, d]));
       await barJs(`(() => { const i = document.getElementById('cmd-input'); i.value = ${JSON.stringify(base + '/p/barre')}; i.dispatchEvent(new Event('input')); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`);
-      await until(() => count() === 1 && bar.win.isDestroyed(), 'result opened in a Little Radian window');
-      check('choosing a result: a full Little Radian window opens with it and the command window closes', LittleWindow.all[0].url === base + '/p/barre');
+      await until(() => count() === 1 && bar.win.isDestroyed(), 'result opened in a Little Drift window');
+      check('choosing a result: a full Little Drift window opens with it and the command window closes', LittleWindow.all[0].url === base + '/p/barre');
       await closeAll();
       const bar2 = little.LittleCommand.open();
       await until(() => bar2.view.webContents.executeJavaScript(`!document.getElementById('command').hidden`).catch(() => false), 'command window again');
@@ -809,7 +809,7 @@ module.exports = async function fenetresTests(ctx) {
     await until(() => count() === 0, 'fenêtre fermée');
     const l3 = new LittleWindow('');
     check('petite fenêtre : la taille choisie est reprise par la suivante', l3.win.getSize().join('x') === '702x505' && store.state.window.littleSize.width === 702, l3.win.getSize().join('x'));
-    check('Little Radian: on every desktop until it takes the focus, then pinned to the one it opened on (PET-8)',
+    check('Little Drift: on every desktop until it takes the focus, then pinned to the one it opened on (PET-8)',
       l3.win.isVisibleOnAllWorkspaces() && (l3.win.emit('focus'), !l3.win.isVisibleOnAllWorkspaces()));
     store.state.window.littleSize = { width: 'x', height: -5 };
     check('taille enregistrée illisible ou hors bornes : taille par défaut, puis bornée', JSON.stringify(little.savedSize()) === JSON.stringify({ width: 860, height: 640 }) && (store.state.window.littleSize = { width: 10, height: 99999 }) && JSON.stringify(little.savedSize()) === JSON.stringify({ width: 380, height: 3000 }));
@@ -963,7 +963,7 @@ module.exports = async function fenetresTests(ctx) {
       && w.entry.spaceId === space.id && w.entry.activeBySpace[space.id] === Q && w2.entry.spaceId === w2.spaceId && w2.spaceId !== space.id
       && JSON.stringify(w2.entry.bounds) === JSON.stringify(w2.win.getBounds()) && w2.entry.fullScreen === false,
       JSON.stringify({ list, w: w.entry, w2: w2.entry }));
-    check('session: state.window still holds the first window only (an older Radian reads it)', store.state.window.spaceId === space.id && store.state.window.activeBySpace === w.activeBySpace);
+    check('session: state.window still holds the first window only (an older Drift reads it)', store.state.window.spaceId === space.id && store.state.window.activeBySpace === w.activeBySpace);
 
     // Restore of two windows, as startup does (main.js): both saved on the same tab.
     const e1 = { bounds: { x: 60, y: 80, width: 800, height: 560 }, spaceId: space.id, activeBySpace: { [space.id]: P }, sidebarVisible: false, fullScreen: true };

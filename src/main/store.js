@@ -46,7 +46,7 @@ const DEFAULT_SETTINGS = {
   neverSleep: [],
   peekLinks: true,
   routes: [],
-  externalLinks: 'little', // as in Arc, links from other apps open in Little Radian
+  externalLinks: 'little', // as in Arc, links from other apps open in Little Drift
   autoPip: true,
   batterySaver: true,
   appIcon: 'original', // Dock icon variant (src/main/app-icon.js)
@@ -76,7 +76,7 @@ const DEFAULT_SETTINGS = {
   devLocalhost: true,
   devOff: [],
   downloadDir: '',
-  noteApp: 'notes', // New Note opens Radian's Notes unless a document app is chosen (src/main/prefs.js)
+  noteApp: 'notes', // New Note opens Drift's Notes unless a document app is chosen (src/main/prefs.js)
   profileSettings: {},
   shortcuts: {},
   // Raccourcis des extensions choisis dans les réglages : { '<id>/<commande>': accélérateur, ou '' s'il a été retiré }.
@@ -135,7 +135,7 @@ class Store {
     s.version = 2;
     const fresh = !(s.settings && s.settings.lang);
     s.settings = { ...DEFAULT_SETTINGS, ...(s.settings || {}) };
-    // A first launch speaks the Mac's language when Radian has it (tests keep their fixed language).
+    // A first launch speaks the Mac's language when Drift has it (tests keep their fixed language).
     if (fresh && s.settings.lang === 'en') s.settings.lang = systemLang();
     // Arc's defaults, for new installs only: a saved settings file keeps what its user had. Tests keep the old ones.
     if (fresh && !TEST) Object.assign(s.settings, { warnOnQuit: true, restoreSession: false });
@@ -176,7 +176,7 @@ class Store {
     s.boosts = s.boosts || {};
     s.notes = Array.isArray(s.notes) ? s.notes : [];
     s.window = s.window || {};
-    // Every normal window open at quit, in order (see `remember` in window.js); missing before Radian saved it.
+    // Every normal window open at quit, in order (see `remember` in window.js); missing before Drift saved it.
     s.windows = Array.isArray(s.windows) ? s.windows.filter((e) => e && typeof e === 'object' && !Array.isArray(e)) : [];
     // Mises à jour : dernière vérification et version annoncée (src/main/updates.js).
     s.updates = s.updates && typeof s.updates === 'object' && !Array.isArray(s.updates) ? s.updates : {};

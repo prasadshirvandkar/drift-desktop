@@ -4,7 +4,7 @@
 // jamais insérés comme HTML (textContent, ou `esc` pour les rares gabarits).
 const KINDS = ['media', 'downloads', 'easels', 'spaces', 'boosts', 'archive', 'history'];
 const SEARCH = { media: 'lib.searchMedia', downloads: 'lib.searchDownloads', easels: 'lib.searchEasels', boosts: 'lib.searchBoosts', archive: 'lib.searchArchive', history: 'lib.searchHistory' };
-// Behind the Filter button (Arc: Downloads and Archived Tabs; Radian adds its media folders and History).
+// Behind the Filter button (Arc: Downloads and Archived Tabs; Drift adds its media folders and History).
 const FILTERED = ['media', 'downloads', 'archive', 'history'];
 const CLEAR = { history: 'lib.clearHistory', archive: 'lib.clearArchive', downloads: 'lib.clearDownloads', media: 'lib.clearDownloads' };
 const EMPTY = { downloads: ['lib.emptyDownloads', 'lib.emptyDownloadsHint'], easels: ['lib.emptyEasels', 'lib.emptyEaselsHint'], boosts: ['lib.emptyBoosts', 'lib.emptyBoostsHint'], archive: ['lib.emptyArchive', 'lib.emptyArchiveHint'] };

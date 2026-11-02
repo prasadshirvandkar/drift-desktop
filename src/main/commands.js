@@ -227,7 +227,7 @@ function librarySection() {
   return LIBRARY_SECTIONS.includes(last) ? last : 'media';
 }
 
-// New Note, as in Arc: a new document in the Profile's "Default Document App" (a new tab), or a Radian note.
+// New Note, as in Arc: a new document in the Profile's "Default Document App" (a new tab), or a Drift note.
 // `beside`: next to the page shown (split view); with no page, on its own.
 function newNote(w, beside = false) {
   const app = prefs.get('noteApp', w.space.profileId || 'default');
@@ -346,7 +346,7 @@ async function clearArchive(w) {
 
 // « Copier les infos d'Orbe » : de quoi décrire son installation dans un rapport de bogue.
 function appInfo() {
-  return [`Radian ${app.getVersion()}`, `Electron ${process.versions.electron}`, `Chromium ${process.versions.chrome}`, `${process.platform} ${process.arch} ${require('os').release()}`].join('\n');
+  return [`Drift ${app.getVersion()}`, `Electron ${process.versions.electron}`, `Chromium ${process.versions.chrome}`, `${process.platform} ${process.arch} ${require('os').release()}`].join('\n');
 }
 
 // La saisie en cours dans `target` a-t-elle quelque chose à annuler elle-même ? Un seul cas

@@ -684,7 +684,7 @@ const METHODS = {
     return windowObject(ctx, w, false);
   },
   'windows.remove'() {
-    throw fail('An extension cannot close a Radian window.');
+    throw fail('An extension cannot close a Drift window.');
   },
 
   // cookies -------------------------------------------------------------------
@@ -857,7 +857,7 @@ async function invoke(ses, id, wc, frame, name, args) {
     const ctx = context(ses, id, wc);
     if (!ctx) throw fail('Unknown extension.');
     const fn = Object.hasOwn(METHODS, String(name)) ? METHODS[name] : null;
-    if (!fn) throw fail(`API not supported by Radian: ${name}`);
+    if (!fn) throw fail(`API not supported by Drift: ${name}`);
     if (process.env.ORBE_EXT_TRACE && name[0] !== '_') console.log('[appel]', id.slice(0, 4), name, JSON.stringify(args).slice(0, 200));
     const value = await fn(ctx, Array.isArray(args) ? args : [], { frame });
     return { value };

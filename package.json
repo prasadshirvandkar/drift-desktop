@@ -1,8 +1,8 @@
 {
-  "name": "radian",
-  "productName": "Radian",
+  "name": "drift",
+  "productName": "Drift",
   "version": "0.17.0",
-  "description": "Radian — an open-source macOS browser that works like Arc. Built on Orbe.",
+  "description": "Drift — an open-source macOS browser that works like Arc. Built on Orbe.",
   "main": "src/main/main.js",
   "license": "MIT",
   "author": "Abdullah Sultan",

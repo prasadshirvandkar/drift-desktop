@@ -8,8 +8,8 @@ body:
       value: |
         Thanks for the idea. Before you submit:
 
-        - If Arc already does this, use the **Radian differs from Arc** template instead.
-        - Accounts, sync and AI features are out of scope for now, and Radian is Mac only.
+        - If Arc already does this, use the **Drift differs from Arc** template instead.
+        - Accounts, sync and AI features are out of scope for now, and Drift is Mac only.
         - Search [existing issues](https://github.com/amsultan2010/radian-browser/issues) first.
 
   - type: textarea

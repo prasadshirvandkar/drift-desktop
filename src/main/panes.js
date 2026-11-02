@@ -14,9 +14,9 @@ const sessions = require('./sessions');
 const win = require('./window');
 const { OrbeWindow, trusted, INTERNAL, UI_PRELOAD } = win;
 
-// Arc's panes, in its order (no Account, no Max: Radian has neither accounts nor AI).
+// Arc's panes, in its order (no Account, no Max: Drift has neither accounts nor AI).
 const PANES = ['general', 'profiles', 'links', 'shortcuts', 'icon', 'advanced'];
-// Panes Radian had before: where their controls went, and the sheet that holds them.
+// Panes Drift had before: where their controls went, and the sheet that holds them.
 const MOVED = { tabs: ['advanced'], appearance: ['general'], privacy: ['advanced'], extensions: ['advanced', 'extensions'], import: ['advanced', 'import'] };
 // Arc's window: 684 × 650 pt, 701 wide when the pane scrolls (its scroll bar sits beside the content).
 const WIDTH = 684;

@@ -84,7 +84,7 @@ function compare(a, b) {
 
 // Nom de l'archive publiée pour ce système (scripts/build-mac.js).
 function assetName(version, platform = deps.platform, arch = deps.arch) {
-  if (platform === 'darwin' && arch === 'arm64') return `Radian-${version}-mac-arm64.zip`;
+  if (platform === 'darwin' && arch === 'arm64') return `Drift-${version}-mac-arm64.zip`;
   return '';
 }
 
@@ -297,7 +297,7 @@ function freeName(dir, name) {
 // macOS le soumettra à Gatekeeper et à XProtect (attribut com.apple.quarantine).
 // Rend true si la marque est posée et relue ; sur les autres systèmes, il n'y a rien à poser.
 function quarantineValue(now = Date.now()) {
-  return `0081;${Math.floor(now / 1000).toString(16)};Radian;`;
+  return `0081;${Math.floor(now / 1000).toString(16)};Drift;`;
 }
 function markDownloaded(file, source) {
   if (deps.mark) return Promise.resolve(deps.mark(file, source)).then((v) => !!v, () => false);

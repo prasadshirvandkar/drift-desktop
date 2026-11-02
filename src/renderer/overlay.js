@@ -5,7 +5,7 @@ const send = O.send;
 const panels = ['command', 'switcher', 'theme', 'space', 'icons', 'find', 'toast', 'peek', 'status', 'drop', 'swipe'];
 let mode = null;
 const tipHide = tooltips();
-// Little Radian's command window (⌥⌘N, little.js): the Command Bar alone, filling its window.
+// Little Drift's command window (⌥⌘N, little.js): the Command Bar alone, filling its window.
 if (location.hash === '#little') document.body.classList.add('little');
 
 function show(name) {

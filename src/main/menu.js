@@ -60,7 +60,7 @@ function build() {
   const exts = extensionActions(w);
   const template = [
     {
-      label: 'Radian',
+      label: 'Drift',
       submenu: [
         { label: t('app.about'), role: 'about' },
         item('checkUpdates'),

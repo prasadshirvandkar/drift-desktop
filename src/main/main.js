@@ -45,7 +45,7 @@ function testModeAllowed() {
 }
 const pendingUrls = [];
 
-app.setName('Radian');
+app.setName('Drift');
 // App Nap off, as Arc does (its defaults domain holds NSAppSleepDisabled = 1): timers of hidden
 // windows are not delayed (media and timers keep time), at a small energy cost. A user default like Arc's (the
 // Info.plist key LSAppNapIsDisabled is reported not to stick); it may only apply from the next
@@ -113,7 +113,7 @@ sessions.registerScheme();
 
 if (!SELFTEST && !process.env.ORBE_USER_DATA && !app.requestSingleInstanceLock()) app.quit();
 
-// `handoff`: a page continued from another device opens as a tab, never in Little Radian.
+// `handoff`: a page continued from another device opens as a tab, never in Little Drift.
 function openUrl(url, { handoff = false } = {}) {
   if (!app.isReady()) return pendingUrls.push([url, { handoff }]);
   // Aiguillage (comme Air Traffic Control dans Arc) : la première règle qui nomme
@@ -349,7 +349,7 @@ function setupUpdates() {
   const updateSession = () => {
     if (!ses) {
       ses = session.fromPartition('orbe-mises-a-jour', { cache: false });
-      ses.setUserAgent('Radian', 'en');
+      ses.setUserAgent('Drift', 'en');
       // Chaque requête de cette session, sauts de redirection compris, est contrôlée :
       // HTTPS et hôte exact de GitHub, sinon elle est annulée avant de partir.
       ses.webRequest.onBeforeRequest((details, done) => done({ cancel: !updates.hopAllowed(details.url) }));
@@ -481,7 +481,7 @@ app.whenReady().then(async () => {
   setupIpc();
 
   commands.hooks.newWindow = newWindow;
-  commands.hooks.newLittle = () => little.LittleCommand.open(); // ⌥⌘N: Little Radian's own Command Bar first, as in Arc
+  commands.hooks.newLittle = () => little.LittleCommand.open(); // ⌥⌘N: Little Drift's own Command Bar first, as in Arc
   commands.hooks.openSettings = openSettings;
   commands.hooks.openBoost = (w, mode) => boostEditor.open(w, mode);
   boostEditor.hooks.openSettings = () => openSettings('advanced'); // where the Boosts settings are
@@ -538,7 +538,7 @@ app.whenReady().then(async () => {
   extUi.hooks.openSettings = openSettings;
   extUi.hooks.changed = () => { for (const wc of webContents.getAllWebContents()) if (trusted.has(wc) && !wc.isDestroyed()) wc.send('settings', store.state.settings); menu.refresh(true); };
 
-  app.setAboutPanelOptions({ applicationName: 'Radian', applicationVersion: app.getVersion(), copyright: 'Free software — MIT license. Based on Orbe.', credits: `Chromium ${process.versions.chrome}` });
+  app.setAboutPanelOptions({ applicationName: 'Drift', applicationVersion: app.getVersion(), copyright: 'Free software — MIT license. Based on Orbe.', credits: `Chromium ${process.versions.chrome}` });
   menu.build();
 
   const [first] = OrbeWindow.reopening().map((opts) => newWindow(opts));

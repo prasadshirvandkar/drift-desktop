@@ -15,9 +15,9 @@ Sizes and file names came from `du`, `ls` and `file`. They are marked (fs).
 
 ## Info.plist highlights (REA ev_4c9ef068…)
 
-| Key | Value | What Radian does with it |
+| Key | Value | What Drift does with it |
 |---|---|---|
-| CFBundleIdentifier | `company.thebrowser.Browser` | Radian keeps its own id |
+| CFBundleIdentifier | `company.thebrowser.Browser` | Drift keeps its own id |
 | CFBundleShortVersionString / CFBundleVersion | 1.170.0 / 89123 | |
 | BCNYCommitInfo / BCNYBuildDate | Release-89123-9f5625b3…, 21 Oct 2026 20:45 | |
 | LSMinimumSystemVersion | 13.0.0 (Mach-O build metadata agrees: minos 13.0, SDK 26.4, ld 1266.8) | Electron's floor is similar |
@@ -31,7 +31,7 @@ Sizes and file names came from `du`, `ls` and `file`. They are marked (fs).
 | NSAppTransportSecurity | NSAllowsArbitraryLoads = true | |
 | LSEnvironment | `MallocNanoZone=0` (Chromium's usual setting) | |
 | LSApplicationCategoryType | public.app-category.productivity | |
-| Sparkle | SUFeedURL `https://releases.arc.net/updates.xml`, automatic checks and automatic update on, interval 28800 s (8 h), EdDSA public key set | Radian uses electron-updater |
+| Sparkle | SUFeedURL `https://releases.arc.net/updates.xml`, automatic checks and automatic update on, interval 28800 s (8 h), EdDSA public key set | Drift uses electron-updater |
 | Usage strings | camera, microphone, Bluetooth, location (4 variants), Downloads folder, Desktop folder | copy the set of keys with our own wording |
 | GPUEjectPolicy | wait | |
 | NSSupportsSuddenTermination / AutomaticTermination | false / false | |
@@ -96,4 +96,4 @@ The bundled font families are Nunito, Pitch / Pitch Sans, Marlin Soft, Söhne Br
   - `device.audio-input`, `device.camera`, `personal-information.location`
   - keychain groups `…browser.webauthn` and `…browser.auth`
 - There is no App Sandbox entitlement: Arc ships outside the Mac App Store and is not sandboxed.
-- For Radian, the passkey entitlement (`web-browser.public-key-credential`) needs Apple approval and a provisioning profile. Electron can't use it without them.
+- For Drift, the passkey entitlement (`web-browser.public-key-credential`) needs Apple approval and a provisioning profile. Electron can't use it without them.
