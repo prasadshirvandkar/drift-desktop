@@ -14,13 +14,16 @@
 // - Référent réduit (`trimReferrer`) : vers un autre site, l'en-tête Referer ne donne que
 //   l'origine de la page (https://site.fr/), jamais son chemin ni ses paramètres, même si
 //   la page demande « unsafe-url ».
+// - WebRTC (`webrtcProtect`) : un appel vidéo ou une page qui ouvre une connexion WebRTC
+//   n'apprend pas l'adresse IP locale du Mac (réseau privé, VPN) : seule l'interface
+//   publique par défaut sert (« default_public_interface_only »). Les appels marchent.
 // - Cookies tiers bloqués (`blockThirdPartyCookies`) : une requête vers un autre site que
 //   celui de l'onglet part sans ses cookies et n'en reçoit aucun ; dans un cadre d'un autre
 //   site, `document.cookie` et `cookieStore` sont vides (src/preload/page.js).
 // - Global Privacy Control (`globalPrivacyControl`) : chaque requête porte « Sec-GPC: 1 »
 //   et `navigator.globalPrivacyControl` vaut true : le refus de la vente et du partage de
 //   vos données, que la loi oblige certains sites à respecter.
-const { app, ipcMain } = require('electron');
+const { app, ipcMain, webContents } = require('electron');
 const net = require('net');
 const { store } = require('./store');
 const adblock = require('./adblock');
@@ -32,7 +35,7 @@ const DNS = {
 };
 const DNS_MODES = ['auto', 'off', ...Object.keys(DNS)];
 
-const applied = { dns: null, httpsFirst: null, stripTracking: null, cookies: null, gpc: null, referrer: null };
+const applied = { dns: null, httpsFirst: null, stripTracking: null, cookies: null, gpc: null, referrer: null, webrtc: null };
 const hooks = { local: null, toast: null }; // pour les tests : (host) => adresse locale ?
 const plainOk = new Set(); // hôtes restés en http:// (pas de HTTPS, ou renvoi vers http://)
 const upgraded = new Map(); // hôte -> moment de la dernière montée en https://
@@ -236,11 +239,26 @@ function applyHeaders() {
   eachSession(hookHeaders);
 }
 
+// --- WebRTC ------------------------------------------------------------------------
+const rtcPolicy = () => (store.state.settings.webrtcProtect !== false ? 'default_public_interface_only' : 'default');
+function rtc(wc) {
+  try { if (!wc.isDestroyed()) wc.setWebRTCIPHandlingPolicy(rtcPolicy()); } catch {}
+}
+// Chaque page à sa création (main.js `web-contents-created`).
+function watchContents(wc) { rtc(wc); }
+function applyRtc() {
+  const p = rtcPolicy();
+  if (applied.webrtc === p) return;
+  applied.webrtc = p;
+  for (const wc of webContents.getAllWebContents()) rtc(wc);
+}
+
 function apply() {
   if (!app.isReady()) return;
+  applyRtc();
   applyDns();
   applyHttpsFirst();
   applyHeaders();
 }
 
-module.exports = { trimmed, before, stripped, attach, crossSite, apply, recover, dnsOptions, DNS, DNS_MODES, applied, hooks, upgrade, isLocal, plainOk, upgraded };
+module.exports = { watchContents, trimmed, before, stripped, attach, crossSite, apply, recover, dnsOptions, DNS, DNS_MODES, applied, hooks, upgrade, isLocal, plainOk, upgraded };

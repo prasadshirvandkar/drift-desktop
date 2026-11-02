@@ -82,6 +82,34 @@ module.exports = async function privacyTests(ctx) {
   w.close(rp.id, { silent: true, ask: false });
   rs.close();
 
+  // --- WebRTC : candidats ICE d'une connexion locale ---
+  const rtcPage = http.createServer((req, res) => { res.setHeader('content-type', 'text/html'); res.end('<!doctype html><title>RTC</title>ok'); });
+  await new Promise((r) => rtcPage.listen(0, '127.0.0.1', r));
+  const gather = async () => {
+    const t = w.newTab(`http://127.0.0.1:${rtcPage.address().port}/`);
+    await until(() => win.live.get(t.id) && !win.live.get(t.id).loading, 'page WebRTC');
+    const c = win.live.get(t.id).wc;
+    const policy = c.getWebRTCIPHandlingPolicy();
+    const list = await c.executeJavaScript(`new Promise((done) => {
+      const pc = new RTCPeerConnection({ iceServers: [] }); const out = [];
+      pc.createDataChannel('x');
+      pc.onicecandidate = (e) => { if (!e.candidate) { pc.close(); done(out); } else out.push(e.candidate.candidate); };
+      pc.createOffer().then((o) => pc.setLocalDescription(o));
+      setTimeout(() => done(out), 3000);
+    })`);
+    w.close(t.id, { silent: true, ask: false });
+    return { policy, list };
+  };
+  const priv = /\s(10\.\d+|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d+\.\d+\s/;
+  const prot = await gather();
+  check('WebRTC : chaque page reçoit la règle « interface publique seulement », aucune IP privée parmi les candidats',
+    prot.policy === 'default_public_interface_only' && !prot.list.some((c) => priv.test(c)), JSON.stringify(prot));
+  await globalAction('settings:set', { webrtcProtect: false });
+  const open = await gather();
+  check('réglage coupé : règle par défaut', open.policy === 'default', open.policy);
+  await globalAction('settings:set', { webrtcProtect: saved.webrtcProtect !== false });
+  rtcPage.close();
+
   // --- Cookies tiers : une page de 127.0.0.1 qui inclut un cadre de localhost (autre site) ---
   const seen = [];
   const srv = http.createServer((req, res) => {

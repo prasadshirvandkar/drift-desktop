@@ -584,6 +584,8 @@ module.exports = {
   'ctx.inspect': 'Untersuchen',
   'ctx.pip': 'Bild-im-Bild',
   'ctx.pipAuto': 'Automatisch beim Verlassen des Tabs, auf {site}',
+  'set.webrtc': 'Lokale IP vor WebRTC verbergen',
+  'set.webrtcHint': 'Videoanrufe funktionieren weiter, aber Websites erfahren die Adresse deines Macs im Netzwerk oder hinter einem VPN nicht.',
   'forget.menu': 'Diese Website vergessen …',
   'forget.title': '{site} vergessen?',
   'forget.detail': 'Entfernt Cookies, gespeicherte Daten, Berechtigungen und Verlauf auf allen Subdomains. Du wirst abgemeldet. Gesicherte Passwörter bleiben.',

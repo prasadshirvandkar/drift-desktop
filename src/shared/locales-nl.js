@@ -584,6 +584,8 @@ module.exports = {
   'ctx.inspect': 'Inspecteer',
   'ctx.pip': 'Scherm-in-scherm',
   'ctx.pipAuto': 'Automatisch bij het verlaten van het tabblad, op {site}',
+  'set.webrtc': 'Verberg je lokale IP voor WebRTC',
+  'set.webrtcHint': 'Videogesprekken werken nog, maar sites zien het adres van je Mac op je netwerk of achter een VPN niet.',
   'forget.menu': 'Vergeet deze site…',
   'forget.title': '{site} vergeten?',
   'forget.detail': 'Verwijdert cookies, opgeslagen gegevens, toestemmingen en geschiedenis op alle subdomeinen. Je wordt afgemeld. Bewaarde wachtwoorden blijven.',

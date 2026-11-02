@@ -188,6 +188,7 @@ const SETTABLE = {
   httpsFirst: (v) => typeof v === 'boolean',
   stripTracking: (v) => typeof v === 'boolean',
   trimReferrer: (v) => typeof v === 'boolean',
+  webrtcProtect: (v) => typeof v === 'boolean',
   blockThirdPartyCookies: (v) => typeof v === 'boolean',
   globalPrivacyControl: (v) => typeof v === 'boolean',
   secureDns: (v) => require('./privacy').DNS_MODES.includes(v),
@@ -527,6 +528,8 @@ app.on('before-quit', () => store.flush());
 app.on('web-contents-created', (e, wc) => {
   // Aucune page web ne doit pouvoir ouvrir une <webview>.
   wc.on('will-attach-webview', (ev) => ev.preventDefault());
+  // Adresse IP locale cachée à WebRTC (src/main/privacy.js).
+  require('./privacy').watchContents(wc);
   // Masquage des emplacements publicitaires (src/main/filter-lists.js).
   require('./filter-lists').watch(wc);
 });

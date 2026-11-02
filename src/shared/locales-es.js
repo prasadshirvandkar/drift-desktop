@@ -584,6 +584,8 @@ module.exports = {
   'ctx.inspect': 'Inspeccionar',
   'ctx.pip': 'Imagen en imagen',
   'ctx.pipAuto': 'Automática al salir de la pestaña, en {site}',
+  'set.webrtc': 'Ocultar tu IP local a WebRTC',
+  'set.webrtcHint': 'Las videollamadas siguen funcionando, pero los sitios no ven la dirección del Mac en tu red ni tras una VPN.',
   'forget.menu': 'Olvidar este sitio…',
   'forget.title': '¿Olvidar {site}?',
   'forget.detail': 'Borra sus cookies, datos, permisos e historial en todos sus subdominios. Se cerrará tu sesión. Las contraseñas guardadas se conservan.',
