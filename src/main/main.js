@@ -183,6 +183,7 @@ const SETTABLE = {
   adblock: (v) => typeof v === 'boolean',
   passwordSave: (v) => typeof v === 'boolean',
   passwordFill: (v) => typeof v === 'boolean',
+  autofill: (v) => typeof v === 'boolean',
   routes: prefs.routes,
 };
 
@@ -273,7 +274,7 @@ async function globalAction(action, a, sender) {
       return profileList();
     }
     case 'settings:deleteProfile':
-      if (OrbeWindow.deleteProfile(String(a))) { passwords.forgetProfile(String(a)); prefs.forgetProfile(String(a)); essentials.permissions.forgetProfile(String(a)); menu.refresh(true); }
+      if (OrbeWindow.deleteProfile(String(a))) { passwords.forgetProfile(String(a)); require('./autofill').forgetProfile(String(a)); prefs.forgetProfile(String(a)); essentials.permissions.forgetProfile(String(a)); menu.refresh(true); }
       return profileList();
     case 'settings:makeDefault':
       commands.makeDefault();
@@ -339,6 +340,7 @@ function setupIpc() {
     if (!ok(e) || typeof action !== 'string') return undefined;
     if (action.startsWith('pw:')) return passwords.action(action, payload, e.sender);
     if (action.startsWith('pip:')) return pip.action(action);
+    if (action.startsWith('af:')) return require('./autofill').action(action, payload, OrbeWindow.ownerOf(e.sender) || OrbeWindow.primary);
     if (action.startsWith('history:')) return require('./history').action(action, payload, OrbeWindow.ownerOf(e.sender) || OrbeWindow.primary);
     if (action.startsWith('sheet:')) return essentials.sheets.action(action, payload, e.sender);
     if (action.startsWith('dl:')) return downloads.action(action, payload, e.sender);

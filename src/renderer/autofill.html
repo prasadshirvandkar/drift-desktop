@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Drift</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="page.css">
+<style>
+.head { display: flex; align-items: center; gap: 10px; margin: 18px 0 10px; }
+.head h2 { margin: 0; flex: 1; }
+.line .x { width: 26px; height: 26px; border-radius: 6px; color: var(--dim); flex: none; }
+.line .x:hover { background: var(--hover); color: var(--fg); }
+form.card { padding: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+form.card input { width: 100%; box-sizing: border-box; }
+form.card .wide { grid-column: 1 / -1; }
+form.card .foot { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }
+form[hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1 data-t="af.title"></h1>
+  <p class="muted" data-t="af.intro"></p>
+  <div class="head"><h2 data-t="af.addresses"></h2><button class="btn" id="addAddress" data-t="af.add"></button></div>
+  <form class="card" id="formAddress" hidden autocomplete="off">
+    <input class="wide" name="name" data-t-ph="af.f.name">
+    <input class="wide" name="organization" data-t-ph="af.f.organization">
+    <input class="wide" name="address-line1" data-t-ph="af.f.line1">
+    <input class="wide" name="address-line2" data-t-ph="af.f.line2">
+    <input name="postal-code" data-t-ph="af.f.postal">
+    <input name="address-level2" data-t-ph="af.f.city">
+    <input name="address-level1" data-t-ph="af.f.region">
+    <input name="country" data-t-ph="af.f.country">
+    <input name="email" type="email" data-t-ph="af.f.email">
+    <input name="tel" type="tel" data-t-ph="af.f.tel">
+    <div class="foot"><button type="button" class="btn" data-cancel data-t="pw.cancel"></button><button class="btn blue" data-t="af.save"></button></div>
+  </form>
+  <div class="card" id="addresses"></div>
+  <div class="head"><h2 data-t="af.cards"></h2><button class="btn" id="addCard" data-t="af.add"></button></div>
+  <form class="card" id="formCard" hidden autocomplete="off">
+    <input class="wide" name="cc-name" data-t-ph="af.f.ccName">
+    <input class="wide" name="cc-number" inputmode="numeric" data-t-ph="af.f.ccNumber">
+    <input name="cc-exp-month" inputmode="numeric" maxlength="2" placeholder="MM">
+    <input name="cc-exp-year" inputmode="numeric" maxlength="4" placeholder="YYYY">
+    <div class="foot"><button type="button" class="btn" data-cancel data-t="pw.cancel"></button><button class="btn blue" data-t="af.save"></button></div>
+  </form>
+  <div class="card" id="cards"></div>
+  <p class="muted note" data-t="af.cvcNote"></p>
+</main>
+<script src="common.js"></script>
+<script src="autofill.js"></script>
+</body>
+</html>

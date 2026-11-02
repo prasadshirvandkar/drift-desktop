@@ -15,7 +15,7 @@ const SPACE_COLORS = ['#1b1f45', '#3b82f6', '#06b6d4', '#10b981', '#84cc16', '#f
 const uid = () => crypto.randomBytes(6).toString('base64url');
 // Une icône « data: » volumineuse n'a pas sa place dans l'historique.
 const lightIcon = (u) => !!u && !(u.startsWith('data:') && u.length > 2048);
-const INTERNAL_PAGE = /^orbe:\/\/app\/(library|shortcuts|welcome|notes|easel|history|downloads)\.html/;
+const INTERNAL_PAGE = /^orbe:\/\/app\/(library|shortcuts|welcome|notes|easel|history|downloads|autofill)\.html/;
 
 function systemLang() {
   try {
@@ -80,6 +80,7 @@ const DEFAULT_SETTINGS = {
   adblockAllow: [],
   passwordSave: true,
   passwordFill: true,
+  autofill: true, // adresses et cartes (src/main/autofill.js)
   // Téléchargements : demander où enregistrer, PDF ouverts dans un onglet (le dossier : `downloadDir`, plus haut).
   downloadAsk: false,
   downloadOpenPdf: true,

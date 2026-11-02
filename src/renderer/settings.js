@@ -2,7 +2,7 @@
 // Tout champ listé ici (case à cocher ou liste dont l'id est la clé du réglage)
 // est rempli et enregistré automatiquement, quel que soit son volet.
 // Search engine, suggestions, archive delay and download location are set per profile (Profiles pane).
-const FIELDS = ['lang', 'maxLiveTabs', 'sleepAfterHours', 'memoryBudget', 'appearance', 'translucent', 'externalLinks', 'pipTrigger', 'pipStyle', 'tidyAuto', 'tabLabels', 'batterySaver', 'adblock', 'passwordSave', 'passwordFill', 'sounds', 'soundGestures', 'soundVolume',
+const FIELDS = ['lang', 'maxLiveTabs', 'sleepAfterHours', 'memoryBudget', 'appearance', 'translucent', 'externalLinks', 'pipTrigger', 'pipStyle', 'tidyAuto', 'tabLabels', 'batterySaver', 'adblock', 'passwordSave', 'passwordFill', 'autofill', 'sounds', 'soundGestures', 'soundVolume',
   'restoreSession', 'warnOnQuit', 'tabKeysFavorites', 'tabKeysNinthLast', 'showFullUrl', 'cookieBanners', 'themeData', 'devLocalhost', 'downloadOpenPdf'];
 const NUMERIC = new Set(['maxLiveTabs', 'sleepAfterHours', 'memoryBudget', 'soundVolume']);
 const el = (id) => document.getElementById(id);
@@ -27,6 +27,7 @@ const ICONS = {
   smile: '<circle cx="9" cy="10" r=".6"/><circle cx="15" cy="10" r=".6"/><path d="M8 14.5a5 5 0 0 0 8 0"/>',
   lock: '<rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
   key: '<circle cx="8" cy="12" r="3.6"/><path d="M11.6 12H20M17 12v3M20 12v2.4"/>',
+  card: '<rect x="3" y="6" width="18" height="12" rx="2.2"/><path d="M3 10h18M6.5 14.5h4"/>',
   trash: '<path d="M5 7h14M10 7V5h4v2M7 7l.8 12.2c.1.9.8 1.6 1.7 1.6h5c.9 0 1.6-.7 1.7-1.6L17 7"/>',
   speaker: '<path class="f" d="M4 9.5h3l4.5-4v13L7 14.5H4z"/><path d="M15 9a4 4 0 0 1 0 6M17.6 6.6a7.4 7.4 0 0 1 0 10.8"/>',
   hand: '<path d="M10 20v-9.5a1.6 1.6 0 0 1 3.2 0V14l3.3.6a2 2 0 0 1 1.6 2.3L17.6 20"/><path d="M7.6 8.6a4.2 4.2 0 0 1 8 0"/>',
@@ -766,6 +767,7 @@ for (const f of FIELDS) {
 
 const flash = (btn) => { const old = btn.textContent; btn.textContent = '✓'; setTimeout(() => { btn.textContent = old; }, 1200); };
 el('passwordManage').onclick = () => O.send('pw:open');
+el('autofillManage').onclick = () => O.send('command', 'autofill');
 el('makeDefault').onclick = async () => { await O.send('settings:makeDefault'); setTimeout(refresh, 1500); };
 el('resetPerms').onclick = async (e) => { await O.send('settings:resetPerms'); flash(e.currentTarget); };
 el('clearData').onclick = () => O.send('settings:clearData');

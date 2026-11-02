@@ -137,6 +137,7 @@ const COMMANDS = [
   { name: 'stayOnTop', label: 'window.onTop', palette: false, run: (w) => { w.win.setAlwaysOnTop(!w.win.isAlwaysOnTop()); hooks.menuChanged(); } },
   // Application
   { name: 'settings', label: 'app.settings', accel: 'Cmd+,', keys: '⌘,', global: true, run: () => hooks.openSettings() },
+  { name: 'autofill', label: 'af.title', global: true, run: () => require('./autofill').openManager() },
   { name: 'passwords', label: 'pw.title', global: true, run: () => hooks.openPasswords() },
   // Volets des réglages, comme « Link Preferences », « Air Traffic Control » et « Edit Keyboard Shortcuts » d'Arc.
   { name: 'linkSettings', label: 'app.linkSettings', global: true, run: () => hooks.openSettings('links') },

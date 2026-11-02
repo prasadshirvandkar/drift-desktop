@@ -309,6 +309,125 @@ function start() {
   });
 }
 
+// Adresses et cartes (src/main/autofill.js) : le champ cliqué se signale, la liste
+// vient d'un menu natif ; le choix remplit tous les champs reconnus du formulaire.
+// À l'envoi, ce qui a été saisi est proposé à l'enregistrement. Le code de sécurité
+// d'une carte n'est ni rempli ni envoyé.
+const AF_CHANNEL = 'orbe-af';
+function startAutofill() {
+  const send = (msg) => { try { ipcRenderer.send(AF_CHANNEL, msg); } catch {} };
+  const TOKENS = new Set(['name', 'given-name', 'family-name', 'organization', 'email', 'tel', 'street-address', 'address-line1', 'address-line2', 'address-level2', 'address-level1', 'postal-code', 'country', 'country-name', 'cc-name', 'cc-number', 'cc-exp', 'cc-exp-month', 'cc-exp-year', 'cc-csc']);
+  // Sans attribut autocomplete : d'après le nom, l'identifiant ou l'étiquette.
+  const GUESS = [
+    ['cc-csc', /cvc|cvv|csc|security.?code|cryptogram/],
+    ['cc-number', /card.?num|cc.?num|cardnumber|numero.?carte|kartennummer|credit.?card|\bpan\b/],
+    ['cc-name', /(card|cc).?(holder|name|owner)|name.?on.?card|titulaire/],
+    ['cc-exp-month', /(exp|expir).*(month|mm\b|mois)|cc.?month/],
+    ['cc-exp-year', /(exp|expir).*(year|yy|annee)|cc.?year/],
+    ['cc-exp', /expir|exp.?date|valid.?(thru|until)|\bmm.?\/?.?yy/],
+    ['given-name', /first.?name|given.?name|fname|prenom|vorname/],
+    ['family-name', /last.?name|family.?name|surname|lname|nom.?de.?famille|nachname/],
+    ['email', /e-?mail|courriel/],
+    ['tel', /phone|tel\b|telephone|mobile|portable/],
+    ['organization', /company|organi[sz]ation|societe|firma|business/],
+    ['address-line2', /address.?(line)?.?2|addr2|apartment|suite|appartement|complement/],
+    ['street-address', /address|street|addr|adresse|rue|strasse|anschrift/],
+    ['postal-code', /zip|postal|post.?code|plz|code.?postal|cp\b/],
+    ['address-level2', /city|town|ville|stadt|ort\b|locality/],
+    ['address-level1', /state|province|region|county/],
+    ['country', /country|pays|land\b/],
+    ['name', /full.?name|\bname\b|\bnom\b/],
+  ];
+  const typeOf = (el) => (el.getAttribute('type') || '').toLowerCase();
+  const labelOf = (el) => {
+    let s = `${el.getAttribute('name') || ''} ${el.id || ''} ${el.getAttribute('placeholder') || ''} ${el.getAttribute('aria-label') || ''}`;
+    if (el.labels && el.labels[0]) s += ' ' + el.labels[0].textContent;
+    return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').slice(0, 300);
+  };
+  function fieldOf(el) {
+    if (!el || (el.localName !== 'input' && el.localName !== 'select' && el.localName !== 'textarea')) return null;
+    if (el.localName === 'input' && !['', 'text', 'email', 'tel', 'number'].includes(typeOf(el))) return null;
+    const ac = (el.getAttribute('autocomplete') || '').toLowerCase().split(/\s+/).filter((x) => TOKENS.has(x));
+    if (ac.length) return ac[ac.length - 1] === 'country-name' ? 'country' : ac[ac.length - 1];
+    const h = labelOf(el);
+    if (/search|recherche|coupon|promo|captcha|user.?name|login|password/.test(h)) return null;
+    for (const [f, re] of GUESS) if (re.test(h)) return f;
+    return null;
+  }
+  const kindOf = (f) => (f && f.startsWith('cc-') ? 'card' : f ? 'address' : null);
+  const scopeOf = (el) => el.form || el.getRootNode();
+  const fieldsIn = (scope, kind) => [...scope.querySelectorAll('input, select, textarea')].map((el) => ({ el, f: fieldOf(el) })).filter((x) => x.f && kindOf(x.f) === kind && x.el.getClientRects().length);
+
+  let gesture = { el: null, at: 0 };
+  let shown = null;
+  addEventListener('pointerdown', (e) => { if (e.isTrusted) gesture = { el: e.composedPath()[0], at: Date.now() }; }, true);
+  addEventListener('keydown', (e) => { if (e.isTrusted && e.key === 'Tab') gesture = { el: null, at: Date.now() }; }, true);
+  function signal(el) {
+    const f = fieldOf(el);
+    const kind = kindOf(f);
+    if (!kind || f === 'cc-csc' || el.value) return;
+    // Seulement après un vrai geste : un focus() de la page n'ouvre rien.
+    if (Date.now() - gesture.at > 800 || (gesture.el && gesture.el !== el && !el.contains(gesture.el))) return;
+    if (fieldsIn(scopeOf(el), kind).length < (kind === 'card' ? 1 : 2)) return;
+    shown = el;
+    const r = el.getBoundingClientRect();
+    send({ type: 'focus', kind, main: process.isMainFrame, rect: { x: r.left, y: r.top, h: r.height } });
+  }
+  // Le focus ouvre la liste ; un clic de plus dans le champ déjà actif la rouvre.
+  let focused = { el: null, at: 0 };
+  addEventListener('focusin', (e) => { if (!e.isTrusted) return; const el = e.composedPath()[0]; focused = { el, at: Date.now() }; signal(el); }, true);
+  addEventListener('click', (e) => { const el = e.composedPath()[0]; if (e.isTrusted && el === document.activeElement && !(focused.el === el && Date.now() - focused.at < 500)) signal(el); }, true);
+
+  const inputSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+  const areaSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+  const selectSetter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
+  function put(el, value) {
+    if (el.localName === 'select') {
+      const want = String(value).toLowerCase();
+      const opt = [...el.options].find((o) => o.value.toLowerCase() === want || o.textContent.trim().toLowerCase() === want)
+        || [...el.options].find((o) => Number(o.value) && Number(o.value) === Number(value));
+      if (!opt) return;
+      selectSetter.call(el, opt.value);
+    } else (el.localName === 'textarea' ? areaSetter : inputSetter).call(el, value);
+    el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  function valueFor(f, v, el) {
+    if (f === 'cc-exp') return v['cc-exp-month'] && v['cc-exp-year'] ? `${v['cc-exp-month']}/${el.maxLength >= 7 || /yyyy|aaaa/i.test(labelOf(el)) ? v['cc-exp-year'] : v['cc-exp-year'].slice(-2)}` : '';
+    if (f === 'cc-exp-year' && el.localName !== 'select' && el.maxLength === 2) return (v[f] || '').slice(-2);
+    if (f === 'cc-exp-year' && el.localName === 'select' && ![...el.options].some((o) => o.value === v[f])) return (v[f] || '').slice(-2);
+    if (f === 'street-address' && el.localName === 'input') return v['address-line1'] || '';
+    return v[f] || '';
+  }
+  ipcRenderer.on(AF_CHANNEL, (e, msg) => {
+    if (!msg || msg.type !== 'fill' || !shown || !shown.isConnected || !msg.values) return;
+    const lines = fieldsIn(scopeOf(shown), msg.kind);
+    // « street-address » et « address-line1 » ensemble : la première ligne une seule fois.
+    const hasLine1 = lines.some((x) => x.f === 'address-line1');
+    for (const { el, f } of lines) {
+      if (f === 'cc-csc' || el.readOnly || el.disabled) continue;
+      const value = f === 'street-address' && hasLine1 ? '' : valueFor(f, msg.values, el);
+      if (value) put(el, value);
+    }
+  });
+
+  // Envoi : ce qui a été saisi, pour la proposition d'enregistrement.
+  function collect(scope) {
+    for (const kind of ['card', 'address']) {
+      const values = {};
+      for (const { el, f } of fieldsIn(scope, kind)) {
+        if (f === 'cc-csc' || !el.value) continue;
+        const v = el.localName === 'select' ? (el.selectedOptions[0] ? el.selectedOptions[0].textContent.trim() : '') : el.value;
+        if (f === 'cc-exp') { const m = v.match(/(\d{1,2})\s*[/\-. ]\s*(\d{2,4})/); if (m) { values['cc-exp-month'] = m[1]; values['cc-exp-year'] = m[2]; } continue; }
+        if (f === 'cc-exp-month' && el.localName === 'select') { values[f] = el.value; continue; }
+        values[f] = v.slice(0, 400);
+      }
+      if (Object.keys(values).length >= (kind === 'card' ? 1 : 3)) send({ type: 'submit', kind, values });
+    }
+  }
+  addEventListener('submit', (e) => collect(e.target), true);
+}
+
 // Share Quote: tells Drift whether the page has selected text, so the sidebar can offer to copy it
 // as a quote. Only when that changes, once the selection has settled: no message per keystroke.
 function watchSelection() {
@@ -352,6 +471,7 @@ if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) {
     try { contextBridge.executeInMainWorld({ func: notificationHook, args: [() => ipcRenderer.send(NOTIFY_CHANNEL)] }); } catch {}
   }
   start();
+  startAutofill();
   // Main frame only: the quote is copied from it (window.js `copyQuote`).
   if (process.isMainFrame) watchSelection();
 }

@@ -1009,6 +1009,8 @@ module.exports = async function selftest(ctx) {
 
   // Page des téléchargements (tests/downloads-page.js)
   await require('./downloads-page')({ ...ctx, check });
+  // Adresses et cartes (tests/autofill.js)
+  await require('./autofill')({ ...ctx, check });
 
   // Page d'historique et sa recherche en langue naturelle, l'IA de l'appareil remplacée (tests/history.js)
   await require('./history')({ ...ctx, check });

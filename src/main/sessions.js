@@ -108,6 +108,7 @@ function profileSession(id) {
   const ses = configure(session.fromPartition(partition), { persist: true });
   // Mots de passe : rattachés au profil ; jamais en navigation privée.
   passwords.attach(ses, id || 'default');
+  require('./autofill').attach(ses, id || 'default'); // adresses et cartes
   downloads.bindProfile(ses, id || 'default');
   profileIds.set(ses, id || 'default');
   return ses;
