@@ -86,6 +86,7 @@ function configure(ses, { persist }) {
   permissions.attach(ses, { persist, profileOf: () => profileIds.get(ses) || 'default' });
   displayMedia.attach(ses);
   certs.attach(ses);
+  require('./passkeys').attach(ses); // choix du compte d'une clé d'accès
   downloads.attach(ses, { persist, hooks });
   swipe.attach(ses); // balayage à deux doigts : précédent / suivant
   // JSON documents drawn as a collapsible tree, as Arc's JSON Formatter does.

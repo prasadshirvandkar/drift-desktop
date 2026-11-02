@@ -377,6 +377,8 @@ app.on('second-instance', (e, argv) => {
 
 app.whenReady().then(async () => {
   store.load(app.getPath('userData'));
+  // Clés d'accès avec Touch ID (src/main/passkeys.js) : avant le premier site.
+  require('./passkeys').configure();
   // Règles d'aiguillage d'avant (« l'adresse contient… ») : mises sous leur forme d'aujourd'hui.
   if (prefs.migrateRoutes()) store.save();
   // Sauvegardes locales de l'état : au lancement, puis toutes les heures (pas pendant les tests).

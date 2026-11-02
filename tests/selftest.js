@@ -1011,6 +1011,8 @@ module.exports = async function selftest(ctx) {
   await require('./downloads-page')({ ...ctx, check });
   // Adresses et cartes (tests/autofill.js)
   await require('./autofill')({ ...ctx, check });
+  // Clés d'accès (tests/passkeys.js)
+  await require('./passkeys')({ ...ctx, check });
 
   // Page d'historique et sa recherche en langue naturelle, l'IA de l'appareil remplacée (tests/history.js)
   await require('./history')({ ...ctx, check });

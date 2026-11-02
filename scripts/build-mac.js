@@ -10,7 +10,8 @@
 //
 // Signing is ad hoc unless DRIFT_SIGN_IDENTITY names a "Developer ID
 // Application" certificate: then the hardened runtime and
-// scripts/entitlements.mac.plist apply, and if DRIFT_NOTARY_PROFILE names a
+// scripts/entitlements.mac.plist apply (with DRIFT_TEAM_ID and DRIFT_PROVISION_PROFILE,
+// also Touch ID passkeys), and if DRIFT_NOTARY_PROFILE names a
 // `xcrun notarytool store-credentials` profile, the DMG is notarized and stapled.
 //
 // Build on a local disk: an app can't be signed or run from a network drive.
@@ -28,6 +29,7 @@ const out = path.join(dev.runtime, 'dist');
 const appPath = path.join(out, 'Drift.app');
 const contents = path.join(appPath, 'Contents');
 const plist = path.join(contents, 'Info.plist');
+const BUNDLE_ID = 'dev.drift.browser.mac';
 const run = (cmd, a, opts) => execFileSync(cmd, a, { stdio: 'pipe', ...opts });
 
 function plutil(key, type, value) {
@@ -91,7 +93,7 @@ else console.log('No on-device AI helper: Tidy will group tabs by site only.');
 plutil('CFBundleName', '-string', 'Drift');
 plutil('CFBundleDisplayName', '-string', 'Drift');
 plutil('CFBundleExecutable', '-string', 'Drift');
-plutil('CFBundleIdentifier', '-string', 'dev.drift.browser.mac');
+plutil('CFBundleIdentifier', '-string', BUNDLE_ID);
 plutil('CFBundleIconFile', '-string', 'drift.icns');
 plutil('CFBundleShortVersionString', '-string', pkg.version);
 plutil('CFBundleVersion', '-string', pkg.version);
@@ -109,8 +111,25 @@ plutil('CFBundleDocumentTypes', '-json', JSON.stringify([{ CFBundleTypeName: 'HT
 cutFuses(framework);
 
 const identity = process.env.DRIFT_SIGN_IDENTITY || '';
-function sign(target) {
-  const extra = identity ? ['--options', 'runtime', '--timestamp', '--entitlements', path.join(root, 'scripts', 'entitlements.mac.plist')] : [];
+// Passkeys with Touch ID (src/main/passkeys.js) need a keychain access group in the
+// app's entitlements, which macOS accepts only with a provisioning profile of the same
+// team: DRIFT_TEAM_ID and DRIFT_PROVISION_PROFILE (a .provisionprofile file).
+// Without them, security keys still work; Touch ID passkeys are simply not offered.
+const team = process.env.DRIFT_TEAM_ID || '';
+const provision = process.env.DRIFT_PROVISION_PROFILE || '';
+let appEntitlements = path.join(root, 'scripts', 'entitlements.mac.plist');
+if (identity && team && provision) {
+  const group = `${team}.${BUNDLE_ID}.webauthn`;
+  fs.copyFileSync(provision, path.join(contents, 'embedded.provisionprofile'));
+  fs.writeFileSync(path.join(resources, 'webauthn.json'), JSON.stringify({ keychainAccessGroup: group }));
+  appEntitlements = path.join(out, 'entitlements.app.plist');
+  fs.copyFileSync(path.join(root, 'scripts', 'entitlements.mac.plist'), appEntitlements);
+  run('plutil', ['-insert', 'keychain-access-groups', '-json', JSON.stringify([group]), appEntitlements]);
+  run('plutil', ['-insert', 'com.apple.application-identifier', '-string', `${team}.${BUNDLE_ID}`, appEntitlements]);
+  run('plutil', ['-insert', 'com.apple.developer.team-identifier', '-string', team, appEntitlements]);
+}
+function sign(target, entitlements = path.join(root, 'scripts', 'entitlements.mac.plist')) {
+  const extra = identity ? ['--options', 'runtime', '--timestamp', '--entitlements', entitlements] : [];
   run('codesign', ['--force', '--sign', identity || '-', ...extra, target]);
 }
 // Mach-O binaries start with one of these magic numbers (64-bit, either byte order, or universal).
@@ -134,7 +153,7 @@ function signApp() {
   })(path.join(contents, 'Frameworks'));
   for (const f of fs.readdirSync(path.join(contents, 'MacOS'))) if (f !== 'Drift') items.push(path.join(contents, 'MacOS', f));
   for (const p of items) sign(p);
-  sign(appPath);
+  sign(appPath, appEntitlements);
   run('codesign', ['--verify', '--deep', '--strict', appPath]);
 }
 
