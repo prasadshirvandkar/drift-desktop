@@ -296,6 +296,7 @@ function tabMemory() {
 // Ctrl-Tab switcher thumbnails: it shows only five tabs, as in Arc, so only the
 // last five thumbnails taken are kept (23 KB each).
 const THUMBS = 5;
+const THUMB_FRESH = 30e3; // ms : vignette d’une même page gardée sans nouvelle capture
 const thumbIds = [];
 function keepThumb(rt, data) {
   rt.thumb = data;
@@ -1620,7 +1621,12 @@ class OrbeWindow {
       const prevRt = live.get(prevId);
       if (prevRt) prevRt.lastUsed = Date.now(); // il était affiché jusqu'à maintenant
       // Vignette pour la bascule ⌃Tab, prise au moment de quitter la page.
-      if (prevId !== id && prevRt && !prevRt.wc.isDestroyed() && !this.incognito) {
+      // Not again for the same page within THUMB_FRESH: switching back and forth costs nothing.
+      const shown = prevRt && !prevRt.wc.isDestroyed() ? prevRt.wc.getURL() : '';
+      const fresh = prevRt && prevRt.thumb && prevRt.thumbUrl === shown && Date.now() - (prevRt.thumbAt || 0) < THUMB_FRESH;
+      if (prevId !== id && prevRt && shown && !fresh && !this.incognito) {
+        prevRt.thumbUrl = shown;
+        prevRt.thumbAt = Date.now();
         prevRt.wc.capturePage().then((img) => {
           if (!img.isEmpty()) keepThumb(prevRt, img.resize({ width: 320, quality: 'good' }).toJPEG(70).toString('base64'));
         }).catch(() => {});
