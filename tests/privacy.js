@@ -165,6 +165,34 @@ module.exports = async function privacyTests(ctx) {
   await globalAction('settings:set', { fingerprintProtect: saved.fingerprintProtect !== false });
   fpPage.close();
 
+  // --- Stockage tiers : Chromium le range par site principal (pas de code dans Drift ;
+  // ce test garde la garantie si une version d'Electron venait à la perdre).
+  const ps = http.createServer((req, res) => {
+    res.setHeader('content-type', 'text/html');
+    if (req.url.startsWith('/stock')) return res.end(`<!doctype html><script>(async () => {
+      if (location.search.includes('w')) { localStorage.setItem('id', 'T1'); await caches.open('c').then((c) => c.put('/k', new Response('T1'))); }
+      window.out = { ls: localStorage.getItem('id'), cache: await caches.open('c').then((c) => c.match('/k')).then((x) => (x ? x.text() : null)) };
+    })();</script>`);
+    res.end(`<!doctype html><iframe src="http://stock.localhost:${ps.address().port}/stock${req.url.includes('w') ? '?w' : ''}"></iframe>`);
+  });
+  await new Promise((r) => ps.listen(0, '127.0.0.1', r));
+  const stored = async (top) => {
+    const t = w.newTab(top);
+    await until(() => win.live.get(t.id) && !win.live.get(t.id).loading && win.live.get(t.id).wc.mainFrame.frames[0], 'cadre de stockage');
+    const f = win.live.get(t.id).wc.mainFrame.frames[0];
+    await until(async () => f.executeJavaScript('!!window.out'), 'stockage lu');
+    const o = await f.executeJavaScript('window.out');
+    w.close(t.id, { silent: true, ask: false });
+    return o;
+  };
+  const sp = ps.address().port;
+  await stored(`http://127.0.0.1:${sp}/?w`);
+  const sameTop = await stored(`http://127.0.0.1:${sp}/`);
+  const otherTop = await stored(`http://autre-stock.localhost:${sp}/`);
+  check('stockage tiers rangé par site : retrouvé sous le même site, invisible sous un autre (localStorage, Cache)',
+    sameTop.ls === 'T1' && sameTop.cache === 'T1' && otherTop.ls === null && otherTop.cache === null, JSON.stringify({ sameTop, otherTop }));
+  ps.close();
+
   // --- Cookies tiers : une page de 127.0.0.1 qui inclut un cadre de localhost (autre site) ---
   const seen = [];
   const srv = http.createServer((req, res) => {
