@@ -584,6 +584,8 @@ module.exports = {
   'ctx.inspect': 'Untersuchen',
   'ctx.pip': 'Bild-im-Bild',
   'ctx.pipAuto': 'Automatisch beim Verlassen des Tabs, auf {site}',
+  'report.others': 'Andere',
+  'report.total': '{n} Tracker und Anzeigen blockiert seit {date}',
   'set.bounce': 'Schutz vor Bounce-Tracking',
   'set.bounceHint': 'Links über Weiterleiter wie google.com/url gehen direkt zum Ziel, und Websites, die du nur bei einer Weiterleitung durchläufst, verlieren ihre Cookies.',
   'set.webrtc': 'Lokale IP vor WebRTC verbergen',

@@ -584,6 +584,8 @@ module.exports = {
   'ctx.inspect': 'Inspecteer',
   'ctx.pip': 'Scherm-in-scherm',
   'ctx.pipAuto': 'Automatisch bij het verlaten van het tabblad, op {site}',
+  'report.others': 'Overige',
+  'report.total': '{n} trackers en advertenties geblokkeerd sinds {date}',
   'set.bounce': 'Bescherming tegen bounce-tracking',
   'set.bounceHint': 'Links via doorverwijzers zoals google.com/url gaan direct naar hun bestemming, en sites die je alleen passeert bij een doorverwijzing verliezen hun cookies.',
   'set.webrtc': 'Verberg je lokale IP voor WebRTC',

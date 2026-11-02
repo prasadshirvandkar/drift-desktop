@@ -49,6 +49,7 @@ const attached = new WeakSet();
 const sessions = []; // WeakRef : une session privée fermée doit pouvoir être libérée
 const watched = new WeakSet();
 const blockedByTab = new Map();
+const sitesByTab = new Map(); // id webContents -> Map(domaine bloqué -> nombre), pour le rapport du panneau
 let blockedTotal = 0;
 const dirty = new Set();
 let notifyTimer = null;
@@ -297,6 +298,7 @@ function notify(id) {
 }
 
 function resetTab(webContentsId) {
+  sitesByTab.delete(webContentsId);
   if (blockedByTab.delete(webContentsId)) notify(webContentsId);
 }
 
@@ -306,7 +308,7 @@ function watch(wc, id) {
   watched.add(wc);
   try {
     wc.on('did-navigate', () => resetTab(id));
-    wc.once('destroyed', () => { blockedByTab.delete(id); dirty.delete(id); });
+    wc.once('destroyed', () => { blockedByTab.delete(id); sitesByTab.delete(id); dirty.delete(id); });
   } catch {}
 }
 
@@ -316,12 +318,24 @@ function count(details) {
   if (id == null) return; // service worker : compté dans le total seulement
   const n = (blockedByTab.get(id) || 0) + 1;
   blockedByTab.set(id, n);
+  const host = hostOf(details.url);
+  if (host) {
+    let sites = sitesByTab.get(id);
+    if (!sites) { sites = new Map(); sitesByTab.set(id, sites); }
+    const key = registrableDomain(host) || host;
+    if (sites.has(key) || sites.size < 100) sites.set(key, (sites.get(key) || 0) + 1);
+  }
   if (n === 1) watch(details.webContents, id);
   notify(id);
 }
 
 function stats() {
   return { blockedTotal, blockedByTab: new Map(blockedByTab) };
+}
+
+// Domaines bloqués dans un onglet, du plus fréquent au moins fréquent : [[domaine, n], …].
+function sitesOf(webContentsId) {
+  return [...(sitesByTab.get(webContentsId) || [])].sort((a, b) => b[1] - a[1]);
 }
 
 // --- Sessions et réglages ---------------------------------------------------
@@ -413,7 +427,7 @@ function configure(opts = {}) {
 const info = () => ({ loaded: !!domains, domains: domains ? domains.size : 0, loadMs, listPath });
 
 module.exports = {
-  attach, configure, setEnabled, setBefore, setEngine, getEngine, cssFor, isEnabled, allowSite, isSiteAllowed, stats, resetTab, shouldBlock,
+  attach, configure, setEnabled, setBefore, setEngine, sitesOf, getEngine, cssFor, isEnabled, allowSite, isSiteAllowed, stats, resetTab, shouldBlock,
   // Pour composer avec un autre écouteur onBeforeRequest, et pour les outils :
   decide, FILTER, firstPartyHost, firstPartyUrl, sameSite, load, loadSync, setDomains, info, hostOf, registrableDomain, isSuffix,
 };

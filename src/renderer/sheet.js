@@ -338,6 +338,20 @@ const KINDS = {
     toggle('c-dev', 'hammer', t('ctl.devMode'), p.dev.on, p.dev.can ? t(p.dev.on ? 'ctl.on' : 'ctl.off') : t('ctl.devPrivate'), p.dev.can, 'dev');
     const shieldOn = p.adblock.on && p.adblock.site;
     toggle('c-shield-site', 'shield', t('ctl.blocking'), shieldOn, !p.adblock.on ? t('ctl.blockingOff') : (shieldOn ? t('adblock.count', { n: p.blocked }) : t('ctl.off')), p.adblock.on, 'shield');
+    // Rapport : qui a été bloqué sur cette page, et combien depuis le début (src/main/privacy.js).
+    if (shieldOn && p.report) {
+      const rep = el('div', 'report');
+      rep.id = 'c-report';
+      if (p.report.page.length) {
+        const list = el('ul', '');
+        for (const [site, n] of p.report.page) { const li = el('li', ''); li.append(el('span', 'site', site), el('span', 'n', String(n))); list.append(li); }
+        if (p.report.others) { const li = el('li', 'more'); li.append(el('span', 'site', t('report.others')), el('span', 'n', String(p.report.others))); list.append(li); }
+        rep.append(list);
+      }
+      const since = new Date(p.report.since).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' });
+      rep.append(el('p', 'total', t('report.total', { n: p.report.total.toLocaleString(lang), date: since })));
+      body.append(rep);
+    }
     const perms = el('div', '');
     perms.id = 'perms';
     for (const perm of p.perms) {

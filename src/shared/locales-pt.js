@@ -584,6 +584,8 @@ module.exports = {
   'ctx.inspect': 'Inspecionar',
   'ctx.pip': 'Picture in Picture',
   'ctx.pipAuto': 'Automático ao sair da aba, em {site}',
+  'report.others': 'Outros',
+  'report.total': '{n} rastreadores e anúncios bloqueados desde {date}',
   'set.bounce': 'Proteção contra rebotes',
   'set.bounceHint': 'Links que passam por redirecionadores como google.com/url vão direto ao destino, e sites só atravessados numa redireção perdem seus cookies.',
   'set.webrtc': 'Ocultar o IP local do WebRTC',

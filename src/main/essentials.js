@@ -87,6 +87,7 @@ function siteControl(w, deps = {}) {
       site: permissions.siteName(origin),
       security: certs.state(wc, u) || 'other',
       blocked: adblock.stats().blockedByTab.get(wc.id) || 0,
+      report: require('./privacy').report(wc.id),
       adblock: { on: !!store.state.settings.adblock, site: !adblock.isSiteAllowed(u) },
       perms,
       capture: capture.of(wc).map((k) => t('capture.' + k)),

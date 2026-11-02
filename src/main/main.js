@@ -525,7 +525,7 @@ app.on('activate', () => {
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
-app.on('before-quit', () => store.flush());
+app.on('before-quit', () => { if (app.isReady()) require('./privacy').saveTotal(); store.flush(); });
 app.on('web-contents-created', (e, wc) => {
   // Aucune page web ne doit pouvoir ouvrir une <webview>.
   wc.on('will-attach-webview', (ev) => ev.preventDefault());

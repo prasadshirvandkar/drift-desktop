@@ -335,12 +335,31 @@ function applyRtc() {
   for (const wc of webContents.getAllWebContents()) rtc(wc);
 }
 
+// --- Rapport (panneau du site) -------------------------------------------------------
+// Total depuis le premier lancement : celui des sessions passées (gardé à la fermeture), plus celle-ci.
+let base = null;
+function savedTotal() {
+  if (!base) { const s = store.state.blockedTotal; base = s && Number.isFinite(s.n) ? { n: s.n, since: s.since || Date.now() } : { n: 0, since: Date.now() }; }
+  return base;
+}
+function saveTotal() {
+  const b = savedTotal();
+  store.state.blockedTotal = { n: b.n + adblock.stats().blockedTotal, since: b.since };
+}
+// { page: [[domaine, n], …] (8 au plus), others, total, since } pour l'onglet `wcId`.
+function report(wcId) {
+  const all = adblock.sitesOf(wcId);
+  const b = savedTotal();
+  return { page: all.slice(0, 8), others: all.slice(8).reduce((n, [, k]) => n + k, 0), total: b.n + adblock.stats().blockedTotal, since: b.since };
+}
+
 function apply() {
   if (!app.isReady()) return;
+  savedTotal();
   applyRtc();
   applyDns();
   applyHttpsFirst();
   applyHeaders();
 }
 
-module.exports = { unwrap, bounced, bounce, watchContents, trimmed, before, stripped, attach, crossSite, apply, recover, dnsOptions, DNS, DNS_MODES, applied, hooks, upgrade, isLocal, plainOk, upgraded };
+module.exports = { report, saveTotal, unwrap, bounced, bounce, watchContents, trimmed, before, stripped, attach, crossSite, apply, recover, dnsOptions, DNS, DNS_MODES, applied, hooks, upgrade, isLocal, plainOk, upgraded };

@@ -60,6 +60,25 @@ module.exports = async function filterListTests(ctx) {
     !r.hits.includes('/pubs/banniere.js') && !r.hits.includes('/x/traceur.gif') && r.hits.includes('/pubs/autorise.js') && r.hits.includes('/lib/ok.js'), JSON.stringify(r.hits));
   check('masquage : la boîte générique et celle du site cachées, le texte visible', r.shown[0] === 'none' && r.shown[1] === 'none' && r.shown[2] !== 'none', JSON.stringify(r.shown));
 
+  // Rapport du panneau du site : ce qui a été bloqué sur la page, et le total.
+  const privacy = require('../src/main/privacy');
+  const essentials = require('../src/main/essentials');
+  const rt = w.newTab(url);
+  await until(() => win.live.get(rt.id) && !win.live.get(rt.id).loading && hits.filter((h) => h === '/lib/ok.js').length >= 2, 'page du rapport');
+  const rwc = win.live.get(rt.id).wc;
+  await until(() => privacy.report(rwc.id).page.length, 'blocages comptés');
+  const rep = privacy.report(rwc.id);
+  check('rapport : le domaine bloqué et son nombre ; le total compte depuis le premier lancement',
+    rep.page.length === 1 && rep.page[0][0] === 'localhost' && rep.page[0][1] === 2 && rep.total >= 2 && rep.since <= Date.now(), JSON.stringify(rep));
+  const panel = essentials.siteControl(w);
+  await until(() => panel.view.webContents.executeJavaScript('!!document.querySelector("#c-report li")'), 'rapport affiché');
+  const shownRep = await panel.view.webContents.executeJavaScript(`[...document.querySelectorAll('#c-report li')].map((li) => li.textContent).join('|') + '#' + document.querySelector('#c-report .total').textContent`);
+  check('le panneau du site montre le rapport', shownRep.startsWith('localhost2#') && /\d/.test(shownRep.split('#')[1]), shownRep);
+  panel.close(null);
+  privacy.saveTotal();
+  check('le total est gardé à la fermeture', store.state.blockedTotal.n >= rep.total);
+  w.close(rt.id, { silent: true, ask: false });
+
   adblock.allowSite('127.0.0.1', true);
   const off = await visit();
   check('site en exception (bouclier) : rien de bloqué ni de masqué', off.hits.includes('/pubs/banniere.js') && off.shown.every((d) => d !== 'none'), JSON.stringify(off));
