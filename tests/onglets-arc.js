@@ -84,7 +84,9 @@ module.exports = async function arcTabTests(ctx) {
   w.switchSpace ? w.switchSpace(home.id) : w.handle('switchSpace', home.id);
   await sleep(50);
   w.handle('move', { ids: [P, Q, R], to: 'today', index: 0 });
-  check('sélection lâchée dans la liste de l’Espace affiché : les trois onglets la rejoignent', [P, Q, R].every((id) => home.today.includes(id)) && ![P, Q, R].some((id) => other.today.includes(id)), JSON.stringify({ home: home.today, other: other.today }));
+  check('sans dire d’où ils viennent, des onglets d’un autre Espace ne bougent pas', [P, Q, R].every((id) => other.today.includes(id)));
+  w.handle('move', { ids: [P, Q, R], to: 'today', index: 0, fromSpace: other.id });
+  check('sélection lâchée dans la liste de l’Espace affiché (venue de l’autre) : les trois onglets la rejoignent', [P, Q, R].every((id) => home.today.includes(id)) && ![P, Q, R].some((id) => other.today.includes(id)), JSON.stringify({ home: home.today, other: other.today }));
   for (const id of [P, Q, R]) if (w.data.tabs[id]) w.close(id, { silent: true, ask: false });
   if (made) w.data.spaces.splice(w.data.spaces.indexOf(made), 1);
 

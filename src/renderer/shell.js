@@ -1752,7 +1752,7 @@ sidebar.addEventListener('dragstart', (e) => {
   // glisser une autre ligne abandonne la sélection.
   const many = !row.dataset.folder && sel.size > 1 && sel.has(row.dataset.id) ? visibleTabIds().filter((id) => sel.has(id)) : null;
   if (sel.size && !many) setSel([]);
-  drag = { id: row.dataset.id, folder: !!row.dataset.folder, ids: many && many.length > 1 ? many : null };
+  drag = { id: row.dataset.id, folder: !!row.dataset.folder, ids: many && many.length > 1 ? many : null, from: S.space.id };
   if (drag.ids) dragGhost(e, row, drag.ids.length);
   // « copyMove » : ⌥ pendant le glisser dépose une copie (voir `drop`).
   e.dataTransfer.effectAllowed = 'copyMove';
@@ -2084,7 +2084,9 @@ sidebar.addEventListener('drop', (e) => {
   if (t.split) { send('splitOnTab', { id: drag.id, target: t.split, before: t.before }); return endDrag(); }
   showTarget(t);
   if (t.into) dropPulse(t.into);
-  send('move', { ...(drag.ids ? { ids: drag.ids } : { id: drag.id }), to: t.to, folderId: t.folderId, index: t.index, ...(copying(e, t) ? { copy: true } : {}) });
+  // Emmenés depuis un autre Espace (tenus au-dessus de sa pastille) : on dit lequel.
+  const from = drag.from && drag.from !== S.space.id ? { fromSpace: drag.from } : {};
+  send('move', { ...(drag.ids ? { ids: drag.ids } : { id: drag.id }), to: t.to, folderId: t.folderId, index: t.index, ...from, ...(copying(e, t) ? { copy: true } : {}) });
   // Lâché à sa propre place, ou rien d'emporté dans les listes (tuile de favori) : fin immédiate.
   if (!geom) measure();
   const still = !!t.slot && t.g !== null && geom.flow.every((f) => !f.off);

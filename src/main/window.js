@@ -1730,7 +1730,9 @@ class OrbeWindow {
     this.focusContent();
   }
 
-  nextActiveAfter(id, space) {
+  // `neighbour` : le voisin d'abord (fermeture de plusieurs onglets à la fois : « le suivant
+  // prend sa place »), sans revenir à l'onglet affiché avant.
+  nextActiveAfter(id, space, { neighbour = false } = {}) {
     const group = this.groupOf(id);
     if (group) {
       const other = group.find((x) => x !== id);
@@ -1743,7 +1745,7 @@ class OrbeWindow {
       if (x === id || !this.data.tabs[x]) continue;
       if (!back || (this.data.tabs[x].lastActiveAt || 0) > (this.data.tabs[back].lastActiveAt || 0)) back = x;
     }
-    if (back && live.has(back) && live.get(back).owner === this) return back;
+    if (!neighbour && back && live.has(back) && live.get(back).owner === this) return back;
     const today = space.today;
     const i = today.indexOf(id);
     if (i >= 0) return today[i + 1] || today[i - 1] || this.mostRecent(space, id);
@@ -1780,12 +1782,12 @@ class OrbeWindow {
 
   // ⌘W : un onglet du jour est archivé ; un onglet épinglé est simplement
   // déchargé et reste dans la barre latérale.
-  close(id = this.activeId, { silent = false, ask = true, auto = false } = {}) {
+  close(id = this.activeId, { silent = false, ask = true, auto = false, neighbour = false } = {}) {
     const loc = id && this.locate(id);
     if (!loc || loc.node.type === 'folder') return;
     const space = loc.space || this.space;
     const wasActive = this.activeBySpace[space.id] === id;
-    const next = wasActive ? this.nextActiveAfter(id, space) : null;
+    const next = wasActive ? this.nextActiveAfter(id, space, { neighbour }) : null;
     const group = this.groupOf(id);
     const split = group ? { ids: [...group], ratios: group.ratios && [...group.ratios], vertical: this.isVertical(group) } : null;
     this.leaveSplit(id);
@@ -2144,14 +2146,13 @@ class OrbeWindow {
   // que des listes d'identifiants, vérifiées une à une : seuls restent les
   // onglets (jamais les dossiers) affichés dans cette fenêtre — favoris du
   // profil et Espace courant —, sans doublon et dans l'ordre d'affichage.
-  // `anySpace` : aussi les onglets des autres Espaces de la fenêtre (onglets emmenés d'un
-  // Espace à l'autre en les tenant au-dessus de sa pastille), dans l'ordre des Espaces.
-  checkIds(ids, anySpace = false) {
+  // `space` : un autre Espace de la fenêtre que celui affiché (onglets emmenés de lui en les
+  // tenant au-dessus d'une pastille) ; sinon, seuls les onglets affichés sont retenus.
+  checkIds(ids, space = this.space) {
     if (!Array.isArray(ids) || ids.length > 5000) return [];
     const wanted = new Set(ids.filter((x) => typeof x === 'string'));
     if (!wanted.size) return [];
-    const order = anySpace ? [...new Set([...this.orderedIds(), ...this.data.spaces.flatMap((sp) => this.orderedIds(sp))])] : this.orderedIds();
-    return order.filter((id) => wanted.has(id) && this.data.tabs[id]);
+    return this.orderedIds(space).filter((id) => wanted.has(id) && this.data.tabs[id]);
   }
 
   // Sélection annoncée par la barre latérale, revérifiée à chaque usage.
@@ -2177,8 +2178,9 @@ class OrbeWindow {
   }
 
   // Dépose plusieurs onglets au même endroit, dans leur ordre d'affichage.
-  moveMany({ ids, to, folderId, index }, label = 'undo.moveMany') {
-    ids = this.checkIds(ids, true);
+  moveMany({ ids, to, folderId, index, fromSpace }, label = 'undo.moveMany') {
+    const source = typeof fromSpace === 'string' ? this.data.spaces.find((sp) => sp.id === fromSpace) : null;
+    ids = this.checkIds(ids, source || this.space);
     if (!ids.length) return;
     let dest;
     if (to === 'favorites') dest = this.favorites;
@@ -2443,7 +2445,7 @@ class OrbeWindow {
 
   // Archive un lot d'onglets en une seule action annulable. Renvoie leur nombre.
   closeGroup(ids, label) {
-    const recs = ids.map((id) => this.close(id, { silent: true })).filter(Boolean);
+    const recs = ids.map((id) => this.close(id, { silent: true, neighbour: true })).filter(Boolean);
     this.recordClosed(label, recs);
     return recs.length;
   }
@@ -2453,7 +2455,7 @@ class OrbeWindow {
     const ids = recs.map((r) => r.tab.id);
     this.record(label,
       () => this.restoreClosed(recs),
-      () => recs.splice(0, recs.length, ...ids.map((id) => this.close(id, { silent: true })).filter(Boolean)),
+      () => recs.splice(0, recs.length, ...ids.map((id) => this.close(id, { silent: true, neighbour: true })).filter(Boolean)),
       (way) => (way === 'undo' ? recs.every((r) => this.data.tabs[r.tab.id]) : !ids.some((id) => this.data.tabs[id])));
   }
 

@@ -308,7 +308,8 @@ module.exports = async function fenetresTests(ctx) {
     await until(async () => (await clipboard.readText()) === base + '/p/suivi?id=7', 'adresse copiée sans pistage');
     w.run('copyUrlMarkdown');
     await until(async () => (await clipboard.readText()) === `[Page suivi](${base}/p/suivi?id=7)`, 'Markdown sans pistage');
-    check('⇧⌘C et ⌥⇧⌘C copient l’adresse sans ses paramètres de pistage', d.tabs[P.id].url.includes('utm_source') && toasts.length === 2);
+    // (Le pistage est déjà retiré au chargement, src/main/privacy.js ; la copie le retirerait aussi.)
+    check('⇧⌘C et ⌥⇧⌘C copient l’adresse sans ses paramètres de pistage', !d.tabs[P.id].url.includes('utm_source') && toasts.length === 2);
 
     // Zoom : pourcentage affiché
     toasts.length = 0;

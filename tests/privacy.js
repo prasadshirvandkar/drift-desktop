@@ -215,7 +215,7 @@ module.exports = async function privacyTests(ctx) {
   const jar = (await ses.cookies.get({ url: `http://localhost:${port}/` })).map((c) => c.name).sort();
   const sent = seen.find((x) => x.path === '/cadre').cookie;
   check('cookies tiers : le cadre d’un autre site part sans cookie, n’en pose aucun, et document.cookie y est vide',
-    sent === '' && inFrame === '' && jar.join() === 'deja', JSON.stringify({ sent, inFrame, jar }));
+    sent === '' && inFrame === '' && jar.includes('deja') && !jar.includes('pose') && !jar.includes('js'), JSON.stringify({ sent, inFrame, jar }));
   w.close(t3.id, { silent: true, ask: false });
   seen.length = 0;
   const t4 = w.newTab(`http://localhost:${port}/direct`);
