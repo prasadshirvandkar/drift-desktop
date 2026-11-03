@@ -2133,11 +2133,14 @@ class OrbeWindow {
   // que des listes d'identifiants, vérifiées une à une : seuls restent les
   // onglets (jamais les dossiers) affichés dans cette fenêtre — favoris du
   // profil et Espace courant —, sans doublon et dans l'ordre d'affichage.
-  checkIds(ids) {
+  // `anySpace` : aussi les onglets des autres Espaces de la fenêtre (onglets emmenés d'un
+  // Espace à l'autre en les tenant au-dessus de sa pastille), dans l'ordre des Espaces.
+  checkIds(ids, anySpace = false) {
     if (!Array.isArray(ids) || ids.length > 5000) return [];
     const wanted = new Set(ids.filter((x) => typeof x === 'string'));
     if (!wanted.size) return [];
-    return this.orderedIds().filter((id) => wanted.has(id) && this.data.tabs[id]);
+    const order = anySpace ? [...new Set([...this.orderedIds(), ...this.data.spaces.flatMap((sp) => this.orderedIds(sp))])] : this.orderedIds();
+    return order.filter((id) => wanted.has(id) && this.data.tabs[id]);
   }
 
   // Sélection annoncée par la barre latérale, revérifiée à chaque usage.
@@ -2164,7 +2167,7 @@ class OrbeWindow {
 
   // Dépose plusieurs onglets au même endroit, dans leur ordre d'affichage.
   moveMany({ ids, to, folderId, index }, label = 'undo.moveMany') {
-    ids = this.checkIds(ids);
+    ids = this.checkIds(ids, true);
     if (!ids.length) return;
     let dest;
     if (to === 'favorites') dest = this.favorites;

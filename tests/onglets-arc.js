@@ -45,6 +45,26 @@ module.exports = async function arcTabTests(ctx) {
   for (const id of [B, C, E]) if (w.data.tabs[id]) w.close(id, { silent: true, ask: false });
   w.layout();
 
+  // --- Plusieurs onglets choisis, emmenés dans un autre Espace (sur son icône, ou dans sa liste) ---
+  const home = w.space;
+  let made = null;
+  let other = w.data.spaces.find((s) => s !== home);
+  if (!other) { made = other = ctx.store.makeSpace('Essai', '🧪', '#55606e'); other.profileId = home.profileId; w.data.spaces.push(other); }
+  const P = await open('p');
+  const Q = await open('q');
+  const R = await open('r');
+  const order = home.today.filter((id) => [P, Q, R].includes(id)); // l'ordre de la barre latérale
+  w.handle('moveToSpace', { ids: [P, Q, R], spaceId: other.id });
+  check('sélection lâchée sur l’icône d’un autre Espace : les trois onglets y vont, dans leur ordre', [P, Q, R].every((id) => other.today.includes(id)) && ![P, Q, R].some((id) => home.today.includes(id))
+    && other.today.filter((id) => [P, Q, R].includes(id)).join() === order.join(), JSON.stringify(other.today.map((id) => ({ [P]: 'P', [Q]: 'Q', [R]: 'R' })[id] || id)));
+  // Retour : on affiche l'Espace d'origine, et la sélection (restée dans l'autre) est lâchée dans sa liste.
+  w.switchSpace ? w.switchSpace(home.id) : w.handle('switchSpace', home.id);
+  await sleep(50);
+  w.handle('move', { ids: [P, Q, R], to: 'today', index: 0 });
+  check('sélection lâchée dans la liste de l’Espace affiché : les trois onglets la rejoignent', [P, Q, R].every((id) => home.today.includes(id)) && ![P, Q, R].some((id) => other.today.includes(id)), JSON.stringify({ home: home.today, other: other.today }));
+  for (const id of [P, Q, R]) if (w.data.tabs[id]) w.close(id, { silent: true, ask: false });
+  if (made) w.data.spaces.splice(w.data.spaces.indexOf(made), 1);
+
   server.close();
   if (!ctx.check && failed) throw new Error(`${failed} vérification(s) en échec`);
 };

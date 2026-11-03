@@ -1712,6 +1712,7 @@ scroller.addEventListener('scroll', offViewSoon, { passive: true });
 function endDrag() {
   if (!drag) return;
   clearTimeout(drag.timer);
+  clearTimeout(drag.hoverTimer);
   clearHold();
   const settled = drag.settling;
   if (!settled && !drag.space && !drag.ext) send('dragZone', false);
@@ -1973,6 +1974,21 @@ document.addEventListener('drop', (e) => {
   endDrag();
 }, true);
 
+// Onglets tenus au-dessus de la pastille d'un autre Espace : au bout d'un instant, cet Espace
+// s'affiche, et les onglets peuvent être lâchés à leur place dans sa liste (comme dans Arc).
+const HOVER_SWITCH_MS = 600;
+function hoverSpace(t) {
+  const id = t && t.toSpace && drag && !drag.space && !drag.folder && !drag.ext ? t.toSpace : null;
+  if (drag && drag.hoverSpace === id) return;
+  if (drag) { clearTimeout(drag.hoverTimer); drag.hoverSpace = id; }
+  if (!id) return;
+  drag.hoverTimer = setTimeout(() => {
+    if (!drag || drag.hoverSpace !== id) return;
+    send('switchSpace', id);
+    geom = null; // la liste change : ses positions seront remesurées
+  }, HOVER_SWITCH_MS);
+}
+
 function overSidebar(e) {
   if (overPage(e) || (drag && drag.settling)) return;
   if (!drag) {
@@ -1998,6 +2014,7 @@ function overSidebar(e) {
   }
   const t = dropTarget(e);
   showTarget(t);
+  hoverSpace(t);
   if (!t) return;
   e.preventDefault();
   e.dataTransfer.dropEffect = drag.ext || copying(e, t) ? 'copy' : 'move';
