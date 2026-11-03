@@ -191,6 +191,7 @@ const SETTABLE = {
   webrtcProtect: (v) => typeof v === 'boolean',
   bounceProtect: (v) => typeof v === 'boolean',
   fingerprintProtect: (v) => typeof v === 'boolean',
+  safeBrowsing: (v) => typeof v === 'boolean',
   blockThirdPartyCookies: (v) => typeof v === 'boolean',
   globalPrivacyControl: (v) => typeof v === 'boolean',
   secureDns: (v) => require('./privacy').DNS_MODES.includes(v),
@@ -430,6 +431,8 @@ app.whenReady().then(async () => {
   setTimeout(() => adblock.load(), 1200);
   // Listes de filtres (EasyList…) : celles du disque, puis téléchargement si besoin (pas en test).
   setTimeout(() => require('./filter-lists').start({ download: !SELFTEST }), 1500);
+  // Navigation sécurisée : listes d'hameçonnage et de logiciels malveillants (src/main/safe-browsing.js).
+  setTimeout(() => require('./safe-browsing').start({ download: !SELFTEST }), 1800);
   sessions.setupDefaultSession();
   setupIpc();
 

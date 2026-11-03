@@ -88,6 +88,7 @@ const DEFAULT_SETTINGS = {
   webrtcProtect: true,
   bounceProtect: true,
   fingerprintProtect: true,
+  safeBrowsing: true,
   blockThirdPartyCookies: true,
   globalPrivacyControl: true,
   // Téléchargements : demander où enregistrer, PDF ouverts dans un onglet (le dossier : `downloadDir`, plus haut).

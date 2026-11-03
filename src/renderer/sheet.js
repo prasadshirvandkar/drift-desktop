@@ -159,6 +159,30 @@ const KINDS = {
     setTimeout(() => back.focus(), 0);
     return 'back';
   },
+  // Site connu pour l'hameçonnage ou les logiciels malveillants (src/main/safe-browsing.js).
+  danger(p, body, buttons) {
+    head('warn', t('danger.title'), '', true);
+    const site = $('site');
+    site.textContent = '';
+    site.append(el('b', '', p.host));
+    body.append(el('p', 'strong', t('danger.lead', { host: p.host })), el('p', '', t('danger.why')));
+    const details = el('div', '');
+    details.id = 'details';
+    details.hidden = true;
+    details.style.display = 'flex';
+    details.style.flexDirection = 'column';
+    details.style.gap = '10px';
+    const address = el('p', 'quote', p.url);
+    address.style.userSelect = 'text';
+    address.style.wordBreak = 'break-all';
+    const go = button(t('danger.proceed'), () => answer('proceed'), { cls: 'link danger', risky: true, id: 'proceed' });
+    details.append(address, el('p', '', t('danger.proceedHint')), go);
+    const back = button(t('danger.back'), () => answer('back'), { cls: 'primary', id: 'back' });
+    buttons.append(back, button(t('cert.details'), () => { details.hidden = !details.hidden; }, { id: 'more' }));
+    body.append(details);
+    setTimeout(() => back.focus(), 0);
+    return 'back';
+  },
   // Identifiants demandés par le serveur (ou par un proxy), en HTTP.
   auth(p, body, buttons) {
     head('key', t(p.proxy ? 'auth.titleProxy' : 'auth.title'), '');

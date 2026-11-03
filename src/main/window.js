@@ -1306,6 +1306,8 @@ class OrbeWindow {
       if (!/^(https?|file|view-source|about|data|blob|chrome):/i.test(url)) return;
       // HTTPS d'abord : le site n'a pas répondu en https://, la page repart en http:// (privacy.js).
       if (require('./privacy').recover(wc, code, url)) return;
+      // Site dangereux arrêté : l'avertissement de safe-browsing.js couvre l'onglet, la page reste.
+      if (code === -20 && require('./safe-browsing').stoppedHere(wc, url)) return;
       tab.url = url;
       // Certificat refusé : avertissement d'Orbe, pas la page d'erreur ordinaire.
       if (hooks.failed(rt, { code, desc, url })) { rt.failed = true; touch(); return; }

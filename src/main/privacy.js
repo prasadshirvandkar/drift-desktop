@@ -44,7 +44,7 @@ const DNS = {
 };
 const DNS_MODES = ['auto', 'off', ...Object.keys(DNS)];
 
-const applied = { dns: null, httpsFirst: null, stripTracking: null, cookies: null, gpc: null, referrer: null, webrtc: null, bounce: null };
+const applied = { dns: null, httpsFirst: null, stripTracking: null, cookies: null, gpc: null, referrer: null, webrtc: null, bounce: null, safe: null };
 const hooks = { local: null, toast: null }; // pour les tests : (host) => adresse locale ?
 const plainOk = new Set(); // hôtes restés en http:// (pas de HTTPS, ou renvoi vers http://)
 const upgraded = new Map(); // hôte -> moment de la dernière montée en https://
@@ -215,6 +215,9 @@ function watchBounces(wc) {
 
 // Règle passée au bloqueur (une seule redirection pour tout) : redirecteur sauté, lien nettoyé, HTTPS.
 function before(details) {
+  // Site dangereux : la requête s'arrête là (src/main/safe-browsing.js).
+  const danger = require('./safe-browsing').check(details);
+  if (danger) return danger;
   const target = applied.bounce && details.resourceType === 'mainFrame' && details.method === 'GET' ? unwrap(details.url) : null;
   if (target) details = { ...details, url: target };
   const clean = applied.stripTracking ? stripped(details) : null;
@@ -228,11 +231,13 @@ function applyHttpsFirst() {
   const on = store.state.settings.httpsFirst !== false;
   const strip = store.state.settings.stripTracking !== false;
   const b = store.state.settings.bounceProtect !== false;
-  if (applied.httpsFirst === on && applied.stripTracking === strip && applied.bounce === b) return;
+  const safe = store.state.settings.safeBrowsing !== false;
+  if (applied.httpsFirst === on && applied.stripTracking === strip && applied.bounce === b && applied.safe === safe) return;
   applied.httpsFirst = on;
   applied.stripTracking = strip;
   applied.bounce = b;
-  adblock.setBefore(on || strip || b ? before : null);
+  applied.safe = safe;
+  adblock.setBefore(on || strip || b || safe ? before : null);
 }
 
 // --- Cookies tiers ---------------------------------------------------------------
