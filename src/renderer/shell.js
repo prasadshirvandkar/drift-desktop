@@ -1308,7 +1308,26 @@ function onState(s) {
   return undefined;
 }
 
+// Maj + molette (souris) au-dessus de la barre latérale : un cran, un Espace, comme dans Arc.
+// macOS en fait un défilement horizontal ; le glissement au trackpad, lui, garde son pager.
+const SHIFT_STEP = { min: 30, gap: 250 };
+let shiftSum = 0;
+let shiftAt = 0;
+function shiftWheel(e) {
+  e.preventDefault();
+  if (!S || drag || editingNow() || (slide && slide.phase === 'drag')) return;
+  const d = Math.abs(e.deltaX) >= Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+  const now = performance.now();
+  if (now - shiftAt > SHIFT_STEP.gap * 2) shiftSum = 0;
+  shiftSum += d;
+  if (Math.abs(shiftSum) < SHIFT_STEP.min || now - shiftAt < SHIFT_STEP.gap) return;
+  shiftAt = now;
+  send('stepSpace', shiftSum > 0 ? 1 : -1);
+  shiftSum = 0;
+}
+
 sidebar.addEventListener('wheel', (e) => {
+  if (e.shiftKey && !(slide && slide.phase === 'drag')) return shiftWheel(e);
   const dragging = slide && slide.phase === 'drag';
   if (!dragging && Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
   e.preventDefault();

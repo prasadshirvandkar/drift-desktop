@@ -88,6 +88,27 @@ module.exports = async function arcTabTests(ctx) {
   w.handle('move', { ids: [P, Q, R], to: 'today', index: 0, fromSpace: other.id });
   check('sélection lâchée dans la liste de l’Espace affiché (venue de l’autre) : les trois onglets la rejoignent', [P, Q, R].every((id) => home.today.includes(id)) && ![P, Q, R].some((id) => other.today.includes(id)), JSON.stringify({ home: home.today, other: other.today }));
   for (const id of [P, Q, R]) if (w.data.tabs[id]) w.close(id, { silent: true, ask: false });
+
+  // --- Maj + molette au-dessus de la barre latérale : un cran, un Espace ---
+  const ui = (js) => w.ui.webContents.executeJavaScript(js);
+  const spaceOrder = w.data.spaces.filter((sp) => !sp.profileId || sp.profileId === home.profileId);
+  const idx = () => spaceOrder.indexOf(w.space);
+  w.switchSpace(home.id);
+  await until(() => w.space === home, 'premier Espace');
+  await sleep(400);
+  const notch = (dy, shift = true) => ui(`document.getElementById('sidebar').dispatchEvent(new WheelEvent('wheel', { deltaX: ${shift ? dy : 0}, deltaY: ${shift ? 0 : dy}, shiftKey: ${shift}, bubbles: true, cancelable: true })); 1`);
+  const start = idx();
+  await notch(100);
+  await until(() => idx() === start + 1, 'Espace suivant');
+  await sleep(320);
+  await notch(-100);
+  await until(() => idx() === start, 'Espace précédent');
+  check('Maj + molette : un cran vers le bas, l’Espace suivant ; vers le haut, le précédent', idx() === start);
+  await sleep(320);
+  for (let i = 0; i < 6; i++) await notch(100); // une molette lancée : un seul pas par quart de seconde
+  await sleep(150);
+  check('une molette lancée vite ne fait qu’un pas à la fois', idx() === start + 1, String([idx(), start]));
+  w.switchSpace(home.id);
   if (made) w.data.spaces.splice(w.data.spaces.indexOf(made), 1);
 
   server.close();
