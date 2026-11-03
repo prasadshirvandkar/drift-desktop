@@ -106,7 +106,10 @@ function count(data) {
 }
 
 // Ajoute les données lues à l'état d'Orbe. Un Espace déjà importé est ignoré.
+// `data.idKey` : champ qui garde l'identifiant d'origine (« arcId » ; « diaId » pour Dia,
+// src/main/import-dia.js), pour que les deux imports ne se confondent pas.
 function merge(data, state = store.state) {
+  const idKey = data.idKey || 'arcId';
   const makeTab = (src, pinned) => {
     const tab = { id: uid(), url: src.url, title: src.title, favicon: '', createdAt: Date.now(), lastActiveAt: Date.now() };
     if (pinned) tab.homeUrl = src.url;
@@ -130,12 +133,12 @@ function merge(data, state = store.state) {
     return p.id;
   };
 
-  const known = new Set(state.spaces.map((s) => s.arcId).filter(Boolean));
+  const known = new Set(state.spaces.map((s) => s[idKey]).filter(Boolean));
   let added = 0;
   for (const sp of data.spaces) {
     if (known.has(sp.arcId)) continue;
     const space = store.makeSpace(sp.name, sp.icon || '✨', sp.color || SPACE_COLORS[(state.spaces.length + added) % SPACE_COLORS.length]);
-    space.arcId = sp.arcId;
+    space[idKey] = sp.arcId;
     space.profileId = profileFor(sp.profile);
     space.pinned = makeNodes(sp.pinned);
     space.today = sp.today.map((t) => makeTab(t, false));
@@ -154,7 +157,7 @@ function merge(data, state = store.state) {
     }
     // L'Espace vide créé au premier lancement n'a plus d'utilité.
     const first = state.spaces[0];
-    if (!first.arcId && !first.pinned.length && !first.today.length && state.spaces.length > 1) state.spaces.shift();
+    if (!first.arcId && !first.diaId && !first.pinned.length && !first.today.length && state.spaces.length > 1) state.spaces.shift();
   }
   return added;
 }

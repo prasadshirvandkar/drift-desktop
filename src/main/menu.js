@@ -69,6 +69,7 @@ function build() {
         sep,
         ...(platform.arcSidebarFile() ? [item('importArc')] : []),
         ...(platform.arcUserDataDir() ? [item('importArcData')] : []),
+        ...(require('./import-dia').available() ? [item('importDia')] : []),
         item('importBookmarks'),
         sep,
         { label: t('app.services'), role: 'services' },

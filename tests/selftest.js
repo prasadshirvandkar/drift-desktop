@@ -1025,6 +1025,8 @@ module.exports = async function selftest(ctx) {
   await require('./safe-browsing')({ ...ctx, check });
   // Gestes d'onglets repris d'Arc (tests/onglets-arc.js)
   await require('./onglets-arc')({ ...ctx, check });
+  // Import de Dia (tests/import-dia.js)
+  await require('./import-dia')({ ...ctx, check });
 
   // Page d'historique et sa recherche en langue naturelle, l'IA de l'appareil remplacée (tests/history.js)
   await require('./history')({ ...ctx, check });

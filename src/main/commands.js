@@ -157,6 +157,7 @@ const COMMANDS = [
   { name: 'defaultBrowser', label: 'app.defaultBrowser', global: true, run: (w) => { makeDefault(); if (w) w.toast(store.t('toast.defaultBrowser')); } },
   { name: 'toggleSiteBlocking', label: 'adblock.toggleSite', run: (w) => w.toggleSiteBlocking() },
   { name: 'importArc', label: 'app.importArc', run: (w) => importArc(w) },
+  { name: 'importDia', label: 'app.importDia', run: (w) => importDia(w) },
   { name: 'importArcData', label: 'app.importArcData', run: (w) => importArcData(w) },
   { name: 'importBookmarks', label: 'app.importBookmarks', run: (w) => hooks.importBookmarks(w) },
   { name: 'newProfile', label: 'spaces.newProfile', palette: false, run: (w) => w.newProfile() },
@@ -401,6 +402,39 @@ async function syncArc(w, arc, data) {
   OrbeWindow.pushAll();
   w.toast(t('import.syncDone'));
   return undefined;
+}
+
+// Barre latérale de Dia (src/main/import-dia.js) : macOS demande d'abord l'accès au
+// secret « Dia Safe Storage » du trousseau, puis l'aperçu dit ce qui sera importé.
+async function importDia(w) {
+  const dia = require('./import-dia');
+  const arc = require('./import-arc');
+  const t = (k, v) => store.t(k, null, v);
+  if (!w.shared) return;
+  const data = await dia.read();
+  if (!data) { await dialog.showMessageBox(w.win, { type: 'warning', message: t('importDia.noKey'), detail: t('importDia.noKeyDetail') }); return; }
+  const fresh = data.spaces.filter((sp) => !store.state.spaces.some((s) => s.diaId === sp.arcId));
+  if (!fresh.length) { await dialog.showMessageBox(w.win, { type: 'info', message: t(data.spaces.length ? 'importDia.done' : 'importDia.none') }); return; }
+  const n = arc.count({ ...data, spaces: fresh });
+  const r = await dialog.showMessageBox(w.win, {
+    type: 'question',
+    message: t('importDia.title'),
+    detail: t('import.detail', { spaces: n.spaces, pinned: n.pinned, folders: n.folders, favorites: n.favorites, today: n.today }) + '\n\n' + t('import.note'),
+    buttons: [t('import.go'), t('edit.undo')],
+    defaultId: 0,
+    cancelId: 1,
+  });
+  if (r.response !== 0) return;
+  const added = arc.merge(data);
+  store.save();
+  const { OrbeWindow } = require('./window');
+  if (added) {
+    const target = store.state.spaces.find((s) => s.diaId === fresh[0].arcId);
+    if (target) w.spaceId = target.id;
+  }
+  for (const win of OrbeWindow.all) win.layout();
+  w.remember();
+  OrbeWindow.pushAll();
 }
 
 async function importArc(w) {
