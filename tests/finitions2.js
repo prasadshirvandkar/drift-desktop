@@ -155,10 +155,11 @@ module.exports = async function finitions2Tests(ctx) {
     const cursor0 = win.hooks.cursor;
     const out = { x: b.x + b.width + 300, y: b.y + 200 };
     win.hooks.cursor = () => out;
+    const shownBefore = w.mostRecent(space, A); // l'onglet affiché juste avant A, chargé dans cette fenêtre
     const made = w.handle('tearOff', { ids: [A], x: 5, y: 5 }); // le point envoyé par l'interface est ignoré
     const w2 = OrbeWindow.all.find((x) => x !== w && x.activeId === A);
     check('onglet lâché hors de la fenêtre : une nouvelle fenêtre ordinaire l’affiche, sur le même Espace', made === true && OrbeWindow.all.length === count0 + 1 && !!w2 && w2.shared && w2.spaceId === space.id && win.live.get(A).owner === w2);
-    check('… la fenêtre d’origine passe à l’onglet voisin (pas de page vide), l’onglet reste à sa place dans la liste', w.activeId === B && space.today.join() === [A, B, C, D].join(), String(w.activeId));
+    check('… la fenêtre d’origine revient à l’onglet affiché avant (pas de page vide), l’onglet reste à sa place dans la liste', !!shownBefore && w.activeId === shownBefore && space.today.join() === [A, B, C, D].join(), String(w.activeId));
     if (w2) {
       const nb = w2.win.getBounds();
       const area = require('electron').screen.getDisplayNearestPoint(out).workArea;

@@ -1023,6 +1023,8 @@ module.exports = async function selftest(ctx) {
   await require('./forget')({ ...ctx, check });
   // Navigation sécurisée (tests/safe-browsing.js)
   await require('./safe-browsing')({ ...ctx, check });
+  // Gestes d'onglets repris d'Arc (tests/onglets-arc.js)
+  await require('./onglets-arc')({ ...ctx, check });
 
   // Page d'historique et sa recherche en langue naturelle, l'IA de l'appareil remplacée (tests/history.js)
   await require('./history')({ ...ctx, check });

@@ -1725,6 +1725,14 @@ class OrbeWindow {
       const other = group.find((x) => x !== id);
       if (other) return other;
     }
+    // Comme dans Arc : l'onglet affiché juste avant, s'il est encore chargé ; sinon le voisin
+    // dans Aujourd'hui.
+    let back = null;
+    for (const x of this.orderedIds(space)) {
+      if (x === id || !this.data.tabs[x]) continue;
+      if (!back || (this.data.tabs[x].lastActiveAt || 0) > (this.data.tabs[back].lastActiveAt || 0)) back = x;
+    }
+    if (back && live.has(back) && live.get(back).owner === this) return back;
     const today = space.today;
     const i = today.indexOf(id);
     if (i >= 0) return today[i + 1] || today[i - 1] || this.mostRecent(space, id);
@@ -1734,7 +1742,8 @@ class OrbeWindow {
   mostRecent(space, except) {
     let best = null;
     for (const id of this.orderedIds(space)) {
-      if (id === except || !live.has(id)) continue;
+      // Chargé, et dans cette fenêtre : un Espace peut être affiché dans deux fenêtres à la fois.
+      if (id === except || !live.has(id) || live.get(id).owner !== this) continue;
       const tab = this.data.tabs[id];
       if (!best || tab.lastActiveAt > this.data.tabs[best].lastActiveAt) best = id;
     }
