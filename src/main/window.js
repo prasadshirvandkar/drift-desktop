@@ -1142,7 +1142,9 @@ class OrbeWindow {
       // de préchargement de la session dans les iframes (mots de passe) ; aucun accès à Node.
       webPreferences: { session: this.sessionFor(id), sandbox: true, contextIsolation: true, nodeIntegrationInSubFrames: true, preload: internal ? UI_PRELOAD : undefined },
     });
-    view.setBackgroundColor('#ffffff');
+    // Page web : transparente tant qu'elle charge, le fond de la fenêtre se voit à sa place
+    // (pas d'éclair blanc, comme dans Arc) ; sa propre couleur la remplace dès dom-ready.
+    view.setBackgroundColor(internal ? '#ffffff' : '#00000000');
     rt = { id, view, wc: view.webContents, owner: this, loading: false, progress: 1, lastUsed: Date.now(), internal };
     live.set(id, rt);
     this.wire(rt, tab);
@@ -1271,6 +1273,15 @@ class OrbeWindow {
       const paint = () => pageColor.background(wc).then((c) => { if (wc.isDestroyed() || rt.bg === c) return; rt.bg = c; try { rt.view.setBackgroundColor(c); } catch {} });
       wc.on('dom-ready', paint);
       wc.on('did-finish-load', paint);
+      // Ni document ni contenu (téléchargement, réponse 204) : le fond revient quand même.
+      wc.on('did-stop-loading', paint);
+      // Nouveau document engagé (l'ancien a disparu) : transparent jusqu'à sa propre couleur.
+      // Pas avant : la page quittée resterait affichée sur un fond sombre pendant l'attente.
+      wc.on('did-navigate', (e, url) => {
+        if (!/^https?:/i.test(url)) return;
+        rt.bg = null;
+        try { rt.view.setBackgroundColor('#00000000'); } catch {}
+      });
       wc.on('did-change-theme-color', (e, color) => { const c = pageColor.theme(color); if ((rt.themeColor || null) === c) return; rt.themeColor = c; OrbeWindow.pushAll(); });
       wc.on('did-navigate', () => { rt.themeColor = null; });
     }

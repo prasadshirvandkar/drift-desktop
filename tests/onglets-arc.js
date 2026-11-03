@@ -45,6 +45,29 @@ module.exports = async function arcTabTests(ctx) {
   for (const id of [B, C, E]) if (w.data.tabs[id]) w.close(id, { silent: true, ask: false });
   w.layout();
 
+  // --- Chargement : fond transparent (celui de la fenêtre) jusqu'à la couleur de la page ---
+  const slow = http.createServer((req, res) => {
+    res.setHeader('content-type', 'text/html');
+    if (req.url === '/sombre') return res.end('<!doctype html><title>Sombre</title><body style="background:#202020">x');
+    res.write('<!doctype html><title>Lente</title>');
+    setTimeout(() => res.end('<p>contenu</p>'), 600);
+  });
+  await new Promise((r) => slow.listen(0, '127.0.0.1', r));
+  const L = await open('a');
+  const lrt = win.live.get(L);
+  const colors = [];
+  const set0 = lrt.view.setBackgroundColor.bind(lrt.view);
+  lrt.view.setBackgroundColor = (c) => { colors.push(c); set0(c); };
+  lrt.wc.loadURL(`http://127.0.0.1:${slow.address().port}/lente`).catch(() => {});
+  await until(() => !lrt.wc.isLoading() && colors.includes('#ffffff'), 'page lente chargée');
+  check('page sans fond : transparente pendant le chargement, blanche une fois prête', colors[0] === '#00000000' && colors.includes('#ffffff') && colors.indexOf('#ffffff') > 0, JSON.stringify(colors));
+  colors.length = 0;
+  lrt.wc.loadURL(`http://127.0.0.1:${slow.address().port}/sombre`).catch(() => {});
+  await until(() => !lrt.wc.isLoading() && colors.length >= 2, 'page sombre chargée');
+  check('page sombre : transparente, puis sa propre couleur (jamais de blanc)', colors[0] === '#00000000' && colors[colors.length - 1] === '#202020' && !colors.includes('#ffffff'), JSON.stringify(colors));
+  w.close(L, { silent: true, ask: false });
+  slow.close();
+
   // --- Plusieurs onglets choisis, emmenés dans un autre Espace (sur son icône, ou dans sa liste) ---
   const home = w.space;
   let made = null;
