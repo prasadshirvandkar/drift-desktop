@@ -604,7 +604,7 @@ public:
     void OnBeforeCommandLineProcessing(const CefString& process_type,
                                        CefRefPtr<CefCommandLine> command_line) override {
         if (!process_type.empty()) return;
-        // Cookies and passwords are encrypted with the secret in the "Cra Safe Storage"
+        // Cookies and passwords are encrypted with the secret in the "DriftSafeStorage"
         // Keychain item (SafeStorage.swift). Only unsigned dev builds on a profile that
         // never used it keep the mock keychain, whose secret is a public constant: the
         // Keychain would ask for the login password after every rebuild.

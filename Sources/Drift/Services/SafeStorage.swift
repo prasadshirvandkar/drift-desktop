@@ -4,7 +4,7 @@ import SQLite3
 
 /// Chromium encrypts cookies, saved passwords, card numbers and search engine hashes
 /// ("v10" values, see ChromiumCrypto) with a key derived from the secret in the login
-/// Keychain item "Cra Safe Storage" (account "Chromium"). Stock Chromium calls it
+/// Keychain item "DriftSafeStorage" (account "Chromium"). Stock Chromium calls it
 /// "Chromium Safe Storage", like every Chromium-based app without its own name; CEF is
 /// built with scripts/cef-patches/keychain-service-name.patch (or patched by
 /// scripts/fetch-cef.sh) so Drift's secret is its own.
@@ -16,7 +16,7 @@ import SQLite3
 /// never used the Keychain: macOS ties the item to the app's signature, which changes
 /// with every ad-hoc rebuild, and would ask for the login password each time.
 enum SafeStorage {
-    static let service = "Cra Safe Storage"
+    static let service = "DriftSafeStorage"
     /// Chromium's default, left alone: the 156 framework builds it from instruction
     /// immediates rather than a string the patch could change.
     static let account = "Chromium"
@@ -29,7 +29,7 @@ enum SafeStorage {
 
     private static let mockKey = ChromiumCrypto.key(fromSecret: "mock_password")
     /// Present once the profile is encrypted with the Keychain secret.
-    private static var marker: URL { AppPaths.chromiumCache.appendingPathComponent("Cra Safe Storage") }
+    private static var marker: URL { AppPaths.chromiumCache.appendingPathComponent("DriftSafeStorage") }
     private static let metaKey = "drift_safe_storage"
     private static let databases = ["Cookies", "Extension Cookies", "Safe Browsing Cookies", "Login Data",
                                     "Login Data For Account", "Web Data", "Account Web Data"]

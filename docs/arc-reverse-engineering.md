@@ -1389,14 +1389,14 @@ browsers on this Mac read read-only. Dia's onboarding itself was not re-run past
   PBKDF2-SHA1(secret, "saltysalt", 1003, 16), IV = 16×0x20; the secret is the login-Keychain item
   "<Name> Safe Storage" (one OS password prompt per browser). Cookies DB version ≥ 24 prefixes the
   plaintext with SHA-256(host_key) — checked to confirm the key, and re-added for Drift's own profile.
-  Drift re-encrypts every row with its own key (the secret in Drift's "Cra Safe Storage" item,
+  Drift re-encrypts every row with its own key (the secret in Drift's "DriftSafeStorage" item,
   `SafeStorage.swift`) and stages them to `pending-credentials.json` (0600); `main.swift` writes them into
   the profile's `Cookies` / `Login Data` before CEF starts (both are locked while Chromium runs) and
   only when no other instance is up, then deletes the file. Verified end-to-end against this Mac's Dia
   profile (1 login + 3052 cookies decrypted, staged, applied on relaunch, idempotent on re-run).
 - [O] Drift's own Safe Storage (reported by Rainatsu, 27 Oct 2026). Until then Drift ran Chromium with
   `--use-mock-keychain`, so its profile's v10 values used the public secret "mock_password", and imports
-  moved Keychain-protected data under it. Now Chromium reads "Cra Safe Storage" (account "Chromium"):
+  moved Keychain-protected data under it. Now Chromium reads "DriftSafeStorage" (account "Chromium"):
   `scripts/cef-patches/keychain-service-name.patch`, and for the cef-156.0.14-codecs2 framework a
   binary patch in `fetch-cef.sh`. The compiler folded the name's length (21) into both places that copy it
   into a `std::string` (`mov wN, #0x15` at 0x215fe50 / 0x215ff8c), and builds the 8-byte account
