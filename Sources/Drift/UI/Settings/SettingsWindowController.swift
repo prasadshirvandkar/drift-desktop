@@ -17,7 +17,7 @@ struct SettingsActions {
 /// (system integration) and Extensions take rows instead. Max is Arc's Max pane, for the
 /// features Drift runs on the Mac's own Apple Intelligence model; Links is Arc's Links pane.
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, tabs, links, max, privacy, profiles, extensions, plugins, shortcuts, performance, advanced
+    case general, tabs, links, max, privacy, profiles, extensions, shortcuts, advanced
     var id: String { rawValue }
 
     var title: String {
@@ -29,9 +29,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .privacy: return "Privacy"
         case .profiles: return "Profiles"
         case .extensions: return "Extensions"
-        case .plugins: return "Plugins"
         case .shortcuts: return "Shortcuts"
-        case .performance: return "Performance"
         case .advanced: return "Advanced"
         }
     }
@@ -47,9 +45,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .privacy: return "hand.raised"
         case .profiles: return "person"
         case .extensions: return "puzzlepiece.extension"
-        case .plugins: return "folder.badge.gearshape"
         case .shortcuts: return "keyboard"
-        case .performance: return "gauge.with.dots.needle.67percent"
         case .advanced: return "gearshape.2"
         }
     }
@@ -215,7 +211,7 @@ struct SettingsSidebar: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ForEach(SettingsPane.allCases.filter { $0 != .plugins }) { row($0) }  // Drift has no live folder plugins
+            ForEach(SettingsPane.allCases) { row($0) }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 10)
@@ -263,9 +259,7 @@ struct SettingsContent: View {
                 case .privacy: PrivacyPane(actions: actions)
                 case .profiles: ProfilesPane(nav: nav, actions: actions)
                 case .extensions: ExtensionsPane(actions: actions)
-                case .plugins: PluginsPane()
                 case .shortcuts: ShortcutsPane()
-                case .performance: PerformancePane(nav: nav, actions: actions)
                 case .advanced: AdvancedPane(actions: actions)
                 }
             }
