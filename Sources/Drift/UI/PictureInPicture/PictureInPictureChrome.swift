@@ -42,6 +42,11 @@ final class PictureInPictureChrome {
 
     private init() {}
 
+    /// Like macOS's own Picture in Picture: on every Space and over full-screen apps, so it
+    /// stays in sight when you swipe to another desktop, and never hidden when Drift isn't in
+    /// front. (Chromium's window stays on the Space it opened on.)
+    static let everywhere: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+
     /// A video entered Picture in Picture; Chromium's window exists or is about to.
     func videoEntered() { adopt(attempt: 0) }
 
@@ -84,6 +89,8 @@ final class PictureInPictureChrome {
     }
 
     private func style(_ window: NSWindow) {
+        window.collectionBehavior = Self.everywhere
+        window.hidesOnDeactivate = false
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = true
@@ -156,7 +163,7 @@ final class PictureInPictureOverlay: NSWindow {
         isMovableByWindowBackground = false
         isReleasedWhenClosed = false
         hidesOnDeactivate = false
-        collectionBehavior = target.collectionBehavior
+        collectionBehavior = PictureInPictureChrome.everywhere
         let root = PictureInPictureOverlayView(frame: NSRect(origin: .zero, size: target.frame.size))
         root.autoresizesSubviews = true
         controls.frame = root.bounds
