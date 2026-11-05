@@ -84,9 +84,7 @@ build() {
     fi
   done
   cp "$bin/Drift" "$APP/Contents/MacOS/$NAME" || return 1
-  cp "$bin/DriftPluginHost" "$APP/Contents/MacOS/DriftPluginHost" || return 1
-  codesign --force --sign - "$APP/Contents/MacOS/DriftPluginHost" || return 1
-  for d in web brand blocklist browsers app-icons licenses fonts live-folder-plugins; do
+  for d in web brand blocklist browsers app-icons licenses fonts; do
     if [ -d "resources/$d" ]; then
       rsync -a --delete "resources/$d/" "$APP/Contents/Resources/$d/" || return 1
     fi

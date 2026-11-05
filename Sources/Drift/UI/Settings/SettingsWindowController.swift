@@ -215,7 +215,7 @@ struct SettingsSidebar: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ForEach(SettingsPane.allCases) { row($0) }
+            ForEach(SettingsPane.allCases.filter { $0 != .plugins }) { row($0) }  // Drift has no live folder plugins
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 10)

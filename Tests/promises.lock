@@ -575,7 +575,7 @@
 #337   Packages/DriftCore/Tests/DriftCoreTests/LittleCardTests.swift::enterKeepsTheTopRightCorner  3056652942c8
 #337   Tests/Scenarios/little-window-card.scenario  ebbab1955791
 #339   Packages/DriftCore/Tests/DriftCoreTests/SpaceMenuLayoutTests.swift::dockOpensTheSpaceForItsListAndHeader  cd0d0aed9120
-#339   Packages/DriftCore/Tests/DriftCoreTests/SpaceMenuLayoutTests.swift::dockShowsArcsWholeSpaceMenu  074df60c8297
+#339   Packages/DriftCore/Tests/DriftCoreTests/SpaceMenuLayoutTests.swift::dockShowsArcsWholeSpaceMenu  50df17e15aae
 #340   Packages/DriftCore/Tests/DriftCoreTests/LibraryWidthTests.swift::hiddenSidebarKeepsTheWholeCard  df2c85e32e74
 #340   Packages/DriftCore/Tests/DriftCoreTests/LibraryWidthTests.swift::narrowerLibraryLeavesNoGap  1c2dda02d1ed
 #340   Packages/DriftCore/Tests/DriftCoreTests/LibraryWidthTests.swift::pageKeepsItsWidth  6683626032be

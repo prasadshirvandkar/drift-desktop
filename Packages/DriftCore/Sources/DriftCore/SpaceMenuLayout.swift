@@ -24,7 +24,7 @@ public enum SpaceMenuLayout {
     public static func sections(spaceCount: Int) -> [[Item]] {
         [
             [.changeIcon, .rename, .editTheme, .setProfile, .searchEngine],
-            [.newFolder, .liveFolders],
+            [.newFolder],  // Drift has no live folders
             [.export],
             spaceCount == 1 ? [.manageSpaces, .hideSpaceHeader] : [.manageSpaces],
             [.delete],

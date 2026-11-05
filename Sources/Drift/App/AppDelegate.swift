@@ -124,7 +124,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         composition.sync.start()
         observeSystemWake()
         logSidebarProblems()
-        LiveFolderManager.shared.start(store: store)
         // A restart into an update while the user was away leaves the front app alone.
         if HitchMonitor.background {
             // Measured behind whatever is in front; still on screen, so pages keep drawing.

@@ -9,7 +9,7 @@ struct SpaceMenuLayoutTests {
     func dockShowsArcsWholeSpaceMenu() {
         #expect(SpaceMenuLayout.sections(spaceCount: 3) == [
             [.changeIcon, .rename, .editTheme, .setProfile, .searchEngine],
-            [.newFolder, .liveFolders],
+            [.newFolder],
             [.export],
             [.manageSpaces],
             [.delete],
