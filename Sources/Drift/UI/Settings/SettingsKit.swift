@@ -3,7 +3,7 @@ import SwiftUI
 /// Geometry of Dia 1.54.2's Settings window, measured from window captures and the
 /// accessibility tree (docs/arc-reverse-engineering.md "Dia Settings window").
 enum SettingsMetrics {
-    static let windowSize = CGSize(width: 778, height: 509)
+    static let windowSize = CGSize(width: 860, height: 600)
     static let sidebarWidth: CGFloat = 204
     static let toolbarHeight: CGFloat = 52
     static let navPillSize = CGSize(width: 69, height: 38)
@@ -153,5 +153,61 @@ struct SettingsCheckbox: View {
     var body: some View {
         Toggle(title, isOn: $isOn).toggleStyle(.checkbox).font(.system(size: 13))
             .fixedSize(horizontal: false, vertical: true)   // long titles wrap instead of truncating
+    }
+}
+
+/// One setting in a card: an optional coloured glyph, its name and a line saying what it does,
+/// and its control on the right. Every pane builds its cards from these, so settings read the
+/// same wherever they are.
+struct SettingsItemRow<Control: View>: View {
+    let title: String
+    var detail: String? = nil
+    var symbol: String? = nil
+    var color: Color = Color(nsColor: .systemGray)
+    @ViewBuilder let control: Control
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 10) {
+            if let symbol { SettingsGlyph(symbol: symbol, color: color) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 13))
+                if let detail {
+                    Text(detail).font(.system(size: 11)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 12)
+            control
+        }
+        .padding(.horizontal, SettingsMetrics.cardRowInset)
+        .padding(.vertical, 9)
+        .frame(minHeight: SettingsMetrics.cardRowHeight)
+    }
+}
+
+extension SettingsItemRow where Control == AnyView {
+    /// A setting that is on or off: a switch on the right.
+    init(_ title: String, detail: String? = nil, symbol: String? = nil, color: Color = Color(nsColor: .systemGray), isOn: Binding<Bool>) {
+        self.title = title
+        self.detail = detail
+        self.symbol = symbol
+        self.color = color
+        self.control = AnyView(Toggle(title, isOn: isOn).toggleStyle(.switch).labelsHidden().controlSize(.small))
+    }
+}
+
+/// A titled card of settings with an optional note under it, spaced from the section above.
+struct SettingsSection<Content: View>: View {
+    let title: String
+    var footnote: String? = nil
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SettingsHeader(title)
+            SettingsCard { content }
+            if let footnote { SettingsFootnote(footnote) }
+        }
+        .padding(.bottom, 20)
     }
 }

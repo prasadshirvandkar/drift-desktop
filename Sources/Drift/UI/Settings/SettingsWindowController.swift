@@ -10,40 +10,73 @@ struct SettingsActions {
     var newProfile: () -> Void = {}
 }
 
-/// The panes in Dia's Settings sidebar (Dia 1.54.2: Account, Tabs, Privacy, Profiles, Skills,
-/// Apps, Shortcuts, Advanced). Drift has no account or AI skills/apps; General
-/// (system integration) and Extensions take rows instead. Max is Arc's Max pane, for the
-/// features Drift runs on the Mac's own Apple Intelligence model.
+/// The panes, in the order and groups the sidebar shows them. Raw values stay stable: a
+/// drift://debug?settingsPane= link names them.
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, tabs, max, privacy, profiles, extensions, shortcuts, advanced
+    case general, tabs, appearance, links, privacy, max, profiles, extensions, shortcuts, data, advanced
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .general: return "General"
-        case .tabs: return "Tabs"
-        case .max: return "Max"
-        case .privacy: return "Privacy"
+        case .tabs: return "Tabs & Spaces"
+        case .appearance: return "Appearance"
+        case .links: return "Links"
+        case .privacy: return "Privacy & Security"
+        case .max: return "Apple Intelligence"
         case .profiles: return "Profiles"
         case .extensions: return "Extensions"
-        case .shortcuts: return "Shortcuts"
+        case .shortcuts: return "Keyboard Shortcuts"
+        case .data: return "Import & Export"
         case .advanced: return "Advanced"
         }
     }
 
-    /// Dia's sidebar glyphs are SF Symbols (compared against the running Dia's icons).
     var symbol: String {
         switch self {
         case .general: return "gearshape"
         case .tabs: return "square.on.square"
+        case .appearance: return "paintbrush"
+        case .links: return "link"
+        case .privacy: return "hand.raised"
         // macOS 15.1 added Apple's mark; before it, sparkles.
         case .max: return NSImage(systemSymbolName: "apple.intelligence", accessibilityDescription: nil) != nil ? "apple.intelligence" : "sparkles"
-        case .privacy: return "hand.raised"
-        case .profiles: return "person"
+        case .profiles: return "person.2"
         case .extensions: return "puzzlepiece.extension"
         case .shortcuts: return "keyboard"
-        case .advanced: return "gearshape.2"
+        case .data: return "square.and.arrow.down.on.square"
+        case .advanced: return "slider.horizontal.3"
         }
+    }
+
+    /// The sidebar's groups.
+    static let groups: [(title: String, panes: [SettingsPane])] = [
+        ("Browser", [.general, .tabs, .appearance, .links]),
+        ("Privacy", [.privacy, .max]),
+        ("Personal", [.profiles, .extensions, .shortcuts]),
+        ("Data", [.data, .advanced]),
+    ]
+
+    /// What each pane holds, for the sidebar's search.
+    var keywords: [String] {
+        switch self {
+        case .general: return ["default browser", "dock", "login", "startup", "search engine", "google", "suggestions", "quit", "warn"]
+        case .tabs: return ["new tab", "spaces", "favorites", "archive", "cleanup", "sleep", "memory", "picture in picture", "pip", "video"]
+        case .appearance: return ["toolbar", "edge to edge", "margin", "window", "folder preview", "haptic", "sidebar"]
+        case .links: return ["background tabs", "air traffic control", "routes", "other apps", "open links"]
+        case .privacy: return ["ads", "trackers", "blocking", "https", "secure connections", "dns", "clear browsing data", "cookies", "history", "passwords"]
+        case .max: return ["ai", "tidy tabs", "tab titles", "apple intelligence"]
+        case .profiles: return ["profile", "accounts", "sign in"]
+        case .extensions: return ["extension", "chrome web store", "add-ons"]
+        case .shortcuts: return ["keyboard", "shortcut", "keys", "hotkey"]
+        case .data: return ["import", "export", "arc", "dia", "chrome", "safari", "bookmarks"]
+        case .advanced: return ["engine", "devtools", "version", "about", "data folder"]
+        }
+    }
+
+    func matches(_ query: String) -> Bool {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        return q.isEmpty || title.lowercased().contains(q) || keywords.contains { $0.contains(q) }
     }
 }
 
@@ -191,21 +224,61 @@ struct SettingsToolbarRow: View {
     }
 }
 
-/// Dia's source list: 28 pt rows inset 8, 20 pt glyph 20 in, label 49 in. The selected row
-/// is accent-filled with white text while the window is key, otherwise a grey fill with
-/// accent-coloured text.
+/// The settings sidebar: a search field, then the panes in groups. Typing narrows the list
+/// to the panes holding a matching setting; Return opens the first.
 struct SettingsSidebar: View {
     let nav: SettingsNavigation
     @Environment(\.controlActiveState) private var activeState
+    @State private var query = ""
 
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach(SettingsPane.allCases) { row($0) }
-            Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(.secondary)
+                TextField("Search settings", text: $query)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13))
+                    .onSubmit { if let first = matches.first { nav.show(first) } }
+                if !query.isEmpty {
+                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                        .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 28)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(0.07)))
+            .padding(.horizontal, 10)
+            .padding(.bottom, 10)
+
+            ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: 0) {
+                    if query.isEmpty {
+                        ForEach(SettingsPane.groups, id: \.title) { group in
+                            Text(group.title.uppercased())
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                                .padding(.leading, 20)
+                                .padding(.top, 10)
+                                .padding(.bottom, 3)
+                            ForEach(group.panes) { row($0) }
+                        }
+                    } else if matches.isEmpty {
+                        Text("No settings match “\(query)”.")
+                            .font(.system(size: 12)).foregroundStyle(.secondary)
+                            .padding(.horizontal, 20).padding(.top, 8)
+                    } else {
+                        ForEach(matches) { row($0) }
+                    }
+                }
+                .padding(.bottom, 12)
+            }
+            .scrollIndicators(.never)
         }
-        .padding(.top, 12)
+        .padding(.top, 48)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
+
+    private var matches: [SettingsPane] { SettingsPane.allCases.filter { $0.matches(query) } }
 
     private func row(_ p: SettingsPane) -> some View {
         let selected = nav.pane == p
@@ -213,18 +286,19 @@ struct SettingsSidebar: View {
         return Button { nav.show(p) } label: {
             HStack(spacing: 9) {
                 Image(systemName: p.symbol)
-                    .font(.system(size: 15))
+                    .font(.system(size: 14))
                     .frame(width: 20, height: 20)
-                    .foregroundStyle(selected && key ? Color.white : Color.primary)
+                    .foregroundStyle(selected && key ? Color.white : Color.accentColor)
                 Text(p.title)
                     .font(.system(size: 13))
                     .foregroundStyle(selected ? (key ? Color.white : Color.accentColor) : Color.primary)
                 Spacer(minLength: 0)
             }
-            .padding(.leading, 20)
+            .padding(.leading, 12)
             .frame(height: 28)
             .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(selected ? (key ? Color.accentColor : Color.primary.opacity(0.1)) : Color.clear))
+            .padding(.horizontal, 8)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -240,13 +314,16 @@ struct SettingsContent: View {
             SettingsToolbarRow(nav: nav)
             Group {
                 switch nav.pane {
-                case .general: GeneralPane()
+                case .general: GeneralPane(actions: actions)
                 case .tabs: TabsPane()
+                case .appearance: AppearancePane()
+                case .links: LinksPane()
                 case .max: MaxPane()
                 case .privacy: PrivacyPane(actions: actions)
                 case .profiles: ProfilesPane(actions: actions)
                 case .extensions: ExtensionsPane(actions: actions)
                 case .shortcuts: ShortcutsPane()
+                case .data: DataPane(actions: actions)
                 case .advanced: AdvancedPane(actions: actions)
                 }
             }

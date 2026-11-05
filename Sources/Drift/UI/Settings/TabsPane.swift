@@ -1,75 +1,125 @@
 import SwiftUI
 
-/// Dia's Tabs pane is a two-column form: "General:" checkboxes, "Tab Groups:" checkboxes and
-/// "Tab Cleanup:" with a checkbox that enables a duration popup. Drift keeps the groups it has
-/// behaviour for.
+/// Tabs & Spaces: where new tabs go, Spaces, tab cleanup and sleeping, and Picture in Picture.
 struct TabsPane: View {
     @Environment(SidebarStore.self) private var store
 
     var body: some View {
         @Bindable var store = store
-        SettingsFormPane {
-            SettingsFormRow(label: "General:") {
-                SettingsCheckbox(title: "Add new tabs to the top", isOn: $store.settings.newTabsAtTop)
-                SettingsCheckbox(title: "Show the New Tab button above tabs", isOn: $store.settings.newTabButtonAtTop)
-                SettingsCheckbox(title: "Haptic feedback when reordering tabs", isOn: $store.settings.hapticFeedbackOnReorder)
-                SettingsCheckbox(title: "Preview a folder’s tabs when hovering over it", isOn: $store.settings.folderPreviews)
-                SettingsCheckbox(title: "Show toolbar above the page", isOn: $store.settings.showToolbar)
-                SettingsCheckbox(title: "Pages fill the window edge to edge", isOn: $store.settings.edgeToEdgeContent)
-                SettingsCheckbox(title: "Enable Picture in Picture when you leave a video tab", isOn: $store.settings.autoPictureInPicture)
+        SettingsCardPane {
+            SettingsSection(title: "Tabs") {
+                SettingsItemRow("Add new tabs to the top", detail: "Otherwise they go to the bottom of Today.",
+                                symbol: "plus.square.on.square", color: Color(nsColor: .systemBlue), isOn: $store.settings.newTabsAtTop)
+                SettingsCardDivider()
+                SettingsItemRow("Show the New Tab button above tabs", symbol: "plus", color: Color(nsColor: .systemBlue),
+                                isOn: $store.settings.newTabButtonAtTop)
             }
             // Arc's single-space mode ("Hide Space Header" on the space's menu), for people who
-            // don't use spaces.
-            SettingsFormRow(label: "Spaces:") {
-                SettingsCheckbox(title: "Show the space header with only one space", isOn: $store.settings.showSpaceHeaderOnSingleSpace)
-                Text("Off hides the space’s name and its icon at the bottom of the sidebar while you have one space.")
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
-                // #154: Arc's favorites, one set per profile.
-                SettingsCheckbox(title: "Share Favorites across Spaces with the same profile",
-                                 isOn: Binding(get: { store.settings.sharedFavorites }, set: { store.setFavoritesShared($0) }))
-                Text("Spaces on one profile show the same Favorites, as in Arc. Turning it on combines their Favorites; turning it off gives each Space its own copy.")
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            // don't use spaces; #154: Arc's favorites, one set per profile.
+            SettingsSection(title: "Spaces") {
+                SettingsItemRow("Show the space header with only one space",
+                                detail: "Off hides the space’s name and icon at the bottom of the sidebar while you have one space.",
+                                symbol: "square.on.square", color: Color(nsColor: .systemIndigo),
+                                isOn: $store.settings.showSpaceHeaderOnSingleSpace)
+                SettingsCardDivider()
+                SettingsItemRow("Share Favorites across Spaces",
+                                detail: "Spaces on one profile show the same Favorites. Off gives each Space its own copy.",
+                                symbol: "star.fill", color: Color(nsColor: .systemYellow),
+                                isOn: Binding(get: { store.settings.sharedFavorites }, set: { store.setFavoritesShared($0) }))
             }
-            // Where links open: "Choose where links open inside Drift." with an
-            // "Air Traffic Control…" button.
-            SettingsFormRow(label: "Links:") {
-                // GitHub #183, Chrome's way and not Arc's: the page stays in front.
-                SettingsCheckbox(title: "Open links in new tabs in the background", isOn: $store.settings.openLinksInBackground)
-                Text("“Open Link in New Tab” keeps the page you’re reading in front. “Open Link in Foreground Tab” and ⇧⌘-click still switch to the new tab.")
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 8) {
-                    Button("Air Traffic Control…") { showsAirTrafficControl = true }
-                    Text(routesSummary).font(.system(size: 11)).foregroundStyle(.secondary)
+            SettingsSection(title: "Cleanup", footnote: tabSleepNote) {
+                SettingsItemRow(title: "Archive tabs I haven’t used", detail: "Unpinned tabs leave Today after this long.",
+                                symbol: "archivebox.fill", color: Color(nsColor: .systemBrown)) {
+                    HStack(spacing: 6) {
+                        Picker("", selection: $store.settings.autoArchive) {
+                            ForEach(AutoArchiveThreshold.allCases) { Text($0.label).tag($0) }
+                        }
+                        .labelsHidden().fixedSize()
+                        .disabled(!store.settings.autoArchiveEnabled)
+                        Toggle("Archive tabs I haven’t used", isOn: $store.settings.autoArchiveEnabled)
+                            .toggleStyle(.switch).labelsHidden().controlSize(.small)
+                    }
                 }
-                Text("Choose which space links from other apps open in.")
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                SettingsCardDivider()
+                // Tab sleeping (GitHub #153): 4 hours and nothing more unless you ask.
+                SettingsItemRow(title: "Put tabs to sleep after", detail: "A sleeping tab frees its memory and reloads when you open it.",
+                                symbol: "moon.zzz.fill", color: Color(nsColor: .systemPurple)) {
+                    HStack(spacing: 6) {
+                        Picker("", selection: $store.settings.tabSleepAfter) {
+                            ForEach(TabSleepThreshold.allCases) { Text($0.label).tag($0) }
+                        }
+                        .labelsHidden().fixedSize()
+                        .disabled(!store.settings.tabSleepTimerEnabled)
+                        Toggle("Put tabs to sleep after", isOn: $store.settings.tabSleepTimerEnabled)
+                            .toggleStyle(.switch).labelsHidden().controlSize(.small)
+                    }
+                }
+                SettingsCardDivider()
+                SettingsItemRow("Put tabs to sleep when memory runs low", symbol: "memorychip.fill", color: Color(nsColor: .systemPurple),
+                                isOn: $store.settings.tabSleepOnMemoryPressure)
             }
-            SettingsFormRow(label: "Tab Cleanup:") {
-                HStack(spacing: 6) {
-                    SettingsCheckbox(title: "Archive tabs I haven’t used in:", isOn: $store.settings.autoArchiveEnabled)
-                    Picker("", selection: $store.settings.autoArchive) {
-                        ForEach(AutoArchiveThreshold.allCases) { Text($0.label).tag($0) }
-                    }
-                    .labelsHidden()
-                    .fixedSize()
-                    .disabled(!store.settings.autoArchiveEnabled)
+            SettingsSection(title: "Picture in Picture") {
+                SettingsItemRow("Open Picture in Picture when you leave a video tab",
+                                detail: "The video keeps playing in a small window on every desktop. ⇧⌘P opens it any time.",
+                                symbol: "pip.fill", color: Color(nsColor: .systemTeal), isOn: $store.settings.autoPictureInPicture)
+            }
+        }
+    }
+
+    /// Says which tabs stay awake, before the user finds out.
+    private var tabSleepNote: String {
+        let s = store.settings
+        let note = "Tabs playing sound, recording or holding text you typed never sleep."
+        guard s.tabSleepTimerEnabled, TabSleepPolicy.timer(s.tabSleepAfter).keepsRecentTabs else { return note }
+        return note + (s.tabSleepOnMemoryPressure ? " Nor do the 10 tabs you used last, unless memory runs low." : " Nor do the 10 tabs you used last.")
+    }
+}
+
+/// Appearance: how the window looks around the page.
+struct AppearancePane: View {
+    @Environment(SidebarStore.self) private var store
+
+    var body: some View {
+        @Bindable var store = store
+        SettingsCardPane {
+            SettingsSection(title: "Window") {
+                SettingsItemRow("Show the toolbar above the page", detail: "Back, forward, reload and the address, over every page.",
+                                symbol: "menubar.rectangle", color: Color(nsColor: .systemBlue), isOn: $store.settings.showToolbar)
+                SettingsCardDivider()
+                SettingsItemRow("Pages fill the window edge to edge", detail: "No margin or rounded corners around the page.",
+                                symbol: "rectangle.expand.vertical", color: Color(nsColor: .systemBlue), isOn: $store.settings.edgeToEdgeContent)
+            }
+            SettingsSection(title: "Sidebar") {
+                SettingsItemRow("Preview a folder’s tabs when hovering over it", symbol: "folder.fill", color: Color(nsColor: .systemOrange),
+                                isOn: $store.settings.folderPreviews)
+                SettingsCardDivider()
+                SettingsItemRow("Haptic feedback when reordering tabs", detail: "A light tap on the trackpad as tabs move past each other.",
+                                symbol: "hand.tap.fill", color: Color(nsColor: .systemOrange), isOn: $store.settings.hapticFeedbackOnReorder)
+            }
+        }
+    }
+}
+
+/// Links: where links open, from pages and from other apps.
+struct LinksPane: View {
+    @Environment(SidebarStore.self) private var store
+    @State private var showsAirTrafficControl = false
+
+    var body: some View {
+        @Bindable var store = store
+        SettingsCardPane {
+            // GitHub #183, Chrome's way and not Arc's: the page stays in front.
+            SettingsSection(title: "Links in pages",
+                            footnote: "“Open Link in Foreground Tab” and ⇧⌘-click still switch to the new tab.") {
+                SettingsItemRow("Open links in new tabs in the background", detail: "The page you’re reading stays in front.",
+                                symbol: "arrow.up.forward.square", color: Color(nsColor: .systemBlue), isOn: $store.settings.openLinksInBackground)
+            }
+            SettingsSection(title: "Links from other apps") {
+                SettingsItemRow(title: "Air Traffic Control",
+                                detail: "Choose which space links from other apps open in. \(routesSummary)",
+                                symbol: "airplane", color: Color(nsColor: .systemGreen)) {
+                    Button("Edit Routes…") { showsAirTrafficControl = true }
                 }
-                // Tab sleeping (GitHub #153): Arc's 4 hours and nothing more unless you ask.
-                HStack(spacing: 6) {
-                    SettingsCheckbox(title: "Force tabs out of memory after:", isOn: $store.settings.tabSleepTimerEnabled)
-                    Picker("", selection: $store.settings.tabSleepAfter) {
-                        ForEach(TabSleepThreshold.allCases) { Text($0.label).tag($0) }
-                    }
-                    .labelsHidden()
-                    .fixedSize()
-                    .disabled(!store.settings.tabSleepTimerEnabled)
-                }
-                SettingsCheckbox(title: "Force tabs out of memory when the Mac is short of memory",
-                                 isOn: $store.settings.tabSleepOnMemoryPressure)
-                Text(tabSleepNote).font(.system(size: 11)).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .sheet(isPresented: $showsAirTrafficControl) {
@@ -77,21 +127,11 @@ struct TabsPane: View {
         }
     }
 
-    @State private var showsAirTrafficControl = false
-
-    /// Says what a forced-out tab costs, and which tabs stay, before the user finds out.
-    private var tabSleepNote: String {
-        let s = store.settings
-        let note = "A tab forced out of memory reloads when you open it. Tabs playing sound, recording or holding text you typed stay."
-        guard s.tabSleepTimerEnabled, TabSleepPolicy.timer(s.tabSleepAfter).keepsRecentTabs else { return note }
-        return note + (s.tabSleepOnMemoryPressure ? " So do the 10 tabs you used last, unless the Mac is short of memory." : " So do the 10 tabs you used last.")
-    }
-
     private var routesSummary: String {
         switch store.settings.linkRoutes.count {
-        case 0: return ""
-        case 1: return "1 route"
-        case let n: return "\(n) routes"
+        case 0: return "No routes yet."
+        case 1: return "1 route."
+        case let n: return "\(n) routes."
         }
     }
 }

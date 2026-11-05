@@ -1,58 +1,67 @@
 import DriftCEF
 import SwiftUI
 
-/// Dia's Advanced pane is a form: "General:" (Automatically update), "Sounds:", "Address Bar:"
-/// (a routing popup) and "When quitting Dia:" (Warn before quitting + a restore popup). Drift
-/// has no chat sounds; its page engine, search engine, import and version rows live here
-/// instead.
+/// Advanced: the page engine, and what this copy of Drift is.
 struct AdvancedPane: View {
     let actions: SettingsActions
     @Environment(SidebarStore.self) private var store
 
     var body: some View {
         @Bindable var store = store
-        SettingsFormPane {
-            SettingsFormRow(label: "General:") {
-                SettingsCheckbox(title: "Chrome engine for pages (extensions, Chrome DevTools)", isOn: $store.settings.chromeEngine)
-                Text("Restart Drift to apply an engine change.").font(.system(size: 11)).foregroundStyle(.secondary)
+        SettingsCardPane {
+            SettingsSection(title: "Page engine", footnote: "Restart Drift to apply an engine change.") {
+                SettingsItemRow("Chrome engine for pages", detail: "Needed for extensions and Chrome DevTools.",
+                                symbol: "cpu", color: Color(nsColor: .systemGray), isOn: $store.settings.chromeEngine)
             }
-            SettingsFormRow(label: "Address Bar:") {
-                SearchEnginePicker(store: store, openURL: actions.openURL)
-                SettingsCheckbox(title: "Show search suggestions", isOn: $store.settings.searchSuggestions)
-            }
-            SettingsFormRow(label: "When quitting Drift:") {
-                SettingsCheckbox(title: "Warn before quitting", isOn: $store.settings.warnBeforeQuitting)
-            }
-            SettingsFormRow(label: "Import:") {
-                Button("Import from Another Browser…") { actions.importData() }
-                let names = ImportSource.allCases.filter { $0.kind != .safari && $0.isAvailable }.map(\.name)
-                Text(names.isEmpty
-                     ? "Bring bookmarks, open tabs, passwords and sign-ins over from Safari."
-                     : "Bring spaces, tabs, folders, favorites, passwords, sign-ins and extensions over from \(names.joined(separator: ", ")), Safari and more.")
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            SettingsFormRow(label: "Export:") {
-                Button("Export Spaces and Pinned Tabs…") { SidebarExport.run(store, in: NSApp.keyWindow) }
-                Text("Save every space's favorites, pinned tabs and folders as a bookmarks file that Chrome, Safari, Firefox and other browsers can import.")
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            SettingsFormRow(label: "About:") {
-                Text("Drift \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev")").font(.system(size: 13))
-                Text("Chromium \(DriftCEFRuntime.chromiumVersion()) · CEF \(DriftCEFRuntime.cefVersion())")
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
-                Text(AppPaths.supportDir.path).font(.system(size: 11)).foregroundStyle(.secondary)
-                    .textSelection(.enabled)
+            SettingsSection(title: "About") {
+                SettingsItemRow(title: "Drift \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev")",
+                                detail: "Chromium \(DriftCEFRuntime.chromiumVersion()) · CEF \(DriftCEFRuntime.cefVersion())",
+                                symbol: "info", color: Color(nsColor: .systemBlue)) { EmptyView() }
+                SettingsCardDivider()
+                SettingsItemRow(title: "Data folder", detail: AppPaths.supportDir.path,
+                                symbol: "folder.fill", color: Color(nsColor: .systemGray)) {
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([AppPaths.supportDir]) }
+                }
             }
         }
+    }
+}
+
+/// Import & Export: bring a browser's data over, or take Drift's sidebar out.
+struct DataPane: View {
+    let actions: SettingsActions
+    @Environment(SidebarStore.self) private var store
+
+    var body: some View {
+        SettingsCardPane {
+            SettingsSection(title: "Import") {
+                SettingsItemRow(title: "Import from another browser", detail: importDetail,
+                                symbol: "square.and.arrow.down.fill", color: Color(nsColor: .systemBlue)) {
+                    Button("Import…") { actions.importData() }
+                }
+            }
+            SettingsSection(title: "Export") {
+                SettingsItemRow(title: "Export Spaces and pinned tabs",
+                                detail: "A bookmarks file of every space’s favorites, pinned tabs and folders, for Chrome, Safari, Firefox and others.",
+                                symbol: "square.and.arrow.up.fill", color: Color(nsColor: .systemGreen)) {
+                    Button("Export…") { SidebarExport.run(store, in: NSApp.keyWindow) }
+                }
+            }
+        }
+    }
+
+    private var importDetail: String {
+        let names = ImportSource.allCases.filter { $0.kind != .safari && $0.isAvailable }.map(\.name)
+        return names.isEmpty
+            ? "Bookmarks, open tabs, passwords and sign-ins from Safari."
+            : "Spaces, tabs, folders, favorites, passwords, sign-ins and extensions from \(names.joined(separator: ", ")), Safari and more."
     }
 }
 
 /// Chromium's default search engine, the one chrome://settings/searchEngines sets (Arc: Settings ▸
 /// Profiles ▸ Default Search Engine, beside "Search Settings"): its built-in engines and whichever is
 /// the default. The page adds, edits and removes the rest.
-private struct SearchEnginePicker: View {
+struct SearchEnginePicker: View {
     let store: SidebarStore
     let openURL: (String) -> Void
     @State private var engines: [ChromiumSearchEngine] = []
@@ -65,7 +74,8 @@ private struct SearchEnginePicker: View {
             }
             .labelsHidden()
             .fixedSize()
-            Button("Manage Search Engines…") { openURL(SearchEngines.settingsPage) }
+            Button("Manage…") { openURL(SearchEngines.settingsPage) }
+                .help("Add, edit or remove search engines")
         }
         .onAppear(perform: reload)
     }
