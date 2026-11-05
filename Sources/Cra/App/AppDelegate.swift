@@ -50,7 +50,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         CraCEFRuntime.setOwnContextMenus(EmbeddedPages.isEnabled)
         CraCEFRuntime.setDocumentStartScript(PageScript.mainWorld, isolatedScript: PageScript.isolatedWorld, world: PageScript.world)
         startContentBlocking()
-        SoftwareUpdater.shared.start(app: self)
         buildMenus()
         store.hasPage = { [unowned self] in self.runtime(for: $0).map { !$0.discarded } ?? false }
         store.tabPinned = { [unowned self] in TidyTitlesService.shared.tabPinned($0, store: self.store) }
@@ -86,7 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if HitchMonitor.background {
             // Measured behind whatever is in front; still on screen, so pages keep drawing.
             for w in mainWindows { w.window?.orderBack(nil) }
-        } else if !SoftwareUpdater.shared.launchedByAutoUpdate {
+        } else {
             NSApp.activate(ignoringOtherApps: true)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.installURLEventHandler() }
@@ -279,24 +278,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func applicationWillShutdown() { store.saveAll() }
-
-    /// Sparkle quits Cra to install an update and starts it again: no quit confirmation.
-    func prepareForUpdateRelaunch() {
-        isRelaunching = true
-        store.saveAll()
-    }
-
-    /// Why an automatic update restart should wait (Arc: downloads in progress,
-    /// window_dialog_sheet_visible, active tabs). Little Windows go to the Library on quit,
-    /// so an open one waits too.
-    func autoUpdateBlocker() -> String? {
-        if DownloadHistory.shared.hasRunningDownloads { return "a download is in progress" }
-        if NSApp.modalWindow != nil || NSApp.windows.contains(where: { $0.isVisible && $0.attachedSheet != nil }) { return "a dialog is open" }
-        if !littleWindows.isEmpty { return "a Little Window is open" }
-        if PictureInPictureChrome.shared.isPlaying { return "Picture in Picture is playing" }
-        if main.isImportVisible { return "the import is open" }
-        return nil
-    }
 
     private func confirmQuit() -> Bool {
         let alert = NSAlert()
@@ -689,8 +670,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             }
             // Opens what normally needs a pointer or a held key, for screenshots.
             if let v = dict["downloads"] { main.sidebarUI.downloadsListOpen = v == "1"; return }
-            if let v = dict["banner"] { SoftwareUpdater.shared.debugUpdated(v == "none" ? nil : v); return }
-            if let v = dict["bannerReady"] { SoftwareUpdater.shared.debugReady(v == "none" ? nil : v); return }
             if dict["switcher"] != nil { main.debugTabSwitcher(); return }
             if dict["themeEditor"] != nil { main.showSpaceStyleEditor(space: store.focusedSpace); return }
             if dict["jumpPill"] != nil { SpaceListView.jumpToSelected(for: main.sidebarUI, space: store.focusedSpaceID); return }
@@ -843,7 +822,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "pictureInPicture":
             item.title = main.currentBrowser?.isInPictureInPicture == true ? "Exit Picture in Picture" : "Picture in Picture"
         case "promoteLittleWindow": return keyLittleWindow?.hasPage ?? false
-        case "checkForUpdates": return SoftwareUpdater.shared.validateMenuItem(item)
         case "closeSplitPane", "separateFromSplit", "flipSplitOrientation":
             return store.selectedTabID.flatMap { store.splitContaining($0) } != nil
         case "addSplitView": return store.selectedTabID != nil
@@ -1065,7 +1043,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "importData": main.showImport()
         case "rebuildArcProfiles": ArcProfileRebuilder.run(store: store) { [weak self] in self?.relaunch() }
         case "setDefaultBrowser": Task { await SystemIntegration.shared.makeDefaultBrowser() }
-        case "checkForUpdates": SoftwareUpdater.shared.checkForUpdates(nil)
         case "clearBrowsingData":
             // Chrome's dialog, in a normal window: what it deletes from history leaves the command bar too.
             let normal = useNormalWindow()
@@ -1164,7 +1141,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         appMenu.addItem(item("clearBrowsingData"))
         appMenu.addItem(.separator())
         appMenu.addItem(item("importData"))
-        appMenu.addItem(item("checkForUpdates"))
         appMenu.addItem(.separator())
         appMenu.addItem(std("Hide Cra", #selector(NSApplication.hide(_:)), "h"))
         appMenu.addItem(std("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]))

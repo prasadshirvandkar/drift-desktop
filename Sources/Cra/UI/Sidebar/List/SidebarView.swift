@@ -13,9 +13,7 @@ final class SidebarView: NSView {
     private let topBar: SidebarTopBarView
     private let pager: SpacePagerView
     private let trayHost: DownloadsTrayView
-    private let player: NowPlayingTrayView
     private let trayMask = CAGradientLayer()
-    private let bannerHost = UpdateBannerView()
     private let dock: SpaceDockView
     private var libraryHost: LibraryView?
     private var palette: SpacePalette
@@ -32,16 +30,14 @@ final class SidebarView: NSView {
         topBar = SidebarTopBarView(store: store, ui: ui, actions: actions)
         pager = SpacePagerView(store: store, ui: ui, actions: actions, favicons: favicons)
         trayHost = DownloadsTrayView(ui: ui)
-        player = NowPlayingTrayView(store: store, ui: ui, favicons: favicons)
         dock = SpaceDockView(store: store, ui: ui, actions: actions)
         super.init(frame: .zero)
         wantsLayer = true
         pager.wantsLayer = true
         trayMask.startPoint = CGPoint(x: 0.5, y: 0)
         trayMask.endPoint = CGPoint(x: 0.5, y: 1)
-        for v in [topBar, pager, player, trayHost, bannerHost, dock] as [NSView] { tabs.addSubview(v) }
+        for v in [topBar, pager, trayHost, dock] as [NSView] { tabs.addSubview(v) }
         addSubview(tabs)
-        player.onCountChange = { [weak self] in self?.needsLayout = true }
         ui.observeLibraryReveal { [weak self] in self?.applyLibraryReveal() }
         observe()
         observeRenameCard()
@@ -101,11 +97,9 @@ final class SidebarView: NSView {
     override var isFlipped: Bool { true }
 
     private func observe() {
-        var bannerHeight: CGFloat = 0
         let (space, library, trayOpen, recentCount) = withObservationTracking {
             let space = store.focusedSpace(window: ui.windowID)
             _ = SystemAppearance.shared.isDark
-            bannerHeight = UpdateBannerView.preferredHeight
             return (space, ui.libraryPage, ui.downloadsListOpen, DownloadHistory.shared.recent.count)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observe() }
@@ -121,19 +115,13 @@ final class SidebarView: NSView {
             palette = space.theme.palette
             let colors = SidebarColors(palette)
             trayHost.colors = colors
-            bannerHost.colors = colors
-            let shown = space.theme.shown
-            bannerHost.themeColor = shown.accent ?? shown.colors.first
-            player.setTheme(shown.accent ?? shown.colors.first, dark: palette.isDark)
             libraryHost?.palette = palette
         }
-        self.bannerHeight = bannerHeight
         updateTrayMask(open: trayOpen, rows: recentCount)
         showLibrary(library)
         needsLayout = true
     }
 
-    private var bannerHeight: CGFloat = 0
 
     /// DownloadsTrayMask: the tab list is hidden from 3 pt above the downloads list's first row
     /// and fades back in over the 170 pt above that.
@@ -258,11 +246,7 @@ final class SidebarView: NSView {
         // Arc's list viewport ends 50 pt above the window bottom; the dock sits centred in that band.
         let dockH: CGFloat = 36
         dock.frame = NSRect(x: 10, y: b.height - 6 - dockH, width: b.width - 20, height: dockH)
-        let bannerTop = b.height - 6 - dockH - 8 - bannerHeight
-        bannerHost.frame = NSRect(x: 0, y: bannerTop, width: b.width, height: bannerHeight)
-        // The player rests where the list ends and takes that room from it; opened, it grows over the list.
-        player.frame = NSRect(x: 0, y: th, width: b.width, height: max(0, bannerTop - th))
-        let listBottom = bannerTop - NowPlayingMetrics.restHeight(cards: player.shownCount)
+        let listBottom = b.height - 6 - dockH - 8
         pager.frame = NSRect(x: 0, y: th, width: b.width, height: max(0, listBottom - th))
         let rows = DownloadHistory.shared.recent.count
         let trayH = DownloadsTrayMetrics.listHeight(rows: rows) + 4
