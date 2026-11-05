@@ -208,11 +208,9 @@ enum SidebarMenus {
         return menu
     }
 
-    /// The pinned URL's items on pinned tabs and favorites (#54), beside Rename… since they edit
-    /// the same item. Arc puts them in an Edit Pinned Page submenu; Drift lists them flat, as
-    /// Anoninz suggested on PR #55. Replace is greyed out while the tab is on its pinned page.
+    /// The pinned URL's item on pinned tabs and favorites, beside Rename… since it edits the
+    /// same item. Greyed out while the tab is on its pinned page.
     static func pinnedURLItems(_ menu: NSMenu, _ id: UUID, navigatedAway: Bool, store: SidebarStore, actions: SidebarActions) {
-        add(menu, "Edit Pinned URL…") { actions.editPinnedURL(id) }
         add(menu, "Replace Pinned URL with Current", enabled: navigatedAway) { store.setPinnedHomeToCurrent(id) }
     }
 
