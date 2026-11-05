@@ -872,7 +872,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
                 w.backgroundColor = .clear
                 if let cv = w.contentView {
                     cv.wantsLayer = true
-                    cv.layer?.cornerRadius = DriftMetrics.contentCornerRadius
+                    cv.layer?.cornerRadius = DriftMetrics.cardCornerRadius(in: window)
                     cv.layer?.cornerCurve = .continuous
                     cv.layer?.maskedCorners = cv.isFlipped ? [.layerMinXMaxYCorner, .layerMaxXMaxYCorner] : [.layerMinXMinYCorner, .layerMaxXMinYCorner]
                     cv.layer?.masksToBounds = true
@@ -1130,7 +1130,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             roundAtWindowCorners(layer, rect: page, flipped: cv.isFlipped)
             return
         }
-        let radius = shell.contentFullscreen ? 0 : DriftMetrics.contentCornerRadius
+        let radius = shell.contentFullscreen ? 0 : DriftMetrics.cardCornerRadius(in: window)
         if layer.cornerRadius != radius { layer.cornerRadius = radius }
         var corners: CACornerMask = []
         // A fullscreen card is square.
@@ -1274,7 +1274,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             roundAtWindowCorners(layer, rect: window.convertFromScreen(w.frame), flipped: cv.isFlipped)
             return
         }
-        layer.cornerRadius = DriftMetrics.contentCornerRadius
+        layer.cornerRadius = DriftMetrics.cardCornerRadius(in: window)
         // Frontend-docked: the window spans the card body, so both bottom corners are
         // card corners, and the top ones too without the toolbar (else they showed past the
         // page's rounded top corners). Shell-docked (Alloy): it sits right of the page.

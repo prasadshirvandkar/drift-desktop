@@ -611,7 +611,7 @@ final class ShellView: NSView {
         // Edge to edge the card fills what the sidebar leaves, square; the window's own
         // corners round it where they meet.
         let inset = edgeToEdge ? 0 : DriftMetrics.contentInset
-        let radius = edgeToEdge ? 0 : DriftMetrics.contentCornerRadius
+        let radius = edgeToEdge ? 0 : DriftMetrics.cardCornerRadius(in: window)
         if sidebarVisible {
             let content = NSRect(x: width, y: inset, width: max(0, b.width - width - inset), height: max(0, b.height - 2 * inset))
             return Frames(sidebar: NSRect(x: 0, y: 0, width: width, height: b.height),
@@ -624,8 +624,8 @@ final class ShellView: NSView {
             return Frames(sidebar: NSRect(x: m, y: m, width: width, height: b.height - 2 * m),
                           handle: .zero, content: b.insetBy(dx: inset, dy: inset), cornerRadius: radius, sidebarCorner: 12)
         }
-        // Sidebar hidden: Arc keeps the rounded card floating in its inset (measured 25 Oct:
-        // card edge 10 pt from the window edge after ⌘S), with a sidebar toggle in the bar.
+        // Sidebar hidden: the rounded card floats in its inset, contentInset from every window
+        // edge, with a sidebar toggle in the bar.
         return Frames(sidebar: NSRect(x: -width - 20, y: 0, width: width, height: b.height),
                       handle: .zero, content: b.insetBy(dx: inset, dy: inset), cornerRadius: radius, sidebarCorner: 0)
     }
@@ -771,7 +771,7 @@ final class ShellView: NSView {
         let gap = SplitPaneLayout.Constants.gap
         let f = NSRect(x: cb.maxX - w, y: cb.minY, width: w, height: cb.height)
         if sidePanel.frame != f { sidePanel.frame = f }
-        sidePanel.cornerRadius = edgeToEdge ? 0 : DriftMetrics.contentCornerRadius
+        sidePanel.cornerRadius = edgeToEdge ? 0 : DriftMetrics.cardCornerRadius(in: window)
         sidePanel.castsShadow = !edgeToEdge
         sidePanel.layoutSubtreeIfNeeded()
         // The handle covers the gap and reaches a little into the cards on both sides.
