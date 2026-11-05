@@ -268,7 +268,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         }
         sidebarActions.resetPinnedTab = { [weak self] id in self?.resetPinnedTab(id) }
         sidebarActions.separatePinnedTab = { [weak self] id in self?.separatePinnedTab(id) }
-        sidebarActions.editPinnedURL = { [weak self] id in self?.editPinnedURL(id) }
         sidebarActions.showToast = { [weak self] text in self?.showToast(text) }
         sidebarActions.openURL = { [weak self] url in
             guard let self else { return }
@@ -1525,20 +1524,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         _ = store.createTab(url: t.url, title: t.savedTitle, in: store.spaceID(ofItem: id), select: false, index: 0)
         resetPinnedTab(id)
         store.selectTab(id, window: windowID)
-    }
-
-    /// Edit Pinned URL… (#54): Arc's dialog with the pinned URL. A page showing the old
-    /// pinned URL loads the new one; one navigated away stays where it is.
-    func editPinnedURL(_ id: UUID) {
-        guard let window, let tab = store.item(id)?.tab, store.isPinned(id), tab.liveItemURL == nil else { return }
-        DialogOverlayWindow.present(over: window) { [weak self] close in
-            EditPinnedURLDialog(url: tab.savedURL, onSave: { url in
-                close()
-                guard let self, let before = self.store.item(id)?.tab, self.store.setPinnedURL(id, to: url),
-                      before.url == before.savedURL, before.url != url else { return }
-                self.app.runtime(for: id)?.browser.loadURL(url)
-            }, onCancel: close)
-        }
     }
 
     func cycleTab(_ delta: Int) {

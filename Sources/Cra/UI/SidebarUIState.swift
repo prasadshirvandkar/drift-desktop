@@ -205,7 +205,6 @@ final class SidebarActions {
     var restoreArchived: (UUID) -> Void = { _ in }
     var resetPinnedTab: (UUID) -> Void = { _ in }
     var separatePinnedTab: (UUID) -> Void = { _ in }
-    var editPinnedURL: (UUID) -> Void = { _ in }
     var openURL: (String) -> Void = { _ in }
     /// Cra's one toast (ShinyToast) in this window.
     var showToast: (String) -> Void = { _ in }
