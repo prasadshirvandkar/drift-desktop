@@ -17,7 +17,7 @@ you can send. Code is welcome too, within the few rules below.
 - **Native first.** The app is AppKit and SwiftUI; web content is Chromium through CEF.
 
 For anything bigger than a bug fix, open an issue or a
-[discussion](https://github.com/VictorKildahl/cra/discussions) first, so we can agree on
+[discussion](https://github.com/prasadshirvandkar/drift-desktop/discussions) first, so we can agree on
 the shape before you spend the time.
 
 ## Getting set up

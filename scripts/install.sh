@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs or updates Drift from the latest GitHub release.
-#   curl -fsSL https://raw.githubusercontent.com/VictorKildahl/cra/main/scripts/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/prasadshirvandkar/drift-desktop/main/scripts/install.sh | bash
 # Files downloaded with curl carry no quarantine flag, so macOS opens the
 # unnotarized build without the Gatekeeper prompt a browser download triggers.
 # Overrides: DRIFT_DOWNLOAD_URL (zip to install), DRIFT_INSTALL_DIR, DRIFT_NO_OPEN=1.
@@ -11,7 +11,7 @@ fail() { printf '\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
 
 # Everything runs from main so a partially downloaded script never executes.
 main() {
-  local url="${DRIFT_DOWNLOAD_URL:-https://github.com/VictorKildahl/cra/releases/latest/download/Drift.zip}"
+  local url="${DRIFT_DOWNLOAD_URL:-https://github.com/prasadshirvandkar/drift-desktop/releases/latest/download/Drift.zip}"
   local dir="${DRIFT_INSTALL_DIR:-}"
 
   [ "$(uname -s)" = Darwin ] || fail "Drift runs on macOS only."
