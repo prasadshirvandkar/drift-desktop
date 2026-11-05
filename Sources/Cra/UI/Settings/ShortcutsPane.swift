@@ -255,7 +255,6 @@ enum ShortcutDescriptions {
         "newSpace": "Create a new space.",
         "closeWindow": "Close the current window.",
         "closeTab": "Close the current tab.",
-        "capturePage": "Take a screenshot of the page.",
         "print": "Print the page.",
         "copyURL": "Copy the page’s URL.",
         "copyURLMarkdown": "Copy the page’s title and URL as a Markdown link.",

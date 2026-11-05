@@ -977,7 +977,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 main.showToast("Copied URL as Markdown")
             }
         case "print": main.currentBrowser?.print()
-        case "capturePage": main.capturePage()
         case "find": main.showFindBar()
         case "findNext": main.findNext(forward: true)
         case "findPrevious": main.findNext(forward: false)
@@ -1146,7 +1145,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         file.addItem(.separator())
         file.addItem(item("closeWindow")); file.addItem(item("closeTab"))
         file.addItem(.separator())
-        file.addItem(item("capturePage")); file.addItem(item("print"))
+        file.addItem(item("print"))
         menubar.addItem(submenu: file, title: "File")
 
         let edit = NSMenu(title: "Edit")

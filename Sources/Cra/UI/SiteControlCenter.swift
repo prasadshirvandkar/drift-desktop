@@ -11,8 +11,6 @@ struct SiteControlCenterActions {
     /// Gets the Share button, to hang the share list from.
     var share: (NSView) -> Void = { _ in }
     var copyURL: () -> Void = {}
-    var capture: () -> Void = {}
-    var captureFullPage: () -> Void = {}
     var runExtension: (String) -> Void = { _ in }
     var addExtension: () -> Void = {}
     var manageExtensions: () -> Void = {}
@@ -109,14 +107,14 @@ final class SiteControlCenterView: NSView {
         subviews.forEach { $0.removeFromSuperview() }
         let x = M.inset, w = M.width - 2 * M.inset
         var y: CGFloat = 9
-        // The four raised action buttons.
+        // The raised action buttons, sharing the row's width.
         let share = actions.share
-        for (i, (symbol, help, run)) in [("square.and.arrow.up", "Share", {}), ("link", "Copy URL", actions.copyURL),
-                                         ("camera", "Capture this page", actions.capture),
-                                         ("text.viewfinder", "Capture the full page", actions.captureFullPage)].enumerated() {
+        let buttons: [(String, String, () -> Void)] = [("square.and.arrow.up", "Share", {}), ("link", "Copy URL", actions.copyURL)]
+        let tileW = (w - CGFloat(buttons.count - 1) * M.gap) / CGFloat(buttons.count)
+        for (i, (symbol, help, run)) in buttons.enumerated() {
             let b = SiteActionButton(symbol: symbol, help: help, colors: colors, action: run)
             if i == 0 { b.onClick = { [weak b] in if let b { share(b) } } }
-            b.frame = NSRect(x: x + CGFloat(i) * (M.tile.width + M.gap), y: y, width: M.tile.width, height: M.tile.height)
+            b.frame = NSRect(x: x + CGFloat(i) * (tileW + M.gap), y: y, width: tileW, height: M.tile.height)
             addSubview(b)
         }
         y += M.tile.height + 11
@@ -639,8 +637,6 @@ final class SiteControlCenterPopover: NSObject, NSPopoverDelegate {
         // opens over it).
         func closing(_ f: @escaping () -> Void) -> () -> Void { { [weak p] in p?.performClose(nil); f() } }
         acts.copyURL = closing(actions.copyURL)
-        acts.capture = closing(actions.capture)
-        acts.captureFullPage = closing(actions.captureFullPage)
         acts.runExtension = { [weak p] id in p?.performClose(nil); actions.runExtension(id) }
         acts.addExtension = closing(actions.addExtension)
         acts.manageExtensions = closing(actions.manageExtensions)
