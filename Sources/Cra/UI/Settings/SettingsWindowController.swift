@@ -15,7 +15,7 @@ struct SettingsActions {
 /// (system integration) and Extensions take rows instead. Max is Arc's Max pane, for the
 /// features Cra runs on the Mac's own Apple Intelligence model.
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, tabs, max, privacy, profiles, extensions, shortcuts, performance, advanced
+    case general, tabs, max, privacy, profiles, extensions, shortcuts, advanced
     var id: String { rawValue }
 
     var title: String {
@@ -27,7 +27,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .profiles: return "Profiles"
         case .extensions: return "Extensions"
         case .shortcuts: return "Shortcuts"
-        case .performance: return "Performance"
         case .advanced: return "Advanced"
         }
     }
@@ -43,7 +42,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .profiles: return "person"
         case .extensions: return "puzzlepiece.extension"
         case .shortcuts: return "keyboard"
-        case .performance: return "gauge.with.dots.needle.67percent"
         case .advanced: return "gearshape.2"
         }
     }
@@ -249,7 +247,6 @@ struct SettingsContent: View {
                 case .profiles: ProfilesPane(actions: actions)
                 case .extensions: ExtensionsPane(actions: actions)
                 case .shortcuts: ShortcutsPane()
-                case .performance: PerformancePane(nav: nav, actions: actions)
                 case .advanced: AdvancedPane(actions: actions)
                 }
             }
