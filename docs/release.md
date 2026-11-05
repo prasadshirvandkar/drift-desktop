@@ -17,7 +17,7 @@ Everything is scripted; the only manual part is obtaining the certificate once.
 3. **Notarization credentials.** Create an app-specific password at appleid.apple.com.
    Locally you can store it once: `xcrun notarytool store-credentials drift --apple-id
    you@example.com --team-id ABCDE12345` and then set `NOTARY_KEYCHAIN_PROFILE=drift`.
-4. **GitHub secrets** on `VictorKildahl/cra` (Settings → Secrets and variables → Actions):
+4. **GitHub secrets** on `prasadshirvandkar/drift-desktop` (Settings → Secrets and variables → Actions):
 
    | Secret | Value |
    |---|---|

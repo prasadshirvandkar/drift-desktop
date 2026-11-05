@@ -2451,7 +2451,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         help.addItem(.separator())
         help.addItem(item("essentialShortcuts"))
         for (title, url) in [("Drift Help", "https://github.com/prasadshirvandkar/drift-desktop"), ("Release Notes", "https://github.com/prasadshirvandkar/drift-desktop"),
-                             ("Report an Issue…", "https://github.com/VictorKildahl/cra/issues"), ("Support Drift…", "https://github.com/prasadshirvandkar/drift-desktop")] {
+                             ("Report an Issue…", "https://github.com/prasadshirvandkar/drift-desktop/issues")] {
             let link = NSMenuItem(title: title, action: #selector(openHelpLink(_:)), keyEquivalent: "")
             link.target = self
             link.representedObject = SiteLinks.tagged(url, from: .helpMenu)
