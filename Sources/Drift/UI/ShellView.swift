@@ -649,7 +649,7 @@ final class ShellView: NSView {
         // corners round it where they meet. Full screen with the sidebar hidden too (Arc, #315).
         let fill = fills(sidebarVisible: sidebarVisible)
         let inset = fill ? 0 : DriftMetrics.contentInset
-        let radius = fill ? 0 : DriftMetrics.contentCornerRadius
+        let radius = fill ? 0 : DriftMetrics.cardCornerRadius(in: window)
         if sidebarVisible {
             var pageWidth = b.width - width - inset
             if let kept = pageBesideLibrary() {
@@ -667,8 +667,8 @@ final class ShellView: NSView {
             return Frames(sidebar: NSRect(x: m, y: m, width: width, height: b.height - 2 * m),
                           handle: .zero, content: b.insetBy(dx: inset, dy: inset), cornerRadius: radius, sidebarCorner: 12)
         }
-        // Sidebar hidden: Arc keeps the rounded card floating in its inset (measured 25 Oct:
-        // card edge 10 pt from the window edge after ⌘S), with a sidebar toggle in the bar.
+        // Sidebar hidden: the rounded card floats in its inset, contentInset from every window
+        // edge, with a sidebar toggle in the bar.
         return Frames(sidebar: NSRect(x: -width - 20, y: 0, width: width, height: b.height),
                       handle: .zero, content: b.insetBy(dx: inset, dy: inset), cornerRadius: radius, sidebarCorner: 0)
     }
@@ -817,7 +817,7 @@ final class ShellView: NSView {
         let gap = SplitPaneLayout.Constants.gap
         let f = NSRect(x: cb.maxX - w, y: cb.minY, width: w, height: cb.height)
         if sidePanel.frame != f { sidePanel.frame = f }
-        sidePanel.cornerRadius = fillsWindow ? 0 : DriftMetrics.contentCornerRadius
+        sidePanel.cornerRadius = fillsWindow ? 0 : DriftMetrics.cardCornerRadius(in: window)
         sidePanel.castsShadow = !fillsWindow
         sidePanel.layoutSubtreeIfNeeded()
         // The handle covers the gap and reaches a little into the cards on both sides.

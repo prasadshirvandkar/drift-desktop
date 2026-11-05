@@ -503,8 +503,16 @@ enum DriftMetrics {
     /// favicon 10 pt into the fill (18 pt in), the same on the right (fill ends 8 pt short).
     static let rowInset: CGFloat = 8
     static let rowLeading: CGFloat = 10
-    static let contentInset: CGFloat = 10
+    /// The margin around the page card: 6 pt, so the page gets most of the window.
+    static let contentInset: CGFloat = 6
+    /// Split panes' corners, and the least a card's corners can be.
     static let contentCornerRadius: CGFloat = 6
+    /// The page card's corners: concentric with the window's, whose radius they take less the
+    /// margin between them (never under `contentCornerRadius`).
+    @MainActor static func cardCornerRadius(in window: NSWindow?) -> CGFloat {
+        guard let window else { return contentCornerRadius }
+        return max(contentCornerRadius, LittleWindow.cornerRadius(of: window) - contentInset)
+    }
     static let toolbarHeight: CGFloat = 32
     /// Arc's developer-mode bar is taller (Arc 1.170 at 2x: 80 px against 64).
     static let developerToolbarHeight: CGFloat = 40
