@@ -7,5 +7,5 @@ contact_links:
     url: https://github.com/VictorKildahl/cra/security/advisories/new
     about: Report vulnerabilities privately, not as a public issue.
   - name: Help centre
-    url: https://crabrowser.app/help
-    about: Guides to every part of Cra.
+    url: https://github.com/prasadshirvandkar/drift-desktop
+    about: Guides to every part of Drift.

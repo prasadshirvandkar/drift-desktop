@@ -1,7 +1,7 @@
 import Foundation
 
 /// The decisions pulled out of the window controllers: what an extension click does, the
-/// DevTools toggle and the feature flags (the toolbar's buttons moved to CraCore). Table tests,
+/// DevTools toggle and the feature flags (the toolbar's buttons moved to DriftCore). Table tests,
 /// no AppKit views.
 @main
 enum PolicyTests {
@@ -94,7 +94,7 @@ enum PolicyTests {
 
     private static func featureFlags() {
         expect(FeatureFlags(parsing: "").backdrop == .layer, "the calibrated backdrop layer is the default")
-        expect(FeatureFlags(parsing: "backdrop=material").backdrop == .material, "CRA_FLAGS picks the material path")
+        expect(FeatureFlags(parsing: "backdrop=material").backdrop == .material, "DRIFT_FLAGS picks the material path")
         expect(FeatureFlags(parsing: "x=1&backdrop=material&y").backdrop == .material, "other keys around it are ignored")
         expect(FeatureFlags(parsing: "backdrop=glass").backdrop == .layer && FeatureFlags(parsing: "backdrop").backdrop == .layer,
                "an unknown value or a bare key keeps the default")

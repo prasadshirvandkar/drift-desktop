@@ -1,13 +1,13 @@
 ---
 name: release-clips
-description: Record and attach short clips (or stills) of Cra's UI to the release notes on crabrowser.app. Use whenever a release, or an entry in cra-website's releases.ts, includes a UI change, animation, hover effect or drag interaction, before tagging the release, or when the release-tag hook blocks a push for missing clips.
+description: Record and attach short clips (or stills) of Drift's UI to the release notes on github.com/prasadshirvandkar/drift-desktop. Use whenever a release, or an entry in drift-website's releases.ts, includes a UI change, animation, hover effect or drag interaction, before tagging the release, or when the release-tag hook blocks a push for missing clips.
 ---
 
 # Release clips
 
 Every release that changes something you can see gets a clip on its highlight in
-`../cra-website/src/content/releases.ts`, shown on crabrowser.app/release-notes. A PreToolUse
-hook (`scripts/clips/check-release-media.sh`) blocks pushing a `v*` tag when `Sources/Cra/UI`
+`../drift-website/src/content/releases.ts`, shown on github.com/prasadshirvandkar/drift-desktop/release-notes. A PreToolUse
+hook (`scripts/clips/check-release-media.sh`) blocks pushing a `v*` tag when `Sources/Drift/UI`
 changed since the previous tag and the entry has no `media:`. If a UI change has nothing to
 film, put `// no clip: <reason>` in the entry instead.
 
@@ -23,8 +23,8 @@ film, put `// no clip: <reason>` in the entry instead.
 
 ## Steps
 
-1. Build the release first (the clip copy is made from `/Applications/Cra.app`, so install the
-   new release there, or delete `build/clips/CraClip.app` to rebuild it from a newer copy).
+1. Build the release first (the clip copy is made from `/Applications/Drift.app`, so install the
+   new release there, or delete `build/clips/DriftClip.app` to rebuild it from a newer copy).
 2. Drive and record:
 
    ```sh
@@ -35,7 +35,7 @@ film, put `// no clip: <reason>` in the entry instead.
    clip_quit
    ```
 
-   - `cmd "cra://action/<id>"` runs any action (ids in Sources/Cra/App/KeyBindings.swift).
+   - `cmd "drift://action/<id>"` runs any action (ids in Sources/Drift/App/KeyBindings.swift).
    - Plain keys: `key 36` (Return), `key 125`/`126` (arrows), `key 53` (Esc), typing with
      `cliclick -w 200 t:w t:e t:b`. ⌘ shortcuts: `cliclick kd:cmd t:t ku:cmd`.
    - Sidebar landmarks at the seeded size: space dock y = WY+676 (cells at WX+78/113/146/180),
@@ -45,7 +45,7 @@ film, put `// no clip: <reason>` in the entry instead.
    write its `alt`:
 
    ```sh
-   cd ../cra-website
+   cd ../drift-website
    FPS=120 scripts/release-clip.sh 0.1.14 reorder-spaces "$R/dock.mov" 0.9 5.9
    # CROP=w:h:x:y crops (recording pixels); DENSITY=1.5 for small sidebar crops
    ```
@@ -57,4 +57,4 @@ film, put `// no clip: <reason>` in the entry instead.
   opened an invisible Print sheet that ate every key until relaunch). `waitrec` releases
   all modifiers.
 - Reset before every take: a drag or a closed pane changes the profile.
-- Cra redraws some drags at ~15 fps; that's the app, not the recording.
+- Drift redraws some drags at ~15 fps; that's the app, not the recording.

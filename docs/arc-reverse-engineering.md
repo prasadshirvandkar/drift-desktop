@@ -1,4 +1,4 @@
-# Arc reverse-engineering findings (for Cra)
+# Arc reverse-engineering findings (for Drift)
 
 Target: /Applications/Arc.app, version 1.168.0 (build 88413), bundle id company.thebrowser.Browser, min macOS 13.
 Method: REA CLI (rea-agents 6.4.0) `decode-interface-builder`, `inspect-asset-catalog`; `strings` on the arm64 slice;
@@ -12,7 +12,7 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   SpaceStyleEditor, TypeTravel, LittleBrowser, HoverCards...). UI is AppKit: SidebarViewController, SidebarDockViewController,
   NSCollectionView layouts, CommandBarTextField, SuggestionsView.
 - [O] Web content is embedded Chromium ("User Data/Default" is a Chrome profile: History, Cookies, Extensions, Preferences).
-- [I] So Arc = native chrome + Chromium engine. Cra does the same, with Chromium through CEF.
+- [I] So Arc = native chrome + Chromium engine. Drift does the same, with Chromium through CEF.
 
 ## Sidebar data model (StorableSidebar.json)
 - [O] `sidebar.containers` = [ {global}, {spaces, topAppsContainerIDs, items} ]. Lists are flat [id, object, id, object...].
@@ -27,7 +27,7 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   - itemContainer { containerType: topApps{profile} | spaceItems{spaceID} }
   - [O strings only] easel, splitView, arcDocument, tabGroup also exist.
 - [O] Favorites = the "topApps" container, one per profile, shared by all spaces (StorableSidebar.topAppsContainerIDs).
-  Cra keeps favorites per space by default; Settings ▸ Tabs ▸ "Share Favorites across Spaces with the same profile"
+  Drift keeps favorites per space by default; Settings ▸ Tabs ▸ "Share Favorites across Spaces with the same profile"
   (#154) does it Arc's way (see "Favorites per profile").
 - [O] Every space owns one pinned container and one unpinned ("Today") container; ordering = childrenIds; folders nest via parentID.
 - [O] A pinned tab keeps savedURL/savedTitle as its home; strings: resetTab, resetCurrentTab, replacePinnedTab,
@@ -40,7 +40,7 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   a separate spaceHeaderContextMenu, analytics event pinnedSectionToggled, onResetVisiblePinnedTabsRequested.
   StorableWindows.json keeps windows[].spacesWithCollapsedPinnedSections (per window). [I] Clicking the space
   name toggles it and the active pinned tab stays visible; not observed live (Arc's window sat on another
-  macOS Space and ignored synthetic input, 26 Oct). Cra: WindowPrefs.collapsedPinnedSpaces, SpaceHeader.
+  macOS Space and ignored synthetic input, 26 Oct). Drift: WindowPrefs.collapsedPinnedSpaces, SpaceHeader.
   [O 1 Nov] A click on the name does toggle it (see "Space header row" below).
 
 ## Window state (StorableWindows.json)
@@ -81,14 +81,14 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   (Gmail's keyword is mail.google.com). Tab (not Space: the space trigger flag is off) puts a 73×23 pt round pill
   in the site's colour (hard-coded, e.g. YouTube #FF0000, GitHub #743FC7; glow in the same colour) before the
   field, placeholder "Search…", rows reduced to the typed search tinted with that colour. Backspace on the empty
-  field drops the pill and puts back what was typed; Escape returns to how the bar opened. Cra: SiteSearch.all.
+  field drops the pill and puts back what was typed; Escape returns to how the bar opened. Drift: SiteSearch.all.
 - [O] Scopes (1 Nov, Arc 1.171 Swift field names): `ScopedSearchType` has two cases, `siteSearch` and `typeTravel`;
   there is no tab scope. The bar's state keeps `scopedSearchType`, `scopedSearchColor`,
   `queryBeforeEnteringScopedSearch` (what Backspace puts back) and `postScopedSearchRestoration` (Escape); the
   pill is `CommandBarInputScopedSearchPillView`. `migratedToTabOnlySiteSearchTrigger` and
-  `siteSearchSpaceTriggerEnabled` show Space was a trigger once and Tab is the only one now. Cra's "%" tab scope
+  `siteSearchSpaceTriggerEnabled` show Space was a trigger once and Tab is the only one now. Drift's "%" tab scope
   (#49, Zen's idea) reuses all of it: "%" offers "Search Tabs  Tab", the pill takes the space's colour (Arc has no
-  colour for a scope that isn't a site), rows are the bar's own tab rows. Cra: TabSearchScope, CommandBarScope.
+  colour for a scope that isn't a site), rows are the bar's own tab rows. Drift: TabSearchScope, CommandBarScope.
 - [O] Entering and leaving a scope (3 Nov, Arc 1.171, disassembly of `CommandBar.CommandBarContainer` + a 120 fps
   recording of Little Arc, "youtube" Tab): the container's layer gets `arc_commandBarBounce`, a CASpringAnimation on
   `transform` toward scale 0.95 about the centre (damping ratio 0.9, response 0.7: stiffness ≈ 80.57, damping ≈ 16.16,
@@ -97,16 +97,16 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   rounded rectangle, `.blur(radius:)` 0 → 150 and `.opacity` 1 → 0 under `.animation(.easeOut(duration: 1.2))`; on
   screen a haze of the site's colour spreads past the bar over the page and fades. Leaving the scope bounces again and
   drops the splash. Measured side by side (100 fps, same crops, 3 Nov): the bar's edge moves in 0.96% (Arc) / 1.0%
-  (Cra) peaking at 80/90 ms on Tab, 1.04/1.07% on Backspace; red 60–140 pt above the bar starts at ~150 ms and peaks at
+  (Drift) peaking at 80/90 ms on Tab, 1.04/1.07% on Backspace; red 60–140 pt above the bar starts at ~150 ms and peaks at
   10.3 at 450 ms in both, gone by 1 s, within 0.5 at every 50 ms. Arc's splash also shows through the bar: its inside
-  goes from (26, 26, 26) to (47, 20, 19) at once, holds for 0.17 s, then fades by 1 s. Cra's material can't see the
+  goes from (26, 26, 26) to (47, 20, 19) at once, holds for 0.17 s, then fades by 1 s. Drift's material can't see the
   panel under it, so the inside is a layer of the colour under the bar's tint keyed to that curve (within 2 levels).
-  Cra: CommandBarView.scopeChanged.
+  Drift: CommandBarView.scopeChanged.
 - [O] Search engines (3 Nov): Settings ▸ Profiles has "Default Search Engine" and "Search Settings" (Chromium's page).
   Arc's bar is Chromium's omnibox, so the profile's default (`default_search_provider_data.template_url_data`, kept in
   Secure Preferences with a MAC) and its keywords (Web Data `keywords`) are what it searches with. Chromium adds sites
-  it sees as inactive keywords (`safe_for_autoreplace` 1, `is_active` 0); those never take Tab. Cra kept its own engine
-  list until 3 Nov (reported on X: custom engines and edited built-in ones did nothing). Cra: ChromiumSearchEngine,
+  it sees as inactive keywords (`safe_for_autoreplace` 1, `is_active` 0); those never take Tab. Drift kept its own engine
+  list until 3 Nov (reported on X: custom engines and edited built-in ones did nothing). Drift: ChromiumSearchEngine,
   SearchEngines (reads Web Data as `immutable=1`, Chromium holds it with an exclusive lock), SiteSearch.match.
 - [O] Folder glyph (3 Nov, `FolderIcon.FolderIconView` disassembled, checked against AX-toggled folders captured at
   1x): 16 × 16, r = round(W/7), line px(1.25), tab height px(round(H·0.25)), shoulder floor(tab/1.5); back path (r,0) →
@@ -115,24 +115,24 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   back, −30° on the front (half for peeked open). Shading gradients black 0 → 0.36 (back, 0,0 → 0.6,1, opacity 0.2
   closed / 1 open) and 0 → 0.15 (front, 0.1,0 → 0.9,1, 0 / 1). No animation of its own: the state change runs in a
   CATransaction with actions on, so Core Animation's implicit 0.25 s (recorded: 50% at ~95 ms, 90% at ~165 ms in Arc;
-  ~105 / ~175 ms in Cra). Colours come from outside (`ColorSpec`): on one
+  ~105 / ~175 ms in Drift). Colours come from outside (`ColorSpec`): on one
   gold theme the back was #E9B300, the front #FCEDBC and every edge black at ~26%; how the back colour follows the
-  theme is worked out in the next entry. Cra: FolderGlyphView. Cra masks the back with the front panel's shape
+  theme is worked out in the next entry. Drift: FolderGlyphView. Drift masks the back with the front panel's shape
   (`frontHole`, turned with the front's transform) for the translucent White and Black icon styles.
 - [O] Folder glyph colours (4 Nov, offline Arc 1.171, 2x window captures in sRGB of the default dark theme, a
   dark gold and a light blue, folders opened over AX `AXDisclosing`): every panel is opaque and comes from the
   theme's primaryColorPalette. Back = midTone on every theme. Light themes: front tintedLight (#E4F2F8 exact),
   outline shadedDark (#00607D against #005F7D). Dark themes swap them: front shadedDark (#1F2AFF exact),
   outline tintedLight (#ECEDFF exact). The back reads a little darker under its 0 → 0.36 shade (midTone #8389FF
-  shows #797FEF). Cra had a translucent white front on dark themes (white 0.14 over the sidebar; an X report on
+  shows #797FEF). Drift had a translucent white front on dark themes (white 0.14 over the sidebar; an X report on
   4 Nov said the open folder looked see-through next to light mode) and cream on both light panels.
   Palette fits (`SpaceTheme.midTone` / `tintedLight`, Arc's three palettes within 2/255): midTone = the theme
   colour with its OKLab lightness clamped to 0.68…0.794, at the nearer bound the gamut edge of its HSB hue;
-  tintedLight = that colour (floored at 0.68) mixed toward white in sRGB to OKLab 0.95. Cra: FolderTones.
+  tintedLight = that colour (floored at 0.68) mixed toward white in sRGB to OKLab 0.95. Drift: FolderTones.
 - [O] Sidebar glyphs (29 Oct, 1x and 2x captures, fitted pixel by pixel): the tab row's hover ✕ is two 2 pt
   round-capped strokes 4.25 pt out from a centre on a whole point, white 0.6 over the hover fill; at 1x it is
   perfectly symmetric (176/142/85), which no SF Symbol size reproduces (xmark 13.5 bold is closest at 2x but
-  lands between pixels at 1x). Cra strokes it with a CAShapeLayer (SidebarSymbols.closeMark); an NSImage drawn
+  lands between pixels at 1x). Drift strokes it with a CAShapeLayer (SidebarSymbols.closeMark); an NSImage drawn
   the same way rendered thinner and off-centre at 1x. New Tab's plus fits SF plus 14.5 medium at both scales,
   in the label's colour. The New Space plus is a custom square-ended glyph (14 pt, 2 pt stroke).
 
@@ -172,7 +172,7 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   favicon; rows 50pt single-line "Title — url"; the completion row comes first, then the typed query, then matches; open
   tabs show "Switch to Tab" + arrow box (other-space tabs show the space name); the selected row is tinted with the
   space color. ⌘L with the toolbar visible edits inline: dropdown hangs under the toolbar across the content width.
-  Arc draws the bar inside the window, so it is light or dark with the space's theme; Cra's bar is a child panel,
+  Arc draws the bar inside the window, so it is light or dark with the space's theme; Drift's bar is a child panel,
   which takes macOS' appearance unless given the window's (it was dark over light spaces on a dark Mac until 4 Nov).
 
 ## Dia 1.54 (company.thebrowser.dia)
@@ -198,15 +198,15 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   `window` node per window (open tabs; closed windows have deleted_at). `tabs`, `tab_groups(title, icon JSON, behavior)`,
   `content_panes(custom_title, variant web_content | new_tab_page)`, `web_contents(content_pane_id, url, title)`; a split
   is a tab with several content panes. Dates are GRDB text in UTC. Recent edits often sit only in tabs.db-wal.
-  Cra reads it in Services/Import/DiaSidebar.swift.
+  Drift reads it in Services/Import/DiaSidebar.swift.
 
-## Other observed features (not in Cra's first scope)
+## Other observed features (not in Drift's first scope)
 - Little Arc (LittleBrowser), Peek, Easels, Boosts, split view, hover cards, site control center, sidebar banners,
   sync via CloudKit + Firebase, Chromium extensions, "Tidy", Ask Arc.
 
 ## Rendering recipe fitted to Victor's Arc captures (24 Oct 2026)
 - [O] Light "Victor" theme (isVibrant, intensity 0.25) renders as #93926A–#AA9470 on this desktop: gradient at 25% over the
-  blurred desktop. Cra reproduces it with a behind-window NSVisualEffectView, a 22% white lift and gradient alpha = intensity.
+  blurred desktop. Drift reproduces it with a behind-window NSVisualEffectView, a 22% white lift and gradient alpha = intensity.
 - [O] Dark "JYSK" theme renders #292538 from base #01021F/#1A001F: about 27% of the colour over #2B2632.
 - [O] Toolbar strip = first theme colour at 46% (#72601D), URL #E4E0D4 12pt monospaced starting 40pt from the card edge.
 - [O] Title row centre 24pt (traffic lights at x 19/43/67, sidebar toggle at 93, nav ← → ↻⌄ at 236/270/299/314).
@@ -228,15 +228,15 @@ Measured on the "Victor" theme (Arc base #F8D558 / #A4F454, overlay → #FF7567,
 |---|---|---|
 | Arc sidebar, top | 206 200 160 | 124 118 77 |
 | Arc sidebar, bottom | 212 181 141 | 154 124 82 |
-| Cra (final) top | 199 192 152 | 124 117 76 |
-| Cra (final) bottom | 213 184 142 | 154 125 82 |
+| Drift (final) top | 199 192 152 | 124 117 76 |
+| Drift (final) bottom | 213 184 142 | 154 125 82 |
 
-Cra's recipe for light vibrant themes: `NSVisualEffectView` `.hudWindow`, dark appearance,
+Drift's recipe for light vibrant themes: `NSVisualEffectView` `.hudWindow`, dark appearance,
 `state` driven explicitly from app activation (`.active` / `.inactive`; the key-window
 heuristic left the blur half flat), no white lift while active, 0.75 lift while inactive.
 Gradient top → bottom, stop opacity `intensity·1.8 → intensity·2.33`; stops from the Arc
 theme: top = mix(mix(base0, base1, 0.15), white, 0.30), bottom =
-mix(mix(base0, overlayEnd ?? base1, 0.30), white, 0.20). Over a dark backdrop Cra is within
+mix(mix(base0, overlayEnd ?? base1, 0.30), white, 0.20). Over a dark backdrop Drift is within
 2/255 of Arc at every height; over pure white the top is 7–8 darker (the HUD material
 passes ~55 % of the backdrop, Arc's blur a little more). Dark vibrant themes keep the
 earlier `.underWindowBackground` + 15 % lift calibration.
@@ -253,7 +253,7 @@ and gaps; the yellow/black dashed ring (2 pt, systemYellow, 6/6 black dashes) is
 keyboard-focus indicator, shown on a tab chosen without the mouse, never on clicked ones.
 Re-measured 29 Oct (issue #12, ScreenCaptureKit frames every ~60 ms): an AppleScript select
 of a tab in another space switched the space and drew the ring ~0.4 s later, still there
-2.5 s on; a select within the shown space drew none. Cra rings only a tab switcher pick
+2.5 s on; a select within the shown space drew none. Drift rings only a tab switcher pick
 that changed space; next/previous tab and ⌘1–9 stay in the space and show no ring. Host subtitles: wrongly read
 here as "a pinned tab that left its host"; Arc's code (3 Nov, #139) shows the host only for a site in
 developer mode, and ahrefs.com is in Victor's StorableDeveloperModeState.json.
@@ -262,18 +262,18 @@ developer mode, and ahrefs.com is in Victor's StorableDeveloperModeState.json.
 
 `ShowDevTools` with a `SetAsChild` window info (which forces Alloy style on macOS) hits a
 CHECK inside CEF 154 regardless of the parent view (tested with the real host and with a
-hidden temp window). An Alloy-style top-level DevTools window works, so Cra creates that
+hidden temp window). An Alloy-style top-level DevTools window works, so Drift creates that
 hidden (`windowInfo.hidden`), then attaches CEF's window as a borderless child window over
 the dock area and keeps its frame in sync from `ShellView.layoutContentChildren`. Moving the
-DevTools NSView into Cra's window would be unsafe: CEF closes `view.window` when DevTools
+DevTools NSView into Drift's window would be unsafe: CEF closes `view.window` when DevTools
 closes.
 
 ### Measuring while the Mac is in use (lessons)
 
-A TCC prompt left behind by a Cra instance launched from the agent's shell blocked every
+A TCC prompt left behind by a Drift instance launched from the agent's shell blocked every
 GUI helper spawned from that shell (they never reached `applicationDidFinishLaunching`),
 which silently invalidated three colour runs; `killall UserNotificationCenter` cleared it.
-Run the app from outside ~/Documents (`CRA_INSTALL_DIR=<dir> scripts/build.sh` copies it there) so no prompt appears.
+Run the app from outside ~/Documents (`DRIFT_INSTALL_DIR=<dir> scripts/build.sh` copies it there) so no prompt appears.
 Animations were verified with `screencapture -V` recordings and a per-frame difference
 tool: space switch 11 consecutive 60 Hz frames, sidebar hide 10 frames with a fast start
 and soft landing, command bar fade-in 7 frames; the 80 ms fade-out still lands in one frame.
@@ -283,7 +283,7 @@ and soft landing, command bar fade-in 7 frames; the 80 ms fade-out still lands i
 Arc shows Chrome's docked DevTools (close button, device toggle, rounded card corner).
 In CEF 154 the docked frontend (`can_dock=true`) reserves a 150 px "inspected page"
 placeholder inside its own window and, after a second navigation, loses its target
-connection (empty Elements panel, blue toolbar). Cra therefore keeps the undocked frontend
+connection (empty Elements panel, blue toolbar). Drift therefore keeps the undocked frontend
 (fills the pane, stays connected) and injects a plain HTML close button after the ⋮ menu in
 the main toolbar; that button and `InspectorFrontendHost.closeWindow()` reach the shell as a
 console message, which calls `CloseDevTools()`. The CEF window is non-opaque with its right
@@ -297,22 +297,22 @@ Arc's View ▸ Developer submenu (read via Accessibility): View Source ⌥⌘U, 
 site" ⌃D. ⇧⌘D is Hide Toolbar and ⌘D is Pin/Unpin Tab. Developer Mode is per site and
 swaps the toolbar: default = nav buttons left, centred host (path dim with Show Full URL)
 behind a link glyph, sidebar toggle right; developer = lock + full monospace URL left,
-copy/capture/DevTools/source icons right, nav buttons in the sidebar's title row. Cra
+copy/capture/DevTools/source icons right, nav buttons in the sidebar's title row. Drift
 stores the hosts in `AppSettings.developerHosts`.
 
 The ⌄ after ↻ in that title row (GitHub #89, Arc screenshot from vrubzov1957): "✓ Reload ⌘R",
 "Refresh (Ignore Cache) ⇧⌘R", a separator, "Clear Cookies and Refresh". Arc's context menus show
-the shortcut glyphs of rows that have one. Cra's chevron lists Refresh ✓ ⌘R, Force Refresh ⇧⌘R |
+the shortcut glyphs of rows that have one. Drift's chevron lists Refresh ✓ ⌘R, Force Refresh ⇧⌘R |
 Clear Cookies, Clear Cache | View Source ⌥⌘U, Developer Tools ⌥⌘I in the menu bar's words, and
 every context-menu row for a KeyBindings command shows its keys, overrides included
 (`MenuItems.add(_:action:)`, `NSMenuItem.showShortcut(of:)`). The split row's per-pane submenus don't:
 each pane has one and the keys act on the focused pane.
 
 Extensions: CEF 154 has no extension API for Alloy-style browsers. A spike
-(`cra://debug?chromeSpike=<url>`) proved the alternative: a Chrome-style Views window
+(`drift://debug?chromeSpike=<url>`) proved the alternative: a Chrome-style Views window
 (`CefWindow` + `CefBrowserView`, `GetChromeToolbarType = CEF_CTT_NONE`, frameless, runtime
 style CHROME) attached as a child window over the content area loads unpacked extensions
-from `~/Library/Application Support/Cra/Extensions/*` via `--load-extension` (an MV3
+from `~/Library/Application Support/Drift Native/Extensions/*` via `--load-extension` (an MV3
 content script rendered its banner). Chrome style also docks DevTools natively. Moving the
 page browsers to that hosting is the route to extensions; one Chrome-style window per tab.
 
@@ -487,16 +487,16 @@ No decompiler, so property names and types are observed; the algorithms are infe
   icon-split-add-left/right/top/bottom, icon-split-horizontal/vertical, icon-split-move-*, icon-separate-from-split,
   icon-split-share-*, icon-split-x; colour asset SplitViewLeftBackground.
 
-### Plan for Cra (design, not observation)
+### Plan for Drift (design, not observation)
 1. Model: add `ItemData.split(SplitData)` to SidebarModel with `widthFactors: [UUID: Double]`,
    `orientation`, `focusTabID`; children = the pane tabs (reuse `childrenIds`/`parentID` like folders). Store
    per-window `splitState { paneTabIDs, focusedTabID }` in WindowPrefs; rebuild widths from the item.
 2. Engine: a `SplitPaneLayout` value type (panes with widthFactor, min width, handle width, orientation,
    pixel snap) → frames; a `SplitContainerView` in ShellView's `webContainer` that owns one pane view and one
-   handle view per visible tab. Cra's CEF browsers are child windows positioned by
+   handle view per visible tab. Drift's CEF browsers are child windows positioned by
    `MainWindowController.positionPageWindows`, so each pane needs its own screen rect: change
    `BrowserManager.show` to a set of visible tabs and `onWebFrame` to deliver per-tab rects.
-3. Resize: pan on the handle updates factors; during the drag freeze each page window's size (Cra already
+3. Resize: pan on the handle updates factors; during the drag freeze each page window's size (Drift already
    has `frozenWebBounds`) and only move it, resize once on mouse-up (Arc's lockContentWidth/throttle);
    double-click = equal widths; snap at 50/50.
 4. Creation: ⌃⇧= adds an empty pane (placeholder with dashed border + command bar); drag a sidebar tab onto
@@ -512,7 +512,7 @@ Pages are now Chrome-style CEF browsers (`CefBrowserView` in a frameless `CefWin
 windows over the content card and positioned from `ShellView.onWebFrame` (animated with the
 sidebar through `onAnimateWebFrame`). The status bubble, toasts and find bar moved into a
 transparent overlay panel above the page windows. This is what makes Chrome extensions work:
-folders under `~/Library/Application Support/Cra/Extensions` are passed with
+folders under `~/Library/Application Support/Drift Native/Extensions` are passed with
 `--load-extension` at start-up (verified with an MV3 content script on a real tab). Popups
 come through `GetDelegateForPopupBrowserView`/`OnPopupBrowserViewCreated` and are hosted
 the same way; Chrome's DevTools popup is caught with `OnBeforeDevToolsPopup` and docked by
@@ -521,27 +521,27 @@ the shell like before. Chrome's session restore had to be switched off
 session's window as a framed Chrome window. The old embedded (Alloy) hosting stays behind
 Settings → "Chrome engine for pages" for comparison; it has no extension support in CEF 154.
 
-### Animation timing, Arc vs Cra (measured 24 Oct, VFR screen recordings)
+### Animation timing, Arc vs Drift (measured 24 Oct, VFR screen recordings)
 
-Space switch: Arc ≈ 0.17 s of visible motion (4 distinct frames), Cra ≈ 0.18 s (11 frames
+Space switch: Arc ≈ 0.17 s of visible motion (4 distinct frames), Drift ≈ 0.18 s (11 frames
 at 60 Hz, `.snappy(0.24)`). Sidebar hide: Arc changes the sidebar strip in 2 frames
-(≈33 ms) and settles over ≈150 ms; Cra now runs a 0.14 s ease-out (≈4 frames of motion plus
-a short settle), down from 0.22 s. Command bar: Cra fades in over 7 frames; Arc's bar also
+(≈33 ms) and settles over ≈150 ms; Drift now runs a 0.14 s ease-out (≈4 frames of motion plus
+a short settle), down from 0.22 s. Command bar: Drift fades in over 7 frames; Arc's bar also
 appears in a single frame.
 
 ### Final state (24 Oct, late)
 
 With a 3 % lift the sidebar sits within ±6/255 of Arc at every sampled height over both
-white and black backdrops (top over white: Cra 201 194 154 vs Arc 206 200 160; top over
+white and black backdrops (top over white: Drift 201 194 154 vs Arc 206 200 160; top over
 black: 128 121 80 vs 124 118 77). Sidebar hide now completes in 2–3 frames like Arc's
 (0.08 s ease-out); the command bar appears and disappears in a single frame, like Arc's. What cannot be matched
-from Cra's side: Arc's signed-in favorites and page state, its "Ahrefs / ahrefs.com"
+from Drift's side: Arc's signed-in favorites and page state, its "Ahrefs / ahrefs.com"
 subtitle (no visible rule), and the DevTools device-mode toggle (Chrome only offers it when
 it docks the frontend itself, which CEF does not allow for these windows).
 
 ## Chrome metrics re-measured (Arc 1.170.0, 24 Oct 2026, evening, window-id captures)
 
-Measured with `screencapture -l<id>` of Arc's main window against Cra's shell window at the
+Measured with `screencapture -l<id>` of Arc's main window against Drift's shell window at the
 same 1728×1084 frame, probing pixel runs at 2x:
 - Content card: 10 pt inset (card top at y=20 px), corner fits a circular 12 px radius
   → `contentCornerRadius` 6 pt (was 10). The card starts at the sidebar's right edge with
@@ -554,12 +554,12 @@ same 1728×1084 frame, probing pixel runs at 2x:
   the sidebar (same as the hover fill) with a 2 pt rim of black ≈ 17 % inside the edge.
   No dashed ring on a clicked tab (the yellow/black ring stays keyboard-only).
 - Sidebar glyphs (sidebar toggle, library, +) render at ≈ 26 % black over the sidebar
-  (toggle 179/173/144 over 229/221/184); Cra had them at 58 %. Arc's library icon is a
-  filled box with a confetti puff above it; Cra uses `archivebox.fill` (no puff).
+  (toggle 179/173/144 over 229/221/184); Drift had them at 58 %. Arc's library icon is a
+  filled box with a confetti puff above it; Drift uses `archivebox.fill` (no puff).
 - Not verified here: hover fills and animation timings. Window-id captures cannot show
   hover states, and the Mac was in use (Dia full screen in front), so no pointer was moved.
 
-### Little Arc (24 Oct, night) → Cra's Little Windows
+### Little Arc (24 Oct, night) → Drift's Little Windows
 
 Observed live in Arc 1.168 (`open -a Arc <url>` with Arc in the background opens a Little
 Arc; window captured with `screencapture -l`, hover states by moving the pointer with
@@ -571,7 +571,7 @@ archive with source `littleArc`; `LittleBrowserWindow_size` keeps the last size.
 Window 1688×1010 (Victor's size), corners 10pt. One 46pt strip, no sidebar, page edge to
 edge below it. Colours are the default profile's dark palette even with the light "Victor"
 space focused (bar #0C091C = JYSK's toolbar colour, so the strip is theme-derived but not
-from the focused space; Cra uses the measured values as a fixed palette):
+from the focused space; Drift uses the measured values as a fixed palette):
 - traffic lights at x 17/39/61, 12pt muted grey discs (#565660) that colour only while the
   pointer is over them;
 - search pill x 83 → 10pt before the button, y 8…38 (30pt, radius 8), fill #252234, hover
@@ -600,21 +600,21 @@ window is key and the pointer is elsewhere; the puzzle, link and chevron control
 own tooltip after ~0.4 s, a 28pt pill (#0A0D4B, 1px #22255D border, radius 10) hugging the
 strip's bottom edge, 14pt semibold #DEDFFD text, shortcut key caps 20pt (#D3D4FD, glyphs
 #282EFC): "Extensions", "Copy URL ⇧ ⌘ C", "More Spaces" (the latter right-aligned to the
-window edge). The "Open in" halves have no tooltip. Cra reproduces all of it in
+window edge). The "Open in" halves have no tooltip. Drift reproduces all of it in
 LittleWindowController (LittleTooltip); hover is tracked by AppKit with an activeAlways
 tracking area because SwiftUI's onHover sleeps while the Chrome page window is the key
 window.
 
 ### Live re-fit against Victor's full-screen screenshots (24 Oct, 20:21)
 
-Victor's side-by-side screenshots (Cra and Arc both at 1728×1084, each with the other
-browser behind it) showed Cra's sidebar 6–17/255 darker and more saturated than Arc's at
-every height except the very top, and Cra's row text pure black where Arc's is warm.
+Victor's side-by-side screenshots (Drift and Arc both at 1728×1084, each with the other
+browser behind it) showed Drift's sidebar 6–17/255 darker and more saturated than Arc's at
+every height except the very top, and Drift's row text pure black where Arc's is warm.
 Sampled at x=500 px (2x), y = 160 / 700 / 1200 / 1700:
 - Arc live: 134 131 98 · 149 139 102 · 151 136 99 · 163 139 103
-- Cra before (lift 0.03): 128 121 86 · 137 125 89 · 143 127 91 · 146 126 90
-- Cra after (lift 0.12): 139 134 100 · 152 141 106 · 160 143 108 · 162 141 108
-Changes: `CraTuning.liftActive` 0.03 → 0.12; light-theme `textPrimary` = first theme colour
+- Drift before (lift 0.03): 128 121 86 · 137 125 89 · 143 127 91 · 146 126 90
+- Drift after (lift 0.12): 139 134 100 · 152 141 106 · 160 143 108 · 162 141 108
+Changes: `DriftTuning.liftActive` 0.03 → 0.12; light-theme `textPrimary` = first theme colour
 at 13.5 % brightness (`SpaceTheme.inkColor`, Victor → 33/28/11; Arc samples 32/26/0);
 `textSecondary` black 0.58 → 0.50 (Arc's space header samples 75/74/57 over 150/138/100).
 Folders: Arc draws `folder.fill` in the theme colour pulled 80 % to white (250/238/194)
@@ -653,71 +653,71 @@ the Extensions ▸ Picture in Picture menu item and the page's own `requestPictu
   entering with slow and fast pointer sweeps, after clicking the window (it becomes key; a 10×10
   helper window appears at 0,1107) and after pausing with Space are pixel-identical to idle apart
   from the video. The tooltips above prove controls exist; whatever reveals them was not found
-  with synthetic input, so Cra draws nothing on hover either. [U] Their layout.
+  with synthetic input, so Drift draws nothing on hover either. [U] Their layout.
 - [O] Closes as soon as the window its tab lives in becomes key again (also for a PiP the page
   started itself). The AX tree of the window is empty (AXSystemDialog, no children).
 - [O] Arc's Extensions ▸ Picture in Picture does nothing on a page whose video has not started.
 
-Cra: Chromium's PiP window (class NativeWidgetMac…, title "Picture in Picture", level 3, default
+Drift: Chromium's PiP window (class NativeWidgetMac…, title "Picture in Picture", level 3, default
 384×216 bottom-right, Chrome's hover controls) is reshaped by `PictureInPictureChrome`: opaque off,
 6 pt continuous corner mask on the content view, Arc's frame, and a transparent child window on top
 that swallows the pointer (so Chrome's controls never appear) and does dragging / aspect-locked edge
-resizing; the frame is remembered in UserDefaults like Arc's LastPiPPosition. Measured on Cra: the
+resizing; the frame is remembered in UserDefaults like Arc's LastPiPPosition. Measured on Drift: the
 corner alpha ramp and the shadow extents are identical to Arc's capture, pixel for pixel.
 Chrome's own window ignores the pointer and has `preventKeyWindow` set (2 Nov): it keeps a 4 pt
 resize band outside its frame that the overlay doesn't cover, and once key (a drag on that band, or
-AppKit picking it when a click activates Cra) Chrome shows its ±10 s controls on focus and on every
-mouse move, under Cra's ±15 s ones.
-Pressing the overlay (3 Nov, #134, `PictureInPictureGesture` in CraCore): the buttons take clicks
+AppKit picking it when a click activates Drift) Chrome shows its ±10 s controls on focus and on every
+mouse move, under Drift's ±15 s ones.
+Pressing the overlay (3 Nov, #134, `PictureInPictureGesture` in DriftCore): the buttons take clicks
 whether or not the controls are faded in, a press moves or resizes only past 3 pt of travel (a click
 on play used to nudge the window by its drift), edges are 8 pt deep with 16 pt corners like
 Chromium's, and a resize keeps the opposite edge or corner where it was (the vertical anchors were
 inverted, so the top edge stayed put while the bottom was dragged). The cursor comes from a tracking
 area over the same zones (cursor rects only work in a key window, and the overlay never is one), and
-while the pointer is over the window Cra sets "SetsCursorInBackground" on its WindowServer
+while the pointer is over the window Drift sets "SetsCursorInBackground" on its WindowServer
 connection, so the resize cursors show with another app in front too (verified with `screencapture
--C` over each edge and corner, Finder in front and Cra in front). A press with Cra in the background
-already reached the overlay (it activates Cra and acceptsFirstMouse lets it through); without the
+-C` over each edge and corner, Finder in front and Drift in front). A press with Drift in the background
+already reached the overlay (it activates Drift and acceptsFirstMouse lets it through); without the
 cursor it only looked dead. Drags are measured from each
-event's own screen location; `cra.log` gets `pip: move`, `pip: resize <edge> from W×H`, `pip: resized
+event's own screen location; `drift.log` gets `pip: move`, `pip: resize <edge> from W×H`, `pip: resized
 <edge> W×H → W×H` (with "asked" when Chromium kept another size) and `pip: overlay has no parent window`.
 Swiping (4 Nov, reported on X): Arc's PiP follows two fingers on the trackpad and is thrown into a screen corner;
 its placement enum is `screen(corner) | offscreen | absolute(rect)` with corners topLeft/topRight/bottomLeft/
 bottomRight next to spring presets firm/firmSlow/springy… (strings, Arc 1.171). [U] Its spring and how far a
-throw carries were not measured. Cra (`PictureInPictureThrow`, `PictureInPictureFlight` in CraCore): the window
+throw carries were not measured. Drift (`PictureInPictureThrow`, `PictureInPictureFlight` in DriftCore): the window
 follows the scroll deltas (direction from `isDirectionInvertedFromDevice`), the speed of the last 80 ms projects
 the resting point with UIKit's 0.998/ms deceleration, the nearest corner of that screen's visible frame (10 pt
 in) is the target, and a critically damped spring (response 0.4 s) flies it there from the fingers' speed.
-AppKit's momentum events are ignored; a plain wheel moves nothing. `cra.log`: `pip: swipe to <corner> at N pt/s`.
+AppKit's momentum events are ignored; a plain wheel moves nothing. `drift.log`: `pip: swipe to <corner> at N pt/s`.
 One residual difference: Chrome paints its origin strip ("File on your device", top gradient)
 inside the compositor layer for about two seconds when the window first appears (present at
 1.5 s, gone at 2.5 s in quarter-second captures); it is drawn whether or not the window is
 resized or focused, so it cannot be suppressed from CEF. After that nothing is drawn, as in Arc.
 
 Chromium only enters PiP from a page holding a user activation. `CefBrowserHost::SendKeyEvent`
-never reached the page in Chrome-style hosting (CEF 154), so Cra sends an F19 key down/up straight
+never reached the page in Chrome-style hosting (CEF 154), so Drift sends an F19 key down/up straight
 to Chromium's `RenderWidgetHostViewCocoa` (the view AppKit gives real key presses to); the page sees
 `keydown F19` with `navigator.userActivation.isActive = true`, and the injected script requests PiP
 once activation is reported. (Until 26 Oct test videos had to be VP9/Opus WebM: Spotify's CEF build
-has no H.264/AAC. Cra now ships its own CEF build with them; see docs/release.md.)
+has no H.264/AAC. Drift now ships its own CEF build with them; see docs/release.md.)
 
 ### Hover, toolbar colour, library glyph (24 Oct, late evening)
 
 - Row hover (pointer moved onto "Google Search Console", screen capture, same backdrop):
-  Arc 220/210/171 → 210/200/163, i.e. the row darkens by ≈4.5 % black. Cra's `hoverFill`
+  Arc 220/210/171 → 210/200/163, i.e. the row darkens by ≈4.5 % black. Drift's `hoverFill`
   was white 38 % (lightening); now black 4.5 % on light themes. The active favourite keeps
   its white 38 % fill explicitly.
 - Toolbar colour: Arc tints the bar from the page (theme-color meta, else the page
-  background). Cra's probe had an unreachable body/html fallback (a `__none__` sentinel was
+  background). Drift's probe had an unreachable body/html fallback (a `__none__` sentinel was
   set first), so pages without a meta tag got the space tint. Fixed: meta → body
-  background → html background → white. Cra's New Tab page now gives a 34/34/34 bar.
+  background → html background → white. Drift's New Tab page now gives a 34/34/34 bar.
 - Library glyph: `LibraryButton` composes `archivebox.fill` with a cloud, dot and triangle
   puff; Arc's box has no lid line, otherwise the same silhouette at 14 pt.
 - `liftActive` settled at 0.10 (0.12 read 2–9 lighter than Arc mid-sidebar).
 
 ### Split View, observed live (Arc 1.170, 24 Oct 2026, late evening)
 
-Window captures of Arc's main window while driving it (menu clicks, synthetic drags), compared with Cra's
+Window captures of Arc's main window while driving it (menu clicks, synthetic drags), compared with Drift's
 isolated test instance; composites in docs/screenshots/compare-*.png.
 - [O] "Add Split View" on a selected tab: the new empty pane appears fully laid out within one frame (window
   frames at 27 fps); the command bar fades in over the new pane, horizontally centred on it but kept inside the
@@ -731,7 +731,7 @@ isolated test instance; composites in docs/screenshots/compare-*.png.
 - [O] Hovering the gap between panes shows no handle. Dragging from the gap did not resize in our runs: Arc
   entered its pane-drag mode (whole window content scaled down, a translucent drop region with a thin border
   opened at the target slot) and on release a duplicate pane was inserted. Divider resize therefore remains
-  [U] for exact feel; Cra resizes with a plain pan, snaps at 50/50 and resets on double-click (from the
+  [U] for exact feel; Drift resizes with a plain pan, snaps at 50/50 and resets on double-click (from the
   recovered PaneResizeState).
 - [O] Dragging a sidebar tab over the content: the entire window content shrinks (~0.92) and a lighter,
   bordered drop-region card opens at the edge nearest the pointer; dropping inserts the tab as a pane.
@@ -740,12 +740,12 @@ isolated test instance; composites in docs/screenshots/compare-*.png.
   moves). While a new pane is still empty the sidebar shows it as a plain "New Tab" row in Today; the split
   cell appears once the pane has a page.
 - [I] The pinned tab a split copied goes to sleep in Arc, so its video doesn't also open in Picture in Picture
-  (a user's report on X, 4 Nov, ⌥Return in the command bar on a pinned YouTube tab; not observed here). Cra discards
+  (a user's report on X, 4 Nov, ⌥Return in the command bar on a pinned YouTube tab; not observed here). Drift discards
   the pinned tab's page when its copy comes on screen (`BrowserManager.hibernate`, sleep reason `splitCopy`,
   scenario split-pinned-video).
 - [O] Sidebar split cell: one row, white rounded selected background, child segments (favicon + title) separated
   by hairlines, ✕ per child on hover.
-- Cra status (this session): item model, store operations, multi-pane shell with per-pane toolbars and page
+- Drift status (this session): item model, store operations, multi-pane shell with per-pane toolbars and page
   windows, divider resize/snap/reset, Add/Close/Separate/Flip actions + View menu + ⌃⇧= / ⌃⇧−, command bar over
   the new pane, pinned/favorite anchors become Today copies, sidebar split row with per-child close and
   Option-click to unsplit, drop-on-row-right-half to split. Not yet: the drop-region placeholder over the
@@ -776,12 +776,12 @@ descriptions and frames) at window widths 1400 → 926 (Arc's minimum), plus win
 - [O] Ring: 2 pt (4 px at 2x), solid, along the card's rounded edge and over the bar's edge, in the space's
   `primaryColorPalette.shadedDark` (#6B5709 measured on Victor's yellow space, P3 capture; #B60222 vs Arc's stored
   #B70021 on the reporter's red space). None on the unfocused pane or on a lone pane.
-- Cra: ToolbarComposition (`hovered`, essentials only on an unfocused, unhovered pane), ToolbarRoom (pins, then ↻,
+- Drift: ToolbarComposition (`hovered`, essentials only on an unfocused, unhovered pane), ToolbarRoom (pins, then ↻,
   then the sliders and the copy glyph below a 100 pt address: 114 pt at Arc's 325 pt pane, 82 at 292),
   PaneCardView.focusRing (theme.shadedDark), and a ring panel over a page that lives in its own window (DevTools
   docked). A control on an unfocused pane focuses it first, as Arc's Reload does. ShellView.panesShowBars keeps
   the bars in a split with the toolbar hidden. CardShadowView: a 9-slice image, 31 % with a 6.5 pt Core
-  Graphics blur (CG's blur is softer than its nominal sigma; refitted on Cra's capture to within ~2 % of Arc's
+  Graphics blur (CG's blur is softer than its nominal sigma; refitted on Drift's capture to within ~2 % of Arc's
   profile per side). Pins before ↻ is from the non-split bar (ten pins, ↻ kept); the offline copy loads no
   extensions (`--load-extension` is ignored).
 
@@ -792,13 +792,13 @@ Observed live on a throwaway Today split (example.com | example.org), archived a
   Pinned → Today moved both panes as one item. A pane never leaves by dragging; only through the menu or ⌥✕.
 - [O] File ▸ Close Tab on an open pinned split closes the whole split (both panes stay pinned, nothing selected).
   The open pinned split's hover button is a minus (like an open pinned tab); a closed one shows ✕. The button
-  sits once at the row's trailing end, not per pane (Cra still draws it per pane).
+  sits once at the row's trailing end, not per pane (Drift still draws it per pane).
 - [O] Right-click anywhere on a split row (either pane) shows one menu: Share Split View… | Separate All Tabs,
   Add Tab… (disabled while the split is closed), Convert to Vertical Split View | "Tab Options" header, one
   submenu per pane titled with its page (Separate from Split View | Share ▸, Mute, Copy Link, Copy link as
   Markdown | Archive Item) | Change Icon…, Rename… | Duplicate, Move to ▸ (spaces with a check on the current
   one, New Space…) | Archive Item, Archive Tabs Below (Today only). No Pin item.
-- Cra (30 Oct): split rows drag as one item, ⌘D pins/unpins the split, ⌘W closes a pinned split as a whole,
+- Drift (30 Oct): split rows drag as one item, ⌘D pins/unpins the split, ⌘W closes a pinned split as a whole,
   the menu follows Arc's minus Share/Change Icon/Duplicate, pinning makes each pane's page its home, and a new
   pane in a pinned split takes its first page as home.
 
@@ -811,7 +811,7 @@ Observed live on a throwaway Today split (example.com | example.org), archived a
   "clear" in a main window → Clear Unpinned Tabs. Pages/history follow a confidence rule not reproduced.
 
 ### Space header ••• and the space menu (Arc 1.171, live, 1 Nov, issue #40)
-- [O] Header hover: the row's geometry, glyphs and colours are under "Space header row" (#39) below, and Cra
+- [O] Header hover: the row's geometry, glyphs and colours are under "Space header row" (#39) below, and Drift
   follows those. Here also: `sidebarSpaceEditButton` (AX "More", 2×26 pt until hovered, then 26×26) is the •••,
   centred 18.5 pt from the fill's trailing edge on a 24 pt hover tile; fill, chevron and button appear in one
   frame, no fade. An Icon-tab glyph sits in the emoji's 26 pt box 5 pt in.
@@ -819,7 +819,7 @@ Observed live on a throwaway Today split (example.com | example.org), archived a
   at 683,150 put the menu window at 684,144): Change Space Icon…, Rename Space…, Edit Theme Color…, Set Profile ▸
   (profiles, ✓ on the space's, then New Profile…) | New Folder, Live Folders ▸ (GitHub ✓ when present) |
   Share Space…, Export “<name>” into Folder ▸ (every space, its own disabled) | Manage Spaces… | Delete Space.
-  The header keeps its hover look while the menu is open. Cra leaves out Share Space… (Arc's servers).
+  The header keeps its hover look while the menu is open. Drift leaves out Share Space… (Arc's servers).
 - [O] Rename Space…: the name turns into a selected text field and the ••• into a grey "Done" (10 pt semibold,
   `Sidebar space header done button`, 32×26). Export … into Folder deletes the space afterwards
   (`completeDeleteSpace`, "Space turned into folder"). Delete alert: "Delete your <name> Space?" / "This will
@@ -870,7 +870,7 @@ Observed live on a throwaway Today split (example.com | example.org), archived a
 ### One space (Arc 1.171, static)
 - [O strings] Defaults key `showSpaceHeaderOnSingleUnnamedSpaces` (+ `…DidChange` action); the space context
   menu has "Show Space Header" / "Hide Space Header" ("Menu item to toggle space header visibility").
-  Cra: Hide Space Header on the header's menu with one space, Show Space Header on the list's menu, and
+  Drift: Hide Space Header on the header's menu with one space, Show Space Header on the list's menu, and
   Settings ▸ Tabs ▸ "Show the space header with only one space"; hidden also drops the dock's lone icon.
 - [O] One-space Arc, run live 31 Oct without risking sync: `CFFIXED_USER_HOME=<fake home>` with a trimmed
   StorableSidebar.json (one untitled space, nothing pinned) plus the Storable{AuthState,FeatureFlags,
@@ -887,9 +887,9 @@ Observed live on a throwaway Today split (example.com | example.org), archived a
   tiles' bottom, or with none from the URL field's; the favorites block (8 pt gap + tiles) takes no room
   when empty. Divider line below that point: header shown 54.5 pt; hidden 15.5 pt (no favorites) or
   18.5 pt (favorites). Header cap tops 21.5 pt below it either way. Every pinned row takes 41 pt, the
-  first one too; nothing pinned takes none. Line → first Today row 11.5 pt. Cra matches all eight
+  first one too; nothing pinned takes none. Line → first Today row 11.5 pt. Drift matches all eight
   combinations of header × pinned × favorites to the pixel (SpaceColumnView.place, SpaceListView.layoutRows).
-  Left: Arc's header title sits ~1 pt lower and reads slightly larger than Cra's (fixed 1 Nov: 13 pt semibold, header fill 36 pt).
+  Left: Arc's header title sits ~1 pt lower and reads slightly larger than Drift's (fixed 1 Nov: 13 pt semibold, header fill 36 pt).
 
 ### Favorites empty state (Arc 1.171, live, 3 Nov, issue #157)
 - [O] Offline two-space Arc (fake home, no favorites), sidebar 228 and 300 pt, 2x window captures. A profile with
@@ -909,8 +909,8 @@ Observed live on a throwaway Today split (example.com | example.org), archived a
 - [O] A multi-tab selection's menu has no Add to Favorites (Copy Links, Share 2 Items…, Change Icon…, Mute, Open
   in Split View, Duplicate, Move to, New Folder with 2 Items, Archive Tabs…).
 - [?] Not measured: the drag-over fill on a dark theme, coloured dark themes (the star's colour there), 1x.
-- Cra: FavoritesEmptyCard, dismissed per favorites container (WindowPrefs.favoritesEmptyStateDismissed, since
-  Cra's favorites are per space). Badge, title, subtitle and × land within 1 px of Arc's at 2x. The dashed line
+- Drift: FavoritesEmptyCard, dismissed per favorites container (WindowPrefs.favoritesEmptyStateDismissed, since
+  Drift's favorites are per space). Badge, title, subtitle and × land within 1 px of Arc's at 2x. The dashed line
   runs on the fill's outer point, not just outside it: the card sits at the top of the space pager, which clips,
   so a line outside the fill lost its top edge.
 
@@ -927,17 +927,17 @@ Observed live on a throwaway Today split (example.com | example.org), archived a
   favicon column (25.75 pt); title text starts at 44.5 pt. ••• hover square 24 pt, radius ~6, 6 pt in
   from the fill's right end, its own hover fill stacked on the row's. No tooltip on ••• after 2.8 s.
 - [O] Pixel fits against SF Symbols / system font: chevron = chevron.down 12.5 pt bold (SSE 1.96; 12 bold
-  4.18), ••• = ellipsis 13 pt semibold (SSE 0.07), title = system 13 pt semibold (SSE 0.02; Cra had
+  4.18), ••• = ellipsis 13 pt semibold (SSE 0.07), title = system 13 pt semibold (SSE 0.02; Drift had
   14 medium). Dark tones (white alpha over the sidebar): title 0.45, chevron and ••• 0.59.
 - [O] ••• opens the space menu at the pointer like a context menu: Change Space Icon…, Rename Space…,
   Edit Theme Color…, Set Profile ▸ | New Folder, Live Folders ▸ | Share Space…, Export "<space>" into
-  Folder ▸ | Manage Spaces… | Delete Space. Cra's ••• opens its existing space menu (same as right-click).
+  Folder ▸ | Manage Spaces… | Delete Space. Drift's ••• opens its existing space menu (same as right-click).
 - [?] Not measured: light-theme header tones, a space without an icon, 1x rendering (no 1x display
   attached), whether the fill needs the app active (one inactive-window frame showed chevron and •••
   without the fill).
-- Cra: SpaceHeaderView matches all four states (rest, hover, collapsed, collapsed + hover) to within
+- Drift: SpaceHeaderView matches all four states (rest, hover, collapsed, collapsed + hover) to within
   1 px at 2x; the ••• square sits 0.5 pt off so its dots land on Arc's.
-- Cra deviation (4 Nov, X DM): collapsed, Cra keeps the space icon at rest and shows the right-pointing
+- Drift deviation (4 Nov, X DM): collapsed, Drift keeps the space icon at rest and shows the right-pointing
   chevron only on hover, so the icon is always visible. A space without an icon keeps Arc's resting chevron.
 
 ### DevTools docking, Arc's way (25 Oct)
@@ -951,9 +951,9 @@ It runs Chrome's DevToolsWindow: the frontend runs with `can_dock=true`, draws t
 dock-side menu and the device toolbar itself, and tells the browser where the page goes
 (`InspectorFrontendHost.setInspectedPageBounds`); the browser lays the page over that rect.
 
-Cra does the same with CEF 154, which only offers DevTools as an undockable popup:
+Drift does the same with CEF 154, which only offers DevTools as an undockable popup:
 
-- The Chrome-style DevTools popup is reloaded once with `can_dock=true` (CraCEF `DevToolsClient::Prepare`).
+- The Chrome-style DevTools popup is reloaded once with `can_dock=true` (DriftCEF `DevToolsClient::Prepare`).
 - `setInspectedPageBounds` and `setIsDocked` are mirrored to the shell as console messages
   (`__cra_devtools_bounds:` / `__cra_devtools_docked:`); `setIsDocked` is acknowledged in JS and never
   reaches Chrome, so Chrome does not try to move the contents itself.
@@ -963,7 +963,7 @@ Cra does the same with CEF 154, which only offers DevTools as an undockable popu
   in 0.45 s, page reflowed live). Device mode, dock right/bottom/left all work; "Undock into separate
   window" turns the DevTools window into a normal floating window and the page fills the card again.
 - Frontend helper popups (`device_mode_emulation_frame.html`) are blocked; a popup whose client is
-  not a page client is no longer cast blindly (that cast crashed Cra on undock).
+  not a page client is no longer cast blindly (that cast crashed Drift on undock).
 
 Two hosting bugs found on the way, both affecting every page, not just DevTools:
 
@@ -974,33 +974,33 @@ Two hosting bugs found on the way, both affecting every page, not just DevTools:
   `ChromiumWindowCorners` overrides the frame view's corner queries for docked page/DevTools windows
   only; the content layer's mask then gives the card's 6 pt bottom corners.
 
-Debug aids: `defaults write dk.kildahl.cra devToolsLog -bool YES` logs the DevTools life cycle to
-`$TMPDIR/cra-devtools.log`; `cra://debug?devtoolsjs=<script>` runs a script in the current tab's
+Debug aids: `defaults write dev.drift.native devToolsLog -bool YES` logs the DevTools life cycle to
+`$TMPDIR/drift-devtools.log`; `drift://debug?devtoolsjs=<script>` runs a script in the current tab's
 DevTools frontend (used to toggle device mode, dock sides and drag the splitter in tests).
 
 ### Sidebar icons and the Ahrefs subtitle (25 Oct)
 
 - Arc's `SidebarItemsFaviconCache` names each 32x32 PNG `md5(sidebar item id)` (218 of 226 tabs matched);
-  Cra's Arc importer already copies these. Once a tab loads, both browsers show the live page's icon,
-  so Gmail/Calendar favourites show Google's "G" in Cra only because Cra is not signed in to Google
-  (the tabs sit on accounts.google.com). Signing in inside Cra fixes it; nothing to fake.
+  Drift's Arc importer already copies these. Once a tab loads, both browsers show the live page's icon,
+  so Gmail/Calendar favourites show Google's "G" in Drift only because Drift is not signed in to Google
+  (the tabs sit on accounts.google.com). Signing in inside Drift fixes it; nothing to fake.
 - Arc shows "ahrefs.com" under the renamed Ahrefs pin and nothing under TradeTracker. Arc's stored
   data for both is alike (custom title, savedURL equal to the live URL, no extra keys), the pointer
-  was not hovering, so the rule depends on live state Arc does not persist; still unknown. Cra shows
+  was not hovering, so the rule depends on live state Arc does not persist; still unknown. Drift shows
   "id.tradetracker.com" under TradeTracker because, signed out, that tab redirects to the login host.
 
 Chrome runtime session restore (25 Oct): after a run that did not quit cleanly (SIGTERM from a
 test script, a crash) the profile keeps `profile.exit_type = "Crashed"` plus Default/Sessions, and
 the Chrome runtime restores the last session into a stock Chrome window (title bar, location bar,
 1200×1084 at 22,33) as soon as the first browser is created; marking the profile clean alone does
-not stop it. CraCEF now deletes Default/Sessions and writes exit_type Normal before CefInitialize
+not stop it. DriftCEF now deletes Default/Sessions and writes exit_type Normal before CefInitialize
 (verified: SIGTERM, relaunch, no stray window). Verification captures for PiP live in
-build/pip-verification (arc_/cra_ idle, hover, shadow, and compare_*.png).
+build/pip-verification (arc_/drift_ idle, hover, shadow, and compare_*.png).
 
-### Same-backdrop calibration, 25 Oct 2026 (CraVis test instance, solid white/black behind)
+### Same-backdrop calibration, 25 Oct 2026 (DriftVis test instance, solid white/black behind)
 
-Method: a renamed copy of build/Cra.app (`CraVis`, own `CRA_DATA_DIR` with Victor's prefs)
-launched from the shell with `CRA_TUNING="lift=…&alpha=…&alphaTop=…&alphaBottom=…&material=N"`,
+Method: a renamed copy of build/Drift.app (`DriftVis`, own `DRIFT_DATA_DIR` with Victor's prefs)
+launched from the shell with `DRIFT_TUNING="lift=…&alpha=…&alphaTop=…&alphaBottom=…&material=N"`,
 a full-screen solid window ordered directly behind the measured window, `screencapture -R`
 of the sidebar strip, pixel runs at x=500 px (2x), y = 160/700/1200/1700/2100.
 - Arc 1.170, Victor theme — white: 204/197/164 · 215/208/167 · 218/201/160 · 219/193/159 ·
@@ -1013,28 +1013,28 @@ of the sidebar strip, pixel runs at x=500 px (2x), y = 160/700/1200/1700/2100.
   and contentBackground opaque. Nothing passes more than hudWindow dark, and nothing bright
   passes much at all, so Arc's 32 % with a 123-level intercept is not reachable exactly.
 - Final: hudWindow dark, lift 0.14, gradient opacity intensity×1.44 (0.36) at the top and
-  ×2.22 (0.56) at the bottom, stops = the theme colours unchanged. Cra — white: 190/185/157 ·
+  ×2.22 (0.56) at the bottom, stops = the theme colours unchanged. Drift — white: 190/185/157 ·
   204/193/161 · 208/192/159 · 208/188/154 · 211/188/152; black: 118/114/87 · 135/124/94 ·
   144/128/96 · 150/132/98 · 157/135/99. Within 5 of Arc over black, 7–15 darker over pure
   white (≈6–8 over a mid-tone desktop). An additive (CIAdditionCompositing) lift was tried
   and misbehaves over the vibrancy layer (k jumped to 0.48); keep the alpha-white lift.
 - Hover (pointer moved, same backdrop): Arc row 220/210/171 → 210/200/163, favourite tile
-  207/194/166 → 197/184/158; Cra row 207/198/160 → 198/189/154 (same Δ), tile hover now
+  207/194/166 → 197/184/158; Drift row 207/198/160 → 198/189/154 (same Δ), tile hover now
   black 9 % (was equal to the resting tile).
 - Toolbar: white until the page reports a colour (meta theme-color, else body/html
   background, else white), as Arc.
 - Sidebar toggle (⌘S) recorded at 60 fps with `screencapture -V`, per-frame mean |Δ| on the
   sidebar strip: Arc moves for 5 frames (108, 34, 15, 6, 1 → 66 % of the travel in the first
-  frame, then a soft landing); Cra 5 frames (59, 160, 35, 13, 10; the first value is a
+  frame, then a soft landing); Drift 5 frames (59, 160, 35, 13, 10; the first value is a
   frame cut by the keypress, so 79 % in the first two frames). Same length, same ease-out.
 - Toolbar on the same page (example.com, 25 Oct): Arc's bar reads 34/34/34, i.e. the page's
-  own colour, not a fixed white; Cra derives it the same way (meta → body → html → white).
+  own colour, not a fixed white; Drift derives it the same way (meta → body → html → white).
 - Final sidebar numbers (balanced): black 120/116/89 · 135/124/94 · 144/128/96 · 152/133/99
   · 160/137/100; white 193/188/159 · 204/193/162 · 209/193/159 · 211/191/156 · 214/190/155.
   Blend-mode lifts (CIAdditionCompositing above or below the gradient) blow out: in-process
   compositing never sees the window-server blur, so only alpha blending composes correctly.
-- Same page in both (example.com via `cra://navigate` in the test instance, AppleScript
-  `make new tab` in Arc): Cra's bar 34/34/34 over rows 20–100 px, Arc's 34/34/34 over 20–83
+- Same page in both (example.com via `drift://navigate` in the test instance, AppleScript
+  `make new tab` in Arc): Drift's bar 34/34/34 over rows 20–100 px, Arc's 34/34/34 over 20–83
   with its 1 px 45/45/45 hairline. Library glyph redrawn as a lid-less 13×10 box with a slot
   under the confetti puff.
 
@@ -1053,14 +1053,14 @@ of the sidebar strip, pixel runs at x=500 px (2x), y = 160/700/1200/1700/2100.
   rows; at scroll value 1 the first pinned rows (Kildash, Phantom, Umami) sat above the viewport top while
   the header stayed. No sticky pinned section: no class implements `tableView:isGroupRow:` /
   `floatsGroupRows` (only a selector reference exists). Arc's way to keep a long pinned list out of the way
-  is collapsing it from the space name. Cra keeps the single list (a pinned/Today split was tried and dropped).
-- [?] Dark-theme hairline colour (no dark Arc sidebar on screen; Cra uses 7% white) and whether Arc keeps
-  each space's scroll offset across space switches (Cra currently resets to the top).
-- Cra: favorites and `SpaceHeader` are outside the `ScrollView`; its viewport measures 0,168 284×899 in
+  is collapsing it from the space name. Drift keeps the single list (a pinned/Today split was tried and dropped).
+- [?] Dark-theme hairline colour (no dark Arc sidebar on screen; Drift uses 7% white) and whether Arc keeps
+  each space's scroll offset across space switches (Drift currently resets to the top).
+- Drift: favorites and `SpaceHeader` are outside the `ScrollView`; its viewport measures 0,168 284×899 in
   AX, identical to Arc, and the hairlines land on the same pixel rows (270/271 and 2066/2067 @2x).
-- Toolbar hairline: Cra now draws Arc's 1 px line under the bar on the card (white 5 % on
-  dark bars, black 5 % on light ones); on example.com Cra reads 34 with 45 at rows 82–83,
-  Arc 34 with 45 at rows 84–85 (Cra's line sits inside the 32 pt strip, Arc's just under it).
+- Toolbar hairline: Drift now draws Arc's 1 px line under the bar on the card (white 5 % on
+  dark bars, black 5 % on light ones); on example.com Drift reads 34 with 45 at rows 82–83,
+  Arc 34 with 45 at rows 84–85 (Drift's line sits inside the 32 pt strip, Arc's just under it).
 
 ### Closing vs removing pinned tabs (Arc 1.170, 27 Oct 2026, field metadata + live hover recordings)
 - [O static] `SharedWindowFeature.SidebarCellCloseButtonConfiguration { action, tooltip: String }` with
@@ -1077,7 +1077,7 @@ of the sidebar strip, pixel runs at x=500 px (2x), y = 160/700/1200/1700/2100.
   current tab; the one capture of a not-yet-current Temp Mail showed ✕). Not confirmed: Arc stopped
   taking synthetic input before that test finished.
 - [?] Arc's pinned-tab context-menu titles (short Swift literals are inline in code, not in `strings`).
-- Cra (TabRow): current pinned → `minus`, "Close and Keep Pinned (⌘W)", unload + reset + select the
+- Drift (TabRow): current pinned → `minus`, "Close and Keep Pinned (⌘W)", unload + reset + select the
   most recently active tab that is still open (closed pinned tabs are skipped, else two of them ping-pong); other pinned → ✕, "Archive this tab",
   `archiveTab`. Context menu: "Close and Keep Pinned" (only when open/loaded) and "Archive Tab". The URL
   tooltip moved from the row to the title so the buttons' tooltips show. No attention ring yet.
@@ -1092,7 +1092,7 @@ of the sidebar strip, pixel runs at x=500 px (2x), y = 160/700/1200/1700/2100.
   the text, 10 pt to the end; the 1x widths left out the ring's pixel on each side). Button tips hang off the bottom-trailing
   corner of a 16 pt box around the glyph (fill top-left = glyph centre + (8, 7)); row tips ("Canteen plan",
   the title) follow the cursor at +(13, 14).
-- Cra: `ArcTooltip.swift` (`.arcTooltip(help)`, one shared non-activating child panel, `(⌘W)` suffixes
+- Drift: `ArcTooltip.swift` (`.arcTooltip(help)`, one shared non-activating child panel, `(⌘W)` suffixes
   become caps) on SidebarIconButton, ToolbarIcon and ToolbarImageButton. Measured against Arc on the
   same 1x screen: delay 1.63 s, widths 198/109, height within 1 px; a click dismisses and the next tip waits
   for idle again. Toolbar/header placement uses the same rule but was not compared with Arc's toolbar. Row
@@ -1106,24 +1106,24 @@ of the sidebar strip, pixel runs at x=500 px (2x), y = 160/700/1200/1700/2100.
   this page", "Capture the full page", copy URL, new Boost, share, ad-blocker states, extension add/pin/unpin),
   PiP (back to tab, close, minimise), Little Arc copy URL/extensions. Short values (< 16 bytes) are inline in
   code, so only their comments are listed.
-- Cra (27 Oct): every sidebar/toolbar/Site Control Center/PiP tooltip now uses `.arcTooltip`; tab rows,
+- Drift (27 Oct): every sidebar/toolbar/Site Control Center/PiP tooltip now uses `.arcTooltip`; tab rows,
   favorites, split rows and URL fields use the cursor anchor and show the title (Arc) instead of the URL;
   the innermost hovered control owns the tip; the Today "Clear" button got "Clear Today tabs".
 - Added after that: a muted tab's speaker is a button ("Unmute Tab"); a red dot "This tab is using your
-  camera or microphone" from CEF's OnMediaAccessChange (CraBrowser.isCapturingMedia →
+  camera or microphone" from CEF's OnMediaAccessChange (DriftBrowser.isCapturingMedia →
   SidebarUIState.capturingTabIDs); the split close button reads "Separate from Split View" while ⌥ is held
   (Arc's allowedModifierKeys / option-click-to-unsplit); "Double-click to rename" as a second line of the
-  row tip, once (Arc: WindowData+RenameHints, `renameHintItemID`, `setRenameHint`, `didShowRenameHint`; Cra
+  row tip, once (Arc: WindowData+RenameHints, `renameHintItemID`, `setRenameHint`, `didShowRenameHint`; Drift
   shows it on the first row tip of a tab without a custom name, then sets `didShowRenameHint`). Long
   titles wrap at 280 pt, up to 3 lines (Arc has `maxWidth`, value unknown). Looks of the dot, the mute glyph
-  and the two-line tip are Cra's; Arc's weren't observed. Arc shows the speaker for audible tabs too; CEF
-  has no audible callback short of an audio handler that takes over playback, so Cra shows it when muted.
+  and the two-line tip are Drift's; Arc's weren't observed. Arc shows the speaker for audible tabs too; CEF
+  has no audible callback short of an audio handler that takes over playback, so Drift shows it when muted.
   A live Arc sweep (toolbar back/forward/reload, Site Control Center, split menu, favorites, space header,
   folder) failed: a stuck hover-preview card blocked all of Arc's tooltips, so whether those controls show
   a tip in Arc is still open.
 - Testing notes: in Arc, still captures taken ~1 s after a pointer move often show the previous hover
   state; record `screencapture -V` instead. AX `AXScroll*ByPage` on Arc's list scrolled the drawing out of
-  step with the hit-testing, so later clicks landed on other rows. In Cra, `cliclick c:` is too fast for
+  step with the hit-testing, so later clicks landed on other rows. In Drift, `cliclick c:` is too fast for
   the row's SwiftUI tap; `dd: w:80 du:` selects.
 
 ### A pinned tab away from its page (Arc 1.171, 3 Nov 2026, GitHub #139, field metadata + disassembly)
@@ -1149,7 +1149,7 @@ of the sidebar strip, pixel runs at x=500 px (2x), y = 160/700/1200/1700/2100.
   "Ahrefs" row shows ahrefs.com because ahrefs.com is in `StorableDeveloperModeState.json`.
 - [O reporter, 2x screenshots] Nested rows: Arc's fill starts after the indent (24 pt for depth 1 against 5 pt
   at the top level), so a folder's gutter stays empty.
-- Cra (TabRowView): the slash replaces the trailing ↩ button, and the icon region (the fill's edge to just past the
+- Drift (TabRowView): the slash replaces the trailing ↩ button, and the icon region (the fill's edge to just past the
   slash) shows the hover subtitle and resets on click. `TabData.homeTitle` keeps the pinned page's title, and
   going back restores that title and the home's favicon key. The developer ring is `FocusRingLayer(developer:)` on
   the open tab. Each row's fill starts `depth × 18` pt in (23 pt against Arc's 24). The capturing and synced
@@ -1211,11 +1211,11 @@ Model: out = a·G + (1−a)·[L·255 + (1−L)(1−D)·blur]. Baked: D 0.23, L 0
 (bottom), gradient opacity intensity×1.65 (0.42) → ×2.30 (0.58). Measured on the baked
 build, five heights, R/G/B:
 - white — Arc 204/197/164 · 215/208/167 · 218/201/160 · 219/193/159 · 218/188/154;
-  Cra 201/196/165 · 213/202/168 · 219/203/167 · 218/198/161 · 217/193/156.
+  Drift 201/196/165 · 213/202/168 · 219/203/167 · 218/198/161 · 217/193/156.
 - black — Arc 123/116/83 · 139/124/90 · 146/129/89 · 154/128/94 · 159/129/95;
-  Cra 126/121/90 · 140/129/95 · 149/133/97 · 154/134/97 · 155/131/94.
+  Drift 126/121/90 · 140/129/95 · 149/133/97 · 154/134/97 · 155/131/94.
 Every channel within 8 levels, red within 4, at every height over both backdrops.
-`CRA_TUNING` keys for the path: `dim`, `lift`, `liftBottom`, `alphaTop`, `alphaBottom`.
+`DRIFT_TUNING` keys for the path: `dim`, `lift`, `liftBottom`, `alphaTop`, `alphaBottom`.
 - Baked constants after the last fit: dim 0.19, lift 0.16 → 0.18, gradient opacity
   intensity×1.70 (0.43) → ×2.35 (0.59). Measured (c7 run): white 207/202/169 · 217/206/171 ·
   217/201/165 · 218/198/162; black 125/120/87 · 138/127/92 · 143/127/91 · 152/132/96 at
@@ -1223,18 +1223,18 @@ Every channel within 8 levels, red within 4, at every height over both backdrops
   over black twice: identical to the level, so the capture noise floor is ≈1.
 - Sidebar hidden (⌘S): Arc keeps the rounded card in its 10 pt inset (card edge at 20 px
   after the hide) and puts a sidebar toggle first in the bar, centred 30 pt from the card
-  edge, then ← → ↻ at 37 pt pitch. Cra used to go edge to edge; it now keeps the inset and
+  edge, then ← → ↻ at 37 pt pitch. Drift used to go edge to edge; it now keeps the inset and
   shows the toggle. Hide trajectory (card edge, px per 60 fps frame): Arc 568 → 204 → 90 →
-  42 → 24 → 20; Cra 568 → 202 → 70 → 32 → 22 → 20 (duration 0.08 s, curve 0.2/0.85/0.25/1).
+  42 → 24 → 20; Drift 568 → 202 → 70 → 32 → 22 → 20 (duration 0.08 s, curve 0.2/0.85/0.25/1).
 - Confirmation on the installed build (baked3 run, y = 160/700/1200/1700): white
   203/199/166 · 216/205/170 · 217/201/166 · 220/199/163 vs Arc 204/197/164 · 215/208/167 ·
   218/201/160 · 219/193/159; black 121/117/84 · 137/126/91 · 143/127/92 · 154/133/97 vs
   Arc 123/116/83 · 139/124/90 · 146/129/89 · 154/128/94. Max |Δ| 6, median 2, noise ≈1–2.
 - Hide easing refitted to Arc's per-frame progress (66 / 87 / 96 / 99 %): duration 0.085 s,
-  curve 0.15/0.7/0.3/1. Two Cra recordings: 568 → 200 → 74 → 36 → 22 → 20 and 568 → 200 →
-  74 → 26 → 20; Arc 568 → 204 → 90 → 42 → 24 → 20. Run-to-run spread between the two Cra
+  curve 0.15/0.7/0.3/1. Two Drift recordings: 568 → 200 → 74 → 36 → 22 → 20 and 568 → 200 →
+  74 → 26 → 20; Arc 568 → 204 → 90 → 42 → 24 → 20. Run-to-run spread between the two Drift
   takes (10 px on frame 3) is the keypress phase relative to the 60 Hz capture, so the
-  remaining Arc/Cra gap on frames 2–3 (16 / 6–16 px) is at the measurement's resolution.
+  remaining Arc/Drift gap on frames 2–3 (16 / 6–16 px) is at the measurement's resolution.
 
 ### Sidebar translucency, re-fitted 25 Oct 2026 (11:30)
 
@@ -1242,9 +1242,9 @@ The CABackdropLayer path had been calibrated while its blur filter was inert (a 
 `filters` is ignored for the backdrop capture), so the window behind showed through sharply.
 With Core Animation's own gaussianBlur (radius 40) in place, Arc 1.170 (active, Victor theme,
 upper sidebar, same screen) measures 184/177/137 over 50 % grey stripes and 213/206/167 over
-white: pass-through k ≈ 0.21, ≈158/151/111 over black. Cra with lift 0.35→0.37 and dim 0.36:
+white: pass-through k ≈ 0.21, ≈158/151/111 over black. Drift with lift 0.35→0.37 and dim 0.36:
 185/175/140, 213/203/168, 159/149/114 (k 0.21). Arc's blur also erases a 60 pt stripe pattern
-completely; Cra's does too (residual amplitude ≤ 1/255).
+completely; Drift's does too (residual amplitude ≤ 1/255).
 
 ### Picture in Picture hover controls (25 Oct)
 
@@ -1256,23 +1256,23 @@ then left with ⌃Tab did not open Arc's auto PiP on this Mac either, so the set
 off here; it is not stored in any readable file (Arc's Storable*.json, Chromium Preferences or
 defaults). [U] Arc's control layout and styling.
 
-Cra's controls, built from Arc's control inventory (strings above): close (top-left, "closes
+Drift's controls, built from Arc's control inventory (strings above): close (top-left, "closes
 the pip window"), back to tab (top-right, "returns to the original tab", `pip.exit`), play/pause
 centred between "Skip back 15 seconds" / "Skip ahead 15 seconds". White SF Symbols, translucent
 disc on hover (white 20 %, 32 % pressed), a black scrim (45 % at the edges, 15 % in the middle)
 that fades in over 0.15 s when the pointer enters and out over 0.25 s when it leaves or rests for
-2.5 s. Verified in a scratch Cra: controls appear on hover, pause stops the video (frame counter
+2.5 s. Verified in a scratch Drift: controls appear on hover, pause stops the video (frame counter
 froze 5 frames after the click), back to tab brings the source window up and returns the video.
-Captures: build/pip-verification/cra_ctrl_*.png. To be calibrated against a capture of Arc's
+Captures: build/pip-verification/drift_ctrl_*.png. To be calibrated against a capture of Arc's
 hovered PiP.
 - Inactive window (25 Oct, 12:10): Arc drops the backdrop and shows a flat 149/143/104 regardless
-  of what is behind. Cra used to switch to a 0.75 white lift (244/234/199 over white, 211/201/166
+  of what is behind. Drift used to switch to a 0.75 white lift (244/234/199 over white, 211/201/166
   over black), which made the sidebar flip between dark-translucent and pale on every app switch.
   Now dim 1.0 + lift 0.28 while inactive: 149/139/104 over both white and black.
 
 ## Dia import onboarding (Dia 1.54.2, 25 Oct 2026)
 
-Source of Cra's import window (Sources/Cra/UI/Onboarding). Evidence: strings and Swift reflection
+Source of Drift's import window (Sources/Drift/UI/Onboarding). Evidence: strings and Swift reflection
 metadata (`__swift5_fieldmd`) of `Dia.app/Contents/MacOS/Dia`, asset catalogs read with
 `Bundle.image(forResource:)` / `NSColor(named:bundle:)`, and window captures of Dia's own flow
 opened from Dia ▸ Import from Another Browser… (stopped before "Begin Importing", nothing imported).
@@ -1306,13 +1306,13 @@ opened from Dia ▸ Import from Another Browser… (stopped before "Begin Import
   LoadingSubtitle .3 / .4; Background white / black.
 - [O] Extensions in Arc and Dia: `User Data/<profile>/Secure Preferences` → extensions.settings;
   location 1 (Web Store) manifests keep `key`, so a copy loaded with --load-extension keeps its ID.
-  Cra copies the version folder to `<data dir>/Extensions/<id>` (location 8 in Cra's prefs);
+  Drift copies the version folder to `<data dir>/Extensions/<id>` (location 8 in Drift's prefs);
   verified: 21 of Arc's extensions load with Arc's IDs. [U] Extension storage (Local Extension
   Settings) is not copied, so sign-ins inside extensions start fresh.
 - Not reproduced: the Arc space step and the extensions step were not opened in Dia (the menu flow
   goes browser → "Unlock your data" → import; the space and extension steps belong to first-run
   onboarding), so their layout follows the reflection metadata and the measured browser step.
-  Exposure and Dia's paintings are not shipped; Cra uses New York and draws its own art (badge
+  Exposure and Dia's paintings are not shipped; Drift uses New York and draws its own art (badge
   ring after `RebrandImportScreenshot`, window mock after `RebrandArcImportPreviewScreenshot`).
 
 ## Default browser (Arc menu, Dia 1.54.2 onboarding, 25 Oct 2026)
@@ -1323,23 +1323,23 @@ Static only: strings and `__swift5_fieldmd` of `Dia.app/Contents/MacOS/Dia`, art
 - [O] Arc app menu (user screenshot): Settings… ⌘, / Share Arc / Set as Default Browser with ⌘♡
   as its key equivalent (no key types ♡), then a separator before Import from Another Browser….
 - [O] Dia's onboarding `Flow` enums list `newDefaultBrowser` ahead of `disclosure`, `import` and
-  `importProgress`; Cra shows the step first on a fresh install, before the import.
+  `importProgress`; Drift shows the step first on a fresh install, before the import.
 - [O] `NewDefaultBrowserContentView`: two-line title "Fast, secure, and packed with all your browser
   essentials", rows `setAsDefaultRow`, `addToDockRow`, `launchAtLoginRow` (plus a trial checkbox
-  Cra drops), each a `DefaultBrowserCheckboxRow` (checkBox over `rebrandBackgroundView`), and a
+  Drift drops), each a `DefaultBrowserCheckboxRow` (checkBox over `rebrandBackgroundView`), and a
   button bar. Copy: "Set Dia as default browser" / "Open links and web pages in Dia by default";
   "Add Dia to Dock" / "Quick access to Dia whenever you need it"; "Open Dia at login" /
   "Automatically open Dia when you sign in".
 - [O] `NewDefaultBrowserController` uses DefaultBrowserClient, DockClient (`getDockData`,
   `writeDockData`, `addCurrentApp`, order `beforeDefaultBrowser` / `afterDefaultBrowser`) and
   LaunchAtLoginClient; `Options` = defaultBrowser, addToDock, launchAtLogin; `isShowingPrompt`
-  while the system dialog is up. Cra inserts its Dock tile after the current default browser's.
+  while the system dialog is up. Drift inserts its Dock tile after the current default browser's.
 - [O] Art `RebrandDefaultBrowserScreenshot` (476×544 pt): the app tile (144 pt) raised out of a
   glass Dock strip (y 205–372) between two blank tiles (106 pt), running dot at (266, 338), on a
-  warm painting. Cra draws it with its own icon and shows the current default browser as the
+  warm painting. Drift draws it with its own icon and shows the current default browser as the
   left neighbour.
 - [U] Which checkboxes Dia ticks by default, its skip button title and which Dock order it uses.
-  Cra ticks default browser and Dock, leaves login off, and labels the secondary button Skip.
+  Drift ticks default browser and Dock, leaves login off, and labels the secondary button Skip.
 
 ## Dia onboarding steps and multi-browser import (Dia 1.54.2, 25 Oct 2026)
 
@@ -1351,15 +1351,15 @@ browsers on this Mac read read-only. Dia's onboarding itself was not re-run past
 
 - [O] Dia's onboarding `Flow` order: `newDefaultBrowser, connectedApps, atlassianFirstParty,
   disclosure, import, importProgress, importPasswordsAndCookiesResult, pinnedTabs, personalization,
-  safariExportedData, extensions, outro` (`OnboardingStepName` adds welcome/auth/account). Cra runs:
+  safariExportedData, extensions, outro` (`OnboardingStepName` adds welcome/auth/account). Drift runs:
   cover → default browser → privacy (disclosure) → import (source → Safari export / unlock → spaces →
-  extensions → progress → passwords result) → pinned tabs → personalization → outro. Cra drops Dia's
+  extensions → progress → passwords result) → pinned tabs → personalization → outro. Drift drops Dia's
   AI-tied steps (connected apps, Atlassian, ChatGPT memory opt-in, the "try for a week" trial).
-- [O] Cover (`Auth flow cover page`): wordmark, one-line pitch, "Get Started" + "Sign In". Cra uses
+- [O] Cover (`Auth flow cover page`): wordmark, one-line pitch, "Get Started" + "Sign In". Drift uses
   its own site tagline ("A calmer way to browse").
 - [O] Privacy (`DisclosureView` / `DisclosureContentView`: `adBlockerRow`, `shareDataRow`): title
   "Privacy in Dia, you're in control"; "Block third-party ads and trackers" / "You won't see them.
-  And they won't see you." Cra keeps the ad-blocker row (see "Third-party ad and tracker blocking")
+  And they won't see you." Drift keeps the ad-blocker row (see "Third-party ad and tracker blocking")
   and drops Dia's share-usage-data row.
 - [O] Unlock (`ImportProfilePickerView`): "Unlock your data for import" / "Some data is encrypted, so
   macOS will ask for your computer password …" with a per-profile picker when a browser has several.
@@ -1367,15 +1367,15 @@ browsers on this Mac read read-only. Dia's onboarding itself was not re-run past
   available …"; failure "Something went wrong" with Try Again / Skip.
 - [O] Safari export (`SafariExportedDataView`): "Import from Safari", numbered steps (File ▸ Export
   Browsing Data to File), and a "Choose .zip file or drag it here" drop well; validator messages
-  ("Please select a folder or zip file.", "The folder is missing required files …"). Cra reuses the
+  ("Please select a folder or zip file.", "The folder is missing required files …"). Drift reuses the
   drop well for Firefox's exported passwords CSV.
 - [O] Pinned tabs (`PinnedTabsView` / `PinnedTabButton`): "Keep your favorites handy" / "Pin important
   apps …", a grid of preset apps (`PinnedTabs/Icons/*`: Gmail, Calendar, Slack, Notion, GitHub,
-  Figma, YouTube, Spotify, Drive, Docs, Linear, Canva…) seeded from `rankedTopSitesTask`. Cra fills it
+  Figma, YouTube, Spotify, Drive, Docs, Linear, Canva…) seeded from `rankedTopSitesTask`. Drift fills it
   from the imported browser's most-visited hosts (History/places.sqlite) plus the presets, with
   favicons from the source's Favicons DB.
 - [O] Personalization (`PersonalizationView`): "Pick the theme color and layout that feel right for
-  you.", colour swatches + a tab-layout picker ("Classic"/qualifier). Cra maps the swatches to
+  you.", colour swatches + a tab-layout picker ("Classic"/qualifier). Drift maps the swatches to
   `SpaceTheme.presets` and the layout to the toolbar setting.
 - [O] Outro (`RebrandOutroView`): "Welcome to your new home on the internet" (older build: "Welcome
   to a better work day"), animated logo honouring Reduce Motion.
@@ -1388,13 +1388,13 @@ browsers on this Mac read read-only. Dia's onboarding itself was not re-run past
 - [O] Passwords and cookies (`CredentialImport`). macOS Chromium v10 blobs = AES-128-CBC, key =
   PBKDF2-SHA1(secret, "saltysalt", 1003, 16), IV = 16×0x20; the secret is the login-Keychain item
   "<Name> Safe Storage" (one OS password prompt per browser). Cookies DB version ≥ 24 prefixes the
-  plaintext with SHA-256(host_key) — checked to confirm the key, and re-added for Cra's own profile.
-  Cra re-encrypts every row with its own key (the secret in Cra's "Cra Safe Storage" item,
+  plaintext with SHA-256(host_key) — checked to confirm the key, and re-added for Drift's own profile.
+  Drift re-encrypts every row with its own key (the secret in Drift's "Cra Safe Storage" item,
   `SafeStorage.swift`) and stages them to `pending-credentials.json` (0600); `main.swift` writes them into
   the profile's `Cookies` / `Login Data` before CEF starts (both are locked while Chromium runs) and
   only when no other instance is up, then deletes the file. Verified end-to-end against this Mac's Dia
   profile (1 login + 3052 cookies decrypted, staged, applied on relaunch, idempotent on re-run).
-- [O] Cra's own Safe Storage (reported by Rainatsu, 27 Oct 2026). Until then Cra ran Chromium with
+- [O] Drift's own Safe Storage (reported by Rainatsu, 27 Oct 2026). Until then Drift ran Chromium with
   `--use-mock-keychain`, so its profile's v10 values used the public secret "mock_password", and imports
   moved Keychain-protected data under it. Now Chromium reads "Cra Safe Storage" (account "Chromium"):
   `scripts/cef-patches/keychain-service-name.patch`, and for the cef-156.0.14-codecs2 framework a
@@ -1402,12 +1402,12 @@ browsers on this Mac read read-only. Dia's onboarding itself was not re-run past
   into a `std::string` (`mov wN, #0x15` at 0x215fe50 / 0x215ff8c), and builds the 8-byte account
   "Chromium" from `movk` immediates. Padding a shorter name with NULs is therefore not enough: the
   lengths must be patched too, and the account cannot be renamed that way. Before Chromium starts, a
-  signed Cra creates the item (16 random bytes, base64, as Chromium does) and, the first time, re-encrypts
+  signed Drift creates the item (16 random bytes, base64, as Chromium does) and, the first time, re-encrypts
   every mock-keychain BLOB in each profile's Cookies / Login Data / Web Data databases and the staged
   import. Unsigned dev builds stay on the mock keychain for profiles that never used the Keychain.
-  `Sessions_Encrypted` is not migrated (Cra does not use Chromium's session restore).
+  `Sessions_Encrypted` is not migrated (Drift does not use Chromium's session restore).
 - [U] Dia's exact top-sites ranking, its default checkbox states, and the encrypted SNSS v2/v4 session
-  format. Firefox saved logins are not read from `logins.json`/`key4.db`; Cra takes Firefox passwords
+  format. Firefox saved logins are not read from `logins.json`/`key4.db`; Drift takes Firefox passwords
   only via its own exported CSV, like Safari.
 
 ## Dia nav-bar status (Dia 1.54.2, 25 Oct 2026)
@@ -1421,9 +1421,9 @@ Static only (strings of `Dia.app/Contents/MacOS/Dia`, no decompiler; not observe
   clipboard (link), copied (clean, tracker-free) URL(s), Copied login code, Cannot Add New Pane
   (split limit; `rectangle.portrait.split.2x1.slash` sits next to the view), extension installed,
   password saved, import progress/result, '<shortcut> again to <action>', trace status.
-- Unknown: display duration and transition (no runtime capture). Cra shows the status for 2 s
+- Unknown: display duration and transition (no runtime capture). Drift shows the status for 2 s
   with a 0.15 s fade in / 0.2 s fade out (`SidebarUIState.flashStatus`). Replaced 2 Nov 2026: Arc shows these
-  ("Copied Current URL", "Cannot Add New Pane") as its toast, one component for every confirmation, and Cra now
+  ("Copied Current URL", "Cannot Add New Pane") as its toast, one component for every confirmation, and Drift now
   does too (`ShinyToast`, see the #85 section).
 
 ## Dia Extensions menu (Dia 1.54.2, 25 Oct 2026)
@@ -1434,7 +1434,7 @@ ordinal order ("dataslayer" after "Vercel"), then a separator, "+ Add Extension�
 Extensions…", "Pin Extensions…" (strings "A menu item to add a browser extension" / "manage browser
 extensions" / "pin extensions"; capture of the open menu). Items run the extension's action
 (`BrowserExtensionActionsProxy.executeAction`). [U] What Add Extension… opens and the layout of the
-pin UI. Cra: UI/ExtensionsMenu.swift. An item runs the extension's action on the current tab
+pin UI. Drift: UI/ExtensionsMenu.swift. An item runs the extension's action on the current tab
 (MainWindowController.runExtensionAction: Extensions.triggerAction over the DevTools pipe, Chrome's
 real popup with activeTab); without the pipe it opens the popup page in a Little Window, else the
 options page. Pin Extensions… is a checklist submenu backed by `ExtensionStore.pinnedIDs`.
@@ -1447,29 +1447,29 @@ options page. Pin Extensions… is a checklist submenu backed by `ExtensionStore
   (`aeblfdk…` 1Password, `pfjdepj…` Detailed SEO). Binary strings: `contentToolbarOpenExtensionsButton`,
   `extensionsMenu`, `didDismissExtensionsMenu`, "Open pinned extensions picker.", "Manage Extensions",
   `pinExtension:` / `unpinExtension:`; the Extensions button opens a menu, not a web popover.
-- Cra: `ContentToolbarView.trailingButtons` (pinned icons from `ExtensionStore.pinnedIDs`, the menu
+- Drift: `ContentToolbarView.trailingButtons` (pinned icons from `ExtensionStore.pinnedIDs`, the menu
   bar's Extensions menu under the button, Split View → addSplitView).
 - Running an action (CEF 154 has no extension API): `Extensions.triggerAction` over a private
-  `--remote-debugging-pipe` (fd 3/4 held by Cra, `--enable-unsafe-extension-debugging`; CEF's own
+  `--remote-debugging-pipe` (fd 3/4 held by Drift, `--enable-unsafe-extension-debugging`; CEF's own
   per-browser DevTools client gets "Method not allowed"). It needs the *tab* target (page →
   tab via `Target.attachToTarget` + `setAutoAttach` on each tab target) and a Chrome toolbar:
   with `CEF_CTT_NONE` Chromium segfaults (null extensions container), so page windows get
-  `CEF_CTT_NORMAL` with the toolbar view hidden (`CRA_NO_CHROME_TOOLBAR=1` opts out). Chrome's
+  `CEF_CTT_NORMAL` with the toolbar view hidden (`DRIFT_NO_CHROME_TOOLBAR=1` opts out). Chrome's
   real popup appears (activeTab granted; Detailed SEO analysed the page) anchored to the hidden
-  toolbar; `ExtensionActions` moves it under Cra's button and keeps it there on resize.
+  toolbar; `ExtensionActions` moves it under Drift's button and keeps it there on resize.
 
 ## Third-party ad and tracker blocking (Dia onboarding privacy step, 25 Oct 2026)
 
 Dia's onboarding checkbox "Block third-party ads and trackers" ("You won't see them. And they
 won't see you.") maps to `AppSettings.blockAdsAndTrackers` (default on; Settings > Privacy).
-`CraClient::GetResourceRequestHandler` attaches a `CefResourceRequestHandler` whose
+`DriftClient::GetResourceRequestHandler` attaches a `CefResourceRequestHandler` whose
 `OnBeforeResourceLoad` returns `RV_CANCEL` when the request host, or a parent domain of it, is on
 the bundled list and the request is third-party to the tab's top-level page (the page is not on the
 listed domain and the two hosts are not the same site, eTLD+1 approximated without the PSL).
-Main-frame navigations and downloads always load; subframes (ad iframes) can be blocked. Every Cra
-tab, popup and Little Window, Alloy or Chrome-style, uses `CraClient`; DevTools does not. Matching
-lives in `Sources/CraCEF/CraContentBlocker.h` (lock-free: an immutable set behind an atomic
-pointer, plus an atomic switch), the API is `+[CraCEFRuntime setContentBlockingEnabled:]`,
+Main-frame navigations and downloads always load; subframes (ad iframes) can be blocked. Every Drift
+tab, popup and Little Window, Alloy or Chrome-style, uses `DriftClient`; DevTools does not. Matching
+lives in `Sources/DriftCEF/DriftContentBlocker.h` (lock-free: an immutable set behind an atomic
+pointer, plus an atomic switch), the API is `+[DriftCEFRuntime setContentBlockingEnabled:]`,
 `setBlockedDomains:`, `loadBlockedDomainsFromFile:completion:`, `shouldBlockRequestURL:onPageURL:`.
 
 The list is `resources/blocklist/domains.txt` (22,510 domains, copied into
@@ -1503,13 +1503,13 @@ search results) or cosmetic ad slots; requests from service workers and extensio
 - [O] No `trackSwipeEvent` use: Dia reads raw scroll events. It imports `SwiftUI.Spring(duration:bounce:)` and
   `Spring.update(value:velocity:target:deltaTime:)`; the one sampler found passes `bounce: 0`, but its callers are
   physics code (atan2, pendulum), so the paging spring's own duration was not recovered.
-- [I] Cra copies the structure: `SidebarRootView` pages every space side by side, `MainWindowController` locks the
+- [I] Drift copies the structure: `SidebarRootView` pages every space side by side, `MainWindowController` locks the
   axis after 6 pt, tracks 1:1 with a 0.5 x rubber band past the ends, ticks `.alignment` haptics per page, and
   settles with `interpolatingSpring(duration: 0.4, bounce: 0, initialVelocity:)` seeded from the last 80 ms of
   deltas (flick > 0.8 pages/s or past half a page changes space). `PagedSpaceBackground` mixes the two spaces'
   gradients by progress. 0.4 s is a design choice, not a Dia measurement.
 - [O] Window buttons: Dia's `Window.PlatformWindow` overrides only key/main bookkeeping, `styleMask` (pass-through)
-  and `_usesCustomDrawing` (returns NO); no active-appearance override. Cra keeps its buttons coloured while
+  and `_usesCustomDrawing` (returns NO); no active-appearance override. Drift keeps its buttons coloured while
   inactive by overriding AppKit's private `_hasActiveAppearanceForStandardWindowButton:` (checked on a test window).
 
 ## Dia Settings window (Dia 1.54.2, 25 Oct 2026)
@@ -1572,9 +1572,9 @@ Dark mode only; light mode was not observed.
   Reconnect, "Request an App". Defaults seen in ~/Library/Preferences/company.thebrowser.dia:
   nativeAdBlockEnabled, tabReorderingHapticsDisabled, shouldWarnBeforeQuitting,
   autoCleanInactiveTabsEnabled, windowRestorationSetting, shouldShareUsageData.
-- Cra: `Sources/Cra/UI/Settings/` reproduces the window (NSSplitViewController + unified toolbar
+- Drift: `Sources/Drift/UI/Settings/` reproduces the window (NSSplitViewController + unified toolbar
   with `.sidebarTrackingSeparator`, SwiftUI panes) with panes General, Tabs, Privacy,
-  Extensions, Shortcuts, Advanced; Account, Profiles, Skills and Apps have no Cra counterpart.
+  Extensions, Shortcuts, Advanced; Account, Profiles, Skills and Apps have no Drift counterpart.
   New settings: `hapticFeedbackOnReorder`, `warnBeforeQuitting` (NSAlert in
   `applicationShouldTerminate`, skipped on engine relaunch), `autoArchiveEnabled`.
 - [U] Light-mode colours, the popup option lists, the Shortcuts details pane, hover states
@@ -1609,7 +1609,7 @@ the arm64 slice. [O] = observed, [I] = inferred.
 
 ## Dia personalization tab-layout picker (Dia 1.54.2, 26 Oct 2026, static)
 
-- [O] Strings: title "Make it yours" (Cra's), subtitle "Pick the theme color and layout that feel right for you.",
+- [O] Strings: title "Make it yours" (Drift's), subtitle "Pick the theme color and layout that feel right for you.",
   section "Choose how you would like to view your tabs:", plus a classic-layout title and qualifier (short
   literals inlined in code, not recovered). Views: `Onboarding.PersonalizationView`, `PersonalizationContentView`,
   `PersonalizationColorButton`, `PersonalizationTabLayoutButton`.
@@ -1621,7 +1621,7 @@ the arm64 slice. [O] = observed, [I] = inferred.
   pane x 70…220, y 10…170 (white / #1F1F1F). The top-of-window variant has a 19 pt tab strip at black 10%.
 - [O] The art panel swaps whole screenshots per colour and layout: `RebrandPersonalization<Colour>Sidebar|TopBar`
   (448×544) in BoostBrowser_Unboxing.bundle.
-- Cra draws its own tiles to these measurements (no Dia artwork): the first sidebar row or a strip across the
+- Drift draws its own tiles to these measurements (no Dia artwork): the first sidebar row or a strip across the
   page marks where the address bar sits.
 
 ## Software updates (Arc 1.170, 26 Oct 2026, static + one live check)
@@ -1662,16 +1662,16 @@ the arm64 slice. [O] = observed, [I] = inferred.
   detected" and "… one of the web contents reported unsaved work". Little Arc windows are restored only after an
   auto-update restart. Settings: "Automatically update my Arc" (`automaticallyUpdateArc`) with "Learn more about
   auto-updating". [U] the flag values (remote).
-- Cra: `Services/SoftwareUpdater.swift` (Sparkle 2.10 from vendor/sparkle, same Info.plist keys, feed
+- Drift: `Services/SoftwareUpdater.swift` (Sparkle 2.10 from vendor/sparkle, same Info.plist keys, feed
   github.com/VictorKildahl/cra/releases/latest/download/appcast.xml written by scripts/appcast.sh), the updater window
   (`UI/Updates/UpdaterWindow.swift`, pixel-matched to the capture above), sidebar banners (`UI/Updates/UpdateBanner.swift`,
-  Arc's copy, Cra's card style since Arc's was not captured), Cra menu ▸ Check for Updates… after the import item,
-  Settings ▸ Advanced ▸ "Automatically update Cra". The automatic restart waits for 10 min in the background with
+  Arc's copy, Drift's card style since Arc's was not captured), Drift menu ▸ Check for Updates… after the import item,
+  Settings ▸ Advanced ▸ "Automatically update Drift". The automatic restart waits for 10 min in the background with
   2 min without input, or 30 min without input, and holds off for downloads, sheets, Little Windows, Picture in
-  Picture, the import and any power assertion Cra holds (Chromium's media wake locks); the relaunch doesn't take focus.
-  Verified with local appcasts (renamed CraUpd test bundle, LSEnvironment for the relaunch): background download →
-  banner → idle restart, auto-download off → "New Cra Version Available" → Download → Install and Relaunch, and the
-  "Cra Updated!" banner after each, all ad-hoc signed.
+  Picture, the import and any power assertion Drift holds (Chromium's media wake locks); the relaunch doesn't take focus.
+  Verified with local appcasts (renamed DriftUpd test bundle, LSEnvironment for the relaunch): background download →
+  banner → idle restart, auto-download off → "New Drift Version Available" → Download → Install and Relaunch, and the
+  "Drift Updated!" banner after each, all ad-hoc signed.
 
 ## Air Traffic Control (Arc 1.170, 26 Oct 2026, live via AX + window captures)
 
@@ -1716,11 +1716,11 @@ the arm64 slice. [O] = observed, [I] = inferred.
     editor shows that destination blank. The payload only picks a profile.
 - [U] what several conditions in one rule mean (any vs all; the UI never creates them), the ⓘ help article URL
   (built at run time, `featuresForLinkRouting`), the empty-list state.
-- Cra: `Packages/CraCore/Sources/CraCore/LinkRouting.swift` (Arc's matching above, checked against every observed case; first match wins; the
+- Drift: `Packages/DriftCore/Sources/DriftCore/LinkRouting.swift` (Arc's matching above, checked against every observed case; first match wins; the
   Google Meet route is seeded once), `AppSettings.linkRoutes` / `defaultLinkDestination` (the Little Window checkbox is a view of the
   default; old `openExternalLinksInLittleWindow` values migrate), `AppDelegate.openExternalURL`, Settings ▸ Tabs ▸
   Links ▸ "Air Traffic Control…" (`UI/Settings/AirTrafficControlView.swift`, Arc's geometry within 1 pt, 440 tall to
-  fit Cra's Settings window, the window's own background instead of Arc's navy). The Arc import brings the routes
+  fit Drift's Settings window, the window's own background instead of Arc's navy). The Arc import brings the routes
   and default along, matching spaces by title. Compare: docs/screenshots/compare-air-traffic-control.png.
 
 ## Extension popups and extension windows (Arc 1.170, 26 Oct 2026, static)
@@ -1746,24 +1746,24 @@ Arc's popup this time, so geometry is not measured.
 - [O] Arc ships a list of password-manager extension IDs (`PasswordManagerExtensionID`: 1Password, its beta and
   nightly builds, Bitwarden, Dashlane, LastPass, iCloud Passwords, Keeper, RoboForm, NordPass), plus a hard-coded
   `chrome-extension://pejdijmoenmkgeppbflobdenhhabjlaj/page_popup.html?popupWindow=1` ([I] iCloud Passwords).
-- Cra (Chromium side, observed with a probe extension and the DevTools port):
-  - CEF creates every `CefBrowserView` browser as `TYPE_POPUP` (trusted). To extensions every Cra tab therefore
+- Drift (Chromium side, observed with a probe extension and the DevTools port):
+  - CEF creates every `CefBrowserView` browser as `TYPE_POPUP` (trusted). To extensions every Drift tab therefore
     sits in a `"popup"` window (`windows.getAll()` returns only popups), and `chrome.action.openPopup()` fails with
     "Browser window has no toolbar." (`PopupBrowserSupportsWindowFeature(kFeatureToolbar)` is false). 1Password
     calls `openPopup()` from its inline menu and checks `windows.getCurrent().type === "popup"`; its
-    `windows.onCreated` handler treats every new Cra tab as a sign-in popup from the previous tab.
+    `windows.onCreated` handler treats every new Drift tab as a sign-in popup from the previous tab.
     `scripts/cef-patches/extensions-normal-windows.patch` reports `IsViewsHosted()` browsers as `"normal"` and lets
     them open popups (needs a CEF build; not in the CEF 154 codecs1 build).
-  - `windows.create({type: "popup"})` used to become a Cra tab (StrayBrowserClient). Chrome gives tabbed windows
+  - `windows.create({type: "popup"})` used to become a Drift tab (StrayBrowserClient). Chrome gives tabbed windows
     `NSWindowStyleMaskFullSizeContentView` (BrowserNativeWidgetMac::PopulateCreateWindowParams) and popups a plain
-    titled window, so Cra now keeps the latter as Chrome's own window (`+[CraCEFRuntime isExtensionWindow:]`, ⌘W
+    titled window, so Drift now keeps the latter as Chrome's own window (`+[DriftCEFRuntime isExtensionWindow:]`, ⌘W
     closes it). The window does not exist yet in OnAfterCreated (GetWindowHandle is nil); it does by OnBeforeBrowse.
-  - Popups Cra did not open itself (shortcut, `openPopup()`) are found through `Target.setDiscoverTargets`: the
+  - Popups Drift did not open itself (shortcut, `openPopup()`) are found through `Target.setDiscoverTargets`: the
     target is created as `"other"` with no URL and gets the popup URL in `targetInfoChanged`; Chrome creates the
     bubble window hidden before that, so placement looks for a newly *visible* borderless window. Without this the
     popup hangs off Chrome's hidden toolbar (x ≈ 174 pt from the left).
   - [U] Not reproduced from Arc: the popup window's chrome (shadow, corner radius, drag handle) and where it reopens
-    after being dragged; Cra still uses Chrome's bubble.
+    after being dragged; Drift still uses Chrome's bubble.
 
 ## Site Control Center and pinned extensions (Arc 1.170, 26 Oct 2026, live via AX + captures)
 
@@ -1791,24 +1791,24 @@ Arc's popup this time, so geometry is not measured.
   within 3.5 s), 1Password's button closes Detailed SEO's popup and opens nothing (one plain click opens it), and
   Split View Menu opens no menu (it does on a plain click). The developer bar's Extensions Menu did act on that
   click (popup closed and the Site Control Center opened); its Detailed SEO tile then did nothing on the first
-  click. Cra: `FirstClick` (CraCore), GitHub #87. [U] Back/reload/URL: Arc's popup covered them.
-- Cra: `UI/SiteControlCenter.swift` (same geometry; Cra's popover lands at Arc's exact screen coordinates), the
+  click. Drift: `FirstClick` (DriftCore), GitHub #87. [U] Back/reload/URL: Arc's popup covered them.
+- Drift: `UI/SiteControlCenter.swift` (same geometry; Drift's popover lands at Arc's exact screen coordinates), the
   second action is Copy URL (no Boosts), Capture = visible page, Capture full page = DevTools
   `Page.captureScreenshot` with `captureBeyondViewport`; Clear Cookies = `Storage.clearDataForOrigin`, Clear Cache =
   `Network.clearBrowserCache`, both reload. Pins live in `pinned-extensions.json`; when that file does not exist yet
-  Cra takes Arc's (then Dia's, then Chrome's) `extensions.pinned_extensions`. The popup frame is
+  Drift takes Arc's (then Dia's, then Chrome's) `extensions.pinned_extensions`. The popup frame is
   `UI/Windows/ExtensionPopupWindow.swift` (Chrome's bubble as a child; the frame never becomes key, since Chrome
-  closes popups that lose focus, so its traffic lights are drawn by Cra).
-- [U] Arc's "disabled" subtitle wording for Picture-in-Picture (Cra says "Disabled"); the Secure pill's click action.
+  closes popups that lose focus, so its traffic lights are drawn by Drift).
+- [U] Arc's "disabled" subtitle wording for Picture-in-Picture (Drift says "Disabled"); the Secure pill's click action.
 - Popup size (Arc inherits Chrome's rule): the popup page's own size, at least 25×25 and at most 800×600, following
-  the page as it changes. When Cra has no page to hang Chrome's real popup on (no tab open, no DevTools pipe) it used
+  the page as it changes. When Drift has no page to hang Chrome's real popup on (no tab open, no DevTools pipe) it used
   to load the popup page into a 1000×700 Little Window; it now uses `ExtensionPageWindow` (same frame, the page's
   max-content width and its height at that width, re-measured every 250 ms, closes when it loses focus).
-- Chrome-style page windows that Cra re-parents keep Chrome's `BridgedContentView` at y −22 (where the title bar ended):
+- Chrome-style page windows that Drift re-parents keep Chrome's `BridgedContentView` at y −22 (where the title bar ended):
   the page is drawn 22 pt low and its bottom cut off unless the content view is reset to the full window frame
   (MainWindowController.fillContentView did this for tabs; Little Windows and the popup window now do too).
 
-## Downloads and Chrome's download bubble (Arc 1.170, 27 Oct 2026, static strings + Cra test)
+## Downloads and Chrome's download bubble (Arc 1.170, 27 Oct 2026, static strings + Drift test)
 
 - Arc never shows Chromium's download UI. Downloads go through ADK (`ADK.ContextDownloadDelegate`,
   `ArcBrowserContextDownloadsDelegate`, `ADKClient/DownloadManager.swift`) into Arc's own views:
@@ -1816,21 +1816,21 @@ Arc's popup this time, so geometry is not measured.
   `DownloadsContentView`, filter by profile), Little Arc's `LittleBrowserDownloadsTrayViewController`, plus Tidy
   Downloads renaming (`DownloadRenamedToastContentView`). Arc's Chromium profile sets no `download_bubble.*` pref:
   Chrome's toolbar UI simply isn't there.
-- Cra (CEF Chrome style) handles every download itself (OnBeforeDownload returns true), but Chrome's bubble still
+- Drift (CEF Chrome style) handles every download itself (OnBeforeDownload returns true), but Chrome's bubble still
   popped up when a download finished: a window titled "Recent Download History" (320×120 for one item), invisible
-  with no toolbar to anchor to, which swallowed the next click on the page. Cra turns it off the way Chrome's
+  with no toolbar to anchor to, which swallowed the next click on the page. Drift turns it off the way Chrome's
   "Show downloads when they're done" setting does: `download_bubble.partial_view_enabled` = false on the global and
-  incognito request contexts (CraCEF.mm HideDownloadBubble). Verified in a test instance: no bubble window, the first
+  incognito request contexts (DriftCEF.mm HideDownloadBubble). Verified in a test instance: no bubble window, the first
   click after a download reaches the page.
 - Arc has no download toast. A running download, a failed one ("Failed to Download") and paused or cancelled ones are
-  rows in its downloads list, with a speed ("e.g. 3 MB/s"); finished ones read "54 seconds ago". Cra's bottom-right
+  rows in its downloads list, with a speed ("e.g. 3 MB/s"); finished ones read "54 seconds ago". Drift's bottom-right
   download cards (its only other toast design) are gone (2 Nov 2026, #85 follow-up): the hover list shows running,
   failed and cancelled downloads too (DownloadHistory.live, DownloadRow). [U] Arc's exact wording and icon for a
-  running or failed row (Cra: "81.3 MB of 104.9 MB — 30.1 MB/s", the file type's icon) — to capture live.
+  running or failed row (Drift: "81.3 MB of 104.9 MB — 30.1 MB/s", the file type's icon) — to capture live.
 - Chrome's download-started animation (DownloadBubbleStartedAnimationViews, Chromium 156.0.8078.48): a views popup
   parented to the page, `accept_events = false`, 2 × kIconBackgroundRadius 32 = 64×64 pt, 500 ms, flying to the hidden
   toolbar's download button. Only reduced motion turns it off (CEF_CTBT_DOWNLOAD is deprecated: downloads became a
-  pinned toolbar action). Cra orders that window out as it appears (ChromeDownloadAnimation, a 2 s watch after each
+  pinned toolbar action). Drift orders that window out as it appears (ChromeDownloadAnimation, a 2 s watch after each
   new download); verified: every sighting of the 64×64 window was off screen.
 
 ### Arc's download animation (DownloadsUI.DownloadToLibrary, live, 60 fps app-only ScreenCaptureKit captures)
@@ -1852,7 +1852,7 @@ iconOffsetXAnimator, iconBounceAnimator, lazy g / vx0 / vy0 / projectileMotionDu
   the background, white when it is key. It leaves 30 s after the glyph lands (appeared 8.47 s, faded 39.37-39.53 s
   in a 60 fps capture), fading over 0.15 s, the same with Arc in front or behind.
 - With Tidy Downloads on, Arc also shows a "Download renamed to:" card above the bin (see "Tidy Downloads").
-- Cra: DownloadFlight (overlay panel, Core Animation keyframes sampled from the same projectile) and DownloadBin in
+- Drift: DownloadFlight (overlay panel, Core Animation keyframes sampled from the same projectile) and DownloadBin in
   SpaceDock. Verified side by side with fixed-source test builds.
 - Tidy Downloads card (only with Arc Max's renaming): see "Tidy Downloads" below (built 4 Nov 2026).
 
@@ -1861,13 +1861,13 @@ iconOffsetXAnimator, iconBounceAnimator, lazy g / vx0 / vy0 / projectileMotionDu
 - Rows for the recent downloads still on disk, oldest at the top, the newest ending 2 pt below the list viewport
   (just above the dock). Rows 56 pt apart: 40 pt thumbnail (Quick Look, 6 pt corners) at x 8, the file name at
   x 61 in 14 pt white 82 %, "54 seconds ago" (RelativeDateTimeFormatter, full) in 12 pt white 50 %. Four rows were
-  observed with four downloads available; the maximum is unknown (Cra shows five).
+  observed with four downloads available; the maximum is unknown (Drift shows five).
 - The tab list behind is hidden from 3 pt above the first row and fades back in linearly over the 170 pt above it.
 - Opens 0.2 s into the hover: rows fade in and rise 5 pt in ~0.12 s, bottom row first, ~25 ms apart; the fade comes
   in over ~0.18 s. Closes ~0.07 s after the pointer leaves: rows gone within ~0.05 s (bottom first), the fade
   out over ~0.13 s. Arc's own "View Library ⇧⌘L" tooltip shows meanwhile (beside the button, see "Space dock
   tooltip").
-- Cra: DownloadsTray / DownloadsTrayMask (sidebar), DownloadHistory (downloads.json). The mask must be a single
+- Drift: DownloadsTray / DownloadsTrayMask (sidebar), DownloadHistory (downloads.json). The mask must be a single
   GeometryReader gradient: fixed-height layers in it raised the sidebar's minimum height and the window grew.
 
 ## Tab switcher (Arc 1.170, 27 Oct 2026, live: 100 fps region recordings + 1× stills)
@@ -1891,9 +1891,9 @@ strings "Opens the tab switcher, where you can cycle through recent tabs like Co
 - **Colours (dark):** panel #1C1B1A, 1 px outer line #030303, 1 px inner line #504F4F (white 23%). Empty thumbnail
   #1C1C1C. Missing favicon: a rounded square, white 14%. Selected card: the space's semantic `hover` colour
   (JYSK dark: extended sRGB 0.360/0.392/1.019 at α 0.48, measured 58/61/136 over the panel). In Arc's data both
-  spaces' dark `hover` sit at OKLab L ≈ 0.60 in the theme's hue near sRGB's maximum chroma; Cra derives it that way
-  from the theme accent. Light appearance not observed (the Mac runs dark); Cra's light colours are a guess.
-- **Cra test (CraTK, pid-targeted keys):** geometry, borders, text and favicon position match Arc's captures to the
+  spaces' dark `hover` sit at OKLab L ≈ 0.60 in the theme's hue near sRGB's maximum chroma; Drift derives it that way
+  from the theme accent. Light appearance not observed (the Mac runs dark); Drift's light colours are a guess.
+- **Drift test (DriftTK, pid-targeted keys):** geometry, borders, text and favicon position match Arc's captures to the
   pixel. Thumbnails come from `Page.captureScreenshot` of the visible viewport (Chromium draws nothing for hidden
   pages), taken 1 s after a tab shows or finishes loading and again for the current tab when the switcher opens.
 
@@ -1923,12 +1923,12 @@ strings "Opens the tab switcher, where you can cycle through recent tabs like Co
 - [O live, 120 Hz] The dock tip shows ~0.6 s after the pointer stops (0.62–0.65 s in two recordings), sooner
   than a control's 1.6 s. Moving along the icons replaces it in place in one frame. The cell's hover fill fades
   in over ~0.2 s.
-- Cra: `ArcTooltipController.tones` (AppDelegate: the window's focused space → CraCore `TooltipTones`, nil and
+- Drift: `ArcTooltipController.tones` (AppDelegate: the window's focused space → DriftCore `TooltipTones`, nil and
   Little Arc's navy elsewhere); `SpaceTheme.shadedDark` rebuilds Arc's shade from the theme colour (the hue at
   10 % luminance, the rule Now Playing already used); `SpaceCellView` gives the name, the profile and
   `space<N>`'s keys; `ProfilePill` / `ProfileAvatarView` (the smiley redrawn as a path, fitted to the image's
   pixels at RMS 1.7/255). Compared side by side with Arc in both themes: widths within 1 px at 2x, tones
-  within ~5/255 where Arc's shade stays in the sRGB gamut. The dock's timer is 0.55 s: with a real pointer Cra's
+  within ~5/255 where Arc's shade stays in the sRGB gamut. The dock's timer is 0.55 s: with a real pointer Drift's
   tip reached the screen 0.69 s after the last move at 0.6. The dock enters the new cell before leaving the
   others, so the tip is replaced in place either way (it used to fade one out while the next popped in, moving
   right). Not done: the cell's hover-fill fade.
@@ -1951,19 +1951,19 @@ strings "Opens the tab switcher, where you can cycle through recent tabs like Co
   at ~7.8%.
 - [U] Arc's hover fill could not be recorded (live pointer runs were cut short while Victor was at the Mac); the pressed
   value is used for hover too, and the light-theme fill (black 5%) is a guess. Arc's drag image follows the pointer
-  freely (system drag session); Cra keeps the dragged icon on the dock's row.
-- Cra: `SpaceDock` draws 34×32 contiguous cells in SwiftUI; an AppKit view over the strip (`SpaceDockMouse`) takes
+  freely (system drag session); Drift keeps the dragged icon on the dock's row.
+- Drift: `SpaceDock` draws 34×32 contiguous cells in SwiftUI; an AppKit view over the strip (`SpaceDockMouse`) takes
   the mouse like Arc's item view: `mouseDownCanMoveWindow` false (a press there never moves the window), hover from
   its own tracking area, click on mouse-up inside the pressed cell, horizontal drag reorders (neighbours slide a cell
   aside, the icon settles, then `moveSpace`), right-click menu via `menu(for:)`. 0.1.13 used a SwiftUI
-  `DragGesture(minimumDistance: 0)` per cell plus a `CraWindow` press guard instead; that dropped every other click
+  `DragGesture(minimumDistance: 0)` per cell plus a `DriftWindow` press guard instead; that dropped every other click
   (the window got the press, the gesture never began), so spaces needed a double click. Verified on a renamed test
   bundle with real HID clicks: five clicks in a row each switch, a shaky click switches, a release off the cell
   doesn't, a reorder is saved, the window never moves from the strip, and a drag on empty sidebar background does.
 
 ## Library (Arc 1.170, 27 Oct 2026, AX tree + window captures + 60 fps app-only recording + Swift metadata)
 
-GitHub issue #3: Cra's Library was a separate window, so a click elsewhere sent it behind the browser, and the
+GitHub issue #3: Drift's Library was a separate window, so a click elsewhere sent it behind the browser, and the
 Library button's hover list (downloads) and its click (the archive) showed different things.
 
 - [O static] Arc's Library is window state, not a window: `Browser/Windows/Store/WindowState+Library.swift`, pages in
@@ -1987,9 +1987,9 @@ Library button's hover list (downloads) and its click (the archive) showed diffe
 - [O] reopening shows the page last used (left on Archived Tabs, reopened on Archived Tabs).
 - [O 60 fps] opening: the Library is in place within 2–3 frames, sliding in from a little to the left. Closing: it
   slides left and fades while the tab list fades back in, ~6 frames, the card edge easing from 417 to 347.
-- [U] Whether the list column keeps a fixed 304 pt or follows the sidebar width (both give 417 pt at 347); Cra adds
+- [U] Whether the list column keeps a fixed 304 pt or follows the sidebar width (both give 417 pt at 347); Drift adds
   70 pt to the user's width. The open animation's exact curve.
-- Cra: `LibraryView` in the sidebar (Downloads and Archived Tabs; Cra has no Media, Easels, Spaces or Boosts pages),
+- Drift: `LibraryView` in the sidebar (Downloads and Archived Tabs; Drift has no Media, Easels, Spaces or Boosts pages),
   `SidebarUIState.libraryPage` per window, `MainWindowController.showLibrary/closeLibrary`. The Library button and
   ⇧⌘L toggle it on the last page, ⇧⌘J opens Downloads, "View Archive" opens Archived Tabs, Esc and the back arrow
   leave. Opening it from a hidden sidebar shows the sidebar until it closes. Unlike Arc's quick slide-and-fade, the
@@ -2009,7 +2009,7 @@ GitHub issue #4: opening in window B a tab that window A shows left A with no ta
   "BlurredBackground" colour asset.
 - [U] not observed live (two Arc windows need keyboard focus): the blur radius, whether text sits on the
   placeholder, and exactly when the untargeted reparent fires.
-- Cra: both windows keep the tab selected (SidebarStore no longer clears the other window's selection). The window
+- Drift: both windows keep the tab selected (SidebarStore no longer clears the other window's selection). The window
   in use holds the page; another window that has the tab open shows a blurred copy of its last snapshot
   (`PaneCardView.elsewhereSnapshot`, the tab switcher's thumbnail) and takes the page back when it becomes key or
   main. Windows restored at launch leave the page to the window in use, else the first one. Verified on a renamed
@@ -2024,14 +2024,14 @@ GitHub issue #4: opening in window B a tab that window A shows left A with no ta
   the most columns up to 4 keeping a tile ≥ 47 pt (3 at 200, 2 at 140, 1 at 100); then the fewest columns
   that need no more rows: 1 → one full-width tile, 2 → halves, 3 → thirds, 5 → 3 + 2, 6 → 3 × 2, 7 → 4 + 3,
   9 → 3 × 3; 4 at 200 → 2 × 2. A short last row keeps the tile width, left-aligned. Tile x is rounded to the
-  half point (84.75 → 85, 254.25 → 254.5); widths are not. Cra (`FavoritesGridView.columns(forWidth:)`)
+  half point (84.75 → 85, 254.25 → 254.5); widths are not. Drift (`FavoritesGridView.columns(forWidth:)`)
   matches all 41 measured cases exactly.
 - [O static] Peek is a Little Arc presented modally (`littleWindowViewController`, `presentModally`,
   `modalState`, `peekedModalControlsAlternateOrderEnabled`). Links ▸ "Open a Peek window when clicking on links to
   other sites" (note: "This only affects Favorites and Pinned tabs"; key `modalEnabled`) and "Open a Peek window
   when clicking on links with Shift held" (`shiftClickModalEntryPointEnabled`); "Exit the current context. Such
   as closing a Peek window"; "Undo prompt for re-opening a closed Peek". Not seen live (needs a real click).
-- Cra: a Little Window docked over the page area (6 %/5 % inset), a 25 % black shade over the browser window
+- Drift: a Little Window docked over the page area (6 %/5 % inset), a 25 % black shade over the browser window
   that closes it on click, Escape the page didn't use closes it, "Open in <space>" makes it a tab. Same site =
   registrable domain (`SiteKey`). Verified on a test bundle with a CDP click in a favorite: Peek opened, the tab
   stayed, promote and ⌘W worked.
@@ -2052,7 +2052,7 @@ click, then AX), 120 fps region recordings.
 - [O live] A favorite's menu: Copy Link, Share ›, Change Icon…, Rename…, Mute, Edit Pinned Page ›, Open in Split View
   (Add Split View while open), Duplicate, Move to › Profile › ✓Default / Work, (Close Tab ⌘W while open), Remove
   Favorite. Remove Favorite deletes it: not in any space's pinned or Today list, not in StorableArchive.
-- Cra (`FavoritesSharing`, `SidebarDocument.profileFavorites`): with the setting on, each profile has a list
+- Drift (`FavoritesSharing`, `SidebarDocument.profileFavorites`): with the setting on, each profile has a list
   (container kind `.favorites(spaceID: sharedFavoritesSpaceID)`) that its spaces point at and that outlives them;
   a favorite loads in its list's profile; turning it on merges the spaces' own favorites into their profile's list
   (a page twice once), off gives each space its own copy. Tile menu: Remove Favorite, Move to › Profile.
@@ -2069,12 +2069,12 @@ click, then AX), 120 fps region recordings.
   Released over Maps' slot: News, Docs, Maps, Music.
 - [O live] A Today tab dragged over the tiles opens a slot at once and the grid relays out for five (3 + 2, a second
   row, the header moves down). Released over the second slot: News, Today P, Docs, Maps, Music.
-- Cra: `FavoritesGridView` is the drop target (the tiles no longer are), `FavoritesLayout.slot(at:)` /
+- Drift: `FavoritesGridView` is the drop target (the tiles no longer are), `FavoritesLayout.slot(at:)` /
   `slot(ofTile:opening:)` place the open slot, `SidebarStore.addToFavorites(_:in:at:)` inserts a tab there. The
   same drags on a test copy give the same orders and frames.
 
 ### Splits in Favorites (Arc 1.171, 31 Oct 2026, Swift metadata + offline Arc)
-Request from a Cra user (DM, 31 Oct): "the split tabs being pinned, I also need them pinned at the top".
+Request from a Drift user (DM, 31 Oct): "the split tabs being pinned, I also need them pinned at the top".
 - [O static] A top-apps item can be a split: `AppTray…ViewState.AppItem { childItems: OrderedDictionary<id,
   ChildItem { defaultIconType, highFidelityIconMatchingURL }>, layoutOrientation: horizontal|vertical, isSelected,
   isHighlighted, … }`, drawn by `AppTrayItemViewAppKit` with one `AppTrayChildItemView` per pane (own isHovered /
@@ -2085,7 +2085,7 @@ Request from a Cra user (DM, 31 Oct): "the split tabs being pinned, I also need 
   cut by a 2 pt gap (4 px at 2x) along the split's axis — side by side, or stacked for a vertical split. Outer
   corners stay rounded, the cut's corners are square. Hover darkens the whole tile, not one cell. Clicking a cell
   opens the split; the open split's tile is ONE selected tile with no cut (uniform 240/239/232 on a light theme).
-- Cra: favorites hold splits (`SidebarStore.addToFavorites` lifts a pane to its split, `removeFromFavorites` too),
+- Drift: favorites hold splits (`SidebarStore.addToFavorites` lifts a pane to its split, `removeFromFavorites` too),
   `FavoriteTileModel.cells` + `FavoriteTileMetrics.cut` (an even-odd mask, dropped while the split is open), a
   click opens the split on the pressed pane, the tooltip names the hovered pane, the menu is the split row's with
   "Remove from Favorites" first. Not seen in Arc: the open split's icons (offline Arc had no favicons).
@@ -2117,13 +2117,13 @@ Request from a Cra user (DM, 31 Oct): "the split tabs being pinned, I also need 
   (white ~85 %) and age 11 pt (white ~55 %) from x 36. Always dark, whatever the space theme: a blur that lets
   ~12 % of the backdrop through (23/23/23 over a dark page, 45/44/36 over a light yellow one) — a page icon
   under it did not show through.
-- Cra: `UI/Sidebar/FolderPreview.swift` (a child panel, since pages are CEF child windows; hudWindow dark +
+- Drift: `UI/Sidebar/FolderPreview.swift` (a child panel, since pages are CEF child windows; hudWindow dark +
   rgb 17 @ 77 % over it), hooked from `SpaceListView.hoverAt`, Settings ▸ Tabs "Preview a folder’s tabs when
   hovering over it" (`AppSettings.folderPreviews`), a floating sidebar stays out while it is up, and
-  `cra://debug?folderPreview=<folder id>` opens it for screenshots. Text widths, baselines, hairline and
-  magnifier match Arc's to the pixel at 2x. Left as Cra's choice: typing or arrowing keeps it open after the
+  `drift://debug?folderPreview=<folder id>` opens it for screenshots. Text widths, baselines, hairline and
+  magnifier match Arc's to the pixel at 2x. Left as Drift's choice: typing or arrowing keeps it open after the
   pointer leaves (not observed in Arc); picking a tab in a closed folder leaves the folder closed without
-  showing the tab under it (Arc keeps a closed folder's open tab visible; Cra's 29 Oct work on that isn't on main).
+  showing the tab under it (Arc keeps a closed folder's open tab visible; Drift's 29 Oct work on that isn't on main).
 
 ## Solid themes, list scroller, now playing, many spaces (Arc 1.171, 31 Oct 2026, offline Arc, issues #28 #30–#33)
 
@@ -2134,29 +2134,29 @@ Arc's menus are disabled while it is in the background: activate it by pid (`ope
 Theme palettes in a hand-built space can be borrowed; only the `background` style was measured.
 
 **Captures on the built-in display are Display P3.** A solid sRGB colour reads back P3-encoded (cyan #33B2CC →
-~#5BB0C9), so convert before comparing with sRGB colours; compare Cra and Arc through the same pipeline.
+~#5BB0C9), so convert before comparing with sRGB colours; compare Drift and Arc through the same pipeline.
 
 - [O] Solid colour (`blendedSingleColor`): flat, the same with `isVibrant` true or false and with light or dark
   `contentOverBackgroundAppearance`. Over solid white and black backdrops, nine colours, in sRGB: active =
   α·colour + (1 − α)·(66 + 0.52·backdrop), inactive = α·colour + (1 − α)·212 (flat), α = 0.19 + 0.55·intensity
-  (0.191 / 0.459 / 0.742 at 0 / 0.5 / 1), within 3/255. Cra (`SpaceTheme.solid`, `ShellView.solidBackdrop`: dim
+  (0.191 / 0.459 / 0.742 at 0 / 0.5 / 1), within 3/255. Drift (`SpaceTheme.solid`, `ShellView.solidBackdrop`: dim
   0.30, lift 0.26; inactive dim 1, lift 0.83) matches all 22 test spaces within 2/255 over both backdrops, except
   intensity 0 over white (19/255 light). A space with no `windowTheme` is Arc's default dark purple; the import
   uses Ink instead of the next preset.
 - [O] Sidebar backdrop through activation and fullscreen (2 Nov 2026, issue #83; Arc 1.171, 1x external display,
-  ~56 fps `screencapture -v` recordings, a probe app with Cra's layer next to NSVisualEffectView panels over a
+  ~56 fps `screencapture -v` recordings, a probe app with Drift's layer next to NSVisualEffectView panels over a
   6 pt stripe window). Arc's sidebar is an NSVisualEffectView (`behindWindowBlurView`). Its layer tree, dumped
   from a probe: inactive = no CABackdropLayer at all, an opaque fill; active windowed = a CABackdropLayer with
-  `allowsSubstituteColor` 1 (Cra's had 0); active fullscreen = the backdrop removed and a `CAChameleonLayer`
+  `allowsSubstituteColor` 1 (Drift's had 0); active fullscreen = the backdrop removed and a `CAChameleonLayer`
   "desktop tint" at opacity 1 in its place, with the same filters as the blur (hudWindow: sdrNormalize,
-  colorSaturate 1.6). In fullscreen there is nothing behind the window, so Cra's capture read black: black at
+  colorSaturate 1.6). In fullscreen there is nothing behind the window, so Drift's capture read black: black at
   intensity 1 sat at 17/17/17, NSVisualEffectView over the same wallpaper at 130/102/84, raw tint 186/156/135.
   Victor's light vibrant theme fullscreen, same display and wallpaper: Arc 207/169/112 (top) … 215/161/105,
-  Cra before 69/64/47 … 78/66/47, Cra with the tint 192/176/129 … 207/171/123 (Arc saturates the tint, Cra's
+  Drift before 69/64/47 … 78/66/47, Drift with the tint 192/176/129 … 207/171/123 (Arc saturates the tint, Drift's
   untinted blur path doesn't). A capture that isn't live (probe: `windowServerAware` off) shows the window behind
   sharp and legible; the same layer with `allowsSubstituteColor` draws a flat fill instead. Arc switches active ↔
-  inactive in one frame, no fade. Cra: `ShellView` allows the substitute colour and swaps in the desktop tint while
-  the window is fullscreen; `cra.log` notes each change ("sidebar backdrop: desktop tint, active"). Cra before the
+  inactive in one frame, no fade. Drift: `ShellView` allows the substitute colour and swaps in the desktop tint while
+  the window is fullscreen; `drift.log` notes each change ("sidebar backdrop: desktop tint, active"). Drift before the
   change kept a stale, hard-edged backdrop for seconds after launch and activation in 2 of 3 runs, the changed
   build in none of 3 (other sessions' windows moved between runs, so take that as a hint). Not seen here: the
   sharp sidebar on activation from Mission Control, Finder or a fullscreen Space (1x displays).
@@ -2166,18 +2166,18 @@ Theme palettes in a hand-built space can be borrowed; only the `background` styl
   (sdrNormalize, gaussianBlur 30, colorSaturate 1.6, `scale` 0.125, `substituteColor` nil: the window server picks
   the substitute) + fill + tone + the `CAChameleonLayer` at opacity 0.05; fullscreen = the backdrop REMOVED from
   the tree, the chameleon first at opacity 1 with `[sdrNormalize, colorSaturate 1.6]` and no blur. CAChameleonLayer
-  has no properties of its own. Cra's tint was bare (no filters) and its blur only hidden. On this Mac's SDR
+  has no properties of its own. Drift's tint was bare (no filters) and its blur only hidden. On this Mac's SDR
   displays a bare chameleon already resolves the wallpaper (194/166/146; with the filters 209/163/131) and a hidden
   blur beside it changes nothing, so the dark rest did not reproduce; the filters are the one difference left
-  against Arc's layer, and `sdrNormalize` is the EDR-display step. Cra now builds the tint with those filters and
+  against Arc's layer, and `sdrNormalize` is the EDR-display step. Drift now builds the tint with those filters and
   keeps only the layer it draws from in the tree, like AppKit (none while inactive, under the opaque fill).
   CloudDev (#F25E6B, 0.8) fullscreen, stills: 214/116/119 before, 217/114/117 after (Arc on #132's Mac 210/110/117).
   A Space swipe reads the inactive value until the app is active again, then steps in one frame, as AppKit's
   material does (`followsWindowActiveState`).
 - [O] Reduce Transparency (3 Nov 2026, issue #156, the reporter's 0.1.28 recordings next to Arc's, 60 fps). On the
   reporter's Mac Arc's sidebar never passes the backdrop: flat in every frame, windowed or fullscreen, active or not,
-  over a wallpaper Cra's blur shows plainly (white 0.8 space 218–222 grey; CloudDev #F25E6B 0.8 210/110/117 windowed
-  and fullscreen alike; hidden-sidebar panel 156/64/72). Cra in the same captures: blur active, 231/127/135 flat
+  over a wallpaper Drift's blur shows plainly (white 0.8 space 218–222 grey; CloudDev #F25E6B 0.8 210/110/117 windowed
+  and fullscreen alike; hidden-sidebar panel 156/64/72). Drift in the same captures: blur active, 231/127/135 flat
   inactive, 169/74/82 over the desktop tint in fullscreen, so every activation and every Space swipe stepped and Arc's
   never did. That is Accessibility ▸ Display ▸ Reduce transparency (or Increase contrast, which turns it on):
   NSVisualEffectView, dumped from a probe with `NSWorkspace.accessibilityDisplayShouldReduceTransparency` swapped to
@@ -2185,29 +2185,29 @@ Theme palettes in a hand-built space can be borrowed; only the `background` styl
   fill (hudWindow aqua 228 active / 240 inactive, dark 38 / 40; sidebar and underWindowBackground aqua 246 / 236, dark
   56 / 20). ArcCore also reads the setting itself (one ObjC helper at 0x457c2d4 in 1.171's arm64 slice). Solving
   α·colour + (1 − α)·F, α = solidAlpha(0.8) = 0.63, gives F ≈ 160 for Arc's pinned sidebar in both spaces (against
-  212 inactive), and ≈ 40 for its floating panel (the dark material's fill). Cra's own CABackdropLayer ignored the
-  setting. Cra now resolves the layer through `SidebarBackdrop` (CraCore): with Reduce transparency there is no
+  212 inactive), and ≈ 40 for its floating panel (the dark material's fill). Drift's own CABackdropLayer ignored the
+  setting. Drift now resolves the layer through `SidebarBackdrop` (DriftCore): with Reduce transparency there is no
   capture at all, solid themes rest at dim 1, lift 0.63 active or inactive (Arc's value doesn't move when its
-  fullscreen swipe lands, Cra's stepped from the inactive 212), light vibrant themes at their inactive look, and the floating sidebar drops its white lift so the
-  dark material's fill shows under the colour like Arc's panel (Cra pinned − floating 45/46/45, Arc 54/46/45); cra.log adds ", reduce transparency" and the diagnostics export names the setting.
+  fullscreen swipe lands, Drift's stepped from the inactive 212), light vibrant themes at their inactive look, and the floating sidebar drops its white lift so the
+  dark material's fill shows under the colour like Arc's panel (Drift pinned − floating 45/46/45, Arc 54/46/45); drift.log adds ", reduce transparency" and the diagnostics export names the setting.
 - [O] Activation and fullscreen with Reduce transparency off (4 Nov 2026, issue #156 on 0.1.29; built-in XDR display,
   120 fps ScreenCaptureKit samples; a probe window with a hudWindow NSVisualEffectView beside a copy of ShellView's
-  backdrop logic, logging both layer trees every 4 ms; an offline Arc 1.171; a Cra test copy with a solid #F25E6B 0.8
+  backdrop logic, logging both layer trees every 4 ms; an offline Arc 1.171; a Drift test copy with a solid #F25E6B 0.8
   space). AppKit's material follows its window, not the app: minimizing goes flat as the window resigns main/key, while
   the app is still active, and a restore from the Dock while another app is active keeps the opaque fill through the
-  genie until the window is main again, 0.41 s after `didBecomeActive`. Cra followed the app, so it re-inserted the live
+  genie until the window is main again, 0.41 s after `didBecomeActive`. Drift followed the app, so it re-inserted the live
   capture at activation, 0.43 s before the window had landed. That's a capture of a window still flying out of the Dock:
-  the reporter's matte (substitute colour) or sharp frames on restore. Cra now uses `SidebarBackdrop.windowActive`: app
+  the reporter's matte (substitute colour) or sharp frames on restore. Drift now uses `SidebarBackdrop.windowActive`: app
   active, not miniaturized, and the key or main window is this window or one of its child windows (page, DevTools).
   Measured after the change: Dock restore active at +0.46 s (before: +0.03 s), minimize flat at once, plain activations
   unchanged (one step at +0.03 s), the command bar's panel keeps the sidebar active. Not reproduced here: a dropout on
-  a plain activation (Arc, AppKit and Cra all switch in one frame, no matte or sharp frame). Fullscreen: AppKit swaps the
-  capture for the desktop tint at `willEnterFullScreen`, the same frame as Cra; Arc's sidebar jumps at the start of the
+  a plain activation (Arc, AppKit and Drift all switch in one frame, no matte or sharp frame). Fullscreen: AppKit swaps the
+  capture for the desktop tint at `willEnterFullScreen`, the same frame as Drift; Arc's sidebar jumps at the start of the
   zoom (16/12/31 → 41/33/50 on its default theme) and steps ~2 levels when the Space settles (45/30/43 → 43/30/45), and
-  Cra does the same (189/112/120 → 216/133/137 at the start, 220/124/123 → 218/124/126 at the end), so no fullscreen
+  Drift does the same (189/112/120 → 216/133/137 at the start, 220/124/123 → 218/124/126 at the end), so no fullscreen
   difference against Arc reproduced on this Mac.
 - [O] Tab list scroller: AppKit overlay scroller (AXScrollBar, 17 pt track) shown while scrolling, then faded;
-  the knob is 4 pt wide, 3 pt in from the sidebar edge, white 49 % on a dark theme, no track. Cra:
+  the knob is 4 pt wide, 3 pt in from the sidebar edge, white 49 % on a dark theme, no track. Drift:
   `SidebarScroller`, 10 pt wide so it stays in the gutter right of the rows (knob on Arc's exact columns).
 - [O] Same list with "Show scroll bars: Always" (1 Nov 2026, Arc launched with `-AppleShowScrollBars Always`,
   issue #48): Arc follows the system (its binary reads `preferredScrollerStyle`, never sets a style; own
@@ -2216,7 +2216,7 @@ Theme palettes in a hand-built space can be borrowed; only the `background` styl
   for 415 of 716). Pixels: the knob is 5 pt wide, 3 pt in from the sidebar edge, 1 pt inside its knob rect at
   both ends, 134/132/141 over 14/10/28 (white 50 %, the same as AppKit's own dark legacy knob; its light one is
   black 50 %). The rows give up 8 pt (selected fill's right end 8 → 16 pt from the edge, outline 349 → 341 wide).
-  Cra: no forced overlay (it hid the knob: AppKit keeps an overlay knob at alpha 0 while the system prefers
+  Drift: no forced overlay (it hid the knob: AppKit keeps an overlay knob at alpha 0 while the system prefers
   legacy), `SidebarScroller` draws that knob in legacy style and `SpaceListView.rowsWidth` drops 8 pt.
 - [O] Playing tab row: `speaker.wave.3` between favicon and title (17.5 pt wide, 11.5 tall, title 8 pt after
   it), white ~60 % on a dark theme (the glyph tone, not the title's colour).
@@ -2248,13 +2248,13 @@ Theme palettes in a hand-built space can be borrowed; only the `background` styl
   Volume opens a drawer: the card grows 33 pt (bottom fixed) with a slider centred 16.25 pt from the bottom: 6 pt
   rounded track 8 pt in, filled = palette tintedLight (dark) / shadedDark (light), empty = white 10 % / black 18 %,
   knob 20 × 16 pt pill, #DBDBD9 (dark) / white with a soft shadow (light); the volume button stays lit; the glyph
-  shows 3 waves, 1 wave (seen at 27 % and 45 %), none at 0. Pause keeps the card (▶); ✕ removes it. Cra:
+  shows 3 waves, 1 wave (seen at 27 % and 45 %), none at 0. Pause keeps the card (▶); ✕ removes it. Drift:
   `NowPlaying` + `NowPlayingTrayView` (verified side by side in both schemes, glyph boxes within 1 px); controls
   run the page's media session handlers (captured by `PageScript`) or its media elements; volume sets the page's
   media volume. Not built: the recording card (mic/camera) and marquee titles.
 - [O] Space dock with many spaces (5, 7, 8, 12, 16, 22 spaces): cells share the 217 pt between Library and +
   (300 pt sidebar) in half points, at most 34; below 22 pt the open space keeps 22 and the others split the
-  rest (17.5 / 13 / 9 pt with 12 / 16 / 22 spaces); icon-less spaces are dots, small when squeezed. Cra
+  rest (17.5 / 13 / 9 pt with 12 / 16 / 22 spaces); icon-less spaces are dots, small when squeezed. Drift
   (`SpaceDockView.cellWidths`) follows the widths and shrinks emoji in narrow cells; it has no icon-less spaces
   yet (imported ones get 🗂️).
 
@@ -2267,7 +2267,7 @@ converted to sRGB where noted:
 
 - Height 40 pt (80 px) against 32 for the normal bar; a 1 pt rule along the bottom, white ~10% over the fill.
 - Fill: not the page's theme-color. JYSK's bar is P3 62/67/202 = sRGB 61/67/210, which is Arc's semantic
-  dark `focus` colour (0.294, 0.329, 1.021, α 0.8075, from StorableSidebar.json) over black. Cra derives
+  dark `focus` colour (0.294, 0.329, 1.021, α 0.8075, from StorableSidebar.json) over black. Drift derives
   it from the accent (SpaceTheme.developerBarColor: OKLab L 0.552 at the sRGB chroma edge × 0.8075) and
   lands at 44/72/206 for JYSK: Arc's palette hues drift from the base colour's (+5.6° for JYSK, +1.6° for
   Victor), so one more space would be needed to model that.
@@ -2278,11 +2278,11 @@ converted to sRGB where noted:
 - Icon hover: a 28 × 28 pt rounded rect (radius ~5–6 pt), centred in the bar, white 8%. The URL has no hover.
 - Click on the URL: the full URL becomes editable in place (same monospaced text), all of it selected;
   selection P3 111/117/251 (foregroundSecondary at ~60%), text 226/227/254, and the whole bar lifts by a
-  white ~9% veil while editing. One Esc left it editing (it may only revert the text); Cra ends the edit.
-- Arc's developer bar also has buttons Cra doesn't: Capture, Screenshot | DevTools, Network, Inspect |
+  white ~9% veil while editing. One Esc left it editing (it may only revert the text); Drift ends the edit.
+- Arc's developer bar also has buttons Drift doesn't: Capture, Screenshot | DevTools, Network, Inspect |
   extensions … Split View, with dividers between the groups.
 
-DevTools in Cra: Chrome picks the frontend URL (DevToolsClient::OnBeforeBrowse never sees the first
+DevTools in Drift: Chrome picks the frontend URL (DevToolsClient::OnBeforeBrowse never sees the first
 navigation), so the dockable `can_dock=true` load now replaces it at the first OnLoadStart instead of
 after OnLoadEnd: open → page bounds 185–200 ms instead of 265–290 ms. A click inside DevTools makes its
 child window key; AppKit then spent the next toolbar click on making the main window key, so toolbar
@@ -2293,20 +2293,20 @@ buttons accept first mouse while a child window is key. Clicks after the page ha
 
 AX reads of Arc's windows, 1x window captures, and HID clicks while the Mac was idle:
 
-- [O] Normal bar address: `example.org/cra88/deep/path?q=1` showed host bright and path + query dim, but
+- [O] Normal bar address: `example.org/drift88/deep/path?q=1` showed host bright and path + query dim, but
   only because Victor's Arc has **Show Full URL** on (`toolbarShowFullURLsEnabledPreference = 1`; the
   reporter's screenshots, Arc's default, show `github.com` alone). The option is on the address's
   right-click menu as "Show Full URL" / "Hide Full URL" (ArcCore strings, with "Copy URL" and "Hide
-  Toolbar"). Cra: `AppSettings.toolbarShowsFullURL`, off; the Arc import takes Arc's preference.
+  Toolbar"). Drift: `AppSettings.toolbarShowsFullURL`, off; the Arc import takes Arc's preference.
 - [O] The link glyph before the address is a button of its own, "Copy Current URL", 24 x 24 pt; the
   address text starts 27 pt after the button's left edge (AX frames). Hovering the address lights a
   24 pt pill around the host only, 7 pt either side of the text, starting about 20 pt into the copy
   button's box (reporter's 2x capture: glyph 14 pt at 34-48 pt, pill 49.75-132.5 pt, text 56.5-126 pt;
-  pill 86/86/86 on a 65/65/65 bar). Cra's ToolbarURLButton draws the two fills itself and gives the
+  pill 86/86/86 on a 65/65/65 bar). Drift's ToolbarURLButton draws the two fills itself and gives the
   4 pt where they meet to the copy box.
 - [O] Clicks: empty bar space left or right of the address opens nothing (window keyed by a page click
   first, two runs, captures); the address opens the command bar; a click on the address while the bar
-  is open closes it and it stays closed; the next click opens it. Cra: PaneToolbarView only focuses its
+  is open closes it and it stays closed; the next click opens it. Drift: PaneToolbarView only focuses its
   pane on empty space; `DismissingClick` keeps the closing click from reopening the bar.
 - [O] Developer bar (AX descriptions, left to right): Site Settings (28 pt), `contentPanelTextField`
   from 40 pt to 7 pt before Copy Link (530 of 923 pt), Copy Link | Capture Window, Capture | Toggle
@@ -2315,7 +2315,7 @@ AX reads of Arc's windows, 1x window captures, and HID clicks while the Mac was 
   Console; Inspect, 7, rule, 8, Extensions. Glyphs: terminal, globe, crosshair.
 - [S] ArcCore names Chrome's commands (`DevTools_ToggleConsole`, `DevTools_InspectElement`,
   `enterInspectElementMode`, `showPanel`): Chrome's ToggleDevToolsWindow closes docked DevTools on
-  Console (only Inspect forces them open). Cra runs the same (DevToolsToggle.Command) and asks the
+  Console (only Inspect forces them open). Drift runs the same (DevToolsToggle.Command) and asks the
   frontend for the panel or the picker once it reports `loadCompleted`, as DevToolsWindow::DoAction does.
 - [O] Sidebar: a Today tab on a developer-mode host (example.com) shows the host under its title; one on
   another host (httpbin.org) shows nothing.
@@ -2332,7 +2332,7 @@ blurred again for a moment after each hover), while `screencapture` stills alway
 sets the two flags; recordings stay blurred in every frame. Over solid backdrops (Display P3 captures, same
 pipeline) light vibrant themes are unchanged, solid themes are unchanged over black and 7 levels darker over
 white, closer to Arc's formula: at #4F7CAC, intensity 0.5, Arc predicts 147/163/184 over white, 0.1.23 measured
-153/168/188, now 146/161/181. Cra's solid sidebar still darkens ~12 levels from top to bottom in both builds
+153/168/188, now 146/161/181. Drift's solid sidebar still darkens ~12 levels from top to bottom in both builds
 where Arc's is flat [U].
 
 ## The sidebar follows the active row (Arc 1.171, 1 Nov 2026, issue #47, offline Arc + AX row frames + 120 fps)
@@ -2355,7 +2355,7 @@ where Arc's is flat [U].
 - [O] A tab inside a closed folder is not revealed (the folder row doesn't stand in): Escape left the list alone.
 - [O] Motion (120 fps recording of ⌘T from the bottom, ~1000 pt): most of the way in the first frame, then
   steadily smaller steps, still after ~0.22 s; the New Tab row arrives already filled.
-- Cra: `SpaceListView.revealActiveRow` runs after every rebuild and scrolls when the active row's key changed
+- Drift: `SpaceListView.revealActiveRow` runs after every rebuild and scrolls when the active row's key changed
   (`activeRowKey`: the active New Tab row, else the selected tab's or split's row), with SidebarListMetrics'
   0.22 s snappy curve; `SidebarUIState.newTabPlaceholderActive` is set by `MainWindowController.openCommandBar`
   for a new-tab bar (not ⌘L, not an empty split pane) and cleared when the bar closes, before a commit selects
@@ -2371,13 +2371,13 @@ macOS in Dark, Victor's JYSK space, View ▸ Appearance ("Websites, Easels, and 
 |---|---|---|
 | Switching between loaded tabs | none: the next page's frame comes straight after | the page's colour |
 | New tab or Little Arc, a page Arc has never shown | #000000 | #FFFFFF |
-| A tab restored unloaded after relaunch (Cra's slept tab) | #000000 | the page's last colour, remembered across the relaunch |
+| A tab restored unloaded after relaunch (Drift's slept tab) | #000000 | the page's last colour, remembered across the relaunch |
 | Same, Appearance set to Light | #FFFFFF | (not measured) |
 
 So the fill follows the appearance websites get (black or white, not Chromium's #121212 canvas), and Arc
-remembers a tab's toolbar colour but not its page colour. Cra 0.1.23 showed #FFFFFF in the page area and the
-toolbar for both loading cases (169 frames at 120 fps on the test page). Cra now fills the CEF view and the
-pane card with the canvas (CraBrowser.pageCanvasColor), saves the toolbar colour on the tab (TabData.themeColor)
+remembers a tab's toolbar colour but not its page colour. Drift 0.1.23 showed #FFFFFF in the page area and the
+toolbar for both loading cases (169 frames at 120 fps on the test page). Drift now fills the CEF view and the
+pane card with the canvas (DriftBrowser.pageCanvasColor), saves the toolbar colour on the tab (TabData.themeColor)
 and seeds it into a woken or restored tab's runtime.
 
 CEF still draws the first page of a new renderer transparent (chromiumembedded/cef#3891): with a black
@@ -2388,19 +2388,19 @@ canvas, an unstyled page (no background, no color-scheme) showed black text on b
 ### The toolbar on a tab switch (Arc 1.171, 2 Nov 2026, issue #84, app-only recordings at 100 fps)
 
 New tabs (⌘T + a file:// URL) in a fresh main window, macOS Dark, test pages with a 1 s busy-wait in `<head>`;
-Cra's runs switch tabs with `cra://debug?selectTab=` in a CRA_TEST_BACKGROUND copy.
+Drift's runs switch tabs with `drift://debug?selectTab=` in a DRIFT_TEST_BACKGROUND copy.
 
 - [O] A page Arc has never shown: bar #FDFDFD over a #000000 page until the page paints, and still white about
   16 frames after it. Then it cross-fades white → the page's colour in 14–16 frames, ease in and out. A page
   whose load is held open (an image that never answers) keeps the white bar after it has painted, theme-color
   or not.
 - [O] The colour it settles on was the page's background: `html{background:#203040}` with
-  `<meta name="theme-color" content="#602040">` gave a #203040 bar (#1C2E3E captured). Cra's probe still prefers
+  `<meta name="theme-color" content="#602040">` gave a #203040 bar (#1C2E3E captured). Drift's probe still prefers
   theme-color (one test page; not changed in #84).
 - [O] Little Arc's bar is the space's colour whatever the page (#1A0C20 in Victor's space on all four pages).
-- Cra 0.1.25 retargeted the pane card before `browsers.show` created the tab's page, so a restored, slept or
+- Drift 0.1.25 retargeted the pane card before `browsers.show` created the tab's page, so a restored, slept or
   handed-over tab showed a white bar for 3–5 frames before its remembered colour (Arc: the remembered colour
-  at once), on tab and space switches alike. Now the bar takes ToolbarColor (CraCore): the page's report,
+  at once), on tab and space switches alike. Now the bar takes ToolbarColor (DriftCore): the page's report,
   else TabData.themeColor, else white, and fades to a new report over 0.18 s (14–15 frames).
 
 ## Sidebar toggle and the command bar's leading glyph (Arc 1.171, 1 Nov 2026, issue #50, live captures at 2x)
@@ -2412,8 +2412,8 @@ are disabled then).
 - [O] Sidebar toggle: the sidebar's title row always has it; the toolbar has one only while the sidebar is
   hidden, floating included (then both show). Windowed: lights 20/43/66, toggle glyph 84–102 (centre 93.25,
   y 23.75). Fullscreen (no lights): glyph 20–38.5 (centre 29.25). Floating panel: lights 25/48/71, toggle 98.25,
-  y 28.75 (the panel sits 5 pt in). Cra keeps the toggle 27 pt after its last light (its lights are 20/44/68)
-  and draws it at 20–38 in fullscreen; Cra's floating panel sits 8 pt in, so its header is 3 pt right of Arc's.
+  y 28.75 (the panel sits 5 pt in). Drift keeps the toggle 27 pt after its last light (its lights are 20/44/68)
+  and draws it at 20–38 in fullscreen; Drift's floating panel sits 8 pt in, so its header is 3 pt right of Arc's.
 - [O] Toolbar left group, sidebar shown: ← → ↻ centred 21/58/95 pt from the card edge (the sidebar is 347 pt wide in
   this capture). Sidebar hidden: toggle ← → ↻ at 31.25/68/105/142.25 from the window edge, card 10 pt in, so
   the first glyph is 21 pt from the card edge either way (the old "30 pt" figure was from the window edge).
@@ -2424,7 +2424,7 @@ are disabled then).
   history, x.com → X via completion, youtube.com typed → YouTube), globe for a URL row without one
   (example.org), magnifier for a search row ("hello world", "x", "youtulocalhost:3000"). ⌘L untouched or
   emptied: the page's favicon (GitHub), a globe on a page without one (example.com). ⌘T empty: magnifier,
-  though its top row is a tab with a favicon. Cra: CommandBarGlyph; `info.circle` is gone.
+  though its top row is a tab with a favicon. Drift: CommandBarGlyph; `info.circle` is gone.
 
 ## Swiping into the Library and the Spaces page overflow (Arc 1.171, 1 Nov 2026)
 
@@ -2492,8 +2492,8 @@ curves fitted per frame. "p" = Library reveal progress, 0 = space, 1 = Library o
 - [U] Whether the page column has a minimum when the window is narrower than 500 pt; the width rule once all
   cards fit on a wider display.
 - Frames: `arc/rec/b1.png` (1100 pt window), `arc/rec/b3-main.png` (theme editor), `arc/rec/t10.mov`, `t12.mov`.
-- [Cra, 1 Nov 2026] Victor found Arc's half-speed, sidebar-widening drag "way too slow / laggy" and asked for the
-  space swipe's animation instead. Cra's `LibrarySwipe` (CraCore) treats the Library as the page before the first
+- [Drift, 1 Nov 2026] Victor found Arc's half-speed, sidebar-widening drag "way too slow / laggy" and asked for the
+  space swipe's animation instead. Drift's `LibrarySwipe` (DriftCore) treats the Library as the page before the first
   space, its right edge 1:1 under the fingers, with the space swipe's rubber band, release rule (> 0.8 pages/s or
   past half) and settle (critically damped, ω = 2π/0.4). Like Arc the sidebar widens with the reveal (base +
   (Library − base) × r), so it lands at the Library's width with nothing left to resize (a resize after landing
@@ -2513,10 +2513,10 @@ Two new Arc windows, both with View ▸ Hide Sidebar and a tab selected, capture
 - [O] The front window moved 400 pt right, so the back window's edge is uncovered and on top under the pointer:
   the back (non-key) window does not reveal. The same motion at the key window's edge reveals it. So Arc
   reveals only in the key window, not in whichever window is under the pointer.
-- [O] A pointer jump into the strip did not reveal; moving inside it did (a few points up or down). Cra
+- [O] A pointer jump into the strip did not reveal; moving inside it did (a few points up or down). Drift
   reveals on arrival.
 - [U] An inactive Arc (another app frontmost); hidden-sidebar windows of other apps over Arc's edge.
-- Cra: `FloatingSidebarController.isKey` gates both reveal paths (the 30 Hz poll and the shell's tracking
+- Drift: `FloatingSidebarController.isKey` gates both reveal paths (the 30 Hz poll and the shell's tracking
   area): this window, or one of its child windows (page, DevTools, the floating panel), must be key.
 
 ## Moving a tab to another space (Arc 1.171, 2 Nov 2026, issue #86)
@@ -2533,22 +2533,22 @@ Two new Arc windows, both with View ▸ Hide Sidebar and a tab selected, capture
 - [O] What the space the tab left selects afterwards: nothing (measured for #105, see "The tab shown after ⌘W").
 - [U] What Move to ▸ does on a tab that isn't open: other sessions were driving Arc at the time and a posted ⌃2
   never reached the window.
-- Cra: `SidebarStore.moveTabAndFollow` for the command bar's Move Tab to <space> and the new Move Tab to Space N
-  (⌃⌘1–9, Cra's own: ⌘ added to Go to Space N; neither Arc nor macOS binds ⌃⌘ + a digit). A pane brings its split.
+- Drift: `SidebarStore.moveTabAndFollow` for the command bar's Move Tab to <space> and the new Move Tab to Space N
+  (⌃⌘1–9, Drift's own: ⌘ added to Go to Space N; neither Arc nor macOS binds ⌃⌘ + a digit). A pane brings its split.
   The sidebar menu's Move to Space follows when it moves the open tab or its split; another tab moves on its own. The window that follows leaves nothing selected in
   the old space; another window that had it open there opens the next tab, picked as on close.
 
 ## Sending a Little Arc's page to a space (Arc 1.171, 2 Nov 2026, issue #92)
 
 Victor's Arc, a second window of my own (File ▸ New Window over AX, switched to JYSK through the Spaces menu while
-Arc was frontmost, closed afterwards), Little Arcs opened with `open -a Arc https://example.com/?cra92…`, the spaces
+Arc was frontmost, closed afterwards), Little Arcs opened with `open -a Arc https://example.com/?drift92…`, the spaces
 popover driven by AX (the chevron is `openInSpaceExpander`, the rows are AXButtons named after the space).
 
 - [O AX] Window A on Victor (used last), window B on JYSK. Picking JYSK in the Little Arc's popover closed the Little
   Arc and opened the page in **window B**, which came forward and became main; window A kept Victor.
 - [O AX] No shortcut for it: Tabs ▸ "Open Little Arc or Peek in…" is ⌘O (the target space), Spaces lists the spaces
   under ⌃1…; a ⌃2 posted to Arc's pid while the Little Arc was key changed nothing.
-- Offline copy (cra-88's fake home, no network, spaces Alpha/Beta/Gamma, up to three windows W1–W3, Little Arcs
+- Offline copy (drift-88's fake home, no network, spaces Alpha/Beta/Gamma, up to three windows W1–W3, Little Arcs
   from File ▸ New Little Arc Window; the popover rows are AXButtons `d='<space>'` in their own window, present only
   while it is open; the real chevron is the second `openInSpaceExpander`, `d=''`):
   - [O AX] "Open in <space> ⌘O" names the focused space of the window used last, read when the Little Arc takes focus:
@@ -2559,9 +2559,9 @@ popover driven by AX (the chevron is `openInSpaceExpander`, the rows are AXButto
   - [O AX] Two windows show it: the one used last if it is one of them, else the frontmost of them (W1 and W2 on Beta,
     W3 on Alpha used last: whichever of W1/W2 was raised later took the page, both ways round).
   - [O AX] Only a minimized window shows it: Arc unminimizes that window and opens the page there.
-- Cra: `SpaceWindow` (CraCore) picks the window: the one in use if it shows the space, else the frontmost one that
+- Drift: `SpaceWindow` (DriftCore) picks the window: the one in use if it shows the space, else the frontmost one that
   does, else the one in use, which switches. It applies to ⌘O, the popover, the command bar's Move to <space> and
-  Move Tab to Space N (⌃⌘1–9, #86), which in a Little Window sends its page (#92, Cra's own like ⌃⌘N itself). The
+  Move Tab to Space N (⌃⌘1–9, #86), which in a Little Window sends its page (#92, Drift's own like ⌃⌘N itself). The
   Little Window's target follows the window used last when it takes focus (`refreshTarget`), as Arc's does.
 
 ## ⌘Return in the command bar and closed folders that keep their tab (Arc 1.171, 2 Nov 2026, issue #85)
@@ -2572,7 +2572,7 @@ was frontmost, 1x region captures and 100 fps recordings; test tabs archived aft
 - [O] ⌘Return in the URL editor (⌘L, a page open) or the new-tab bar (⌘T): the highlighted row opens in a new tab at
   the top of Today, the current tab stays in front and the bar stays open with what was typed; each ⌘Return opens
   one more (two ⌘Returns, two tabs). A "Switch to Tab" row opens its address again as a new tab rather than switching;
-  a search row opens the search. The tabs are saved read (`isUnread` false). Cra: the field editor reports ⌘Return as
+  a search row opens the search. The tabs are saved read (`isUnread` false). Drift: the field editor reports ⌘Return as
   `noop:`, never `insertNewline:` (KeyChord.isCommandReturn), CommandBarController.commitInBackground,
   MainWindowController.openInBackground.
 - [O] Arc only says so when the sidebar is hidden: "New Tab Created" (`backgroundTabCreated`, Toasts.ShinyToastView;
@@ -2586,11 +2586,11 @@ was frontmost, 1x region captures and 100 fps recordings; test tabs archived aft
   width 1 → 1.044 (~40 ms) → 1 by ~0.2 s, rather than springing in again. On the default theme in dark mode
   (JYSK space) it is dark with white text: 43/24/102 → 33/19/79, outline 26/15/62, i.e. the same hue at
   saturation 0.76, brightness 0.40 → 0.31 (outline 0.24); the light one is saturation 0.19 → 0.25, brightness
-  0.89 → 0.85 (outline 0.61) in the theme's hue. Cra: ShinyToast.
+  0.89 → 0.85 (outline 0.61) in the theme's hue. Drift: ShinyToast.
 - [O static] It is Arc's one toast (Toasts.ShinyToastView, `ToastContent`): the same component carries
   "Copied Current URL" (`copyTabURL`), "Cannot Add New Pane" (`maxNumberPanes`), "Screenshot Copied to Clipboard",
   "Pinned Tab to …", zoom changes, undo and more; some kinds add an SF Symbol (`quote.bubble.fill`,
-  `checkmark.shield.fill`, `xmark.octagon.fill` sit next to their strings). Cra shows its confirmations with
+  `checkmark.shield.fill`, `xmark.octagon.fill` sit next to their strings). Drift shows its confirmations with
   ShinyToast (MainWindowController.showToast), not Dia's nav-bar status. [U] Whether the copy and pane-limit
   toasts carry a symbol, and where they sit with the sidebar out: the live check was cut short (Victor in a call).
 - [O] Return on a "Switch to Tab" row for a pinned tab two closed folders down (Netfinder ▸ Endpoints ▸ tab): no folder
@@ -2598,13 +2598,13 @@ was frontmost, 1x region captures and 100 fps recordings; test tabs archived aft
   hidden, and the folder's glyph gets three dots (2 pt, 4 pt pitch). StorableWindows.json keeps it per window as
   `expandedItems: [folder, {"peeked": {"_0": [tab ids]}}]`; the tab stays listed after another tab is picked. The bar
   lists only the window's space's tabs; a typed URL puts the typed row first and the "Switch to Tab" row second.
-  Arc also has Tabs ▸ Reveal Tab in Sidebar (`revealTabInSidebar`). Cra: FolderPeek (CraCore),
+  Arc also has Tabs ▸ Reveal Tab in Sidebar (`revealTabInSidebar`). Drift: FolderPeek (DriftCore),
   WindowPrefs.peekedFolders, SidebarStore.peekedTabs/setExpanded, FolderGlyphView's dots.
 - [O] Real clicks (cliclick, Victor idle) on a peeked folder never open it: with the peeked tab open it stays
   closed with the tab listed (two clicks), with another tab open it closes for good and drops the peek and the
   dots. A folder without a peek opens as usual. Arc's window state then has no entry for it. So a click on a
   closed folder that keeps tabs in sight means "close", keeping only the open tab (as the 29 Oct folder-peek
-  notes found). Cra: FolderPeek.clickOpens.
+  notes found). Drift: FolderPeek.clickOpens.
 
 ## Secure DNS (Arc 1.171, 2 Nov 2026, issue #110, live net log)
 - [O] Arc leaves Chromium's default. Victor's Arc `Local State` has no `dns_over_https` key, and a net log of Arc
@@ -2613,17 +2613,17 @@ was frontmost, 1x region captures and 100 fps recordings; test tabs archived aft
   server. No Arc policy is installed. The binary's `dns.google` templates are Chromium's own provider list.
 - [O] An Arc with `"mode": "secure"` and `https://dns.google/dns-query{?dns}` (the #110 report) is what Chromium
   writes when Google is picked in arc://settings/security, not something Arc seeds.
-- Cra: no change to the default, so a work network's own DNS keeps resolving its internal names. CEF builds the
+- Drift: no change to the default, so a work network's own DNS keeps resolving its internal names. CEF builds the
   same provider list as Chrome (OS default, custom, DNS4EU, Cloudflare, CleanBrowsing, OpenDNS, Google) in
-  chrome://settings/security; a choice persists in Cra's `Chromium/Local State` across restarts. `cra.log` says
+  chrome://settings/security; a choice persists in Drift's `Chromium/Local State` across restarts. `drift.log` says
   what is in effect at launch and after each change (`secure dns: automatic, no provider (system resolver)`, `secure
-  via dns.google`, `off`), and Export Diagnostics' summary has a `Secure DNS:` line (`SecureDNS` in CraCore, hosts
+  via dns.google`, `off`), and Export Diagnostics' summary has a `Secure DNS:` line (`SecureDNS` in DriftCore, hosts
   only).
-- Cra (3 Nov 2026, issue #133, a deviation: Arc and Dia have no such row): Settings ▸ Privacy ▸ Connections has a Secure
+- Drift (3 Nov 2026, issue #133, a deviation: Arc and Dia have no such row): Settings ▸ Privacy ▸ Connections has a Secure
   DNS menu under "Always use secure connections": Automatic (the default), Off, Google, Cloudflare, Quad9, OpenDNS,
   CleanBrowsing (Family Filter), DNS4EU (Protective), Custom…. It reads and writes the same two Local State prefs as
-  chrome://settings/security (`SecureDNSPrefs`, `SecureDNSProvider` in CraCore; `setSecureDNSMode:templates:` in
-  CraCEF), so settings.json keeps no copy, a fresh install still has no `dns_over_https` key, and a choice made on
+  chrome://settings/security (`SecureDNSPrefs`, `SecureDNSProvider` in DriftCore; `setSecureDNSMode:templates:` in
+  DriftCEF), so settings.json keeps no copy, a fresh install still has no `dns_over_https` key, and a choice made on
   either page shows on the other at once. The write is live: a net log shows `secure_dns_mode` 1 → 2 and DoH queries
   to dns.google with no relaunch. Custom takes whitespace-separated `https://` templates with a host, path kept as
   typed (NextDNS ids). The footnote is `SecureDNS.summary`, built from the same value as the log line. A
@@ -2655,11 +2655,11 @@ tap with a real Shift key held around them; the space read from each window's `s
   Direction (0x100a21b00): sum < 0 → next unless `isDirectionInvertedFromDevice`, sum > 0 → previous unless
   inverted, so the sign is XORed with natural scrolling. The probe above posted synthetic wheels (not inverted),
   which is why "negative = next" held; a real mouse with natural scrolling on (macOS's default) sends inverted,
-  flipped deltas, and Cra 0.1.27 ignored the flag and paged backwards (reported on #93 by Anoninz). CGEvent field
+  flipped deltas, and Drift 0.1.27 ignored the flag and paged backwards (reported on #93 by Anoninz). CGEvent field
   137 = 1 makes a synthetic wheel report `isDirectionInvertedFromDevice`.
-- Cra: `WheelSpaceSwitch` (CraCore) with distance > 1 line, pause 0.05 s, cooldown 0.25 s, direction XOR inverted; the window controller's
+- Drift: `WheelSpaceSwitch` (DriftCore) with distance > 1 line, pause 0.05 s, cooldown 0.25 s, direction XOR inverted; the window controller's
   scroll monitor feeds it non-precise horizontal wheels over the sidebar (docked or floating, not incognito). A
-  step focuses the space on Cra's usual space-change spring (Dia's 0.4 s, slower than Arc's here), or slides the
+  step focuses the space on Drift's usual space-change spring (Dia's 0.4 s, slower than Arc's here), or slides the
   Library in or out like its button. On the Spaces page the cards take the wheel first (10 pt per line, as in Arc)
   and the wheel leaves the Library only at their end.
 
@@ -2679,10 +2679,10 @@ tap with a real Shift key held around them; the space read from each window's `s
   the old colour. With no colour set, the badge is #282828 in dark mode (Chromium's neutral container; light mode
   not seen). The tile in the Site Control Center carries the same badge; the menu doesn't. Text widths match SF
   bold at optical size 22–26 (CoreText's own 9 pt instance makes "42" a pixel wider).
-- Custom icons: Arc has none, so Cra's toolbar icon styles (#9) stay toolbar-only.
-- Cra: `extensions-action-updates.patch` reports icon, title, badge text (or the declarativeNetRequest count), badge
-  and text colour. `ExtensionBadge` (CraCore) lays the badge out; `ExtensionStore.badged` draws it into the icon.
-  Captured side by side with the same probe, Cra matches Arc's five states to the pixel (text ±1 px antialiasing).
+- Custom icons: Arc has none, so Drift's toolbar icon styles (#9) stay toolbar-only.
+- Drift: `extensions-action-updates.patch` reports icon, title, badge text (or the declarativeNetRequest count), badge
+  and text colour. `ExtensionBadge` (DriftCore) lays the badge out; `ExtensionStore.badged` draws it into the icon.
+  Captured side by side with the same probe, Drift matches Arc's five states to the pixel (text ±1 px antialiasing).
 
 ## Extensions per profile, options pages and the proxy (Arc 1.171, 2 Nov 2026, issue #107)
 
@@ -2690,26 +2690,26 @@ tap with a real Shift key held around them; the space read from each window's `s
   `getPinnedExtensionOrder` / `setPinnedExtensionOrder:`, `browserContext:didChangePinnedExtensionOrder:` and
   `arc::BrowserContext::Extensions::Delegate::DidPinnedExtensionOrderChange`, over Chromium's
   `extensions.pinned_extensions` pref. This Mac's Arc has only the Default profile (two pins), so two lists were not
-  compared live. Cra: `PinnedExtensions` (pinned-extensions.json), where the old single list serves every profile until
+  compared live. Drift: `PinnedExtensions` (pinned-extensions.json), where the old single list serves every profile until
   one pins or unpins something of its own.
 - [O] Arc has no per-space extension switch. A space gets the extensions of the profile it is bound to, and an
-  extension is turned off for one profile in that profile's arc://extensions. Cra does the same with
+  extension is turned off for one profile in that profile's arc://extensions. Drift does the same with
   chrome://extensions opened from a space on that profile (Extensions ▸ Manage Extensions…). Verified on a test copy:
   an `Extensions/` extension turned off in a Work profile left that profile's toolbar and proxy, and kept running
   in Default.
 - [O live] Options page across spaces: offline Arc (fake home, see "One space") with this Mac's two spaces and an
   unpacked probe (`--load-extension` + `--disable-features=DisableLoadExtensionCommandLineSwitch`) whose service
-  worker calls `chrome.runtime.openOptionsPage()` when a tab opens `…#cra-opts`, driven by Arc's AppleScript (`tell
+  worker calls `chrome.runtime.openOptionsPage()` when a tab opens `…#drift-opts`, driven by Arc's AppleScript (`tell
   space "…" to focus`, `make new tab`). The options page opened in space 1. Asked again from space 2, Arc went back
   to space 1 and selected that tab, with no second options tab. Arc has no options-page code of its own
-  (`runtime.openOptionsPage` → Chromium's `ShowSingletonTabOverwritingNTP`). Cra keeps that, per profile: another
+  (`runtime.openOptionsPage` → Chromium's `ShowSingletonTabOverwritingNTP`). Drift keeps that, per profile: another
   profile's copy of the page is never reused (`ExtensionPagePlacement`).
 - [O] Two extensions setting the proxy: Chromium applies the latest `last_update_time` among the enabled ones
   (ExtensionPrefValueMap::GetEffectivePrefValueController; on a tie, the later ID). The other gets
   `levelOfControl: "controlled_by_other_extensions"`, which CEF reports correctly (checked with two probes).
   `--load-extension` folders are reinstalled on every launch, but the winner stayed the same over three launches.
   `ForceWebRequestProxyForTest` makes `MayHaveProxies()` always true, so a proxy extension enabled later does not
-  reset the URL loader factories. Cra logs the winner and the overridden ones per profile when they change, and
+  reset the URL loader factories. Drift logs the winner and the overridden ones per profile when they change, and
   Export Diagnostics' summary.txt has a "Proxy:" section.
 
 ## Importing Arc's profiles (3 Nov 2026, issue #131, reporter's Arc: seven spaces on six profiles)
@@ -2718,15 +2718,15 @@ tap with a real Shift key held around them; the space read from each window's `s
   `{"custom": {"_0": {"directoryBasename": "Profile 2", "machineID": …}}}`. The folder's name in Arc's space
   menu is `User Data/Local State` → `profile.info_cache[<folder>].name`. Each profile keeps its own cookies, logins,
   `extensions.settings` and `extensions.pinned_extensions`.
-- Cra's import makes one Cra profile per Arc profile besides Default (reusing a Cra profile of the same name) and
-  puts the spaces on it. Each Arc profile's cookies and passwords are staged for the Cra profile its spaces landed
-  on. A Cra profile Chromium has not opened yet gets Cookies and Login Data with Default's schema and meta rows
+- Drift's import makes one Drift profile per Arc profile besides Default (reusing a Drift profile of the same name) and
+  puts the spaces on it. Each Arc profile's cookies and passwords are staged for the Drift profile its spaces landed
+  on. A Drift profile Chromium has not opened yet gets Cookies and Login Data with Default's schema and meta rows
   before Chromium starts, so the first page is signed in. Arc's pins become that profile's list. An Arc profile no
   imported space uses goes to Default, as everything did before.
 - `--load-extension` installs in every profile (`ExtensionService::Init` runs it per profile, and command-line
   installs are never restored from prefs). `extension-profiles.patch` (CEF codecs9) adds
   `--cra-load-extension-profiles`: for each `--load-extension` path, in order, the profile folders that load it
-  ("Default|Profile <id>") or `*`. An imported extension loads only in the Cra profiles of the Arc profiles that
+  ("Default|Profile <id>") or `*`. An imported extension loads only in the Drift profiles of the Arc profiles that
   had it turned on (extension-profiles.json); one every profile had, or one from an import that bound no profiles,
   still loads everywhere. CDP's `Extensions.loadUnpacked`/`uninstall` only reach the default profile, and a
   hand-written `extensions.settings` entry fails Secure Preferences' MAC check, so neither could do this.
@@ -2734,10 +2734,10 @@ tap with a real Shift key held around them; the space read from each window's `s
   per-profile prefs held exactly the probes that profile was given, and the toolbar and Extensions menu differed per
   space as in Arc.
 - Installs imported before this: Settings ▸ Profiles ▸ Rebuild from Arc… (also the command bar's "Rebuild Profiles
-  from Arc…"). It moves spaces still on Default onto their Arc space's profile, matched by name (a name Arc or Cra
+  from Arc…"). It moves spaces still on Default onto their Arc space's profile, matched by name (a name Arc or Drift
   uses twice is skipped), stages those Arc profiles' sign-ins (or, if the Keychain refuses, moves them signed out
-  after asking), scopes the extensions the old import left loading everywhere (profiles made in Cra keep them),
-  seeds the pins and restarts. Sign-ins made in Cra since the import stay with Default.
+  after asking), scopes the extensions the old import left loading everywhere (profiles made in Drift keep them),
+  seeds the pins and restarts. Sign-ins made in Drift since the import stay with Default.
 
 ## The tab shown after ⌘W (Arc 1.171, 2 Nov 2026, issue #105, offline Arc driven through its menus)
 Offline Arc as in "One space": one space with pinned S and P2 and Today C, B, A, D (A, B, C saved with
@@ -2769,7 +2769,7 @@ doesn't pick a tab, and the selection saved in StorableWindows.json wasn't alway
 - [O] Command bar "Move to Today in <space>" on the open tab: the window follows, and the space it left has nothing
   selected when you come back (C → B, move B, Previous Space → nothing; not C, not the neighbour A).
 - [?] Not measured: Move to ▸ on a tab open in another window.
-- Cra: CloseSuccessor (CraCore) with SidebarStore's per-window `previousTab` (not saved; set in `updateWindow`
+- Drift: CloseSuccessor (DriftCore) with SidebarStore's per-window `previousTab` (not saved; set in `updateWindow`
   whenever what the window shows changes) and `hasPage` (a window's browser manager has the page). A tab put to sleep has no page, like Arc's unloaded tabs.
   `activeTabBeforeCreationID` is still saved and imported but no longer picks the next tab.
 
@@ -2784,9 +2784,9 @@ that waits 3 s before answering and then serves a page whose image takes 5 s.
   stays empty for the rest of the cycle. Both edges move at a steady speed.
 - [O] Done: the whole track lights up, then shrinks toward the middle (to about 75 pt) and fades in 0.3 s.
 - [O] It moves whatever Reduce Motion says.
-- [?] Not measured: a navigation started while the last page is still loading. Cra goes back to the waiting pill
+- [?] Not measured: a navigation started while the last page is still loading. Drift goes back to the waiting pill
   until the new page commits, as Chromium treats it as a new navigation.
-- Cra: LoadingIndicator (CraCore) has the numbers and the phase rule. CraBrowser.hasCommittedLoad is NO from each
+- Drift: LoadingIndicator (DriftCore) has the numbers and the phase rule. DriftBrowser.hasCommittedLoad is NO from each
   main-frame navigation (OnBeforeBrowse, not redirects) until OnLoadStart. LoadingIndicatorView draws it with Core
   Animation; a tab coming to the front shows its own state at once, without the widening or the finish. With no
   margin (edge to edge, fullscreen) there is no bar; on light themes it is black at the same opacities. It slides
@@ -2800,7 +2800,7 @@ that waits 3 s before answering and then serves a page whose image takes 5 s.
   `didSetAutomaticAppearance` / `didSetLightAppearance` / `didSetDarkAppearance`. Strings: `sidebar-dark-mode-bias`.
 - [O live] An `appearanceBased` space (this Mac's JYSK) shows its light half under View ▸ Appearance ▸ Light, its dark
   half under Dark, and the system's under Automatic, at once. Sidebar sampled at 2x: light 226/222/238 → 232/225/236,
-  dark 40/37/54 → 44/37/55 (Cra: 233/227/245 → 246/234/240 and 45/39/57 → 47/39/57; the light half's gap is Cra's
+  dark 40/37/54 → 44/37/55 (Drift: 233/227/245 → 246/234/240 and 45/39/57 → 47/39/57; the light half's gap is Drift's
   older pull toward white for opaque light themes, not this change).
 - [O live] Opened on that space, the editor shows Auto with "Tap to pick a color for this space": the two-half theme is
   Arc's colourless default (base #C8CAFF / #FFE5E5 light at 0.5, #01021F / #1A001F dark at 0.8, key #8389FF). Both
@@ -2809,7 +2809,7 @@ that waits 3 s before answering and then serves a page whose image takes 5 s.
   buttons "Set space color to Catalog color: … ColorPickerBrandN") was written as one `single` vibrant light theme; Arc
   writes StorableSidebar.json when the editor commits, not on every change. View ▸ Appearance is Arc's own
   `appearance` default (cleared again after the run) and also turns the editor's toggles.
-- Cra: `SpaceTheme.dark` holds an Auto theme's dark half (top-level fields = light half) and `resolved(systemDark:)`
+- Drift: `SpaceTheme.dark` holds an Auto theme's dark half (top-level fields = light half) and `resolved(systemDark:)`
   picks one; `SpaceTheme.palette` resolves through `SystemAppearance` (NSApp.effectiveAppearance, observed), so a macOS
   switch redraws at once. Arc imports keep both halves. The editor builds halves from its pad (`SpaceTheme.key`) with
   `SpaceThemeVariants`: the light half is the pad's colours (lifted to HSL lightness 0.9 only when they read dark),
@@ -2817,7 +2817,7 @@ that waits 3 s before answering and then serves a page whose image takes 5 s.
   Auto theme with one set of colours (saved before, or from the Edit Space sheet or Zen) stays on the side they suit
   whatever macOS shows, and an Arc `single` without `contentOverBackgroundAppearance` imports as that side (#171).
 - [?] Not worked out: how Arc's editor maps a picked colour to its halves (the pad's `lightnessRange` and the bias
-  value). Cra's halves are fitted to Arc's default theme only.
+  value). Drift's halves are fitted to Arc's default theme only.
 
 ## The theme editor's presets and commit (Arc 1.171, 4 Nov 2026, issue #170, asset catalog + strings)
 - [O static] The swatches are named colours in `ARCClients_BaseAssets.bundle`'s Assets.car (`assetutil --info`),
@@ -2844,8 +2844,8 @@ that waits 3 s before answering and then serves a page whose image takes 5 s.
   colour, a second one], `overlayColors` = [clear, a third one the other way round the wheel], vibrant light,
   intensity 0.8. The second colours for Brand1–9: #EFF1E3 #EFB19B #A6727F #EAAF5A #F0E941 #A4F454 #38E5E7 #7F7EDC
   #7F6589 (29–46° on in HSB hue, about the same saturation and brightness); Brand9's pair is a `dark` one. The
-  turn isn't one fixed angle in HSB, OKLCH or Lab, so Cra keeps Arc's values (SpaceColorPresets.brandPairs).
-- Cra: SpaceColorPresets (CraCore) holds the colours and pages; a pair is the colour and its complement
+  turn isn't one fixed angle in HSB, OKLCH or Lab, so Drift keeps Arc's values (SpaceColorPresets.brandPairs).
+- Drift: SpaceColorPresets (DriftCore) holds the colours and pages; a pair is the colour and its complement
   (SpaceColorWheel.complement). One colour is saved as Arc's one-dot `single` theme (SpaceTheme.solid, on the side
   the colour suits); two or three as before. The Edit Space sheet shows the same card as Edit Theme Color…, and
   the list's right-click menu starts with Change Space Icon…, Rename Space…, Edit Theme Color… like the header's.
@@ -2860,10 +2860,10 @@ events, the window recorded with `screencapture -V`.
 - [O] ⇧⌘C shows Arc's toast, "Copied Current URL" with a share glyph button, springing in from the top over the
   "Open in" button and settling 8 pt under the window's top and ~8 pt in from its right edge, 42 pt tall, over the
   toolbar. The link glyph itself doesn't change. Fill (sRGB, from Display P3) 41/18/77 at the top → 33/16/61, outline
-  33/14/66, white text, darker than the default dark theme's toast in a browser window. Cra: the same ShinyToast,
+  33/14/66, white text, darker than the default dark theme's toast in a browser window. Drift: the same ShinyToast,
   `LittlePalette.toast`. The share button isn't reproduced (not checked whether a browser window's copy toast has it).
 - [O] A Shift-click on a link in the Little Arc's page opened it in that Little Arc: no Peek, no second window
-  (AX and CG window lists before and after). Cra used to open another Little Window. A Shift-clicked link in a
+  (AX and CG window lists before and after). Drift used to open another Little Window. A Shift-clicked link in a
   browser window still opens a Peek (`shiftClickModalEntryPointEnabled`).
 
 ## Little Arc's profile (Arc 1.171, 4 Nov 2026, issue #172, Swift metadata + strings + assets)
@@ -2889,7 +2889,7 @@ events, the window recorded with `screencapture -V`.
   geometry and whether ⌘O into a space on another profile asks first (`MoveKind.to`, "… is using a different
   Profile, so you might get logged out or lose your progress in …", `shouldBypassConfirmInterProfileMoveDialog`)
   are still open.
-- Cra: `LittleWindowState.profileID` (set when the window opens, kept), `LittleProfileChip` in the pill left of
+- Drift: `LittleWindowState.profileID` (set when the window opens, kept), `LittleProfileChip` in the pill left of
   the extensions button (the tooltip pill's 22 pt metrics, white 31/255), the menu Default | profiles with the
   page's ticked, an NSAlert with that text and "Don’t ask again" (defaults
   `shouldBypassConfirmLittleWindowProfileDialog`), then the page reloads in a new browser in that profile.
@@ -2923,12 +2923,12 @@ event with `shiftClickModalEntryPointEnabled` set for the run, AX frames and 60 
   buttons appear with it and ride its top-right corner. The page fades on an ease-out cubic over ~0.18 s.
   Closing: the card grows to ~1.19 in ~0.09 s (near linear), fading from ~0.07 s, gone by ~0.16 s; the page is
   back after ~0.2 s.
-- Cra draws the motion on Core Animation (PeekTransition): pictures of the card (with Chromium's screenshot of
+- Drift draws the motion on Core Animation (PeekTransition): pictures of the card (with Chromium's screenshot of
   the page when closing) and of the buttons in a panel over the window, the real card and buttons invisible at
   their places until it lands. Animating the windows' frames (the first version) resized and laid out the card
   and its page window on every frame and stuttered; Chromium also sets its page window's alpha back to 1 as it
   shows it, so the page waits hidden (contentView.isHidden), not transparent.
-- Cra: PeekLayout (CraCore) has the geometry; PeekBarView and PeekControlsPanel (PeekChrome.swift) the card's bar
+- Drift: PeekLayout (DriftCore) has the geometry; PeekBarView and PeekControlsPanel (PeekChrome.swift) the card's bar
   and the buttons; MainWindowController.setPeekVeil fades the page; ShinyToast.Action.share the button.
 - [O, 4 Nov] Which links peek, with both Links settings on (`modalEnabled` and
   `shiftClickModalEntryPointEnabled` set for the run, the sidebar reset before each run), HID clicks on a
@@ -2936,13 +2936,13 @@ event with `shiftClickModalEntryPointEnabled` set for the run, AX frames and 60 
   127.0.0.1 loaded in the tab, but with target=_blank it peeked, and so did window.open to localhost; a
   ⌘-click opened a background Today tab. A Shift-click peeked, same host or not, also from a Today tab.
   With `modalEnabled` unset (Victor's defaults) the pinned tab's link to localhost opened a new tab.
-  Cra: PeekTrigger (CraCore).
+  Drift: PeekTrigger (DriftCore).
 - [O] Inside the Peek, links to either host loaded in the Peek. A click on another sidebar row closed the
   Peek and opened that tab. ⌘W closed it, and ⇧⌘T right after brought the Peek back over the pinned tab.
   ⌘O and Expand made it a tab at the top of Today. Add To Split from the pinned tab left the pinned tab
   where it was and put a new split at the top of Today: a copy of the pinned page ("Lab") on the left,
-  the peeked page on the right. Cra: MainWindowController.closedPeek, LittleWindowController.promoteToSplit.
-- [?] Not measured: the card at other window widths (Cra keeps 80 % of the area), and the Peek with Arc's
+  the peeked page on the right. Drift: MainWindowController.closedPeek, LittleWindowController.promoteToSplit.
+- [?] Not measured: the card at other window widths (Drift keeps 80 % of the area), and the Peek with Arc's
   toolbar turned off.
 
 ## Capture (Arc 1.171, 4 Nov 2026, X request, Swift metadata + strings + offline Arc at 2x, 120 fps recordings)
@@ -2977,9 +2977,9 @@ event with `shiftClickModalEntryPointEnabled` set for the run, AX frames and 60 
   The partial capture does not touch the clipboard by itself. First Esc left the menu up, the second ended the mode.
 - [?] A scripted HID click on an element did not capture (no menu after 0.6 s), so the click result, Copy's toast text
   and Retake were not observed. Arc's strings have "Confirmation toast when copying a captured image" (text inline).
-- Cra (CaptureOverlay, ContentCapture in CraCore): the same mode over a Page.captureScreenshot picture in a panel over
-  the page; picker run in Cra's isolated world; Copy / Save… / Send via iMessage… / Retake (no Easels, Library Media or
-  Edit in Cra); Copy shows "Screenshot Copied to Clipboard"; the macOS screenshot sound plays when a capture is taken.
+- Drift (CaptureOverlay, ContentCapture in DriftCore): the same mode over a Page.captureScreenshot picture in a panel over
+  the page; picker run in Drift's isolated world; Copy / Save… / Send via iMessage… / Retake (no Easels, Library Media or
+  Edit in Drift); Copy shows "Screenshot Copied to Clipboard"; the macOS screenshot sound plays when a capture is taken.
 
 ## Pinned extensions with the toolbar hidden, and in a narrow toolbar (Arc 1.171, 4 Nov 2026, X report, offline Arc)
 
@@ -3004,24 +3004,24 @@ Sidebar width via StorableWindows' `sidebarWidth`, window size over AX. Frames f
 - [O] Field or grid (github.com in the field), by field width (sidebar − 16) less 28 pt per pin:
   in the field 3 @ 240 (140 left), 4 @ 252 (124), 4 @ 262, 5 @ 300 (144), 7 @ 347 (135);
   grid 4 @ 240 (112), 4 @ 245 (117), 5 @ 200, 7 @ 270, 300, 320 (108), 8 @ 347 (107), 11 everywhere measured.
-  The cut is between 117 and 124 pt; Cra keeps the pins in the field while that leaves at least 120
+  The cut is between 117 and 124 pt; Drift keeps the pins in the field while that leaves at least 120
   (PinnedExtensionGrid.fieldReserve).
 - [O] The field's Copy Link and Site Control Center show while the pointer is anywhere over the sidebar
-  (a point 600 pt down the tab list showed them), not only over the field. Cra still shows them for the
+  (a point 600 pt down the tab list showed them), not only over the field. Drift still shows them for the
   header only.
 - [O] Toolbar on (`topBarURLEnabled` YES): every pin in the toolbar at 1728 pt and no grid. Narrow windows
   keep the address whole and centred and hide pins from the front of the list: ten pins, the last seven
   at 1100 pt, the last two at 800 pt (`numberOfExtensionsThatFit`, `urlDomainHasRoom` in the content
-  toolbar's layout). Cra: ToolbarExtensionFit in PaneToolbarView.layout, against Cra's own address
+  toolbar's layout). Drift: ToolbarExtensionFit in PaneToolbarView.layout, against Drift's own address
   room (centred between the button groups, not in the card as Arc's), so the cut can be a pin off Arc's.
 - [?] Not measured: whether the switch depends on the host's width (only github.com was tried), the grid
-  cells' hover and pressed fills, where a grid pin's popup opens (Cra: under the cell), a space with
-  pins but no favorites (Cra: the header follows the grid as it follows tiles).
+  cells' hover and pressed fills, where a grid pin's popup opens (Drift: under the cell), a space with
+  pins but no favorites (Drift: the header follows the grid as it follows tiles).
 
 ## Tidy Tabs (Arc 1.171, 4 Nov 2026, Swift metadata + strings, Victor's Arc with Arc Max on, offline Arc at 2x, 120 fps)
 
 Arc Max's "Organize Today Tabs". Arc sends the loose Today tabs to its server (OpenAI) and files them under
-named group headers; Cra asks the Mac's own Apple Intelligence model instead (Victor, 4 Nov 2026: only when
+named group headers; Drift asks the Mac's own Apple Intelligence model instead (Victor, 4 Nov 2026: only when
 Apple Intelligence is on, so it's free and nothing leaves the Mac).
 - [O static] `tidyTabsEnabled` (defaults), `canAutoOrganizeTodayTabs`, `createUnpinnedTabGroups()` in
   WindowData+TabGroups.swift with the request "Here are my tabs, in the format 'id: title':" and "Your array
@@ -3045,17 +3045,17 @@ Apple Intelligence is on, so it's free and nothing leaves the Mac).
   in 0.4 s from the click and back in 0.4 s when the answer is in.
 - [O] The broom turns about the top of its handle: 31° clockwise in ~0.2 s (ease out) at the click, holds
   ~0.12 s, swings back 7° past upright by ~0.65 s and settles by ~0.9 s. Only one sweep was seen (the run
-  ended); Cra repeats it while the model works.
+  ended); Drift repeats it while the model works.
 - [O] Group header (offline Arc, hand-written tabGroup items): a 41 pt row like a tab's, no icon, the name in
   13 pt semibold in the space header's tone at the tabs' icon inset (x 17); the tabs below are not indented.
   Hovered, two 26 pt buttons end 13 pt in: `folder.badge.plus` "Create Folder" and ✕ "Close tab group"; no
   row fill. Right-click: one item, "Remove header" (the tabs stay where they are, loose). Create Folder: an open
   folder with the group's name at the top of Pinned, its tabs inside and pinned; the group goes.
-- Cra: TidyTabs (CraCore: when to offer, the prompt, cleaning the model's answer, Today's order),
+- Drift: TidyTabs (DriftCore: when to offer, the prompt, cleaning the model's answer, Today's order),
   TidyTabsService (FoundationModels guided generation, macOS 26, hidden without Apple Intelligence),
-  SidebarStore tab groups (a folder with `tabGroup: true`, so an older Cra reads the file), DividerRowView's
-  TidyButton + SquiggleLayer + BroomGlyph (Cra's own drawing of the broom), GroupHeaderRowView. ⌘Z undoes the
-  last tidy until a tab closes or a header is used. Measured on Cra: amplitude 2.97 pt, +0.52 rad a frame,
+  SidebarStore tab groups (a folder with `tabGroup: true`, so an older Drift reads the file), DividerRowView's
+  TidyButton + SquiggleLayer + BroomGlyph (Drift's own drawing of the broom), GroupHeaderRowView. ⌘Z undoes the
+  last tidy until a tab closes or a header is used. Measured on Drift: amplitude 2.97 pt, +0.52 rad a frame,
   ramps 0.38 s.
 - [?] Not seen: Arc's real grouping (the server is gone), what Arc does with a model answer naming an existing
   group, whether a header can be dragged, and the arrow Arc sometimes draws before "Clear" (offline copy).
@@ -3087,13 +3087,13 @@ Titles (`renamePinnedTabsEnabled`, AI endpoint `renamePinnedTabs`) gives a tab a
   `auto_renamed_pinned_tab` with old/new title length.
 - Arc's earlier renames in Victor's sidebar (the model's examples): "IT Career Paths - IT General - Confluence" →
   "IT Career Paths", "Personal apps | Heroku" → "Heroku", "Deltagere ‹ Grønne tanker — WordPress" → "Grønne tanker".
-- Cra: TidyTitleRules (Arc's rules data, every unnamed tab row and split cell), TidyTitles + TidyTitlesService
+- Drift: TidyTitleRules (Arc's rules data, every unnamed tab row and split cell), TidyTitles + TidyTitlesService
   (FoundationModels, ~0.5 s, held to ~1 s after the pin like Arc), TabRowView.playTidyRename (front masks on the
-  old and new title and the subtitle, 46 sparkles). Measured on Cra: rename 1.08 s after the pin, 0.55 s sweep,
+  old and new title and the subtitle, 46 sparkles). Measured on Drift: rename 1.08 s after the pin, 0.55 s sweep,
   "Climate - BBC News" → "Climate News" as Arc. Settings ▸ Max ▸ Tidy Tab Titles, off by default (Arc's Max is
   opt-in).
-- [?] Not seen: whether a drag into Pinned renames (Cra does, every pin counts), a rename whose new name isn't a
-  prefix of the old (Cra crossfades in the soft edge), undo.
+- [?] Not seen: whether a drag into Pinned renames (Drift does, every pin counts), a rename whose new name isn't a
+  prefix of the old (Drift crossfades in the soft edge), undo.
 
 ## Tidy Downloads (Arc 1.171, 4 Nov 2026, strings + Victor's Arc, 60 fps recordings)
 
@@ -3114,10 +3114,10 @@ Arc Max's renameDownloads: a finished download is renamed on disk and a card abo
 - [O] Timeline: the card comes ~2.6 s after the download starts (with a small zip), springing from the tail's tip:
   0.55× → 1.0 in 0.18 s, 1.05× at 0.29 s, settled by ~0.55 s, fading in over ~0.1 s; the strike draws left to right
   0.5 s in, over ~0.15 s. It leaves 7.96 s after it came, shrinking back to the tip and fading in ~0.12 s.
-  ↶ renamed the file back at once (git-consortium-master.zip). Not captured: the reverted toast (Cra shows
-  "Download name reverted!" in its one toast), the card in a light space (Cra: white, from Arc's Max picture), and
+  ↶ renamed the file back at once (git-consortium-master.zip). Not captured: the reverted toast (Drift shows
+  "Download name reverted!" in its one toast), the card in a light space (Drift: white, from Arc's Max picture), and
   whether hovering holds it.
-- Cra: TidyDownloads (CraCore: prompt with Cra's own examples, the name's checks, a free name), TidyDownloadsService
+- Drift: TidyDownloads (DriftCore: prompt with Drift's own examples, the name's checks, a free name), TidyDownloadsService
   (FoundationModels, renames the file, DownloadHistory.move, revert), DownloadRenameCard (SidebarView, over the bin).
   Settings ▸ Max ▸ Tidy Downloads, off by default.
 
@@ -3125,7 +3125,7 @@ Arc Max's renameDownloads: a finished download is renamed on disk and a card abo
 
 - [O] With another app full screen on its own Space, `open -a Arc https://example.com/…` (a link from another app)
   opened Little Arc on that full-screen Space (CGSCopySpacesForWindows: the full-screen Space, type 4), and the
-  active Space stayed there. Cra 0.1.30 switched to the desktop Space (type 0) and opened the Little Window there.
+  active Space stayed there. Drift 0.1.30 switched to the desktop Space (type 0) and opened the Little Window there.
 - [O AX] Little Arc's AX subrole is `AXSystemDialog` at window level 0, with no window buttons among its AX
   children (an `AXCloseButton` attribute is still there). In AppKit only a titled `NSPanel` with
   `.nonactivatingPanel` reports that subrole (NSWindow: AXStandardWindow; NSPanel: AXDialog; utility panel:
@@ -3135,6 +3135,6 @@ Arc Max's renameDownloads: a finished download is renamed on disk and a card abo
   still landed on the desktop. A titled non-activating `NSPanel` with `.fullScreenAuxiliary` lands on the full-screen
   Space, and `NSApp.activate` afterwards doesn't switch Spaces. With `.fullScreenPrimary` added it still enters
   its own full screen (page video).
-- [O, Cra test copy] Child windows: a child ordered in before its parent is on screen, or shown by its owner before it was
+- [O, Drift test copy] Child windows: a child ordered in before its parent is on screen, or shown by its owner before it was
   attached (Chromium's page window), stays on the desktop Space. Making it key then switches Spaces. Ordering it
   out and adding it again as a child, after the parent is on screen, puts it on the parent's Space.

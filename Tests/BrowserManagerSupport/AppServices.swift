@@ -1,5 +1,5 @@
 import AppKit
-import CraCEF
+import DriftCEF
 
 // Unrelated shell services required to typecheck the complete production manager.
 // The tab store deliberately remains observable so stale callbacks can be asserted.

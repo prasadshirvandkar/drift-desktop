@@ -1,10 +1,10 @@
 import AppKit
-import CraCEF
+import DriftCEF
 
 @main
 enum BrowserManagerLifecycleTests {
     private static let idleReply = #"{"result":{"type":"string","value":""}}"#
-    private static let isolatedProbe = "cra:Runtime.evaluate"
+    private static let isolatedProbe = "drift:Runtime.evaluate"
     private static var checks = 0
 
     @MainActor
@@ -105,7 +105,7 @@ enum BrowserManagerLifecycleTests {
         print("Browser manager lifecycle: \(checks) checks passed")
     }
 
-    /// The line cra.log gets about a page on screen (#80): how many frames the page was asked
+    /// The line drift.log gets about a page on screen (#80): how many frames the page was asked
     /// for, and which display's refresh rate its window follows.
     @MainActor
     private static func pageProbeCase() async {
@@ -248,7 +248,7 @@ enum BrowserManagerLifecycleTests {
 
     /// Answers the steps after the page's own probes: Chromium's freezing reasons, then the discard.
     @MainActor
-    private static func finishSleep(_ browser: CraBrowser, reasons: String = #"{"reasons":[]}"#,
+    private static func finishSleep(_ browser: DriftBrowser, reasons: String = #"{"reasons":[]}"#,
                                     discard: String? = discardedReply, discardError: String? = nil) async {
         if browser.replies.contains(where: { $0.method == "Cra.getFreezingState" }) {
             browser.reply(to: "Cra.getFreezingState", with: reasons)
@@ -773,7 +773,7 @@ private final class Observer: BrowserManagerDelegate {
     func browserManagerDidUpdate(_ tabID: UUID) {}
     func browserManager(statusMessage: String) {}
     func browserManager(findMatches count: Int, activeMatch: Int) {}
-    func browserManager(download: CraDownloadInfo) {}
+    func browserManager(download: DriftDownloadInfo) {}
     func browserManager(fullscreen: Bool, tabID: UUID) {}
     func browserManagerDevToolsHost(for tabID: UUID) -> NSView? { nil }
     func browserManagerDevToolsChanged() {}

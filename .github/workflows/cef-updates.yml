@@ -1,6 +1,6 @@
 name: CEF updates
 
-# Daily check for a newer stable CEF (Chromium) than the one Cra ships. When there
+# Daily check for a newer stable CEF (Chromium) than the one Drift ships. When there
 # is one, scripts/check-cef-update.sh opens an issue with the command that builds
 # it on the Mac (scripts/update-cef.sh); the build itself does not run here.
 on:

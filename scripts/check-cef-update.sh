@@ -1,6 +1,6 @@
 #!/bin/bash
 # Compares the CEF pinned in scripts/fetch-cef.sh with the newest stable CEF for
-# macOS arm64 and, when Cra is behind, opens (or updates) one "Chromium engine
+# macOS arm64 and, when Drift is behind, opens (or updates) one "Chromium engine
 # update" issue saying how to build it. Run daily by .github/workflows/cef-updates.yml.
 #   scripts/check-cef-update.sh --dry-run   print instead of touching issues
 set -euo pipefail
@@ -16,7 +16,7 @@ chromium() { sed 's/.*chromium-//' <<<"$1"; }
 echo "Pinned: $CEF_VERSION"
 echo "Latest: $LATEST"
 if [ "$LATEST" = "$CEF_VERSION" ] || [ "$(printf '%s\n%s\n' "$LATEST" "$CEF_VERSION" | sort -V | tail -1)" = "$CEF_VERSION" ]; then
-  echo "Cra is up to date."
+  echo "Drift is up to date."
   exit 0
 fi
 
@@ -27,9 +27,9 @@ else
 fi
 TITLE="Chromium engine update available"
 BODY="$(cat <<EOF
-Cra ships CEF \`$CEF_VERSION\` (Chromium $(chromium "$CEF_VERSION")). The newest stable CEF is **\`$LATEST\`** (Chromium $(chromium "$LATEST")).
+Drift ships CEF \`$CEF_VERSION\` (Chromium $(chromium "$CEF_VERSION")). The newest stable CEF is **\`$LATEST\`** (Chromium $(chromium "$LATEST")).
 
-This is $KIND. Chromium only ships security fixes for its newest version, so Cra should move soon.
+This is $KIND. Chromium only ships security fixes for its newest version, so Drift should move soon.
 
 On the Mac that builds the engine:
 
@@ -37,7 +37,7 @@ On the Mac that builds the engine:
 scripts/update-cef.sh $LATEST
 \`\`\`
 
-It builds CEF with H.264/AAC and \`scripts/cef-patches\`, publishes it as the \`cef-${LATEST%%+*}-codecs1\` pre-release and pins it in \`scripts/fetch-cef.sh\`. Then test \`build/Cra.app\`, commit and tag a release. If a patch in \`scripts/cef-patches\` no longer applies, the build stops and says which one.
+It builds CEF with H.264/AAC and \`scripts/cef-patches\`, publishes it as the \`cef-${LATEST%%+*}-codecs1\` pre-release and pins it in \`scripts/fetch-cef.sh\`. Then test \`build/Drift.app\`, commit and tag a release. If a patch in \`scripts/cef-patches\` no longer applies, the build stops and says which one.
 
 _Checked daily by the CEF updates workflow; this issue is updated when an even newer CEF appears._
 EOF

@@ -1,10 +1,10 @@
 # Live folders (GitHub pull requests)
 
-How Arc and Dia build their GitHub live folders, and how Cra mirrors them.
+How Arc and Dia build their GitHub live folders, and how Drift mirrors them.
 Targets: Arc 1.170.0 (/Applications/Arc.app), Dia 1.54.2 (/Applications/Dia.app), 27 Oct 2026.
 Method: `strings` on both executables, Arc's own data files in ~/Library/Application Support/Arc,
 Arc's AX tree and screen captures of its real "Pull Requests" folder, and GitHub's responses to
-Cra's own requests. No decompiler on this Mac, so no control flow was read.
+Drift's own requests. No decompiler on this Mac, so no control flow was read.
 
 Legend: [O] observed, [I] inference, [U] unknown.
 
@@ -27,7 +27,7 @@ Legend: [O] observed, [I] inference, [U] unknown.
 - [O] Dia's search terms: `is:pr is:open author:@me`, `user-review-requested:@me`, `review-requested:@me`,
   `review:approved involves:@me`, `review:changes_requested involves:@me`, `sort:updated-desc`, `updated:>=`.
 - [O] Single pull request pages are read by running a script in a page (the JS that collects `.gh-header`,
-  `relative-time`, diff stats, conflicts, unresolved conversations). Cra doesn't need it for the folder.
+  `relative-time`, diff stats, conflicts, unresolved conversations). Drift doesn't need it for the folder.
 - [O] SSO: links to `/orgs/<org>/sso`, `global-sso-banner`, `sso_organizations`; Arc copy "SSO ensures all of your
   organizations' PRs appear", "Login with SSO to unlock this folder".
 
@@ -71,14 +71,14 @@ Legend: [O] observed, [I] inference, [U] unknown.
   title bold like other folders. A 26×26 trailing button showed a ⚠ that stayed on hover (the folder was in
   an error state; the healthy state's button was not seen).
 - [O] Pull request rows: GitHub mark as the icon, author login under the title for other people's pull
-  requests (`sidebarItemSubtitleTextField`), none under your own (Cra names your own too, Victor's call
+  requests (`sidebarItemSubtitleTextField`), none under your own (Drift names your own too, Victor's call
   28 Oct); unread dot; ✕ on hover like any pinned tab.
 - [O] Context menu strings: "Copy All Links as Markdown", "Delete Live Folder", repository list explained by
   "This list is generated based on your currently active pull requests.", "Failed to update". Deleting asks
   "Delete your %@ Live Folder?". Not in Arc's menu bar (only a debug menu "Automatic Live Folders").
 
-## What Cra does
-- Fetch: `+[CraCEFRuntime fetchURL:headers:profilePath:completion:]`, a browser-side `CefURLRequest` on the
+## What Drift does
+- Fetch: `+[DriftCEFRuntime fetchURL:headers:profilePath:completion:]`, a browser-side `CefURLRequest` on the
   space's profile, so it carries that profile's cookies. GitHubLiveClient runs one search per enabled
   filter: `/pulls?q=…` with the JSON headers first, `/search?type=pullrequests` when that gives nothing it
   can read. The reader accepts GitHub's JSON routes, embedded React data and the classic list.
@@ -87,7 +87,7 @@ Legend: [O] observed, [I] inference, [U] unknown.
   the folder, and marks ones that left the results (`liveGoneAt`); `expireLiveItems` removes them 120 s later
   (a tab open in a window stays until it isn't). Closing or dragging a tab out adds it to `hiddenItems`.
   Nothing can be dropped into a live folder.
-- Refresh, on Dia's schedule: at most every 120 s and only while Cra is the active app; when any Cra window
+- Refresh, on Dia's schedule: at most every 120 s and only while Drift is the active app; when any Drift window
   becomes key; from the folder's button and menu (10 s apart); forced when a filter changes; forced 5 s and
   45 s after a tab goes from a repository's compare page to a pull request (one was just created) or to a
   `#pullrequestreview-` anchor (a review was submitted). One GitHub folder per space ("New GitHub Live

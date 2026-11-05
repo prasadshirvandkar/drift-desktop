@@ -1,38 +1,38 @@
 #!/bin/bash
-# Builds Cra.app into build/Cra.app.
+# Builds Drift.app into build/Drift.app.
 #   scripts/build.sh            release build, ad-hoc signed
 #   scripts/build.sh debug      debug build
-#   CRA_SIGN_IDENTITY="Developer ID Application: …" scripts/build.sh
+#   DRIFT_SIGN_IDENTITY="Developer ID Application: …" scripts/build.sh
 #                               distributable build (see docs/release.md)
-#   CRA_PROVISIONING_PROFILE=<path> (with CRA_SIGN_IDENTITY)
+#   DRIFT_PROVISIONING_PROFILE=<path> (with DRIFT_SIGN_IDENTITY)
 #                               adds the passkey entitlements the profile grants
-#   CRA_INSTALL_DIR=<dir> scripts/build.sh
-#                               also copies the app to <dir>/Cra.app
+#   DRIFT_INSTALL_DIR=<dir> scripts/build.sh
+#                               also copies the app to <dir>/Drift.app
 # Dev builds are version 0.0.0-dev and stay unregistered with LaunchServices, so
-# opening Cra (or a cra:// link) always picks the installed release.
+# opening Drift (or a drift:// link) always picks the installed release.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 CONFIG="${1:-release}"
-VERSION="${CRA_VERSION:-0.0.0-dev}"
-BUILD_NUMBER="${CRA_BUILD:-$(date +%Y%m%d%H%M)}"
+VERSION="${DRIFT_VERSION:-0.0.0-dev}"
+BUILD_NUMBER="${DRIFT_BUILD:-$(date +%Y%m%d%H%M)}"
 
 scripts/fetch-cef.sh
 
 swift build -c "$CONFIG"
 BIN="$(swift build -c "$CONFIG" --show-bin-path)"
 
-# Stage the bundle, then sync it into place so the existing Cra.app directory
+# Stage the bundle, then sync it into place so the existing Drift.app directory
 # keeps its identity (LaunchServices otherwise launches duplicate instances).
-FINAL_APP="$ROOT/build/Cra.app"
-STAGE="$(mktemp -d /tmp/cra-stage.XXXXXX)"
-APP="$STAGE/Cra.app"
+FINAL_APP="$ROOT/build/Drift.app"
+STAGE="$(mktemp -d /tmp/drift-stage.XXXXXX)"
+APP="$STAGE/Drift.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 
-cp "$BIN/Cra" "$APP/Contents/MacOS/Cra"
+cp "$BIN/Drift" "$APP/Contents/MacOS/Drift"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" resources/Info.plist > "$APP/Contents/Info.plist"
-# Google API key for Safe Browsing (docs/release.md); CraCEF hands it to Chromium.
-[ -n "${CRA_GOOGLE_API_KEY:-}" ] && /usr/libexec/PlistBuddy -c "Add :CraGoogleAPIKey string $CRA_GOOGLE_API_KEY" "$APP/Contents/Info.plist"
+# Google API key for Safe Browsing (docs/release.md); DriftCEF hands it to Chromium.
+[ -n "${DRIFT_GOOGLE_API_KEY:-}" ] && /usr/libexec/PlistBuddy -c "Add :DriftGoogleAPIKey string $DRIFT_GOOGLE_API_KEY" "$APP/Contents/Info.plist"
 echo -n "APPL????" > "$APP/Contents/PkgInfo"
 [ -f resources/AppIcon.icns ] && cp resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 [ -d resources/web ] && cp -R resources/web "$APP/Contents/Resources/web"
@@ -48,28 +48,28 @@ cp -R "$FRAMEWORK_SRC" "$APP/Contents/Frameworks/"
 for entry in "|" " (Alerts)|.alerts" " (GPU)|.gpu" " (Plugin)|.plugin" " (Renderer)|.renderer"; do
   NAME_SUFFIX="${entry%%|*}"
   PLIST_SUFFIX="${entry#*|}"
-  HELPER="$APP/Contents/Frameworks/Cra Helper${NAME_SUFFIX}.app"
+  HELPER="$APP/Contents/Frameworks/Drift Helper${NAME_SUFFIX}.app"
   mkdir -p "$HELPER/Contents/MacOS"
-  cp "$BIN/CraHelper" "$HELPER/Contents/MacOS/Cra Helper${NAME_SUFFIX}"
+  cp "$BIN/DriftHelper" "$HELPER/Contents/MacOS/Drift Helper${NAME_SUFFIX}"
   sed -e "s/__NAME_SUFFIX__/${NAME_SUFFIX}/g" -e "s/__PLIST_SUFFIX__/${PLIST_SUFFIX}/g" \
       -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" \
       resources/Helper-Info.plist > "$HELPER/Contents/Info.plist"
   echo -n "APPL????" > "$HELPER/Contents/PkgInfo"
   # Chromium posts page notifications from the Alerts helper too, so macOS asks for it and lists
-  # it under System Settings ▸ Notifications: Cra's name and icon there, like Arc's helper.
+  # it under System Settings ▸ Notifications: Drift's name and icon there, like Arc's helper.
   if [ "$NAME_SUFFIX" = " (Alerts)" ]; then
     mkdir -p "$HELPER/Contents/Resources"
     cp resources/AppIcon.icns "$HELPER/Contents/Resources/AppIcon.icns"
-    /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Cra" -c "Add :CFBundleIconFile string AppIcon" \
+    /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Drift" -c "Add :CFBundleIconFile string AppIcon" \
       -c "Add :NSUserNotificationAlertStyle string alert" "$HELPER/Contents/Info.plist"
   fi
 done
 
-# Code signing, innermost first. Ad-hoc by default; set CRA_SIGN_IDENTITY to a
+# Code signing, innermost first. Ad-hoc by default; set DRIFT_SIGN_IDENTITY to a
 # "Developer ID Application: …" identity for a distributable build with the
 # hardened runtime, timestamps and the CEF entitlements. scripts/release.sh
 # then notarizes the result.
-IDENTITY="${CRA_SIGN_IDENTITY:--}"
+IDENTITY="${DRIFT_SIGN_IDENTITY:--}"
 sign() {  # sign <path> [entitlements]
   local target="$1" ent="${2:-}"
   if [ "$IDENTITY" = "-" ]; then
@@ -83,23 +83,23 @@ sign() {  # sign <path> [entitlements]
 FW="$APP/Contents/Frameworks/Chromium Embedded Framework.framework"
 find "$FW/Libraries" -name '*.dylib' -print0 2>/dev/null | while IFS= read -r -d '' lib; do sign "$lib"; done
 sign "$FW"
-for h in "$APP"/Contents/Frameworks/*.app; do sign "$h" "$ROOT/resources/CraHelper.entitlements"; done
+for h in "$APP"/Contents/Frameworks/*.app; do sign "$h" "$ROOT/resources/DriftHelper.entitlements"; done
 # Passkeys need entitlements only a provisioning profile can grant: the Touch ID
 # keychain group ("<app id>.webauthn", scripts/cef-patches) and, once Apple approves
 # it, iCloud Keychain (web-browser.public-key-credential). With
-# CRA_PROVISIONING_PROFILE=<Developer ID profile> the app embeds it and claims what
+# DRIFT_PROVISIONING_PROFILE=<Developer ID profile> the app embeds it and claims what
 # it allows; macOS refuses to launch an app that claims more. See docs/release.md.
-APP_ENTITLEMENTS="$ROOT/resources/Cra.entitlements"
-if [ -n "${CRA_PROVISIONING_PROFILE:-}" ] && [ "$IDENTITY" != "-" ]; then
+APP_ENTITLEMENTS="$ROOT/resources/Drift.entitlements"
+if [ -n "${DRIFT_PROVISIONING_PROFILE:-}" ] && [ "$IDENTITY" != "-" ]; then
   PB=/usr/libexec/PlistBuddy
   PROFILE="$STAGE/profile.plist"
-  security cms -D -i "$CRA_PROVISIONING_PROFILE" -o "$PROFILE"
+  security cms -D -i "$DRIFT_PROVISIONING_PROFILE" -o "$PROFILE"
   APP_ID="$($PB -c "Print :Entitlements:com.apple.application-identifier" "$PROFILE")"
   BUNDLE_ID="$($PB -c "Print :CFBundleIdentifier" "$APP/Contents/Info.plist")"
   [ "${APP_ID#*.}" = "$BUNDLE_ID" ] || { echo "Provisioning profile is for $APP_ID, not $BUNDLE_ID" >&2; exit 1; }
-  cp "$CRA_PROVISIONING_PROFILE" "$APP/Contents/embedded.provisionprofile"
-  APP_ENTITLEMENTS="$STAGE/Cra.entitlements"
-  cp "$ROOT/resources/Cra.entitlements" "$APP_ENTITLEMENTS"
+  cp "$DRIFT_PROVISIONING_PROFILE" "$APP/Contents/embedded.provisionprofile"
+  APP_ENTITLEMENTS="$STAGE/Drift.entitlements"
+  cp "$ROOT/resources/Drift.entitlements" "$APP_ENTITLEMENTS"
   $PB -c "Add :com.apple.application-identifier string $APP_ID" \
       -c "Add :com.apple.developer.team-identifier string ${APP_ID%%.*}" "$APP_ENTITLEMENTS"
   if $PB -c "Print :Entitlements:keychain-access-groups" "$PROFILE" >/dev/null 2>&1; then
@@ -126,9 +126,9 @@ echo "Built $FINAL_APP"
 
 # Optional copy outside ~/Documents (an app that runs from Documents makes macOS ask
 # for folder access and blocks the main thread until answered).
-if [ -n "${CRA_INSTALL_DIR:-}" ]; then
-  INSTALL_APP="$CRA_INSTALL_DIR/Cra.app"
-  mkdir -p "$CRA_INSTALL_DIR"
+if [ -n "${DRIFT_INSTALL_DIR:-}" ]; then
+  INSTALL_APP="$DRIFT_INSTALL_DIR/Drift.app"
+  mkdir -p "$DRIFT_INSTALL_DIR"
   rsync -a --delete "$FINAL_APP/" "$INSTALL_APP/"
   "$LSREGISTER" -u "$INSTALL_APP" >/dev/null 2>&1 || true
   echo "Installed $INSTALL_APP"

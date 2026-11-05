@@ -2,7 +2,7 @@
 # Downloads the pinned CEF binary distribution into vendor/cef and builds the
 # C++ wrapper library. Safe to re-run; skips what is already there.
 #
-# Cra ships its own CEF build (scripts/build-cef.sh: H.264/AAC plus the fixes in
+# Drift ships its own CEF build (scripts/build-cef.sh: H.264/AAC plus the fixes in
 # scripts/cef-patches), published as a GitHub release asset by scripts/publish-cef.sh.
 # CEF_URL=https://cef-builds.spotifycdn.com/<name>.tar.bz2 fetches Spotify's stock
 # build instead (no H.264/AAC).
@@ -18,8 +18,8 @@ URL="${CEF_URL:-https://github.com/VictorKildahl/cra/releases/download/${CEF_REL
 
 mkdir -p vendor
 # A different pinned build replaces vendor/cef.
-[ -d vendor/cef/Release ] && [ ! -f vendor/cef/.cra-source ] && echo "https://cef-builds.spotifycdn.com/${NAME}.tar.bz2" > vendor/cef/.cra-source
-if [ -d vendor/cef/Release ] && [ "$(cat vendor/cef/.cra-source)" != "$URL" ]; then
+[ -d vendor/cef/Release ] && [ ! -f vendor/cef/.drift-source ] && echo "https://cef-builds.spotifycdn.com/${NAME}.tar.bz2" > vendor/cef/.drift-source
+if [ -d vendor/cef/Release ] && [ "$(cat vendor/cef/.drift-source)" != "$URL" ]; then
   echo "CEF build changed, replacing vendor/cef"
   rm -rf vendor/cef
 fi
@@ -32,7 +32,7 @@ if [ ! -d vendor/cef/Release ]; then
   rm -rf vendor/cef
   mv "vendor/cef-download/${NAME}" vendor/cef
   rm -rf vendor/cef-download
-  echo "$URL" > vendor/cef/.cra-source
+  echo "$URL" > vendor/cef/.drift-source
 fi
 
 if [ ! -f vendor/cef/build/libcef_dll_wrapper/libcef_dll_wrapper.a ]; then
@@ -45,12 +45,12 @@ fi
 
 # Chromium encrypts cookies, passwords and card numbers with a secret from the login
 # Keychain item "Chromium Safe Storage", which every Chromium-based app without its own
-# name shares. Cra's is "Cra Safe Storage" (SafeStorage.swift creates it before Chromium
+# name shares. Drift's is "Cra Safe Storage" (SafeStorage.swift creates it before Chromium
 # starts; scripts/cef-patches/keychain-service-name.patch renames it in CEF builds).
 # cef-156.0.14-codecs2 predates that patch, so its framework is patched here: the name
 # in os_crypt's constant pool, and the length (21) the compiler folded into both places
 # that copy it into a std::string. Any other build must come with the source patch.
-# Stop rather than ship a framework that looks for the old item: Cra would encrypt with
+# Stop rather than ship a framework that looks for the old item: Drift would encrypt with
 # one secret and Chromium decrypt with another.
 FRAMEWORK_BIN="vendor/cef/Release/Chromium Embedded Framework.framework/Chromium Embedded Framework"
 if LC_ALL=C grep -qa "Chromium Safe Storage" "$FRAMEWORK_BIN"; then

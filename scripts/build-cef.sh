@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the CEF binary distribution Cra ships, from source, with H.264/AAC.
+# Builds the CEF binary distribution Drift ships, from source, with H.264/AAC.
 #
 # Spotify's prebuilt CEF (cef-builds.spotifycdn.com) leaves proprietary codecs out,
 # so MP4/HLS video (X, Instagram, Reddit, most news sites) never plays. Codecs are a
@@ -70,7 +70,7 @@ PATCHES="$PWD/scripts/cef-patches"
 cd "$CEF_BUILD_DIR"
 # 1. Check out Chromium + CEF and apply CEF's own patches.
 automate --no-build --no-distrib
-# 2. Cra's Chromium fixes on top (skipped when already applied).
+# 2. Drift's Chromium fixes on top (skipped when already applied).
 for p in "$PATCHES"/*.patch; do
   if git -C chromium/src apply --check "$p" 2>/dev/null; then
     git -C chromium/src apply "$p" && echo "Applied $(basename "$p")"

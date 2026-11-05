@@ -5,7 +5,7 @@ import Foundation
 enum ExtensionStateTests {
     static func main() throws {
         let fm = FileManager.default
-        let profile = fm.temporaryDirectory.appendingPathComponent("cra-extension-state-\(UUID().uuidString)", isDirectory: true)
+        let profile = fm.temporaryDirectory.appendingPathComponent("drift-extension-state-\(UUID().uuidString)", isDirectory: true)
         defer { try? fm.removeItem(at: profile) }
         try fm.createDirectory(at: profile, withIntermediateDirectories: true)
         func write(_ name: String, _ settings: [String: Any]) throws {
@@ -37,7 +37,7 @@ enum ExtensionStateTests {
         check(listed.first?.isEnabled == false, "the turned-off Web Store install reads as off")
         check(ExtensionImporter.disabledIDs(inProfile: profile.appendingPathComponent("missing")).isEmpty, "no prefs, nothing off")
 
-        // GitHub #43: Cra's own profiles pass Chromium's live extensions.settings instead of the
+        // GitHub #43: Drift's own profiles pass Chromium's live extensions.settings instead of the
         // files, which lag ~10 s behind an install. The same dictionary reads the same.
         let unpacked = profile.appendingPathComponent("unpacked", isDirectory: true)
         try fm.createDirectory(at: unpacked.appendingPathComponent("_locales/en"), withIntermediateDirectories: true)

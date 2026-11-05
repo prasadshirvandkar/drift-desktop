@@ -15,7 +15,7 @@ concurrency:
 jobs:
   test:
     name: Tests
-    # No Chromium download: Packages/CraCore and the harnesses compile only the files they test.
+    # No Chromium download: Packages/DriftCore and the harnesses compile only the files they test.
     runs-on: macos-26
     permissions:
       contents: read
@@ -29,15 +29,15 @@ jobs:
         run: scripts/lint.py
 
       # Every test once, compiled with coverage; a failing test fails this step with its output.
-      # Gates: changed lines under test >= 70 %, CraCore >= 85 % (docs/testing.md).
-      - name: CraCore, harnesses and coverage
+      # Gates: changed lines under test >= 70 %, DriftCore >= 85 % (docs/testing.md).
+      - name: DriftCore, harnesses and coverage
         if: github.event_name == 'pull_request' || github.event.before != '0000000000000000000000000000000000000000'
         run: |
           set -o pipefail
           scripts/coverage.py --base "${{ github.event.pull_request.base.sha || github.event.before }}" | tee coverage.md
 
       # A new branch's first push has no base to measure changed lines against.
-      - name: CraCore and harnesses
+      - name: DriftCore and harnesses
         if: github.event_name != 'pull_request' && github.event.before == '0000000000000000000000000000000000000000'
         run: scripts/test.sh
 
@@ -54,7 +54,7 @@ jobs:
           gh pr comment "$PR" --body-file comment.md --edit-last 2>/dev/null || gh pr comment "$PR" --body-file comment.md
 
   build:
-    name: Build Cra.app
+    name: Build Drift.app
     # Same runner as release.yml, so CI builds what ships.
     runs-on: macos-26
     steps:
@@ -75,15 +75,15 @@ jobs:
 
       - name: Verify bundle
         run: |
-          codesign --verify --deep --strict --verbose=2 build/Cra.app
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/Cra.app/Contents/Info.plist
+          codesign --verify --deep --strict --verbose=2 build/Drift.app
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/Drift.app/Contents/Info.plist
 
       # Launches the app three times and quits it; fails on a crash, hang or crash report.
       # Not blocking until it has proved steady on the hosted runners.
       - name: Smoke test
         continue-on-error: true
         timeout-minutes: 5
-        run: Tests/smoke-launch.sh build/Cra.app
+        run: Tests/smoke-launch.sh build/Drift.app
 
       # One short journey on every pull request (thirty tabs put to sleep); the full set and the
       # component snapshots run nightly (nightly.yml). Not blocking until steady on these runners.

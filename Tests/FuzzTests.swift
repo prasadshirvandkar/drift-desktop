@@ -3,7 +3,7 @@ import Foundation
 /// Feeds the parsers of other browsers' files with mutated copies of the fixtures: Chromium's
 /// SNSS session, Bookmarks and Preferences, and Arc's StorableSidebar.json. Built with
 /// AddressSanitizer by scripts/fuzz.sh; a crash or an ASan report fails the run and leaves the
-/// input in $CRA_FUZZ_OUT/crash-input. Seeded, so a run repeats exactly (CRA_FUZZ_SEED).
+/// input in $DRIFT_FUZZ_OUT/crash-input. Seeded, so a run repeats exactly (DRIFT_FUZZ_SEED).
 /// Xcode's toolchain has no libFuzzer on macOS; this is the coverage-blind kind, mutations of
 /// real files rather than random bytes, which is what reaches past the first format check.
 @main
@@ -11,17 +11,17 @@ enum FuzzTests {
     @MainActor
     static func main() throws {
         let env = ProcessInfo.processInfo.environment
-        let iterations = Int(env["CRA_FUZZ_ITERATIONS"] ?? "") ?? 20000
-        var rng = SplitMix(seed: UInt64(env["CRA_FUZZ_SEED"] ?? "") ?? 0xC4A)
-        let out = URL(fileURLWithPath: env["CRA_FUZZ_OUT"] ?? NSTemporaryDirectory(), isDirectory: true)
+        let iterations = Int(env["DRIFT_FUZZ_ITERATIONS"] ?? "") ?? 20000
+        var rng = SplitMix(seed: UInt64(env["DRIFT_FUZZ_SEED"] ?? "") ?? 0xC4A)
+        let out = URL(fileURLWithPath: env["DRIFT_FUZZ_OUT"] ?? NSTemporaryDirectory(), isDirectory: true)
         let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures")
-        let work = FileManager.default.temporaryDirectory.appendingPathComponent("cra-fuzz-\(UUID().uuidString)", isDirectory: true)
+        let work = FileManager.default.temporaryDirectory.appendingPathComponent("drift-fuzz-\(UUID().uuidString)", isDirectory: true)
         let arc = work.appendingPathComponent("Arc", isDirectory: true), profile = work.appendingPathComponent("Default", isDirectory: true)
         try FileManager.default.createDirectory(at: arc, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: work) }
-        setenv("CRA_DATA_DIR", work.path, 1)
-        setenv("CRA_ARC_DIR", arc.path, 1)
+        setenv("DRIFT_DATA_DIR", work.path, 1)
+        setenv("DRIFT_ARC_DIR", arc.path, 1)
 
         let chromium = fixtures.appendingPathComponent("Chromium/Default")
         let session = try Data(contentsOf: chromium.appendingPathComponent("Sessions/Session_13300000000000000"))

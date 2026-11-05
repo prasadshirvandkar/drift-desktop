@@ -101,12 +101,12 @@ enum FloatingSidebarTests {
         key = front
         expect(!sidebar.isKey, "a window behind the key window does not reveal")
         key = nil
-        expect(!sidebar.isKey, "no key window (Cra inactive) does not reveal")
+        expect(!sidebar.isKey, "no key window (Drift inactive) does not reveal")
         window.removeChildWindow(page)
         page.close()
         front.close()
 
-        // #136: the pointer is sampled only while Cra is the active app.
+        // #136: the pointer is sampled only while Drift is the active app.
         sidebar.install()
         expect(!sidebar.isPolling, "an inactive app installs no pointer timer")
         NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
@@ -172,13 +172,13 @@ final class PaletteBackgroundView: NSView {
     required init?(coder: NSCoder) { fatalError() }
 }
 
-enum CraMetrics {
+enum DriftMetrics {
     static let contentInset: CGFloat = 10
     static let titleRowCenter: CGFloat = 24
 }
 
-final class CraTuning {
-    static let shared = CraTuning()
+final class DriftTuning {
+    static let shared = DriftTuning()
     let material: NSVisualEffectView.Material = .sidebar
     let darkBlur = false
     let liftActive: CGFloat = 0.1

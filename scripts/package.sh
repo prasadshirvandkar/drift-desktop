@@ -1,18 +1,18 @@
 #!/bin/bash
-# Packages build/Cra.app into build/dist/: a zip, a DMG with the drag-to-install
-# window (resources/dmg), and SHA-256 checksums. Signs the DMG when CRA_SIGN_IDENTITY is set.
-#   scripts/package.sh [path/to/Cra.app]
+# Packages build/Drift.app into build/dist/: a zip, a DMG with the drag-to-install
+# window (resources/dmg), and SHA-256 checksums. Signs the DMG when DRIFT_SIGN_IDENTITY is set.
+#   scripts/package.sh [path/to/Drift.app]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-APP="${1:-build/Cra.app}"
+APP="${1:-build/Drift.app}"
 [ -d "$APP" ] || { echo "No app at $APP. Run scripts/build.sh first." >&2; exit 1; }
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
-IDENTITY="${CRA_SIGN_IDENTITY:--}"
+IDENTITY="${DRIFT_SIGN_IDENTITY:--}"
 DIST="build/dist"
 rm -rf "$DIST" && mkdir -p "$DIST"
 
-ZIP="$DIST/Cra.zip"
-DMG="$DIST/Cra.dmg"
+ZIP="$DIST/Drift.zip"
+DMG="$DIST/Drift.dmg"
 
 # Zip: ditto keeps resource forks and symlinks, which codesign requires.
 ditto -c -k --keepParent "$APP" "$ZIP"
@@ -25,7 +25,7 @@ if [ ! -x "$VENV/bin/dmgbuild" ]; then
   python3 -m venv "$VENV"
   "$VENV/bin/pip" install --quiet --disable-pip-version-check dmgbuild==1.6.7
 fi
-"$VENV/bin/dmgbuild" -s resources/dmg/settings.py -D app="$APP" "Cra" "$DMG"
+"$VENV/bin/dmgbuild" -s resources/dmg/settings.py -D app="$APP" "Drift" "$DMG"
 if [ "$IDENTITY" != "-" ]; then
   codesign --force --sign "$IDENTITY" --timestamp "$DMG"
 fi

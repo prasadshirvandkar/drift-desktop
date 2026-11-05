@@ -11,12 +11,12 @@ enum StoreTests {
 
     @MainActor
     static func main() throws {
-        let data = FileManager.default.temporaryDirectory.appendingPathComponent("cra-store-tests-\(UUID().uuidString)", isDirectory: true)
+        let data = FileManager.default.temporaryDirectory.appendingPathComponent("drift-store-tests-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: data) }
         // Before AppPaths and ArcImporter read them: they are fixed for the process.
-        setenv("CRA_DATA_DIR", data.path, 1)
-        setenv("CRA_ARC_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Arc").path, 1)
-        setenv("CRA_DIA_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Dia").path, 1)
+        setenv("DRIFT_DATA_DIR", data.path, 1)
+        setenv("DRIFT_ARC_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Arc").path, 1)
+        setenv("DRIFT_DIA_DIR", URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Dia").path, 1)
 
         try arcImport()
         try diaImport()
@@ -76,7 +76,7 @@ enum StoreTests {
         let work = store.orderedSpaces.first { $0.title == "Work" }!, home = store.orderedSpaces.first { $0.title == "Home" }!
         let client = store.profiles.first { $0.name == "Client" }
         expect(store.profiles.count == 1 && client != nil && work.profileID == client?.id && home.profileID == nil,
-               "the import makes one Cra profile per Arc profile besides Default and puts its spaces on it")
+               "the import makes one Drift profile per Arc profile besides Default and puts its spaces on it")
         expect(store.profileDirectoryName(space: work.id) == client?.directoryName && store.profileDirectoryName(space: home.id) == "Default",
                "pages of Work load in the new profile's folder")
 
@@ -94,7 +94,7 @@ enum StoreTests {
         expect(map.extensionProfiles(sources: ext("Fixture Everywhere").sourceProfiles, allFolders: all) == nil,
                "an extension in every profile loads everywhere, as before")
         expect(map.extensionProfiles(sources: ext("Fixture Client").sourceProfiles, allFolders: all) == [client!.directoryName],
-               "an extension only Client had loads only in its Cra profile")
+               "an extension only Client had loads only in its Drift profile")
         expect(map.extensionProfiles(sources: ext("Fixture Personal Off").sourceProfiles, allFolders: all) == ["Default"],
                "a turned-off extension picked anyway goes where it was installed")
         expect(ExtensionImporter.pinnedIDs(inProfile: ArcImporter.userData.appendingPathComponent("Profile 2")) == [String(repeating: "c", count: 32), String(repeating: "a", count: 32)],
@@ -123,7 +123,7 @@ enum StoreTests {
 
     /// A profile Chromium hasn't opened gets its sign-in databases with Default's schema (#131).
     private static func newProfileDatabases() {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cra-db-\(UUID().uuidString)", isDirectory: true)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("drift-db-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let template = root.appendingPathComponent("Default/Cookies"), target = root.appendingPathComponent("Profile X/Cookies")
         try? FileManager.default.createDirectory(at: template.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -149,11 +149,11 @@ enum StoreTests {
     }
 
     /// Dia 1.55's encrypted sidebar (Tests/Fixtures/Dia, rebuilt by its make-fixture.py with the
-    /// Safe Storage secret "cra-test-secret").
+    /// Safe Storage secret "drift-test-secret").
     @MainActor
     private static func diaImport() throws {
         expect(DiaImporter.isAvailable && DiaImporter.hasEncryptedSidebar, "a profile with tabs.db counts as Dia data")
-        let plan = try DiaImporter.plan(secret: "cra-test-secret")
+        let plan = try DiaImporter.plan(secret: "drift-test-secret")
         expect(plan.spaces.map(\.title) == ["Home", "Work"], "Dia's spaces come over oldest first")
         let home = plan.spaces[0], work = plan.spaces[1]
         expect(home.theme?.colors.first == "#F8D558" && work.theme == nil, "a named Dia colour becomes a theme, neutral the default")
@@ -280,8 +280,8 @@ enum StoreTests {
         let clock = ManualScheduler()
         let store = AppComposition(clock: clock).store
         guard let folder = store.createLiveFolder(.github, inSpace: store.focusedSpaceID) else { return expect(false, "a live folder is made") }
-        let one = LivePullRequest(owner: "cra", repo: "cra", number: 1, title: "One")
-        let two = LivePullRequest(owner: "cra", repo: "cra", number: 2, title: "Two")
+        let one = LivePullRequest(owner: "drift", repo: "drift", number: 1, title: "One")
+        let two = LivePullRequest(owner: "drift", repo: "drift", number: 2, title: "Two")
         store.applyLiveResults([one, two], to: folder.id, ssoOrganizations: [])
         expect(store.item(folder.id)?.liveFolder?.lastFetch == clock.now && store.children(of: folder.id).count == 2,
                "a refresh fills the folder and stamps the fetch with the clock")
@@ -319,16 +319,16 @@ enum StoreTests {
 
     /// A file that can't be read or written says so (a fault) instead of failing silently.
     private static func persistenceFaults() {
-        let before = CraLog.faultCount
+        let before = DriftLog.faultCount
         try? Data("{ not json".utf8).write(to: AppPaths.file("broken.json"))
         let loaded = JSONStore<[String]>("broken.json").load(or: { ["fallback"] })
         expect(loaded == ["fallback"] && FileManager.default.fileExists(atPath: AppPaths.file("broken.json.corrupt").path),
                "a corrupt file is set aside and the fallback used")
-        expect(CraLog.faultCount == before + 1, "and the log has a fault for it")
+        expect(DriftLog.faultCount == before + 1, "and the log has a fault for it")
         JSONStore<[Double]>("nan.json").saveNow([.nan])
-        expect(CraLog.faultCount == before + 2, "a value JSON can't hold is a fault, not a silent skip")
+        expect(DriftLog.faultCount == before + 2, "a value JSON can't hold is a fault, not a silent skip")
         JSONStore<[String]>("missing-folder/x.json").saveNow(["x"])
-        expect(CraLog.faultCount == before + 3, "a write that fails is a fault")
+        expect(DriftLog.faultCount == before + 3, "a write that fails is a fault")
     }
 
     /// Incognito tabs never reach sidebar.json (#46's review: updateTab saved every item), and

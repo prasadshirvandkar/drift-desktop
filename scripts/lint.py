@@ -1,12 +1,12 @@
 #!/usr/bin/env python3 -I
-"""Cra's own lint: the bug classes that kept shipping, as rules over Sources/Cra and CraCore.
+"""Drift's own lint: the bug classes that kept shipping, as rules over Sources/Drift and DriftCore.
 
 Existing code is grandfathered in Tests/lint-baseline.txt (rule, file, count); a file that
 gains a finding fails, one that loses one is reported so the baseline can come down
 (scripts/lint.py --update-baseline). Rules:
 
   layer-colour-outside-transaction
-      A colour or opacity set on a CALayer Cra made itself (not a view's backing layer)
+      A colour or opacity set on a CALayer Drift made itself (not a view's backing layer)
       outside CATransaction.begin()/commit() with actions disabled animates for 0.25 s:
       a flash on every theme or window-activation change. Inits are exempt (not on screen), and
       so is a layer whose `actions` map the property to NSNull().
@@ -18,22 +18,22 @@ gains a finding fails, one that loses one is reported so the baseline can come d
   raw-observation-tracking
       withObservationTracking reached directly. The closure must read properties of an
       @Observable class; a struct copied out before it (or a plain class) is never tracked and
-      the view silently stops updating. New sites go through CraCore's observeChanges(of:apply:),
+      the view silently stops updating. New sites go through DriftCore's observeChanges(of:apply:),
       where that is reviewed once.
   importer-without-fixture
       An importer (enum …Importer) without a checked-in profile under Tests/Fixtures/<Name>:
       parsers are tested against files in the source browser's format, not dictionaries.
   core-platform-import
-      Packages/CraCore importing AppKit, Cocoa, SwiftUI, UIKit or CraCEF. The core is models and
+      Packages/DriftCore importing AppKit, Cocoa, SwiftUI, UIKit or DriftCEF. The core is models and
       decisions that build and test without a window or Chromium (#51); what needs one stays in
-      the app, with the pure part in CraCore (Shortcut over KeyChord, FaviconCache over FaviconKey).
+      the app, with the pure part in DriftCore (Shortcut over KeyChord, FaviconCache over FaviconKey).
   perf-no-network
       Networking (URLSession, CFNetwork, Network.framework, sockets) under either Perf folder: the
       performance recorder never sends anything anywhere (#91); the export is the user's to share.
   perf-boundary
       The performance recorder stays removable (#91, docs/performance.md): outside its two folders
-      only the files in PERF_CALLERS reach it, and inside Sources/Cra/Perf only PerfCEF.swift sees
-      Chromium (CraCEF), so the facade and recorder compile in the test harnesses.
+      only the files in PERF_CALLERS reach it, and inside Sources/Drift/Perf only PerfCEF.swift sees
+      Chromium (DriftCEF), so the facade and recorder compile in the test harnesses.
 """
 import collections
 import os
@@ -41,15 +41,15 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SOURCES = os.path.join(ROOT, "Sources", "Cra")
-CORE = os.path.join(ROOT, "Packages", "CraCore", "Sources")
+SOURCES = os.path.join(ROOT, "Sources", "Drift")
+CORE = os.path.join(ROOT, "Packages", "DriftCore", "Sources")
 BASELINE = os.path.join(ROOT, "Tests", "lint-baseline.txt")
 
 LAYER_SET = re.compile(r"\b(?!layer\b)(\w*[Ll]ayer)\.(backgroundColor|borderColor|colors|opacity|shadowColor|fillColor|strokeColor)\s*=")
 FUNC_START = re.compile(r"^\s*(?:@\w+\s+)*(?:(?:private|fileprivate|internal|public|override|static|final|class|nonisolated|convenience|required|@objc)\s+)*(func\s|init[(?!])")
-CORE_IMPORT = re.compile(r"^\s*(?:@\w+\s+)*import\s+(?:(?:struct|class|enum|protocol|func|var|let|typealias)\s+)?(AppKit|Cocoa|SwiftUI|UIKit|CraCEF)\b")
+CORE_IMPORT = re.compile(r"^\s*(?:@\w+\s+)*import\s+(?:(?:struct|class|enum|protocol|func|var|let|typealias)\s+)?(AppKit|Cocoa|SwiftUI|UIKit|DriftCEF)\b")
 PERF_DIRS = ("Perf/",)
-PERF_CORE = os.path.join("Packages", "CraCore", "Sources", "CraCore", "Perf") + os.sep
+PERF_CORE = os.path.join("Packages", "DriftCore", "Sources", "DriftCore", "Perf") + os.sep
 PERF_CALLERS = {"App/main.swift", "App/AppDelegate.swift", "Services/BrowserManager.swift", "Services/Persistence.swift",
                 "Services/HitchMonitor.swift", "Services/Diagnostics.swift", "Services/ExtensionActions.swift",
                 "UI/Settings/SettingsWindowController.swift"}
@@ -106,7 +106,7 @@ def findings():
             if rel.startswith(PERF_DIRS):
                 if NETWORK.search(line):
                     hit("perf-no-network", rel, i)
-                if CORE_IMPORT.match(line) and re.search(r"\bCraCEF\b", line) and rel != "Perf/PerfCEF.swift":
+                if CORE_IMPORT.match(line) and re.search(r"\bDriftCEF\b", line) and rel != "Perf/PerfCEF.swift":
                     hit("perf-boundary", rel, i)
             elif rel not in PERF_CALLERS and PERF_NAME.search(line):
                 hit("perf-boundary", rel, i)
@@ -154,7 +154,7 @@ def main():
             rule, rel = key
             lines = ", ".join(map(str, where[key]))
             path = rel.split(":")[0]
-            print(f"{path if path.startswith('Packages/') else 'Sources/Cra/' + path}: {rule}: {n} (baseline {base.get(key, 0)}), lines {lines}")
+            print(f"{path if path.startswith('Packages/') else 'Sources/Drift/' + path}: {rule}: {n} (baseline {base.get(key, 0)}), lines {lines}")
     lower = [(k, base[k], found.get(k, 0)) for k in sorted(base) if found.get(k, 0) < base[k]]
     for (rule, rel), was, now in lower:
         print(f"note: {rel}: {rule} down from {was} to {now}; run scripts/lint.py --update-baseline")

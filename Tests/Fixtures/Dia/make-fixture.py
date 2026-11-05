@@ -1,12 +1,12 @@
 #!/usr/bin/env python3 -I
 """Rebuilds User Data/Profile 1/tabs.db(-wal): a made-up Dia 1.55 sidebar encrypted the way Dia
-does it (SQLCipher 4, raw key from the Safe Storage secret "cra-test-secret"). The Work space's
+does it (SQLCipher 4, raw key from the Safe Storage secret "drift-test-secret"). The Work space's
 folder is only in the -wal, as Dia's recent edits often are. Needs the sqlite3 and openssl CLIs."""
 import base64, hashlib, hmac, os, shutil, sqlite3, subprocess, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "User Data", "Profile 1")
-SECRET, LABEL = b"cra-test-secret", b"profile/Profile 1/tabs"
+SECRET, LABEL = b"drift-test-secret", b"profile/Profile 1/tabs"
 SALT_KEY = base64.b64decode("iOe1Ue/XtonbieE/5m1nAgewvWQlePHRcKnoU10EyOM=")
 PAGE, RESERVE = 4096, 80
 

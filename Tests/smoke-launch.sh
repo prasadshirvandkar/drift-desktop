@@ -2,12 +2,12 @@
 # Launch the built app three times on a throwaway data folder (no pages, a page opened, the page
 # restored) and quit it each time like ⌘Q, just after a settings write. Fails if it dies, hangs,
 # exits with an error or leaves a crash report: the only check that sees a CHECK inside Chromium.
-#   Tests/smoke-launch.sh [path/to/Cra.app]     (default build/Cra.app)
+#   Tests/smoke-launch.sh [path/to/Drift.app]     (default build/Drift.app)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-APP="${1:-build/Cra.app}"
+APP="${1:-build/Drift.app}"
 EXE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")"
-TEST_DIR="$(mktemp -d /tmp/cra-smoke.XXXXXX)"
+TEST_DIR="$(mktemp -d /tmp/drift-smoke.XXXXXX)"
 DATA="$TEST_DIR/data"
 REPORTS="$HOME/Library/Logs/DiagnosticReports"
 mkdir -p "$DATA"
@@ -26,7 +26,7 @@ fail() {
   exit 1
 }
 
-# Quits like ⌘Q: an Apple event to this pid only, never to the installed Cra.
+# Quits like ⌘Q: an Apple event to this pid only, never to the installed Drift.
 cat > "$TEST_DIR/quit.swift" <<'EOF'
 import AppKit
 let pid = pid_t(CommandLine.arguments[1])!
@@ -39,12 +39,12 @@ cat > "$DATA/settings.json" <<'EOF'
 {"hasSeenImportPrompt": true, "warnBeforeQuitting": false, "toolbarDefaultMigrated": true, "showToolbar": false}
 EOF
 cat > "$TEST_DIR/page.html" <<'EOF'
-<!doctype html><title>Smoke</title><p>Cra smoke test</p>
+<!doctype html><title>Smoke</title><p>Drift smoke test</p>
 EOF
 
 run() {
   local n="$1" what="$2"
-  CRA_DATA_DIR="$DATA" CRA_COMMAND_FILE="$TEST_DIR/commands" CRA_TEST_BACKGROUND=1 \
+  DRIFT_DATA_DIR="$DATA" DRIFT_COMMAND_FILE="$TEST_DIR/commands" DRIFT_TEST_BACKGROUND=1 \
     "$APP/Contents/MacOS/$EXE" > "$TEST_DIR/run-$n.log" 2>&1 &
   PID=$!
   # The command file appears once the app has finished launching.
@@ -54,11 +54,11 @@ run() {
     sleep 0.5
   done
   [ -e "$TEST_DIR/commands" ] || fail "launch $n ($what): not ready after 60 s"
-  [ "$what" = "opens a page" ] && echo "cra://open?url=file://$TEST_DIR/page.html" >> "$TEST_DIR/commands"
+  [ "$what" = "opens a page" ] && echo "drift://open?url=file://$TEST_DIR/page.html" >> "$TEST_DIR/commands"
   sleep 8
   kill -0 "$PID" 2>/dev/null || fail "launch $n ($what): the app died before quitting"
   # A settings write just before quitting (#36 crashed on one at quit).
-  echo "cra://action/toggleToolbar" >> "$TEST_DIR/commands"
+  echo "drift://action/toggleToolbar" >> "$TEST_DIR/commands"
   sleep 0.3
   "$TEST_DIR/quit" "$PID" || fail "launch $n ($what): the app did not take the quit event"
   for _ in $(seq 60); do

@@ -1,11 +1,11 @@
-# Contributing to Cra
+# Contributing to Drift
 
 Thanks for helping. Bug reports with steps to repeat them are the most useful thing
 you can send. Code is welcome too, within the few rules below.
 
 ## What fits
 
-- **Arc parity by default.** Where Arc had a feature, Cra matches it: the same layout,
+- **Arc parity by default.** Where Arc had a feature, Drift matches it: the same layout,
   shortcuts, animations and hover states. When you change one, compare it with Arc and
   include a screenshot or clip of both. Arc isn't the only source of truth, though: if
   Arc's way is unintuitive or worse than it could be, open an issue that makes the case,
@@ -23,23 +23,23 @@ the shape before you spend the time.
 ## Getting set up
 
     git clone https://github.com/VictorKildahl/cra.git
-    cd cra
-    scripts/build.sh          # fetches CEF on first run, builds build/Cra.app
+    cd drift
+    scripts/build.sh          # fetches CEF on first run, builds build/Drift.app
     scripts/build.sh debug    # debug build
-    scripts/dev.sh            # dev loop: debug CraDev.app, rebuilds + relaunches on save
+    scripts/dev.sh            # dev loop: debug DriftDev.app, rebuilds + relaunches on save
 
 You need macOS 14+ on Apple silicon, Xcode 16+ and CMake (`brew install cmake`). With
 [just](https://just.systems) (`brew install just`), `just` lists every script with what it
 does, and `just build debug` runs `scripts/build.sh debug`.
-[docs/development.md](docs/development.md) has the code layout, the `cra://` scripting
-hooks and how to run a test instance next to your daily Cra.
+[docs/development.md](docs/development.md) has the code layout, the `drift://` scripting
+hooks and how to run a test instance next to your daily Drift.
 
 ## Sending a change
 
 1. Fork, branch from `main`, keep the change to one thing.
 2. Match the code around you: naming, comments and structure. Doc comments say *why*,
    not what.
-3. Run it, and `scripts/test.sh`. CI builds and signs Cra, runs those tests and launches the
+3. Run it, and `scripts/test.sh`. CI builds and signs Drift, runs those tests and launches the
    app, but none of that sees the screen: say in the PR how you tested it, and add a
    screenshot or a short clip for anything visible. A fix for a bug that a test could
    have caught comes with that test ([docs/development.md](docs/development.md#tests)).
@@ -48,7 +48,7 @@ hooks and how to run a test instance next to your daily Cra.
 
 ## Chromium and CEF
 
-The CEF version is pinned in `scripts/fetch-cef.sh`, which downloads Cra's own CEF build
+The CEF version is pinned in `scripts/fetch-cef.sh`, which downloads Drift's own CEF build
 (H.264/AAC and the patches in `scripts/cef-patches`) from this repository's releases, so
 you never need to build Chromium yourself. If your fix needs a new CEF patch, say so in
 the issue first: the maintainer rebuilds CEF for it, and every patch has to be carried

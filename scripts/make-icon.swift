@@ -1,4 +1,4 @@
-// Renders the Cra app icon: the default space gradient with a reversed "C"
+// Renders the Drift app icon: the default space gradient with a reversed "C"
 // (Arc reversed), and writes resources/AppIcon.icns via iconutil.
 import Cocoa
 

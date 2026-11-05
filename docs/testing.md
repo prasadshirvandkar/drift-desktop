@@ -1,6 +1,6 @@
 # Testing
 
-How Cra is tested, what runs when, and the numbers that gate a change (GitHub #44, #45).
+How Drift is tested, what runs when, and the numbers that gate a change (GitHub #44, #45).
 Commands for each piece are in [development.md](development.md#tests).
 
 ## Rules
@@ -9,12 +9,12 @@ Commands for each piece are in [development.md](development.md#tests).
    may sleep, which buttons a toolbar has) is a value type with a table test. What performs
    it (an `NSView`, a CEF call) gets no unit test; scenarios cover it.
 2. **Only test at seams that exist in production.** When logic can only be reached by building
-   a window, move the logic (into CraCore like `ToolbarComposition`, or a policy like
+   a window, move the logic (into DriftCore like `ToolbarComposition`, or a policy like
    `ExtensionLaunch`); don't add a test hook to the window.
 3. **No sleeps, no wall clock.** Decisions taken from time use the app's clock
    (`Scheduler`, injected through `AppComposition`); a test passes a `ManualScheduler` and
    advances it, so the 30-minute archive pass runs in a millisecond.
-4. **Fixtures over dictionaries.** Every format Cra reads from another browser has a made-up
+4. **Fixtures over dictionaries.** Every format Drift reads from another browser has a made-up
    profile in that browser's own format under `Tests/Fixtures/<Browser>` (no real browsing
    data). Parsers are tested on those files, and the fuzzer mutates them.
 5. **A bug fix comes with the test that would have caught it.**
@@ -27,13 +27,13 @@ Commands for each piece are in [development.md](development.md#tests).
 | Layer | What | Where | Runs |
 |---|---|---|---|
 | L0 static | `scripts/lint.py`: the bug classes below as rules | `scripts/test.sh` | every PR |
-| L1 unit | `Packages/CraCore`: pure types, `swift test` | `scripts/test.sh` | every PR |
+| L1 unit | `Packages/DriftCore`: pure types, `swift test` | `scripts/test.sh` | every PR |
 | L2 contract | production files compiled against fakes: browser manager, store and importers on a manual clock, policies | `scripts/test-*.sh` | every PR |
 | L3 component | Arc-specified views drawn from the running app and compared with `Tests/Snapshots` | `component-snapshots` scenario | nightly |
 | L4 scenario | the real app driven through a journey, invariants only | `scripts/scenario.sh` | one per PR, all nightly |
 | L5 human | the sidebar blur, fullscreen Spaces, GPU, real sites | the PR description | each PR, release |
 
-L0–L2 need no CEF and finish in about 20 seconds. L3 lives in the running app because Cra's
+L0–L2 need no CEF and finish in about 20 seconds. L3 lives in the running app because Drift's
 views can't be compiled without most of the app; it draws each view's layer tree (no blur,
 no page content), so it checks geometry, ink and fills.
 
@@ -42,13 +42,13 @@ no page content), so it checks geometry, ink and fills.
 - **Changed lines under test ≥ 70 %** (`scripts/coverage.py`, posted on the PR). Of the lines a
   PR adds or changes in files a harness compiles, at least 70 % must run. Changed files no
   harness compiles (views, CEF glue) are listed, not counted.
-- **CraCore ≥ 85 % of lines.** There is no target for the whole repo: one would be met by
+- **DriftCore ≥ 85 % of lines.** There is no target for the whole repo: one would be met by
   testing the easy files.
 - **Mutation score ≥ 70 %** (`scripts/mutate.py`, weekly): one operator flipped at a time in
   the pure code must fail a test.
 - **Scenario invariants**, the same for every scenario: the app is still running at the end,
-  no new crash report for its processes, no `fault:` line in `cra.log`, the sidebar sound
-  (`SidebarIntegrity`), main-thread stalls inside the scenario's budget, Cra's memory inside
+  no new crash report for its processes, no `fault:` line in `drift.log`, the sidebar sound
+  (`SidebarIntegrity`), main-thread stalls inside the scenario's budget, Drift's memory inside
   its budget, helper processes back to baseline five seconds after tabs close, the performance
   recorder under 0.1 % of a core (`selfCost.cpuPct` in its perf.json, `budget perfcpu=`) with its
   count of 250 ms stalls within a few of HitchMonitor's, and a quit within 20 seconds.
@@ -69,25 +69,25 @@ drawn and don't count.
 a finding fails, and when one loses a finding the baseline comes down
 (`scripts/lint.py --update-baseline`).
 
-- `layer-colour-outside-transaction`: a colour or opacity set on a `CALayer` Cra made itself,
+- `layer-colour-outside-transaction`: a colour or opacity set on a `CALayer` Drift made itself,
   outside a `CATransaction` with actions disabled, animates for 0.25 s.
 - `timer-outside-scheduler`: `Timer.scheduledTimer` in `App/` or `Services/`.
 - `wall-clock-in-decision`: `Date()` in the store, tab sleep or live folders.
-- `raw-observation-tracking`: `withObservationTracking` outside CraCore's
+- `raw-observation-tracking`: `withObservationTracking` outside DriftCore's
   `observeChanges(of:apply:)`. A struct copied out before the closure is never tracked.
 - `importer-without-fixture`: an `…Importer` with no profile under `Tests/Fixtures`.
-- `core-platform-import`: `Packages/CraCore` importing AppKit, Cocoa, SwiftUI, UIKit or CraCEF
+- `core-platform-import`: `Packages/DriftCore` importing AppKit, Cocoa, SwiftUI, UIKit or DriftCEF
   ([CLAUDE.md](../CLAUDE.md) has the layers).
 - `perf-no-network`: networking under either Perf folder. The performance recorder never sends
   anything ([performance.md](performance.md)).
-- `perf-boundary`: the recorder reached from a file outside its list, or `CraCEF` imported in
-  `Sources/Cra/Perf` anywhere but `PerfCEF.swift`, so it stays removable and testable.
+- `perf-boundary`: the recorder reached from a file outside its list, or `DriftCEF` imported in
+  `Sources/Drift/Perf` anywhere but `PerfCEF.swift`, so it stays removable and testable.
 
 ## Faults
 
-`CraLog.fault("…")` is for a state the code assumes never happens: a file that can't be read
-or written, a sidebar whose links disagree. It writes a `fault:` line to `cra.log` instead of
-failing silently. Scenarios fail on any, and `CRA_FAULT_TRAP=1` makes a debug build stop at
+`DriftLog.fault("…")` is for a state the code assumes never happens: a file that can't be read
+or written, a sidebar whose links disagree. It writes a `fault:` line to `drift.log` instead of
+failing silently. Scenarios fail on any, and `DRIFT_FAULT_TRAP=1` makes a debug build stop at
 one. Every launch checks the sidebar and logs a fault for each broken link.
 
 ## Scenarios
@@ -95,15 +95,15 @@ one. Every launch checks the sidebar and logs a fault for each broken link.
     scripts/scenario.sh fifty-tabs      # one
     scripts/scenario.sh all             # every one, about 6 minutes
 
-A scenario (`Tests/Scenarios/*.scenario`) is a list of `cra://` commands plus a few
+A scenario (`Tests/Scenarios/*.scenario`) is a list of `drift://` commands plus a few
 directives (`wait`, `repeat`, `budget`, `helpers`, `relaunch`, `expect-log`, `snapshot`;
-the header of `scripts/scenario.sh` lists them). It runs `build/Cra.app` on a throwaway data
-folder, behind your windows (`CRA_TEST_BACKGROUND`), with the fixture pages served from
+the header of `scripts/scenario.sh` lists them). It runs `build/Drift.app` on a throwaway data
+folder, behind your windows (`DRIFT_TEST_BACKGROUND`), with the fixture pages served from
 127.0.0.1. Logs, hitch log and snapshots land in `build/scenarios/<name>/`. Adding a journey
 is a text file; the invariants come for free.
 
-`fullscreen` takes over a Space and runs only with `CRA_SCENARIO_SCREEN=1` (CI does).
-`CRA_FLAGS=backdrop=material` runs any scenario on the sidebar's `NSVisualEffectView` path
+`fullscreen` takes over a Space and runs only with `DRIFT_SCENARIO_SCREEN=1` (CI does).
+`DRIFT_FLAGS=backdrop=material` runs any scenario on the sidebar's `NSVisualEffectView` path
 instead of the private `CABackdropLayer` one (`FeatureFlags`); nightly runs both, so a macOS
 that breaks the private path fails a run instead of shipping.
 
@@ -114,14 +114,14 @@ header, favorites, sidebar rows, dock, URL pill, the toolbar in its normal, deve
 split-pane forms and the split row, plain and being renamed. A difference over 0.05 % of
 pixels fails, with a red diff image next to the new snapshot.
 
-A reference is Cra's own drawing, so it can only be as right as Cra was when it was recorded.
-Before recording one again (`CRA_SNAPSHOT_RECORD=1 scripts/scenario.sh component-snapshots`),
+A reference is Drift's own drawing, so it can only be as right as Drift was when it was recorded.
+Before recording one again (`DRIFT_SNAPSHOT_RECORD=1 scripts/scenario.sh component-snapshots`),
 compare that view with Arc 1:1 on screen, and put both in the PR.
 
 ## Nightly
 
 `.github/workflows/nightly.yml`: every scenario on both backdrop paths, the harnesses under
-AddressSanitizer, ThreadSanitizer and UBSan (`CRA_TEST_SWIFTC_FLAGS`), 400 000 fuzzed inputs
+AddressSanitizer, ThreadSanitizer and UBSan (`DRIFT_TEST_SWIFTC_FLAGS`), 400 000 fuzzed inputs
 (`scripts/fuzz.sh`), and on Mondays mutation testing. Xcode's toolchain has no libFuzzer on
 macOS, so the fuzzer mutates the fixtures itself with a fixed seed; a crash leaves its input
 in `build/fuzz/crash-input`.

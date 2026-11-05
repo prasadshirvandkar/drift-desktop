@@ -1,4 +1,4 @@
-# Cra third-party ad and tracker blocklist. One domain per line; a listed domain
+# Drift third-party ad and tracker blocklist. One domain per line; a listed domain
 # also blocks its subdomains. Generated from AdAway (CC BY 3.0) and
 # Anudeep's Blacklist (MIT); sources, licenses and fetch date in NOTICE.txt.
 8iaxbnbk.accountant

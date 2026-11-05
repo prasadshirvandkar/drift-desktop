@@ -1,31 +1,31 @@
 #!/bin/bash
-# Drives the real Cra.app through a user journey (Tests/Scenarios/<name>.scenario) on a
+# Drives the real Drift.app through a user journey (Tests/Scenarios/<name>.scenario) on a
 # throwaway profile, behind your other windows, then checks the same invariants for every
-# scenario: still running, no new crash report, no fault in cra.log, the sidebar sound,
+# scenario: still running, no new crash report, no fault in drift.log, the sidebar sound,
 # main-thread stalls and memory inside the scenario's budget, helper processes back to
 # baseline after tabs close, and a clean quit. Never asserts on pixels.
 #
 #   scripts/scenario.sh fifty-tabs        one scenario
 #   scripts/scenario.sh all               every scenario, one after another
 #
-# CRA_APP (default build/Cra.app) picks the build; CRA_FLAGS (FeatureFlags) is passed on, so
-# CRA_FLAGS=backdrop=material runs the NSVisualEffectView path. Scenarios marked
-# "requires screen" (they take over a Space) run only with CRA_SCENARIO_SCREEN=1, as in CI.
+# DRIFT_APP (default build/Drift.app) picks the build; DRIFT_FLAGS (FeatureFlags) is passed on, so
+# DRIFT_FLAGS=backdrop=material runs the NSVisualEffectView path. Scenarios marked
+# "requires screen" (they take over a Space) run only with DRIFT_SCENARIO_SCREEN=1, as in CI.
 # Logs land in build/scenarios/<name>/.
 #
-# Scenario lines: a cra:// command (sent through CRA_COMMAND_FILE, then `pace` seconds),
+# Scenario lines: a drift:// command (sent through DRIFT_COMMAND_FILE, then `pace` seconds),
 # or one of
 #   wait <s>                    let the app work
 #   pace <s>                    pause after each command (default 0.2)
-#   repeat <n> <cra://…${i}…>   the command n times, ${i} = 1…n
+#   repeat <n> <drift://…${i}…>   the command n times, ${i} = 1…n
 #   budget rss=<MB> maxstall=<ms> stalls50=<n> launchstall=<ms> perfcpu=<% of a core>
 #     (stalls count from the first command; start-up has its own launchstall budget)
 #   helpers baseline | helpers settle [slack]
-#   relaunch                    cra://debug?relaunch=1, then follow the new process
-#   expect-log <regex>          a line Cra logged (cra.log or stdout)
+#   relaunch                    drift://debug?relaunch=1, then follow the new process
+#   expect-log <regex>          a line Drift logged (drift.log or stdout)
 #   reject-log <regex>          no such line logged so far
 #   snapshot <View[,n]> <name>  the nth visible view of that class drawn to PNG and compared with
-#                               Tests/Snapshots/<name>.png (CRA_SNAPSHOT_RECORD=1 records it)
+#                               Tests/Snapshots/<name>.png (DRIFT_SNAPSHOT_RECORD=1 records it)
 #   fresh                       no seeded settings: onboarding shows, as on a new Mac
 #   requires screen
 #   port <n>                    serve ${PAGE} on a fixed port (snapshots show the address)
@@ -35,7 +35,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
-APP="${CRA_APP:-$ROOT/build/Cra.app}"
+APP="${DRIFT_APP:-$ROOT/build/Drift.app}"
 FIXTURES="$ROOT/Tests/Fixtures"
 EXTENSION_ID="$(cat "$FIXTURES/Extension/ID")"
 SIDE_PANEL_EXTENSION_ID="$(cat "$FIXTURES/SidePanelExtension/ID")"
@@ -53,17 +53,17 @@ fi
 NAME="${1:?usage: scripts/scenario.sh <name>|all}"
 FILE="Tests/Scenarios/$NAME.scenario"
 [ -f "$FILE" ] || { echo "No scenario $FILE"; exit 2; }
-[ -x "$APP/Contents/MacOS/Cra" ] || { echo "No Cra at $APP (scripts/build.sh debug)"; exit 2; }
-if grep -q '^requires screen' "$FILE" && [ "${CRA_SCENARIO_SCREEN:-}" != "1" ]; then
-  echo "$NAME: skipped (takes over the screen; CRA_SCENARIO_SCREEN=1 runs it)"; exit 0
+[ -x "$APP/Contents/MacOS/Drift" ] || { echo "No Drift at $APP (scripts/build.sh debug)"; exit 2; }
+if grep -q '^requires screen' "$FILE" && [ "${DRIFT_SCENARIO_SCREEN:-}" != "1" ]; then
+  echo "$NAME: skipped (takes over the screen; DRIFT_SCENARIO_SCREEN=1 runs it)"; exit 0
 fi
 
-OUT="$ROOT/build/scenarios/$NAME${CRA_FLAGS:+-${CRA_FLAGS//[^a-z]/}}"
+OUT="$ROOT/build/scenarios/$NAME${DRIFT_FLAGS:+-${DRIFT_FLAGS//[^a-z]/}}"
 rm -rf "$OUT" && mkdir -p "$OUT"
-DATA="$(mktemp -d /tmp/cra-scenario.XXXXXX)"
+DATA="$(mktemp -d /tmp/drift-scenario.XXXXXX)"
 CMD="$OUT/commands"
 HITCH="$OUT/hitch.log"
-LOG="$DATA/cra.log"
+LOG="$DATA/drift.log"
 : > "$CMD"
 STARTED="$OUT/started"
 touch "$STARTED"
@@ -84,21 +84,21 @@ SERVER=$!
 for _ in $(seq 1 50); do PORT=$(sed -n 's/.*port \([0-9]*\).*/\1/p' "$OUT/server.log" | head -1); [ -n "$PORT" ] && break; sleep 0.1; done
 PAGE="http://127.0.0.1:${PORT:?http server did not start}/page.html"
 
-CRA_DATA_DIR="$DATA" CRA_COMMAND_FILE="$CMD" CRA_HITCH_LOG="$HITCH" CRA_TEST_BACKGROUND=1 \
-  CRA_ARC_DIR="$FIXTURES/Arc" CRA_FLAGS="${CRA_FLAGS:-}" \
-  "$APP/Contents/MacOS/Cra" >"$OUT/stdout.log" 2>&1 &
+DRIFT_DATA_DIR="$DATA" DRIFT_COMMAND_FILE="$CMD" DRIFT_HITCH_LOG="$HITCH" DRIFT_TEST_BACKGROUND=1 \
+  DRIFT_ARC_DIR="$FIXTURES/Arc" DRIFT_FLAGS="${DRIFT_FLAGS:-}" \
+  "$APP/Contents/MacOS/Drift" >"$OUT/stdout.log" 2>&1 &
 PID=$!
 PIDS+=("$PID")
 
 cleanup() {
   for p in "${PIDS[@]}"; do kill -KILL "$p" 2>/dev/null; done
   kill "$SERVER" 2>/dev/null
-  cp "$DATA"/cra*.log "$OUT/" 2>/dev/null
+  cp "$DATA"/drift*.log "$OUT/" 2>/dev/null
   rm -rf "$DATA"
 }
 trap cleanup EXIT
 
-# Faults since the last count; a relaunch that rotated cra.log starts the count over.
+# Faults since the last count; a relaunch that rotated drift.log starts the count over.
 count_faults() {
   [ -f "$LOG" ] || return
   local lines; lines=$(wc -l < "$LOG" | tr -d ' ')
@@ -111,12 +111,12 @@ send() { printf '%s\n' "$1" >> "$CMD"; }
 helpers() { pgrep -P "$PID" 2>/dev/null | wc -l | tr -d ' '; }
 alive() { kill -0 "$PID" 2>/dev/null; }
 
-# Ready once Cra reads the command file (it empties the file when it starts reading).
+# Ready once Drift reads the command file (it empties the file when it starts reading).
 ready() {
-  for _ in $(seq 1 150); do grep -q "pid $1 reads commands" "$DATA"/cra*.log 2>/dev/null && return 0; sleep 0.2; done
+  for _ in $(seq 1 150); do grep -q "pid $1 reads commands" "$DATA"/drift*.log 2>/dev/null && return 0; sleep 0.2; done
   return 1
 }
-ready "$PID" || problem "Cra did not start reading commands in 30 s"
+ready "$PID" || problem "Drift did not start reading commands in 30 s"
 sleep 2
 
 PACE=0.2
@@ -129,10 +129,10 @@ while IFS= read -r raw || [ -n "$raw" ]; do
   line="$(expand "${raw%%#*}")"
   line="${line%"${line##*[![:space:]]}"}"
   [ -z "$line" ] && continue
-  alive || { problem "Cra exited during: $line"; break; }
+  alive || { problem "Drift exited during: $line"; break; }
   set -f; set -- $line; set +f
   case "$1" in
-    cra://*) send "$line"; sleep "$PACE" ;;
+    drift://*) send "$line"; sleep "$PACE" ;;
     wait) sleep "$2" ;;
     pace) PACE="$2" ;;
     repeat)
@@ -152,33 +152,33 @@ while IFS= read -r raw || [ -n "$raw" ]; do
       fi ;;
     relaunch)
       count_faults
-      # The next Cra starts its hitch log afresh: keep this one's.
+      # The next Drift starts its hitch log afresh: keep this one's.
       { cat "$HITCH" 2>/dev/null; echo "0 relaunch"; } >> "$OUT/hitch.earlier"
-      old="$PID"; send "cra://debug?relaunch=1"
+      old="$PID"; send "drift://debug?relaunch=1"
       PID=""
       for _ in $(seq 1 200); do
-        p=$(grep -ho 'starts, pid [0-9]*' "$DATA"/cra*.log 2>/dev/null | awk '{print $3}' | grep -vx "$old" | grep -vxF "$(printf '%s\n' "${PIDS[@]}")" | tail -1)
+        p=$(grep -ho 'starts, pid [0-9]*' "$DATA"/drift*.log 2>/dev/null | awk '{print $3}' | grep -vx "$old" | grep -vxF "$(printf '%s\n' "${PIDS[@]}")" | tail -1)
         [ -n "$p" ] && kill -0 "$p" 2>/dev/null && { PID="$p"; break; }
         sleep 0.2
       done
-      [ -n "$PID" ] || { problem "no new Cra after relaunch"; PID="$old"; break; }
+      [ -n "$PID" ] || { problem "no new Drift after relaunch"; PID="$old"; break; }
       PIDS+=("$PID"); echo "  relaunched: pid $PID"
-      ready "$PID" || problem "the relaunched Cra did not read commands in 30 s"
+      ready "$PID" || problem "the relaunched Drift did not read commands in 30 s"
       sleep 2 ;;
     expect-log)
       shift; re="$*"; found=""
-      for _ in $(seq 1 150); do grep -Eq "$re" "$DATA"/cra*.log "$OUT/stdout.log" 2>/dev/null && { found=1; break; }; sleep 0.2; done
+      for _ in $(seq 1 150); do grep -Eq "$re" "$DATA"/drift*.log "$OUT/stdout.log" 2>/dev/null && { found=1; break; }; sleep 0.2; done
       [ -n "$found" ] || problem "no log line matching: $re" ;;
     reject-log)
       shift; re="$*"
-      ! grep -Eq "$re" "$DATA"/cra*.log "$OUT/stdout.log" 2>/dev/null || problem "a log line matching: $re" ;;
+      ! grep -Eq "$re" "$DATA"/drift*.log "$OUT/stdout.log" 2>/dev/null || problem "a log line matching: $re" ;;
     snapshot)
       shot="$OUT/snapshots/$3.png"; ref="$ROOT/Tests/Snapshots/$3.png"
-      mkdir -p "$OUT/snapshots"; send "cra://debug?snapshot=$2&out=$shot"
+      mkdir -p "$OUT/snapshots"; send "drift://debug?snapshot=$2&out=$shot"
       for _ in $(seq 1 25); do [ -s "$shot" ] && break; sleep 0.2; done
       if [ ! -s "$shot" ]; then problem "no snapshot of $2"
-      elif [ "${CRA_SNAPSHOT_RECORD:-}" = "1" ]; then mkdir -p "$ROOT/Tests/Snapshots"; cp "$shot" "$ref"; echo "  recorded $3"
-      elif [ ! -f "$ref" ]; then problem "no reference Tests/Snapshots/$3.png (CRA_SNAPSHOT_RECORD=1 records one)"
+      elif [ "${DRIFT_SNAPSHOT_RECORD:-}" = "1" ]; then mkdir -p "$ROOT/Tests/Snapshots"; cp "$shot" "$ref"; echo "  recorded $3"
+      elif [ ! -f "$ref" ]; then problem "no reference Tests/Snapshots/$3.png (DRIFT_SNAPSHOT_RECORD=1 records one)"
       else
         [ -x "$OUT/compare-png" ] || xcrun swiftc -O "$ROOT/scripts/compare-png.swift" -o "$OUT/compare-png" 2>"$OUT/compare-png.log"
         verdict=$("$OUT/compare-png" "$ref" "$shot" "$OUT/snapshots/$3.diff.png" 2>&1) || problem "snapshot $3: $verdict"
@@ -190,13 +190,13 @@ done < "$FILE"
 
 # Invariants.
 if alive; then
-  send "cra://debug?checkStore=1"; sleep 1
+  send "drift://debug?checkStore=1"; sleep 1
   rss=$(ps -o rss= -p "$PID" | tr -d ' ')
   total=$(( rss + $(ps -o rss= -p "$(pgrep -P "$PID" | paste -sd, -)" 2>/dev/null | awk '{s+=$1} END {print s+0}') ))
-  echo "  memory: Cra $((rss / 1024)) MB, with helpers $((total / 1024)) MB (budget $RSS_BUDGET MB for Cra)"
-  [ $((rss / 1024)) -le "$RSS_BUDGET" ] || problem "Cra uses $((rss / 1024)) MB, budget $RSS_BUDGET MB"
+  echo "  memory: Drift $((rss / 1024)) MB, with helpers $((total / 1024)) MB (budget $RSS_BUDGET MB for Drift)"
+  [ $((rss / 1024)) -le "$RSS_BUDGET" ] || problem "Drift uses $((rss / 1024)) MB, budget $RSS_BUDGET MB"
 else
-  problem "Cra is not running at the end"
+  problem "Drift is not running at the end"
 fi
 # Stalls after a snapshot command are the snapshot being drawn, not the app.
 read -r launch maxstall over50 < <(cat "$OUT/hitch.earlier" "$HITCH" 2>/dev/null | awk '$2 == "relaunch" { started = 0 }
@@ -212,7 +212,7 @@ echo "  stalls: start-up ${launch} ms (budget ${LAUNCHSTALL}); then longest ${ma
 
 # The performance recorder (#91): what it costs, and whether it saw the stalls HitchMonitor saw.
 if alive; then
-  send "cra://debug?perfReport=$OUT/perf.json"
+  send "drift://debug?perfReport=$OUT/perf.json"
   for _ in $(seq 1 25); do [ -s "$OUT/perf.json" ] && break; sleep 0.2; done
   hitch250=$(cat "$OUT/hitch.earlier" "$HITCH" 2>/dev/null | awk '$2 == "stall" && $3 >= 250 { n++ } END { print n + 0 }')
   if [ ! -s "$OUT/perf.json" ]; then problem "no perf.json from the performance recorder"
@@ -236,12 +236,12 @@ fi
 
 # A clean quit, within the CefShutdown watchdog.
 if alive; then
-  send "cra://debug?quit=1"
+  send "drift://debug?quit=1"
   for _ in $(seq 1 100); do alive || break; sleep 0.2; done
-  alive && problem "Cra did not quit within 20 s"
+  alive && problem "Drift did not quit within 20 s"
 fi
 count_faults
-[ "$FAULTS" -eq 0 ] || problem "$FAULTS fault line(s) in cra.log (faults.txt)"
+[ "$FAULTS" -eq 0 ] || problem "$FAULTS fault line(s) in drift.log (faults.txt)"
 
 # Crash reports written for any of this run's processes (ReportCrash needs a moment).
 sleep 3
@@ -256,6 +256,6 @@ done
 result="passed"; [ ${#PROBLEMS[@]} -eq 0 ] || result="FAILED"
 echo "$NAME: $result"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-  echo "| $NAME${CRA_FLAGS:+ ($CRA_FLAGS)} | $result | ${maxstall:-?} ms / ${over50:-?} | ${rss:+$((rss / 1024)) MB} | ${PROBLEMS[*]:-} |" >> "$GITHUB_STEP_SUMMARY"
+  echo "| $NAME${DRIFT_FLAGS:+ ($DRIFT_FLAGS)} | $result | ${maxstall:-?} ms / ${over50:-?} | ${rss:+$((rss / 1024)) MB} | ${PROBLEMS[*]:-} |" >> "$GITHUB_STEP_SUMMARY"
 fi
 [ ${#PROBLEMS[@]} -eq 0 ]

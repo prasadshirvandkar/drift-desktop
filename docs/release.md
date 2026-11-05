@@ -1,6 +1,6 @@
-# Releasing Cra
+# Releasing Drift
 
-Goal: a build that installs like any other Mac app. Download the DMG, drag Cra to
+Goal: a build that installs like any other Mac app. Download the DMG, drag Drift to
 Applications, open it. No right-click, no warnings. That needs three things on top of
 the plain build: a Developer ID signature with the hardened runtime, Apple's
 notarization ticket stapled to the app and the DMG, and a packaged download.
@@ -15,8 +15,8 @@ Everything is scripted; the only manual part is obtaining the certificate once.
    `Developer ID Application: Victor Kildahl (ABCDE12345)`:
    `security find-identity -v -p codesigning`.
 3. **Notarization credentials.** Create an app-specific password at appleid.apple.com.
-   Locally you can store it once: `xcrun notarytool store-credentials cra --apple-id
-   you@example.com --team-id ABCDE12345` and then set `NOTARY_KEYCHAIN_PROFILE=cra`.
+   Locally you can store it once: `xcrun notarytool store-credentials drift --apple-id
+   you@example.com --team-id ABCDE12345` and then set `NOTARY_KEYCHAIN_PROFILE=drift`.
 4. **GitHub secrets** on `VictorKildahl/cra` (Settings → Secrets and variables → Actions):
 
    | Secret | Value |
@@ -28,7 +28,7 @@ Everything is scripted; the only manual part is obtaining the certificate once.
    | `APPLE_TEAM_ID` | the 10-character team id |
    | `APPLE_APP_PASSWORD` | the app-specific password |
    | `MACOS_PROVISIONING_PROFILE` | optional, for passkeys (see [Passkeys](#passkeys)) |
-   | `CRA_GOOGLE_API_KEY` | optional, for Safe Browsing (see [Safe Browsing](#safe-browsing)) |
+   | `DRIFT_GOOGLE_API_KEY` | optional, for Safe Browsing (see [Safe Browsing](#safe-browsing)) |
 
 Until these exist the Release workflow still runs: it publishes an ad-hoc build as a
 regular release (pre-releases are invisible to `releases/latest`) with the install
@@ -43,10 +43,10 @@ does not. So the friction-free path for an ad-hoc build is `scripts/install.sh`,
 curl -fsSL https://raw.githubusercontent.com/VictorKildahl/cra/main/scripts/install.sh | bash
 ```
 
-It downloads `releases/latest/download/Cra.zip`, replaces the app in `/Applications`
-(or `~/Applications`), quitting a running Cra first, and opens it. Rerunning it updates.
+It downloads `releases/latest/download/Drift.zip`, replaces the app in `/Applications`
+(or `~/Applications`), quitting a running Drift first, and opens it. Rerunning it updates.
 
-The DMG path needs one manual approval: open Cra, click Done on the "could not verify"
+The DMG path needs one manual approval: open Drift, click Done on the "could not verify"
 dialog, then System Settings → Privacy & Security → Open Anyway. Right-click → Open no
 longer bypasses Gatekeeper since macOS 15. The README, release notes and the website's
 download page all carry both paths; keep them in step.
@@ -54,7 +54,7 @@ download page all carry both paths; keep them in step.
 ## Cutting a release
 
 ```sh
-# 1. Add the release to the website's src/content/releases.ts and bump CRA_VERSION defaults if needed.
+# 1. Add the release to the website's src/content/releases.ts and bump DRIFT_VERSION defaults if needed.
 # 2. Tag and push. The Release workflow builds, signs, notarizes, packages and publishes.
 git tag v0.1.0
 git push origin v0.1.0
@@ -63,13 +63,13 @@ git push origin v0.1.0
 ### Clips in the release notes
 
 When a release changes something you can see (UI, animations, dragging), give its
-highlight a short clip. `scripts/clips/` records one from a test copy of Cra (CraClip, own
+highlight a short clip. `scripts/clips/` records one from a test copy of Drift (DriftClip, own
 data folder, the website's demo profile) at 120 fps with a pointer that glides like a hand;
 the `release-clips` skill in `.claude/skills/` has the steps. Then encode it from the
 website repo:
 
 ```sh
-FPS=120 scripts/release-clip.sh 0.1.14 reorder-spaces ../cra/build/clips/rec/dock.mov 0.9 5.9
+FPS=120 scripts/release-clip.sh 0.1.14 reorder-spaces ../drift/build/clips/rec/dock.mov 0.9 5.9
 ```
 
 It writes `public/releases/<version>/<name>.mp4` (H.264, silent, ≤1520 px) and a poster
@@ -78,31 +78,31 @@ in `alt`). A `.png` works too, for still changes. The release notes page loops c
 while they're on screen. Keep them under ~8 s and ~2 MB.
 
 A Claude Code hook (`.claude/settings.json` → `scripts/clips/check-release-media.sh`) blocks
-pushing a `v*` tag when `Sources/Cra/UI` changed since the previous tag and the release's
+pushing a `v*` tag when `Sources/Drift/UI` changed since the previous tag and the release's
 entry has no `media`. If there is nothing to film, add `// no clip: <reason>` to the entry.
 
-Artifacts land on the GitHub release: `Cra.dmg`, `Cra.zip`, `SHA256SUMS.txt`. The names
-carry no version so `releases/latest/download/Cra.dmg` always resolves; the website's
+Artifacts land on the GitHub release: `Drift.dmg`, `Drift.zip`, `SHA256SUMS.txt`. The names
+carry no version so `releases/latest/download/Drift.dmg` always resolves; the website's
 download button and `scripts/install.sh` rely on that.
 
 ## Locally
 
 ```sh
-CRA_VERSION=0.1.0 \
-CRA_SIGN_IDENTITY="Developer ID Application: Victor Kildahl (ABCDE12345)" \
-NOTARY_KEYCHAIN_PROFILE=cra \
+DRIFT_VERSION=0.1.0 \
+DRIFT_SIGN_IDENTITY="Developer ID Application: Victor Kildahl (ABCDE12345)" \
+NOTARY_KEYCHAIN_PROFILE=drift \
 scripts/release.sh
 ```
 
 `scripts/release.sh` runs `build.sh` (sign, innermost first, with the CEF entitlements),
 notarizes and staples the app, runs `package.sh` (zip, DMG with an Applications link,
 checksums), then notarizes and staples the DMG and checks it with `spctl`.
-Without `CRA_SIGN_IDENTITY` it produces an ad-hoc build and skips notarization.
+Without `DRIFT_SIGN_IDENTITY` it produces an ad-hoc build and skips notarization.
 
 ## The DMG window
 
-Opening `Cra.dmg` shows a drag-to-install window modelled on Dia's installer (decoded from
-its `.DS_Store`): 800×400 pt, no toolbar or sidebar, 212 pt icons with Cra at (190, 180)
+Opening `Drift.dmg` shows a drag-to-install window modelled on Dia's installer (decoded from
+its `.DS_Store`): 800×400 pt, no toolbar or sidebar, 212 pt icons with Drift at (190, 180)
 and Applications at (610, 180), and a background with the install line and a chevron
 between them. `scripts/package.sh` builds it with [dmgbuild](https://github.com/dmgbuild/dmgbuild),
 which writes the Finder layout directly, so it needs no Finder scripting and runs on CI.
@@ -120,14 +120,14 @@ Order matters because each signature seals what is inside it:
 2. the framework itself
 3. Sparkle's `Autoupdate` and `Updater.app`, then `Sparkle.framework` (its XPC services are
    removed: they are only for sandboxed apps)
-4. the five helper apps, each with `resources/CraHelper.entitlements`
-5. `Cra.app` with `resources/Cra.entitlements`
+4. the five helper apps, each with `resources/DriftHelper.entitlements`
+5. `Drift.app` with `resources/Drift.entitlements`
 
 The entitlements are the hardened-runtime exceptions Chromium needs (JIT, unsigned
 executable memory, library validation off, dyld environment variables), plus camera,
 microphone and location so sites can ask for them.
 
-The helpers run in Chromium's own macOS sandbox (seatbelt): `CraHelper` enters it through
+The helpers run in Chromium's own macOS sandbox (seatbelt): `DriftHelper` enters it through
 `CefScopedSandboxContext` (which loads the framework's `Libraries/libcef_sandbox.dylib`)
 before loading CEF, and `CefSettings.no_sandbox` is off. Renderer, GPU, network, storage
 and audio processes are sandboxed, video capture is not (Chrome's choice too).
@@ -140,23 +140,23 @@ with a provisioning profile, the way Chrome, Arc and Dia ship:
 
 | Entitlement | Turns on |
 |---|---|
-| `keychain-access-groups` = `<team>.dk.kildahl.cra.webauthn` | Chromium's Touch ID passkeys, stored in Cra's keychain group. `scripts/cef-patches/webauthn-keychain-access-group.patch` derives the group from the app's `application-identifier` (Chromium's branding has no team ID). |
+| `keychain-access-groups` = `<team>.dev.drift.native.webauthn` | Chromium's Touch ID passkeys, stored in Drift's keychain group. `scripts/cef-patches/webauthn-keychain-access-group.patch` derives the group from the app's `application-identifier` (Chromium's branding has no team ID). |
 | `com.apple.developer.web-browser.public-key-credential` | iCloud Keychain passkeys (Passwords app), through Chromium's own iCloud Keychain code. Managed: Apple must approve it. |
 
 One-time setup, as the Account Holder:
 
-1. Request the entitlement for `dk.kildahl.cra` at
+1. Request the entitlement for `dev.drift.native` at
    https://developer.apple.com/contact/request/macos-browsers-passkeys/ (Account Holder
    only). Apple reviews it and adds it as a managed capability, which then shows under
    the App ID's Additional Capabilities. The Touch ID group needs no approval.
 2. Create a **Developer ID** provisioning profile for the explicit App ID
-   `dk.kildahl.cra` and download it. Once the entitlement is approved, regenerate it and
-   check that it is included: `security cms -D -i Cra.provisionprofile | grep -A1 public-key`.
-3. Locally: `CRA_PROVISIONING_PROFILE=Cra.provisionprofile` next to `CRA_SIGN_IDENTITY`.
-   In CI: the `MACOS_PROVISIONING_PROFILE` secret, `base64 -i Cra.provisionprofile | pbcopy`.
+   `dev.drift.native` and download it. Once the entitlement is approved, regenerate it and
+   check that it is included: `security cms -D -i Drift.provisionprofile | grep -A1 public-key`.
+3. Locally: `DRIFT_PROVISIONING_PROFILE=Drift.provisionprofile` next to `DRIFT_SIGN_IDENTITY`.
+   In CI: the `MACOS_PROVISIONING_PROFILE` secret, `base64 -i Drift.provisionprofile | pbcopy`.
 
 `build.sh` embeds the profile as `Contents/embedded.provisionprofile` and adds to
-`Cra.entitlements` only what the profile grants (application and team identifier,
+`Drift.entitlements` only what the profile grants (application and team identifier,
 the keychain group, iCloud Keychain once approved), because macOS refuses to launch an
 app that claims an entitlement its profile lacks. Ad-hoc builds never get them.
 
@@ -169,15 +169,15 @@ without a warning.
 1. In the Google Cloud console, create a project, enable the **Safe Browsing API** and
    create an API key. Restrict it to that API: it ships inside the app, so anyone can
    read it.
-2. Locally: `CRA_GOOGLE_API_KEY=<key>` next to `CRA_SIGN_IDENTITY`. In CI: the
-   `CRA_GOOGLE_API_KEY` secret. Never commit it.
+2. Locally: `DRIFT_GOOGLE_API_KEY=<key>` next to `DRIFT_SIGN_IDENTITY`. In CI: the
+   `DRIFT_GOOGLE_API_KEY` secret. Never commit it.
 
-`build.sh` writes it to Info.plist as `CraGoogleAPIKey`, and CraCEF sets
+`build.sh` writes it to Info.plist as `DriftGoogleAPIKey`, and DriftCEF sets
 `GOOGLE_API_KEY` from it before Chromium starts.
 
-The key lives in the Google Cloud project `cra-browser`, restricted to the Safe Browsing
+The key lives in the Google Cloud project `drift-browser`, restricted to the Safe Browsing
 API. Every install shares its quota: 10,000 list updates and 10,000 lookups a day. A
-running Cra fetches list updates 1–5 minutes after launch and then once a day
+running Drift fetches list updates 1–5 minutes after launch and then once a day
 (`scripts/cef-patches/safe-browsing-update-interval.patch`; Chrome uses Google's ~30
 minutes), plus a full-hash lookup when a URL matches a list: about 1–3 updates per
 install per day. An alert policy in the project emails at 7,000 a day; ask for more on
@@ -191,34 +191,34 @@ a patch to its update and full-hash protocol.
 
 ## Updates
 
-Cra updates itself the way Arc does, with [Sparkle 2](https://sparkle-project.org)
+Drift updates itself the way Arc does, with [Sparkle 2](https://sparkle-project.org)
 (`scripts/fetch-sparkle.sh` puts a pinned, checksummed release in `vendor/sparkle`). Every
-8 hours it reads `releases/latest/download/appcast.xml`, downloads a newer `Cra.zip` in
-the background, installs it when Cra quits, or restarts into it by itself once the user
-is away. Cra menu ▸ Check for Updates… and Settings ▸ Advanced ▸ "Automatically update Cra"
+8 hours it reads `releases/latest/download/appcast.xml`, downloads a newer `Drift.zip` in
+the background, installs it when Drift quits, or restarts into it by itself once the user
+is away. Drift menu ▸ Check for Updates… and Settings ▸ Advanced ▸ "Automatically update Drift"
 are the controls. Details and Arc's original are in `docs/arc-reverse-engineering.md`
 ("Software updates").
 
-- **Signing key.** Updates are accepted only when `Cra.zip` carries an EdDSA signature
+- **Signing key.** Updates are accepted only when `Drift.zip` carries an EdDSA signature
   matching `SUPublicEDKey` in `resources/Info.plist`. The private key is in the login
-  keychain of the Mac that made it (`vendor/sparkle/bin/generate_keys --account cra`,
+  keychain of the Mac that made it (`vendor/sparkle/bin/generate_keys --account drift`,
   made 26 Oct 2026) and in the `SPARKLE_PRIVATE_KEY` secret. Back it up
-  (`generate_keys --account cra -x <file>`): without it, installed copies can never be
+  (`generate_keys --account drift -x <file>`): without it, installed copies can never be
   updated again.
 - **Appcast.** `scripts/release.sh` ends with `scripts/appcast.sh`, which signs the final
-  `Cra.zip` and writes `build/dist/appcast.xml`; the workflow uploads it with the other
-  assets. `CRA_RELEASE_NOTES=<file.html>` adds release notes to the update window.
+  `Drift.zip` and writes `build/dist/appcast.xml`; the workflow uploads it with the other
+  assets. `DRIFT_RELEASE_NOTES=<file.html>` adds release notes to the update window.
 - **Version numbers.** Sparkle compares `CFBundleVersion`, the build number `build.sh`
   takes from the clock, so every release is newer than the last.
-- **Dev builds** have no feed (`build.sh` drops `SUFeedURL` unless `CRA_RELEASE=1`), so they
+- **Dev builds** have no feed (`build.sh` drops `SUFeedURL` unless `DRIFT_RELEASE=1`), so they
   never replace themselves with a release. To test, run a copy with
-  `CRA_UPDATE_FEED=http://127.0.0.1:8889/appcast.xml` (and `CRA_UPDATE_IDLE_SECONDS=0` for
-  the automatic restart) against a local appcast made with `CRA_UPDATE_URL=… scripts/appcast.sh`.
+  `DRIFT_UPDATE_FEED=http://127.0.0.1:8889/appcast.xml` (and `DRIFT_UPDATE_IDLE_SECONDS=0` for
+  the automatic restart) against a local appcast made with `DRIFT_UPDATE_URL=… scripts/appcast.sh`.
 - Copies from before the updater (0.1.0, 0.1.1) update once by hand: rerun the install line.
 
 ## The Chromium engine (CEF)
 
-Cra ships its own CEF build, not Spotify's prebuilt one: Spotify builds leave out
+Drift ships its own CEF build, not Spotify's prebuilt one: Spotify builds leave out
 H.264/AAC, so MP4 and HLS video (X, Instagram, Reddit, news sites) never plays. Codecs
 are a compile-time switch and FFmpeg is linked into the framework, so there is no way
 around building it.
@@ -241,15 +241,15 @@ macOS arm64, it opens one "Chromium engine update available" issue, assigned to 
 owner, with the exact command. The build itself runs on the Mac, because GitHub's free
 macOS runners are too small (3 cores, 14 GB disk, 6 hour jobs) and larger ones are billed:
 
-    scripts/update-cef.sh <cef_version>   # build, publish, pin, rebuild Cra
+    scripts/update-cef.sh <cef_version>   # build, publish, pin, rebuild Drift
 
 A same-major update reuses the checkout (1–2 hours); a new Chromium major compiles
-everything again. Then test `build/Cra.app`, commit `scripts/fetch-cef.sh`, close the
+everything again. Then test `build/Drift.app`, commit `scripts/fetch-cef.sh`, close the
 issue and tag a release.
 
 ## Later
 
-- **Homebrew.** A cask (`brew install --cask cra`) pointing at the DMG and
+- **Homebrew.** A cask (`brew install --cask drift`) pointing at the DMG and
   `SHA256SUMS.txt`.
 - **Intel.** The CEF fetch pins `macosarm64`; a universal build needs both CEF
   distributions and `lipo`.

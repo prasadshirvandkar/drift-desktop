@@ -20,13 +20,13 @@ MIN_SCORE = 70.0
 
 # Pure decisions and the harness that checks them.
 TARGETS = [
-    ("Sources/Cra/Services/DevToolsToggle.swift", ["bash", "scripts/test-policies.sh"]),
-    ("Sources/Cra/UI/Windows/ExtensionLaunch.swift", ["bash", "scripts/test-policies.sh"]),
-    ("Sources/Cra/Services/SidebarIntegrity.swift", ["bash", "scripts/test-store.sh"]),
-    ("Sources/Cra/App/AppComposition.swift", ["bash", "scripts/test-store.sh"]),
-    ("Sources/Cra/App/FeatureFlags.swift", ["bash", "scripts/test-policies.sh"]),
-] + [(os.path.relpath(p, ROOT), ["swift", "test", "--package-path", "Packages/CraCore"])
-     for p in sorted(glob.glob(os.path.join(ROOT, "Packages/CraCore/Sources/CraCore/**/*.swift"), recursive=True))]
+    ("Sources/Drift/Services/DevToolsToggle.swift", ["bash", "scripts/test-policies.sh"]),
+    ("Sources/Drift/UI/Windows/ExtensionLaunch.swift", ["bash", "scripts/test-policies.sh"]),
+    ("Sources/Drift/Services/SidebarIntegrity.swift", ["bash", "scripts/test-store.sh"]),
+    ("Sources/Drift/App/AppComposition.swift", ["bash", "scripts/test-store.sh"]),
+    ("Sources/Drift/App/FeatureFlags.swift", ["bash", "scripts/test-policies.sh"]),
+] + [(os.path.relpath(p, ROOT), ["swift", "test", "--package-path", "Packages/DriftCore"])
+     for p in sorted(glob.glob(os.path.join(ROOT, "Packages/DriftCore/Sources/DriftCore/**/*.swift"), recursive=True))]
 
 OPERATORS = [
     (r" == ", " != "), (r" != ", " == "), (r" < ", " >= "), (r" > ", " <= "), (r" <= ", " > "), (r" >= ", " < "),

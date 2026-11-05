@@ -1,5 +1,5 @@
 name: Feature request
-description: Something Arc did that Cra doesn't yet, or an idea of your own.
+description: Something Arc did that Drift doesn't yet, or an idea of your own.
 labels: [enhancement]
 body:
   - type: textarea
@@ -17,4 +17,4 @@ body:
   - type: markdown
     attributes:
       value: |
-        Cra has no built-in AI, account or telemetry, so requests in those directions will be closed. The [roadmap](https://crabrowser.app/roadmap) lists what's already planned.
+        Drift has no built-in AI, account or telemetry, so requests in those directions will be closed. The [roadmap](https://github.com/prasadshirvandkar/drift-desktop) lists what's already planned.

@@ -11,7 +11,7 @@ re-entry during a hide animation, repeated reversals, anchoring while a hide is 
 flight, and immediate dismissal while an animated hide is pending. The tests wait
 for real AppKit animation completions; they do not establish physical hover behavior.
 
-In an isolated CraDev profile, verify:
+In an isolated DriftDev profile, verify:
 
 - Hide the sidebar with Command-S and move into the 10 pt margin left of the page, or
   just outside the window. It should reveal there, and not over the page.

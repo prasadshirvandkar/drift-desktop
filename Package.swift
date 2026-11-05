@@ -20,19 +20,19 @@ let cefLinkerFlags: [String] = [
 ]
 
 let package = Package(
-    name: "Cra",
+    name: "Drift",
     platforms: [.macOS(.v14)],
     products: [
-        .executable(name: "Cra", targets: ["Cra"]),
-        .executable(name: "CraHelper", targets: ["CraHelper"]),
+        .executable(name: "Drift", targets: ["Drift"]),
+        .executable(name: "DriftHelper", targets: ["DriftHelper"]),
     ],
     // Models and decisions that need no AppKit or CEF, with tests that run without vendor/cef.
-    dependencies: [.package(path: "Packages/CraCore")],
+    dependencies: [.package(path: "Packages/DriftCore")],
     targets: [
         // Objective-C++ bridge between Swift and CEF.
         .target(
-            name: "CraCEF",
-            path: "Sources/CraCEF",
+            name: "DriftCEF",
+            path: "Sources/DriftCEF",
             publicHeadersPath: "include",
             cxxSettings: [.unsafeFlags(cefCXXFlags + ["-fobjc-arc"])],
             linkerSettings: [
@@ -43,10 +43,10 @@ let package = Package(
             ]
         ),
         // Subprocess executable (renderer, GPU, utility...). Bundled five
-        // times as "Cra Helper*.app" inside Cra.app/Contents/Frameworks.
+        // times as "Drift Helper*.app" inside Drift.app/Contents/Frameworks.
         .executableTarget(
-            name: "CraHelper",
-            path: "Sources/CraHelper",
+            name: "DriftHelper",
+            path: "Sources/DriftHelper",
             cxxSettings: [.unsafeFlags(cefCXXFlags)],
             linkerSettings: [
                 .unsafeFlags(cefLinkerFlags),
@@ -57,9 +57,9 @@ let package = Package(
         ),
         // The browser itself: AppKit window, SwiftUI sidebar and command bar.
         .executableTarget(
-            name: "Cra",
-            dependencies: ["CraCEF", .product(name: "CraCore", package: "CraCore")],
-            path: "Sources/Cra",
+            name: "Drift",
+            dependencies: ["DriftCEF", .product(name: "DriftCore", package: "DriftCore")],
+            path: "Sources/Drift",
             swiftSettings: [.unsafeFlags(["-Onone"], .when(configuration: .debug))],
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),

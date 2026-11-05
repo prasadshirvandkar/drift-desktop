@@ -5,15 +5,15 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleExecutable</key>
-	<string>Cra</string>
+	<string>Drift</string>
 	<key>CFBundleIdentifier</key>
-	<string>dk.kildahl.cra</string>
+	<string>dev.drift.native</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Cra</string>
+	<string>Drift</string>
 	<key>CFBundleDisplayName</key>
-	<string>Cra</string>
+	<string>Drift</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -27,7 +27,7 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
 	<key>NSPrincipalClass</key>
-	<string>CraApplication</string>
+	<string>DriftApplication</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSSupportsAutomaticGraphicsSwitching</key>
@@ -61,10 +61,10 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>Cra internal</string>
+			<string>Drift internal</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>cra</string>
+				<string>drift</string>
 			</array>
 		</dict>
 	</array>
@@ -85,9 +85,9 @@
 	<array>
 		<dict>
 			<key>UTTypeIdentifier</key>
-			<string>dk.kildahl.cra.sidebar-item</string>
+			<string>dev.drift.native.sidebar-item</string>
 			<key>UTTypeDescription</key>
-			<string>Cra sidebar item</string>
+			<string>Drift sidebar item</string>
 			<key>UTTypeConformsTo</key>
 			<array>
 				<string>public.data</string>

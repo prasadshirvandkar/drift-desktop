@@ -1,4 +1,4 @@
-# Cra: notes for coding agents
+# Drift: notes for coding agents
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says what fits (Arc parity by default, no cloud AI,
 nothing leaves the Mac) and how to send a change. [docs/development.md](docs/development.md)
@@ -9,20 +9,20 @@ file holds the layer rules.
 
 | Layer | Where | Imports |
 |---|---|---|
-| Core | `Packages/CraCore` | Foundation, CoreGraphics, Observation |
-| App | `Sources/Cra` | CraCore, AppKit, SwiftUI, CraCEF |
-| Bridge | `Sources/CraCEF` | CEF (Objective-C++, seen by Swift through `include/`) |
-| Helper | `Sources/CraHelper` | CEF (the Chromium subprocess) |
+| Core | `Packages/DriftCore` | Foundation, CoreGraphics, Observation |
+| App | `Sources/Drift` | DriftCore, AppKit, SwiftUI, DriftCEF |
+| Bridge | `Sources/DriftCEF` | CEF (Objective-C++, seen by Swift through `include/`) |
+| Helper | `Sources/DriftHelper` | CEF (the Chromium subprocess) |
 
-CraCore never imports AppKit, Cocoa, SwiftUI, UIKit or CraCEF. `scripts/lint.py`
-(`core-platform-import`) fails the build when it does. CraCore is a package of its own, so
-`swift test --package-path Packages/CraCore` runs without `vendor/cef`. Every app file sees it
-through `Sources/Cra/App/CraCoreExports.swift`.
+DriftCore never imports AppKit, Cocoa, SwiftUI, UIKit or DriftCEF. `scripts/lint.py`
+(`core-platform-import`) fails the build when it does. DriftCore is a package of its own, so
+`swift test --package-path Packages/DriftCore` runs without `vendor/cef`. Every app file sees it
+through `Sources/Drift/App/DriftCoreExports.swift`.
 
-1. **Decisions go in CraCore.** Code that decides something without a window or a page (a
-   model, a file format, a layout rule, a policy) goes in CraCore, with a test. Its API is
+1. **Decisions go in DriftCore.** Code that decides something without a window or a page (a
+   model, a file format, a layout rule, a policy) goes in DriftCore, with a test. Its API is
    `public` because the app is another package.
-2. **Split a type that needs AppKit for part of its job.** The value goes in CraCore and the
+2. **Split a type that needs AppKit for part of its job.** The value goes in DriftCore and the
    AppKit side becomes an extension in the app: `KeyChord` and `Shortcut`, `FaviconKey` and
    `FaviconCache`.
 3. **A decoder reads only its own file.** A one-time migration that needs anything else
@@ -30,16 +30,16 @@ through `Sources/Cra/App/CraCoreExports.swift`.
    loaded. Example: `AppSettings.migrateToolbarDefault(arcShowsToolbar:)`, called by
    `SidebarStore`.
 4. **Data-folder formats don't change by accident.**
-   `Packages/CraCore/Tests/CraCoreTests/Fixtures/Model` holds current and older
+   `Packages/DriftCore/Tests/DriftCoreTests/Fixtures/Model` holds current and older
    `sidebar.json`, `settings.json`, `windows.json`, `keybindings.json` and the others. Each
-   comes with what Cra saved after loading it. If a change makes a file load differently,
+   comes with what Drift saved after loading it. If a change makes a file load differently,
    record the new expectation and say why in the PR.
 5. **Run `scripts/test.sh` before a PR.** CI runs it as well, with the coverage gates in
    docs/testing.md.
 
 ## Known exceptions
 
-This logic is pure enough for CraCore but still lives in the app. Move a piece when a change
+This logic is pure enough for DriftCore but still lives in the app. Move a piece when a change
 touches it anyway, not as a side errand.
 
 - `Services/SuggestionEngine.swift`: the command bar's ranking. It holds `SidebarStore`,

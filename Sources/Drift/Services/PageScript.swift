@@ -1,0 +1,66 @@
+import Foundation
+
+/// Scripts that run in every page before its own (DriftCEFRuntime.setDocumentStartScript), so Drift
+/// can read what the page itself doesn't expose. Almost all of it runs in an isolated world the
+/// page can't see (Chrome extensions' content scripts work the same way); `window.__cra` exists
+/// only there:
+///
+/// - `typed`: fields the user typed into (trusted input events only, so values a framework sets
+///   don't count), with the URL they were typed on. Tab sleeping keeps such a page awake.
+/// - `volume`: the sidebar player's volume drawer; media that starts playing later gets it too.
+/// - `send(action)` / `handlers`: the page's media session handlers (YouTube, Spotify…), so the
+///   player can skip tracks. `setActionHandler` can't be called from outside and its handlers
+///   live in the page's world, so a small wrapper there keeps them in a closure and answers an
+///   event whose name is random per launch: nothing in the page's world names Drift.
+/// - `lt`: the top frame's long tasks (50 ms or more) for the performance recorder (GitHub #91):
+///   a count, the total and the last 100 durations, which Drift reads and resets for the visible
+///   tab every few seconds. No attribution, no addresses; the observer only runs when a long
+///   task happens, so it never polls or wakes a background tab.
+enum PageScript {
+    static let world = "drift"
+    private static let channel = "c" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+
+    /// The page's world: only the media session wrapper.
+    static let mainWorld = """
+    (() => {
+      const proto = window.MediaSession?.prototype, set = proto?.setActionHandler;
+      if (!set) return;
+      const handlers = {};
+      Object.defineProperty(proto, 'setActionHandler', { configurable: true, writable: true,
+        value: { setActionHandler(action, handler) {
+          if (handler) handlers[action] = handler; else delete handlers[action];
+          return set.call(this, action, handler);
+        } }.setActionHandler });
+      addEventListener('\(channel)', e => {
+        if (e.detail === '?') return dispatchEvent(new CustomEvent('\(channel)r', { detail: Object.keys(handlers).join(',') }));
+        try { handlers[e.detail]?.({ action: e.detail }); } catch {}
+      });
+    })();
+    """
+
+    /// Drift's isolated world.
+    static let isolatedWorld = """
+    (() => {
+      if (window.__cra) return;
+      const drift = window.__cra = { typed: new Map(), volume: 1, handlers: [] };
+      addEventListener('play', e => { if (drift.volume < 1 && e.target instanceof HTMLMediaElement) e.target.volume = drift.volume; }, true);
+      addEventListener('input', e => {
+        const t = e.isTrusted && e.composedPath()[0];
+        if (t instanceof Element) drift.typed.set(t, location.href);
+      }, true);
+      addEventListener('\(channel)r', e => { drift.handlers = String(e.detail || '').split(',').filter(Boolean); });
+      drift.send = action => dispatchEvent(new CustomEvent('\(channel)', { detail: action }));
+      drift.query = () => (drift.send('?'), drift.handlers);
+      if (window.top === window) try {
+        const lt = drift.lt = { n: 0, t: 0, d: [] };
+        new PerformanceObserver(list => {
+          for (const e of list.getEntries()) { lt.n++; lt.t += e.duration; if (lt.d.length < 100) lt.d.push(Math.round(e.duration)); }
+        }).observe({ type: 'longtask' });
+        const lf = drift.lf = { n: 0, max: 0 };
+        new PerformanceObserver(list => {
+          for (const e of list.getEntries()) { lf.n++; if (e.duration > lf.max) lf.max = Math.round(e.duration); }
+        }).observe({ type: 'long-animation-frame' });
+      } catch {}
+    })();
+    """
+}

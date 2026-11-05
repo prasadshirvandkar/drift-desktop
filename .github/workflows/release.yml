@@ -11,11 +11,11 @@ name: Release
 #   APPLE_ID                     Apple ID used for notarization
 #   APPLE_TEAM_ID                10-character team id
 #   APPLE_APP_PASSWORD           app-specific password for that Apple ID
-#   SPARKLE_PRIVATE_KEY          EdDSA key that signs updates (generate_keys --account cra -x),
+#   SPARKLE_PRIVATE_KEY          EdDSA key that signs updates (generate_keys --account drift -x),
 #                                required: installed copies only accept updates it signed
 #   MACOS_PROVISIONING_PROFILE   optional, base64 of the Developer ID provisioning profile
-#                                for dk.kildahl.cra: turns on passkeys (docs/release.md)
-#   CRA_GOOGLE_API_KEY           optional, Google API key limited to the Safe Browsing API:
+#                                for dev.drift.native: turns on passkeys (docs/release.md)
+#   DRIFT_GOOGLE_API_KEY           optional, Google API key limited to the Safe Browsing API:
 #                                turns on Safe Browsing (docs/release.md)
 
 on:
@@ -38,14 +38,14 @@ jobs:
     # (and SDK) local builds use: macos-15's 15.5 SDK rounded the page window's corners.
     runs-on: macos-26
     env:
-      CRA_VERSION: ${{ github.event.inputs.version || github.ref_name }}
+      DRIFT_VERSION: ${{ github.event.inputs.version || github.ref_name }}
       # The secrets context is not allowed in step `if`s, so resolve it once here.
       HAS_CERT: ${{ secrets.MACOS_CERTIFICATE_P12 != '' }}
     steps:
       - uses: actions/checkout@v7
 
       - name: Normalise version
-        run: echo "CRA_VERSION=${CRA_VERSION#v}" >> "$GITHUB_ENV"
+        run: echo "DRIFT_VERSION=${DRIFT_VERSION#v}" >> "$GITHUB_ENV"
 
       - name: Read pinned CEF version
         id: cef
@@ -66,8 +66,8 @@ jobs:
           PROFILE_BASE64: ${{ secrets.MACOS_PROVISIONING_PROFILE }}
         run: |
           if [ -n "$PROFILE_BASE64" ]; then
-            echo "$PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/Cra.provisionprofile"
-            echo "CRA_PROVISIONING_PROFILE=$RUNNER_TEMP/Cra.provisionprofile" >> "$GITHUB_ENV"
+            echo "$PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/Drift.provisionprofile"
+            echo "DRIFT_PROVISIONING_PROFILE=$RUNNER_TEMP/Drift.provisionprofile" >> "$GITHUB_ENV"
           fi
           KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
           KEYCHAIN_PASSWORD="$(openssl rand -hex 16)"
@@ -83,18 +83,18 @@ jobs:
 
       - name: Build, sign, notarize, package
         env:
-          CRA_SIGN_IDENTITY: ${{ steps.cert.outputs.signed == 'true' && secrets.MACOS_SIGN_IDENTITY || '' }}
+          DRIFT_SIGN_IDENTITY: ${{ steps.cert.outputs.signed == 'true' && secrets.MACOS_SIGN_IDENTITY || '' }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
-          CRA_GOOGLE_API_KEY: ${{ secrets.CRA_GOOGLE_API_KEY }}
+          DRIFT_GOOGLE_API_KEY: ${{ secrets.DRIFT_GOOGLE_API_KEY }}
         run: scripts/release.sh
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Cra-${{ env.CRA_VERSION }}
+          name: Drift-${{ env.DRIFT_VERSION }}
           path: build/dist/*
 
       - name: Publish GitHub release
@@ -104,14 +104,14 @@ jobs:
           SIGNED: ${{ steps.cert.outputs.signed == 'true' }}
         run: |
           NOTES="$RUNNER_TEMP/notes.md"
-          echo "Cra ${CRA_VERSION} for macOS 14 and later (Apple silicon)." > "$NOTES"
+          echo "Drift ${DRIFT_VERSION} for macOS 14 and later (Apple silicon)." > "$NOTES"
           echo >> "$NOTES"
           # Unsigned builds stay regular releases: releases/latest (the website and
           # scripts/install.sh) skips pre-releases.
           if [ "$SIGNED" = "true" ]; then
-            echo "Download \`Cra.dmg\` below, open it and drag Cra to Applications." >> "$NOTES"
+            echo "Download \`Drift.dmg\` below, open it and drag Drift to Applications." >> "$NOTES"
           else
             cat .github/release-notes-unsigned.md >> "$NOTES"
           fi
           gh release create "${{ github.ref_name }}" build/dist/* \
-            --title "Cra ${CRA_VERSION}" --notes-file "$NOTES" --verify-tag
+            --title "Drift ${DRIFT_VERSION}" --notes-file "$NOTES" --verify-tag

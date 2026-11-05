@@ -4,13 +4,13 @@
   scripts/coverage.py                 against origin/main
   scripts/coverage.py --base <ref>
 
-Runs every harness (scripts/test-*.sh, Tests/test-*.sh) compiled with coverage, plus CraCore's
-`swift test --enable-code-coverage` when Packages/CraCore exists, and reports:
+Runs every harness (scripts/test-*.sh, Tests/test-*.sh) compiled with coverage, plus DriftCore's
+`swift test --enable-code-coverage` when Packages/DriftCore exists, and reports:
 
   - each measured source file's line coverage;
   - changed lines: of the lines this branch added or changed in files a harness compiles,
     how many ran. Below 70 % fails: new code pays its own way, nothing old has to be backfilled;
-  - CraCore below 85 % fails (pure code, every line a decision);
+  - DriftCore below 85 % fails (pure code, every line a decision);
   - changed files no harness compiles (views, CEF glue) are listed, not counted: they are
     covered by scenarios (scripts/scenario.sh), not by percentages.
 
@@ -51,8 +51,8 @@ def harness_coverage(work, failures):
     """{file: {line: count}} over every harness binary."""
     keep = os.path.join(work, "bin")
     os.makedirs(keep)
-    env = dict(os.environ, CRA_TEST_SWIFTC_FLAGS="-profile-generate -profile-coverage-mapping",
-               CRA_TEST_KEEP=keep, LLVM_PROFILE_FILE=os.path.join(work, "%p-%m.profraw"))
+    env = dict(os.environ, DRIFT_TEST_SWIFTC_FLAGS="-profile-generate -profile-coverage-mapping",
+               DRIFT_TEST_KEEP=keep, LLVM_PROFILE_FILE=os.path.join(work, "%p-%m.profraw"))
     scripts = sorted(glob.glob(os.path.join(ROOT, "scripts/test-*.sh")) + glob.glob(os.path.join(ROOT, "Tests/test-*.sh")))
     for s in scripts:
         rel = os.path.relpath(s, ROOT)
@@ -70,14 +70,14 @@ def harness_coverage(work, failures):
 
 
 def core_coverage(failures):
-    pkg = os.path.join(ROOT, "Packages/CraCore")
+    pkg = os.path.join(ROOT, "Packages/DriftCore")
     if not os.path.isdir(pkg):
         return {}
-    suite("CraCore", ["swift", "test", "--package-path", pkg, "--enable-code-coverage"], failures)
-    if "CraCore" in failures:
+    suite("DriftCore", ["swift", "test", "--package-path", pkg, "--enable-code-coverage"], failures)
+    if "DriftCore" in failures:
         return {}
     # Per line, as the harnesses are: the JSON's segments only mark where regions start, so the
-    # other lines kept the 0 of a harness that compiles CraCore without running it.
+    # other lines kept the 0 of a harness that compiles DriftCore without running it.
     codecov = os.path.dirname(run(["swift", "test", "--package-path", pkg, "--show-codecov-path"]).strip())
     bin_path = run(["swift", "build", "--package-path", pkg, "--show-bin-path"]).strip()
     binary = next(b for b in glob.glob(os.path.join(bin_path, "*PackageTests.xctest/Contents/MacOS/*")) if not b.endswith(".dSYM"))
@@ -120,7 +120,7 @@ def pct(hit, total):
 
 def main():
     base = sys.argv[sys.argv.index("--base") + 1] if "--base" in sys.argv else "origin/main"
-    work = tempfile.mkdtemp(prefix="cra-coverage.")
+    work = tempfile.mkdtemp(prefix="drift-coverage.")
     failures = []
     try:
         cov = harness_coverage(work, failures)
@@ -147,9 +147,9 @@ def main():
     core_lines = [c for f, lines in core.items() if "/Sources/" in f for c in lines.values()]
     if core_lines:
         core_pct = pct(sum(1 for c in core_lines if c > 0), len(core_lines))
-        report.append(f"CraCore: {core_pct:.1f} % of {len(core_lines)} lines (minimum {CORE_MIN:.0f} %)")
+        report.append(f"DriftCore: {core_pct:.1f} % of {len(core_lines)} lines (minimum {CORE_MIN:.0f} %)")
         if core_pct < CORE_MIN:
-            failed.append(f"CraCore coverage {core_pct:.1f} % < {CORE_MIN:.0f} %")
+            failed.append(f"DriftCore coverage {core_pct:.1f} % < {CORE_MIN:.0f} %")
 
     changed = changed_lines(base)
     measured, hit, uncovered, unmeasured = 0, 0, [], []

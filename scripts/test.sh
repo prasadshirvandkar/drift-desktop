@@ -2,7 +2,7 @@
 # Every test that runs without Chromium, a window server session or a profile: what CI runs
 # on each pull request. Seconds, and no vendor/cef needed.
 #   scripts/test.sh           all of them
-#   scripts/test.sh core      only Packages/CraCore (swift test)
+#   scripts/test.sh core      only Packages/DriftCore (swift test)
 # A new harness is one more `suite` line below.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -14,7 +14,7 @@ suite() {
   if ! "$@"; then failed+=("$name"); fi
 }
 
-suite "CraCore" swift test --package-path Packages/CraCore
+suite "DriftCore" swift test --package-path Packages/DriftCore
 if [ "${1:-}" != core ]; then
   suite "Browser manager" Tests/test-browser-manager.sh
   suite "Floating sidebar" scripts/test-floating-sidebar.sh

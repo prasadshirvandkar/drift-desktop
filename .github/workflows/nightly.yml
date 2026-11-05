@@ -40,8 +40,8 @@ jobs:
 
       - name: Scenarios
         env:
-          CRA_FLAGS: backdrop=${{ matrix.backdrop }}
-          CRA_SCENARIO_SCREEN: "1"
+          DRIFT_FLAGS: backdrop=${{ matrix.backdrop }}
+          DRIFT_SCENARIO_SCREEN: "1"
         run: |
           {
             echo "## Scenarios, backdrop=${{ matrix.backdrop }}"
@@ -71,7 +71,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Harnesses
         env:
-          CRA_TEST_SWIFTC_FLAGS: -sanitize=${{ matrix.sanitizer }}
+          DRIFT_TEST_SWIFTC_FLAGS: -sanitize=${{ matrix.sanitizer }}
         run: |
           for t in scripts/test-*.sh Tests/test-*.sh; do
             case "$t" in scripts/test-update.sh|scripts/test.sh) continue ;; esac
@@ -86,8 +86,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: 400 000 mutated inputs under AddressSanitizer
         env:
-          CRA_FUZZ_ITERATIONS: "400000"
-          CRA_FUZZ_SEED: ${{ github.run_id }}
+          DRIFT_FUZZ_ITERATIONS: "400000"
+          DRIFT_FUZZ_SEED: ${{ github.run_id }}
         run: scripts/fuzz.sh
       - name: Keep the crashing input
         if: failure()
