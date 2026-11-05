@@ -141,7 +141,7 @@ struct UnlockStep: View {
     }
 }
 
-// MARK: - Exported file (Dia's SafariExportedDataView; also Firefox and Zen passwords)
+// MARK: - Exported file (Dia's SafariExportedDataView; also Firefox passwords)
 
 struct ExportedFileStep: View {
     let model: ImportFlowModel

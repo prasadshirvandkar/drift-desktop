@@ -1,7 +1,7 @@
 import AppKit
 import Compression
 
-// Firefox (and Zen's bookmarks and favicons, see ZenImporter): bookmarks from places.sqlite and
+// Firefox: bookmarks from places.sqlite and
 // open tabs from the session store (mozLz4). Saved logins come in only through
 // Firefox's own export (about:logins ▸ Export Passwords…), read with
 // PasswordCSV like Safari's exported Passwords.csv.

@@ -256,7 +256,7 @@ final class ImportFlowModel {
         guard canContinueFromSource, let source else { return }
         switch source.kind {
         case .safari: go(.safariExport)
-        case .firefox, .zen: go(.passwordsFile)
+        case .firefox: go(.passwordsFile)
         case .arc, .dia, .chromium: credentialProfiles.isEmpty ? goToSpaces() : go(.unlock)
         }
     }
@@ -357,7 +357,7 @@ final class ImportFlowModel {
     }
 
     /// Safari's exported .zip or folder (bookmarks, history, passwords) or
-    /// Firefox's (or Zen's) exported passwords CSV.
+    /// Firefox's exported passwords CSV.
     func readExport(_ url: URL) {
         guard let source, !readingExport else { return }
         readingExport = true
@@ -411,7 +411,7 @@ final class ImportFlowModel {
         credentialsStaged = false
         switch source.kind {
         case .safari: go(.safariExport)
-        case .firefox, .zen: go(.passwordsFile)
+        case .firefox: go(.passwordsFile)
         default: go(.unlock)
         }
     }
