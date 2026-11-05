@@ -16,9 +16,6 @@ MainActor.assumeIsolated {
     NewestCopy.openNewerInstalledCopy()
     NewestCopy.replaceOlderRunningCopy()
 
-    // The icon picked in Settings, before the Dock first shows the running app.
-    AppIconManager.shared.applyAtLaunch()
-
     // Passwords and cookies staged by the import go into the profile while no
     // Chromium has it open: before initializing, and only when no other Cra runs.
     // The run loop has not started, so the list can still hold a Cra that just quit.
