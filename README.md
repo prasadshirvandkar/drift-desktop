@@ -11,8 +11,8 @@
 
 This is the native Drift: the same feature set as the Electron Drift
 ([drift-desktop](https://github.com/prasadshirvandkar/drift-desktop)), rebuilt on
-[Drift](https://github.com/VictorKildahl/cra), a native Arc-style browser by Victor Kildahl
-(MIT). Features Drift has and Drift doesn't (Little Windows, Peek, Capture, live folders,
+[Cra](https://github.com/VictorKildahl/cra), a native Arc-style browser by Victor Kildahl
+(MIT). Features Cra has and Drift doesn't (Little Windows, Peek, Capture, live folders,
 the update banner, the now-playing player, Tidy Downloads, alternate app icons, the
 Performance pane) are left out.
 
@@ -31,5 +31,5 @@ Electron Drift's while both are installed.
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE), which keeps Drift's copyright notice. Arc is a trademark of
+MIT, see [LICENSE](LICENSE), which keeps Cra's copyright notice. Arc is a trademark of
 The Browser Company. Drift is an independent project and is not affiliated with it.

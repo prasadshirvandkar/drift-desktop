@@ -22,7 +22,7 @@ the shape before you spend the time.
 
 ## Getting set up
 
-    git clone https://github.com/VictorKildahl/cra.git
+    git clone https://github.com/prasadshirvandkar/drift-desktop.git
     cd drift
     scripts/build.sh          # fetches CEF on first run, builds build/Drift.app
     scripts/build.sh debug    # debug build
