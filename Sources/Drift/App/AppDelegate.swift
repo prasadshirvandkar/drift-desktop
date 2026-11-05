@@ -618,7 +618,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private func leaveMenuBarForWindow() {
         guard NSApp.activationPolicy() != .regular else { return }
         NSApp.setActivationPolicy(.regular)
-        AppIconManager.shared.applyAfterReturningToDock()
         if NSApp.isHidden { NSApp.unhide(nil) }
     }
 
@@ -1473,7 +1472,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 return
             }
             // What the Dock tile and the ⌘-Tab switcher show for Drift (#319).
-            if let label = dict["dockTile"] { DriftLog.note("dock tile \(label): \(AppIconManager.shared.dockTileReadout())"); return }
             if let label = dict["downloadState"] {
                 let rows = DownloadHistory.shared.live.map { DownloadRow.subtitle($0.row, now: Date()) }
                 let progress = DownloadHistory.shared.progress.map { String(format: "%.3f", $0) } ?? "none"

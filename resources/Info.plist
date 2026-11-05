@@ -29,9 +29,6 @@
 	<string>__BUILD__</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
-	<!-- Keeps the icon picked in Settings in the Dock while Drift is not running. -->
-	<key>NSDockTilePlugIn</key>
-	<string>DriftDockTile.docktileplugin</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSApplicationCategoryType</key>

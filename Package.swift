@@ -27,9 +27,6 @@ let package = Package(
     products: [
         .executable(name: "Drift", targets: ["Drift"]),
         .executable(name: "DriftHelper", targets: ["DriftHelper"]),
-        // Loaded by the Dock, not by Drift; scripts/build.sh wraps it in
-        // Drift.app/Contents/PlugIns/DriftDockTile.docktileplugin.
-        .library(name: "DriftDockTile", type: .dynamic, targets: ["DriftDockTile"]),
     ],
     // Models and decisions that need no AppKit or CEF, with tests that run without vendor/cef.
     dependencies: [.package(path: "Packages/DriftCore")],
@@ -59,12 +56,6 @@ let package = Package(
                 .linkedFramework("AppKit"),
                 .linkedFramework("IOSurface"),
             ]
-        ),
-        // Dock tile plug-in: keeps the icon picked in Settings after Drift quits.
-        .target(
-            name: "DriftDockTile",
-            path: "Sources/DriftDockTile",
-            linkerSettings: [.linkedFramework("AppKit")]
         ),
         // The browser itself: AppKit window, SwiftUI sidebar and command bar.
         .executableTarget(

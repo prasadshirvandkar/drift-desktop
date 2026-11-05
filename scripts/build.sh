@@ -66,7 +66,6 @@ echo -n "APPL????" > "$APP/Contents/PkgInfo"
 [ -d resources/brand ] && cp -R resources/brand "$APP/Contents/Resources/brand"
 [ -d resources/blocklist ] && cp -R resources/blocklist "$APP/Contents/Resources/blocklist"
 [ -d resources/browsers ] && cp -R resources/browsers "$APP/Contents/Resources/browsers"
-[ -d resources/app-icons ] && cp -R resources/app-icons "$APP/Contents/Resources/app-icons"
 [ -d resources/licenses ] && cp -R resources/licenses "$APP/Contents/Resources/licenses"
 [ -d resources/fonts ] && cp -R resources/fonts "$APP/Contents/Resources/fonts"
 
@@ -95,15 +94,8 @@ for entry in "|" " (Alerts)|.alerts" " (GPU)|.gpu" " (Plugin)|.plugin" " (Render
   fi
 done
 
-# The Dock tile plug-in (Info.plist NSDockTilePlugIn), a SwiftPM dynamic library in a bundle.
-DOCK_TILE="$APP/Contents/PlugIns/DriftDockTile.docktileplugin"
-mkdir -p "$DOCK_TILE/Contents/MacOS"
-cp "$BIN/libDriftDockTile.dylib" "$DOCK_TILE/Contents/MacOS/DriftDockTile"
-sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" resources/DockTile-Info.plist > "$DOCK_TILE/Contents/Info.plist"
-
 # Every executable must run on the CPU this build is for.
 for exe in "$APP/Contents/MacOS/Drift" "$APP"/Contents/Frameworks/*.app/Contents/MacOS/* \
-           "$DOCK_TILE/Contents/MacOS/DriftDockTile" \
            "$APP/Contents/Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework"; do
   lipo "$exe" -verify_arch "$ARCH" || { echo "$exe has no $ARCH code: $(lipo -archs "$exe")" >&2; exit 1; }
 done
@@ -127,7 +119,6 @@ FW="$APP/Contents/Frameworks/Chromium Embedded Framework.framework"
 find "$FW/Libraries" -name '*.dylib' -print0 2>/dev/null | while IFS= read -r -d '' lib; do sign "$lib"; done
 sign "$FW"
 for h in "$APP"/Contents/Frameworks/*.app; do sign "$h" "$ROOT/resources/DriftHelper.entitlements"; done
-sign "$DOCK_TILE"
 # Passkeys need entitlements only a provisioning profile can grant: the Touch ID
 # keychain group ("<app id>.webauthn", scripts/cef-patches) and, once Apple approves
 # it, iCloud Keychain (web-browser.public-key-credential). With
