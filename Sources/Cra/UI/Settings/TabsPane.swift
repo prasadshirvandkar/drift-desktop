@@ -31,15 +31,9 @@ struct TabsPane: View {
                     .font(.system(size: 11)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            // Arc's Links pane: the Little Arc switch and "Choose where links open inside
-            // Arc." with an "Air Traffic Control…" button.
+            // Where links open: "Choose where links open inside Drift." with an
+            // "Air Traffic Control…" button.
             SettingsFormRow(label: "Links:") {
-                SettingsCheckbox(title: "Links from other apps open in a Little Window", isOn: $store.settings.openExternalLinksInLittleWindow)
-                SettingsCheckbox(title: "Open a Peek window when clicking on links to other sites", isOn: $store.settings.peekLinksToOtherSites)
-                SettingsCheckbox(title: "In every tab, not only Favorites and Pinned tabs", isOn: $store.settings.peekInEveryTab)
-                    .disabled(!store.settings.peekLinksToOtherSites)
-                    .padding(.leading, 20)
-                SettingsCheckbox(title: "Open a Peek window when clicking on links with Shift held", isOn: $store.settings.peekOnShiftClick)
                 // GitHub #183, Chrome's way and not Arc's: the page stays in front.
                 SettingsCheckbox(title: "Open links in new tabs in the background", isOn: $store.settings.openLinksInBackground)
                 Text("“Open Link in New Tab” keeps the page you’re reading in front. “Open Link in Foreground Tab” and ⇧⌘-click still switch to the new tab.")

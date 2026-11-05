@@ -31,7 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     static let reservedActions: Set<String> = Set([
         "newTab", "newWindow", "newIncognitoWindow", "closeTab", "closeWindow", "reopenClosedTab", "editURL", "toggleSidebar", "toggleToolbar",
         "nextTab", "previousTab", "recentTab", "recentTabBackward", "nextSpace", "previousSpace", "devTools", "jsConsole", "inspectElement",
-        "viewArchive", "openLibrary", "settings", "clearToday", "newLittleWindow", "promoteLittleWindow",
+        "viewArchive", "openLibrary", "settings", "clearToday", "promoteLittleWindow",
         "addSplitView", "closeSplitPane",
     ] + (1...9).flatMap { ["item\($0)", "space\($0)", "moveTabToSpace\($0)"] })
 
@@ -298,15 +298,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         // Links from other apps never land in an incognito window (Chrome does the same).
         useNormalWindow()
-        // Arc's Air Traffic Control: the first matching route, else the default
-        // ("Links from other apps open in Little Arc").
+        // Air Traffic Control: the first matching route, else a tab in the most recent space.
+        // (A Little Window destination from older settings opens a tab too: Drift has none.)
         switch store.settings.destination(forExternalURL: url) {
-        case .littleWindow:
-            openLittleWindow(url: url)
-            return
         case .space(let id) where store.space(id) != nil:
             store.createTab(url: url, in: id, select: true)
-        case .space, .mostRecentSpace:
+        case .space, .mostRecentSpace, .littleWindow:
             store.createTab(url: url, select: true)
         }
         main.showWindow(nil)
@@ -541,9 +538,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             // space=<id> (#168): a real, normal space, as Air Traffic Control routes to; an unknown
             // or incognito one opens where it did before, in the space in use.
             let space = q("space").flatMap(UUID.init(uuidString:)).flatMap { store.space($0) != nil && !store.isIncognito(space: $0) ? $0 : nil }
-            if little {
-                openLittleWindow(url: url, space: space)
-            } else if let space {
+            if let space {
                 // Held: useNormalWindow(forSpace:) can change which window is main.
                 let target = useNormalWindow(forSpace: space)
                 let tab = store.createTab(url: url, in: space, select: !background, window: target.windowID)
@@ -825,7 +820,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             return store.selectedTabID.flatMap { store.splitContaining($0) } != nil
         case "addSplitView": return store.selectedTabID != nil
         case "editSpace", "deleteSpace", "nextSpace", "previousSpace", "manageSpaces": return !main.isIncognito
-        case "closeLittleWindows": return !littleWindows.isEmpty
         case let id? where id.hasPrefix("moveTabToSpace"):
             guard let n = Int(id.dropFirst(14)), n >= 1, n <= store.spaceOrder.count else { return false }
             if let little = keyLittleWindow { return little.hasPage }
@@ -937,8 +931,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if let little = keyLittleWindow, little.handle(action: id) { return }
         let current = store.selectedTabID
         switch id {
-        case "newLittleWindow": openLittleWindow(url: "")
-        case "closeLittleWindows": closeLittleWindows()
         case "promoteLittleWindow": break  // only meaningful while a little window is key
         case "newTab": main.openCommandBar(.newTab)
         case "newWindow": openNewWindow()
@@ -1141,7 +1133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         menubar.addItem(submenu: appMenu, title: "Cra")
 
         let file = NSMenu(title: "File")
-        for id in ["newTab", "newWindow", "newIncognitoWindow", "newLittleWindow", "reopenClosedTab", "editURL", "newFolder", "newSpace"] { file.addItem(item(id)) }
+        for id in ["newTab", "newWindow", "newIncognitoWindow", "reopenClosedTab", "editURL", "newFolder", "newSpace"] { file.addItem(item(id)) }
         file.addItem(.separator())
         file.addItem(item("closeWindow")); file.addItem(item("closeTab"))
         file.addItem(.separator())
@@ -1217,8 +1209,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         window.addItem(std("Zoom", #selector(NSWindow.performZoom(_:))))
         window.addItem(.separator())
         window.addItem(item("openLibrary")); window.addItem(item("viewDownloads"))
-        window.addItem(.separator())
-        window.addItem(item("promoteLittleWindow")); window.addItem(item("closeLittleWindows"))
         window.addItem(.separator())
         window.addItem(std("Bring All to Front", #selector(NSApplication.arrangeInFront(_:))))
         menubar.addItem(submenu: window, title: "Window")

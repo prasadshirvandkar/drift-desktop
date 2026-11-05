@@ -176,9 +176,12 @@ struct SidebarModelTests {
         #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings)).toolbarShowsFullURL)
     }
 
-    @Test func littleWindowSwitchIsTheDefaultDestination() {
+    /// Drift opens links from other apps in a tab of the most recent space; the switch still
+    /// reads and writes an older settings file's Little Window choice.
+    @Test func linksFromOtherAppsOpenInATabByDefault() {
         var settings = AppSettings()
-        #expect(settings.openExternalLinksInLittleWindow)
+        #expect(!settings.openExternalLinksInLittleWindow)
+        #expect(settings.defaultLinkDestination == .mostRecentSpace)
         settings.openExternalLinksInLittleWindow = false
         #expect(settings.defaultLinkDestination == .mostRecentSpace)
         settings.openExternalLinksInLittleWindow = true

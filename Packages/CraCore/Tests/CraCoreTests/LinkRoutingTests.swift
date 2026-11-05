@@ -37,7 +37,7 @@ struct LinkRoutingTests {
         ]
         #expect(settings.destination(forExternalURL: "https://example.com/call") == .space(work))
         #expect(settings.destination(forExternalURL: "https://meet.google.com/abc") == .mostRecentSpace)
-        #expect(settings.destination(forExternalURL: "https://other.test/") == .littleWindow, "no match: the default")
+        #expect(settings.destination(forExternalURL: "https://other.test/") == .mostRecentSpace, "no match: the default")
     }
 
     @Test func styles() {

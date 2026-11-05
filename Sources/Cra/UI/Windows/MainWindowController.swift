@@ -1398,12 +1398,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         }
     }
 
-    /// Arc's Peek (PeekTrigger): the link opens over the window and the tab stays put.
+    /// Drift has no Peek: links open in tabs as they always do.
     func browserManagerOpensPeek(url: String, fromTab tabID: UUID, pageURL: String, shiftClick: Bool, newTab: Bool) -> Bool {
-        guard !isIncognito, PeekTrigger.opens(url, from: pageURL, shiftClick: shiftClick, newTab: newTab,
-                                               fromPinned: store.isPinned(tabID), settings: store.settings) else { return false }
-        app.openPeek(url: url, over: self, fromTab: tabID)
-        return true
+        false
     }
 
     /// The area Arc's Peek is centred on (window coordinates): right of the sidebar to the

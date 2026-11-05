@@ -128,8 +128,6 @@ struct AirTrafficControlView: View {
                     Text("\(space.emoji) \(space.title)").tag(LinkDestination.space(space.id))
                 }
             }
-            Divider()
-            Text("Little Window").tag(LinkDestination.littleWindow)
         }
         .labelsHidden()
         .frame(width: 165)
