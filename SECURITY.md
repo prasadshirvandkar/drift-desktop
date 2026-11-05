@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Please report security problems privately through
-[GitHub's private vulnerability reporting](https://github.com/VictorKildahl/cra/security/advisories/new),
+[GitHub's private vulnerability reporting](https://github.com/prasadshirvandkar/drift-desktop/security/advisories/new),
 not in a public issue. Include the Drift version (Drift ▸ About Drift), your macOS version, and
 the steps or a page that shows the problem.
 
