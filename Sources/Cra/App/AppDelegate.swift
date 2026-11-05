@@ -80,7 +80,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         installCommandFileWatcher()
         composition.startPeriodicWork { [weak self] in self?.sleepIdleTabs() }
         logSidebarProblems()
-        LiveFolderManager.shared.start(store: store)
         // A restart into an update while the user was away leaves the front app alone.
         if HitchMonitor.background {
             // Measured behind whatever is in front; still on screen, so pages keep drawing.
@@ -948,13 +947,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "newFolder":
             let f = store.createFolder(named: "New Folder", in: store.focusedSpace.pinnedContainerID, index: 0)
             main.sidebarUI.renamingID = f.id
-        case "newGitHubLiveFolder":
-            guard !main.isIncognito else { break }
-            let sid = store.focusedSpace.id
-            let isNew = store.liveFolder(.github, inSpace: sid) == nil
-            guard let f = store.createLiveFolder(.github, inSpace: sid) else { break }
-            store.setExpanded(f.id, true)
-            if isNew { LiveFolderManager.shared.refresh(f.id) }
         case "newSpace": main.showSpaceEditor(space: nil)
         case "editSpace": if !main.isIncognito { main.showSpaceEditor(space: store.focusedSpace) }
         case "changeProfile": if !main.isIncognito { main.showChangeProfileDialog(forSpace: store.focusedSpace.id) }
