@@ -62,7 +62,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .general: return ["default browser", "dock", "login", "startup", "sync", "icloud", "folder"]
         case .tabs: return ["address bar", "toolbar", "sidebar", "new tab", "spaces", "favorites", "folder previews", "gmail",
-                            "edge to edge", "margin", "picture in picture", "pip", "video", "haptic", "archive", "cleanup", "sleep", "memory"]
+                            "edge to edge", "margin", "liquid glass", "glass", "translucent", "transparent", "picture in picture", "pip", "video", "haptic", "archive", "cleanup", "sleep", "memory"]
         case .links: return ["background tabs", "new tabs", "air traffic control", "routes", "other apps", "open links"]
         case .privacy: return ["ads", "trackers", "blocking", "cookie banners", "fingerprinting", "https", "secure connections",
                                "dns", "clear browsing data", "cookies", "history"]

@@ -35,6 +35,14 @@ struct TabsPane: View {
             // Settings that change how Drift looks carry a picture of the change.
             SettingsHeader("Sidebar").padding(.top, 20)
             SettingsFeatureCard {
+                // Drift's own: macOS 26's Liquid Glass, tinted with the space's colour.
+                SettingsToggleRow("Liquid Glass sidebar",
+                                  detail: Self.glassAvailable
+                                      ? "The sidebar and the frame round the page turn to translucent glass tinted with the space’s colour, the desktop showing through."
+                                      : "The sidebar and the frame round the page turn to translucent glass tinted with the space’s colour. Needs macOS 26 or later.",
+                                  isOn: $store.settings.liquidGlassSidebar,
+                                  enabled: Self.glassAvailable)
+                SettingsCardDivider()
                 SettingsSwitchRow("New tabs at the top",
                                   detail: "A new tab goes above your other tabs instead of below them.",
                                   isOn: $store.settings.newTabsAtTop) { SettingsArt.newTabsAtTop }
@@ -107,6 +115,11 @@ struct TabsPane: View {
             }
             SettingsFootnote(tabSleepNote)
         }
+    }
+
+    private static var glassAvailable: Bool {
+        if #available(macOS 26.0, *) { return true }
+        return false
     }
 
     /// Says which tabs stay in memory, before the user finds out.

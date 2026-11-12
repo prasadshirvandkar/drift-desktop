@@ -33,6 +33,46 @@ final class ShellView: NSView {
     /// AppKit's materials, and Arc's sidebar, go opaque. The backdrop layer path follows (GitHub #156).
     private var reduceTransparency = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
     var usesBackdropLayer: Bool { (solidBackdrop || vibrantLight && !vibrantDark) && backdropLayer != nil }
+    /// Settings ▸ Tabs & Spaces ▸ Liquid Glass sidebar: Liquid Glass under the sidebar and the
+    /// margin round the page, in place of the blur and the space's gradient (macOS 26 and later).
+    private var glass: NSView?
+    /// Whether the glass is what shows now (setGlass).
+    private(set) var showsGlass = false
+
+    /// Turns the Liquid Glass background on with `tint` (the space's colour), or off with nil.
+    /// False when this macOS has no Liquid Glass; the theme's own background stays then.
+    @discardableResult
+    func setGlass(tint: NSColor?) -> Bool {
+        guard #available(macOS 26.0, *) else { showsGlass = false; return false }
+        guard let tint else {
+            glass?.isHidden = true
+            backgroundHost.isHidden = false
+            showsGlass = false
+            refreshLift()
+            return false
+        }
+        let view: NSGlassEffectView
+        if let g = glass as? NSGlassEffectView {
+            view = g
+        } else {
+            view = NSGlassEffectView(frame: bounds)
+            view.style = .regular
+            view.cornerRadius = 0
+            addSubview(view, positioned: .below, relativeTo: backgroundHost)
+            glass = view
+        }
+        view.tintColor = tint
+        view.isHidden = false
+        // The glass is the background: no blur under it, no gradient over it.
+        vibrancy.isHidden = true
+        vibrancyLift.isHidden = true
+        backdropHost.isHidden = true
+        backgroundHost.isHidden = true
+        showsGlass = true
+        needsLayout = true
+        return true
+    }
+
     /// Lifts the dark blur toward Arc's mid-grey base before the gradient goes on.
     let vibrancyLift = NSView()
     let backgroundHost: NSView
@@ -212,6 +252,8 @@ final class ShellView: NSView {
     }
 
     func refreshLift() {
+        // Liquid Glass is the whole background: the blur and its lift stay down under it.
+        guard !showsGlass else { return }
         let t = DriftTuning.shared
         let lift = vibrantDark ? (windowActive ? 0.15 : 0.93) : (windowActive ? t.liftActive : t.liftInactive)
         vibrancyLift.layer?.backgroundColor = NSColor(white: 1, alpha: lift).cgColor
@@ -678,6 +720,7 @@ final class ShellView: NSView {
     override func layout() {
         super.layout()
         vibrancy.frame = bounds
+        glass?.frame = bounds
         backdropHost.frame = bounds
         CATransaction.begin(); CATransaction.setDisableActions(true)
         backdropLayer?.frame = backdropHost.bounds

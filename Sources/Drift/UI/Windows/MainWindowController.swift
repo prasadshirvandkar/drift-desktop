@@ -51,6 +51,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     private var lastSidebarVisible = true
     /// The theme the background and placeholder root views were made with.
     private var shownTheme: SpaceTheme?
+    /// Whether the Liquid Glass sidebar was on when the theme was last applied.
+    private var shownGlass: Bool?
     private var lastSidebarWidth: CGFloat = 0
     private var commandBarOpenedAt = Date.distantPast
     private var commandBarClosingClick = DismissingClick()
@@ -495,6 +497,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         }
     }
 
+    /// The space's colour for the glass: its accent, else the most colourful of its theme colours
+    /// (a dark space's first colour is often near black), see-through enough for the glass to show.
+    static func glassTint(_ theme: SpaceTheme, dark: Bool) -> NSColor {
+        let colors = theme.colors.map { NSColor(hex: $0).usingColorSpace(.deviceRGB) ?? NSColor(hex: $0) }
+        let vivid = colors.max { $0.saturationComponent * $0.brightnessComponent < $1.saturationComponent * $1.brightnessComponent }
+        let base = theme.accent.map { NSColor(hex: $0) } ?? vivid ?? .gray
+        return base.withAlphaComponent(dark ? 0.55 : 0.45)
+    }
+
     func refresh() {
         guard !isTornDown, !isPutAway else { return }
         let space = focusedSpace
@@ -505,8 +516,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         // view rebuilds its whole SwiftUI tree, and a new window appearance or background redraws
         // every view, so all of these follow the theme only when it changes. What the root
         // views show beyond the palette they observe themselves.
-        if shownTheme != space.theme.shown {
+        let glassOn = store.settings.liquidGlassSidebar
+        if shownTheme != space.theme.shown || shownGlass != glassOn {
             shownTheme = space.theme.shown
+            shownGlass = glassOn
             // A swipe in the floating sidebar changes space under it (issue #12).
             floatingSidebar?.refreshBackdrop()
             shell.placeholderHost.wantsLayer = true
@@ -526,6 +539,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             shell.setTheme(vibrantDark: palette.isDark, vibrantLight: palette.vibrant && !palette.isDark, solid: palette.solid)
             window?.isOpaque = !palette.vibrant
             window?.backgroundColor = palette.vibrant ? .clear : NSColor(palette.gradientColors.first ?? .gray)
+            // Liquid Glass sidebar: the glass, tinted with the space's colour, shows the desktop
+            // through the sidebar and the margin round the page.
+            if shell.setGlass(tint: glassOn ? Self.glassTint(space.theme.shown, dark: palette.isDark) : nil) {
+                window?.isOpaque = false
+                window?.backgroundColor = .clear
+            }
         }
 
         let ring = NSColor(space.theme.shadedDark)
