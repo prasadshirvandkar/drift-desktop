@@ -1,0 +1,10 @@
+# ⌃⌘P pops the playing video into Picture in Picture. Arc's Extensions ▸ Picture in Picture has
+# no shortcut; Drift's own default is reserved so a video page can't take the chord first.
+budget rss=900 stalls50=40
+pace 0.5
+
+drift://open?url=file://${FIXTURES}/Pages/video.html
+expect-log loaded file:
+wait 2
+drift://debug?key=p,35,1310720
+expect-log enters Picture in Picture

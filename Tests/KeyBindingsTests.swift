@@ -15,6 +15,16 @@ enum KeyBindingsTests {
     static func main() {
         recordedShortcuts()
         let registry = KeyBindingRegistry.shared
+        let pip = Shortcut("p", [.control, .command])
+        expect(registry.action("pictureInPicture")?.shortcuts == [pip],
+               "Picture in Picture defaults to ⌃⌘P (Drift's own; Arc ships none)")
+        expect(registry.action("pictureInPicture")?.shortcuts.first?.display == "⌃⌘P",
+               "Picture in Picture shows as ⌃⌘P")
+        let pipEvent = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.control, .command],
+                                        timestamp: 0, windowNumber: 0, context: nil, characters: "p",
+                                        charactersIgnoringModifiers: "p", isARepeat: false, keyCode: 35)!
+        expect(registry.action(for: pipEvent)?.id == "pictureInPicture",
+               "⌃⌘P resolves to Picture in Picture")
         let builtIn = registry.actions.count
         let github = KeyAction(id: "newGitHubLiveFolder", name: "New GitHub Live Folder", section: .file, shortcuts: [], triggers: ["github"])
         let jira = KeyAction(id: "liveFolderPlugin:drift.jira", name: "New Jira Live Folder", section: .file, shortcuts: [], triggers: ["jira"])
