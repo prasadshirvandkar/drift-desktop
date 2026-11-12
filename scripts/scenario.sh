@@ -11,6 +11,9 @@
 # DRIFT_APP (default build/Drift.app) picks the build; DRIFT_FLAGS (FeatureFlags) is passed on, so
 # DRIFT_FLAGS=backdrop=material runs the NSVisualEffectView path. Scenarios marked
 # "requires screen" (they take over a Space) run only with DRIFT_SCENARIO_SCREEN=1, as in CI.
+# DRIFT_BUDGETS=report (the nightly on GitHub's runners) prints budgets and snapshot differences
+# without failing on them: they were set on a Mac, and a runner VM's numbers differ. What the app
+# does (expect-log, faults, crashes, helpers, quitting) fails everywhere.
 # Logs land in build/scenarios/<name>/.
 #
 # Scenario lines: a drift:// command (sent through DRIFT_COMMAND_FILE, then `pace` seconds),
@@ -27,11 +30,30 @@
 #   snapshot <View[,n]> <name>  the nth visible view of that class drawn to PNG and compared with
 #                               Tests/Snapshots/<name>.png (DRIFT_SNAPSHOT_RECORD=1 records it)
 #   fresh                       no seeded settings: onboarding shows, as on a new Mac
+#   seed <file> <json>          that data-folder file before launch (a seeded settings.json
+#                               replaces the default one)
+#   env <NAME=value>            passed to Drift
+#   arg <--switch=value>        on Drift's command line, for Chromium (the first launch only: a
+#                               relaunch drops it)
+#   extension <folder>          copied into the data folder's Extensions/ before launch, as an
+#                               import leaves an extension
+#   home                        a throwaway home folder, so downloads stay out of ~/Downloads
+#   crash-report <file>         copied into the throwaway home's Library/Logs/DiagnosticReports
+#                               before launch, as macOS leaves one (needs home)
 #   requires screen
 #   port <n>                    serve ${PAGE} on a fixed port (snapshots show the address)
-# ${FIXTURES}, ${PAGE} (Tests/Fixtures/Pages/page.html from a local server, so it has a host
-# for developer mode and tab sleep), ${EXTENSION_ID} (Tests/Fixtures/Extension) and
-# ${SIDE_PANEL_EXTENSION_ID} (Tests/Fixtures/SidePanelExtension) expand.
+# ${FIXTURES}, ${ORIGIN} (that server's http://127.0.0.1:<port>, which also answers a POST with 204,
+# logs it to server.log and keeps its body in posts/), ${PAGE} (Tests/Fixtures/Pages/page.html from a local server, so it has a host
+# for developer mode and tab sleep), ${WEBKIT} (that server as http://localhost:<port>, a host the
+# run treats as a DRM service, so its pages open in WebKit), ${MUSIC} (that server as
+# http://nts.live:<port>, a recognized music host, for a scenario whose `arg` maps the name to
+# 127.0.0.1), ${EXTENSION_ID} (Tests/Fixtures/Extension) and
+# ${SIDE_PANEL_EXTENSION_ID} (Tests/Fixtures/SidePanelExtension) and ${DOWNLOAD_EXTENSION_ID}
+# (Tests/Fixtures/DownloadExtension) and ${WEB_STORE_COPY_ID} (Tests/Fixtures/WebStoreCopy) and
+# ${TABS_CREATE_EXTENSION_ID} (Tests/Fixtures/TabsCreateExtension) expand,
+# and ${STALL}, an address on 127.0.0.1 that takes connections and never answers (a download
+# that never ends), and ${TRICKLE}, one that answers with a 10 MB file to save, sends the first
+# 64 KB and holds the rest back (a download that stays in progress).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
@@ -39,6 +61,9 @@ APP="${DRIFT_APP:-$ROOT/build/Drift.app}"
 FIXTURES="$ROOT/Tests/Fixtures"
 EXTENSION_ID="$(cat "$FIXTURES/Extension/ID")"
 SIDE_PANEL_EXTENSION_ID="$(cat "$FIXTURES/SidePanelExtension/ID")"
+DOWNLOAD_EXTENSION_ID="$(cat "$FIXTURES/DownloadExtension/ID")"
+WEB_STORE_COPY_ID="$(cat "$FIXTURES/WebStoreCopy/ID")"
+TABS_CREATE_EXTENSION_ID="$(cat "$FIXTURES/TabsCreateExtension/ID")"
 
 if [ "${1:-}" = "all" ]; then
   failed=()
@@ -53,22 +78,44 @@ fi
 NAME="${1:?usage: scripts/scenario.sh <name>|all}"
 FILE="Tests/Scenarios/$NAME.scenario"
 [ -f "$FILE" ] || { echo "No scenario $FILE"; exit 2; }
-[ -x "$APP/Contents/MacOS/Drift" ] || { echo "No Drift at $APP (scripts/build.sh debug)"; exit 2; }
+[ -x "$APP/Contents/MacOS/Drift" ] || { echo "No Drift at $APP (scripts/build.sh; budgets are a release build's)"; exit 2; }
 if grep -q '^requires screen' "$FILE" && [ "${DRIFT_SCENARIO_SCREEN:-}" != "1" ]; then
   echo "$NAME: skipped (takes over the screen; DRIFT_SCENARIO_SCREEN=1 runs it)"; exit 0
 fi
 
 OUT="$ROOT/build/scenarios/$NAME${DRIFT_FLAGS:+-${DRIFT_FLAGS//[^a-z]/}}"
 rm -rf "$OUT" && mkdir -p "$OUT"
-DATA="$(mktemp -d /tmp/drift-scenario.XXXXXX)"
+# The physical path: /tmp is a link to /private/tmp, and CEF takes a profile's folder for one
+# outside root_cache_path through it (in-memory storage instead), so spaces on a profile need it.
+DATA="$(cd "$(mktemp -d /tmp/drift-scenario.XXXXXX)" && pwd -P)"
 CMD="$OUT/commands"
 HITCH="$OUT/hitch.log"
 LOG="$DATA/drift.log"
 : > "$CMD"
 STARTED="$OUT/started"
 touch "$STARTED"
+# The scenario's own data files, environment and home folder.
+app_env=(env)
+while read -r _ seed json; do echo "$json" > "$DATA/$seed"; done < <(grep '^seed ' "$FILE")
+while read -r _ kv; do app_env+=("$kv"); done < <(grep '^env ' "$FILE")
+if grep -q '^home$' "$FILE"; then
+  mkdir -p "$DATA/home/Downloads"
+  app_env+=(CFFIXED_USER_HOME="$DATA/home")
+fi
 # Past onboarding, and nothing taken from this Mac's Arc (its toolbar default) unless asked.
-grep -q '^fresh' "$FILE" || echo '{"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}' > "$DATA/settings.json"
+if ! grep -q '^fresh' "$FILE" && [ ! -f "$DATA/settings.json" ]; then
+  echo '{"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}' > "$DATA/settings.json"
+fi
+# ${PAGE} is on 127.0.0.1, which starts in Developer Mode as in Arc (#228). Runs start with it
+# turned off, as after ⌃D, so pages show the normal bar; a seeded settings.json that names
+# disabledDefaultDeveloperHosts keeps its own.
+if [ -f "$DATA/settings.json" ]; then
+  python3 -I -c '
+import json, sys
+p = sys.argv[1]; s = json.load(open(p))
+s.setdefault("disabledDefaultDeveloperHosts", ["127.0.0.1"])
+json.dump(s, open(p, "w"))' "$DATA/settings.json"
+fi
 
 PIDS=()
 PID=""
@@ -76,23 +123,100 @@ FAULTS=0
 LOG_OFFSET=0
 PROBLEMS=()
 problem() { PROBLEMS+=("$1"); echo "  ✗ $1"; }
+NOTES=()
+# A budget or a snapshot: a failure, or only a note under DRIFT_BUDGETS=report.
+budget_problem() {
+  if [ "${DRIFT_BUDGETS:-}" = "report" ]; then NOTES+=("$1"); echo "  ⚠ $1"; else problem "$1"; fi
+}
 
 # The fixture pages over http on a free port: a real host, no network.
 FIXED_PORT=$(sed -n 's/^port \([0-9]*\).*/\1/p' "$FILE" | head -1)
-python3 -I -u -m http.server --bind 127.0.0.1 --directory "$FIXTURES/Pages" "${FIXED_PORT:-0}" >"$OUT/server.log" 2>&1 &
+# Not `python3 -m http.server`: it looks up 127.0.0.1's name before it says its port, and on a CI
+# runner that lookup outlasted the wait for every scenario after the first (nightly, 3–6 Nov).
+python3 -I -u -c '
+import functools, http.server, os, socketserver, sys
+class Server(http.server.ThreadingHTTPServer):
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = "127.0.0.1", self.server_address[1]
+class Handler(http.server.SimpleHTTPRequestHandler):
+    # Settings ▸ Privacy sharing posts here under DRIFT_SHARING_ENDPOINT=${ORIGIN}.
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        kind = self.headers.get("Content-Type")
+        print(f"POST {self.path} {len(body)} bytes {kind}", flush=True)
+        os.makedirs(sys.argv[3], exist_ok=True)
+        name = self.path.strip("/").replace("/", "-")
+        open(os.path.join(sys.argv[3], f"{name}-{len(os.listdir(sys.argv[3])) + 1}.json"), "wb").write(body)
+        self.send_response(204)
+        self.end_headers()
+s = Server(("127.0.0.1", int(sys.argv[2])), functools.partial(Handler, directory=sys.argv[1]))
+print(f"Serving HTTP on 127.0.0.1 port {s.server_address[1]}", flush=True)
+s.serve_forever()' "$FIXTURES/Pages" "${FIXED_PORT:-0}" "$OUT/posts" >"$OUT/server.log" 2>&1 &
 SERVER=$!
-for _ in $(seq 1 50); do PORT=$(sed -n 's/.*port \([0-9]*\).*/\1/p' "$OUT/server.log" | head -1); [ -n "$PORT" ] && break; sleep 0.1; done
+disown "$SERVER"  # killed at the end without a "Terminated" line
+for _ in $(seq 1 300); do PORT=$(sed -n 's/.*port \([0-9]*\).*/\1/p' "$OUT/server.log" | head -1); [ -n "$PORT" ] && break; sleep 0.1; done
 PAGE="http://127.0.0.1:${PORT:?http server did not start}/page.html"
+ORIGIN="http://127.0.0.1:$PORT"
+# The same server under another host, which the run lists as a DRM service (DRIFT_WEBKIT_HOSTS):
+# its pages open in WebKit, the way Spotify and Netflix do (ProtectedMediaSites).
+WEBKIT="http://localhost:${PORT}"
+# A music host recognized by MusicNotes, mapped to this Mac by the scenario:
+#   arg --host-resolver-rules=MAP nts.live 127.0.0.1
+MUSIC="http://nts.live:${PORT}"
+# A port that accepts connections (the kernel's backlog does) and never answers one.
+python3 -I -u -c '
+import socket, time
+s = socket.socket()
+s.bind(("127.0.0.1", 0))
+s.listen(64)
+print(s.getsockname()[1], flush=True)
+time.sleep(86400)' >"$OUT/stall.log" 2>&1 &
+STALLER=$!
+disown "$STALLER"
+for _ in $(seq 1 50); do STALL_PORT=$(head -1 "$OUT/stall.log"); [ -n "$STALL_PORT" ] && break; sleep 0.1; done
+STALL="http://127.0.0.1:${STALL_PORT:?stalling port did not open}"
+python3 -I -u -c '
+import socket, threading, time
+s = socket.socket()
+s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(("127.0.0.1", 0))
+s.listen(16)
+print(s.getsockname()[1], flush=True)
+held = []
+def serve(c):
+    try:
+        c.recv(65536)
+        c.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: 10000000\r\n"
+                  b"Content-Disposition: attachment; filename=\"trickle.bin\"\r\n\r\n" + b"\0" * 65536)
+        held.append(c)
+    except OSError:
+        c.close()
+while True:
+    c, _ = s.accept()
+    threading.Thread(target=serve, args=(c,), daemon=True).start()' >"$OUT/trickle.log" 2>&1 &
+TRICKLER=$!
+disown "$TRICKLER"
+for _ in $(seq 1 50); do TRICKLE_PORT=$(head -1 "$OUT/trickle.log"); [ -n "$TRICKLE_PORT" ] && break; sleep 0.1; done
+TRICKLE="http://127.0.0.1:${TRICKLE_PORT:?trickle port did not open}"
+expand() { local s="$1"; s="${s//\$\{FIXTURES\}/$FIXTURES}"; s="${s//\$\{ORIGIN\}/$ORIGIN}"; s="${s//\$\{PAGE\}/$PAGE}"; s="${s//\$\{WEBKIT\}/$WEBKIT}"; s="${s//\$\{MUSIC\}/$MUSIC}"; s="${s//\$\{STALL\}/$STALL}"; s="${s//\$\{TRICKLE\}/$TRICKLE}"; s="${s//\$\{EXTENSION_ID\}/$EXTENSION_ID}"; s="${s//\$\{SIDE_PANEL_EXTENSION_ID\}/$SIDE_PANEL_EXTENSION_ID}"; s="${s//\$\{DOWNLOAD_EXTENSION_ID\}/$DOWNLOAD_EXTENSION_ID}"; s="${s//\$\{WEB_STORE_COPY_ID\}/$WEB_STORE_COPY_ID}"; s="${s//\$\{TABS_CREATE_EXTENSION_ID\}/$TABS_CREATE_EXTENSION_ID}"; printf '%s' "$s"; }
+# AppKit asks "reopen windows?" after a test copy was killed, and that modal blocks every command;
+# Drift restores its own windows from windows.json, so AppKit's restoration is off.
+app_args=(-ApplePersistenceIgnoreState YES)
+while read -r _ a; do app_args+=("$(expand "$a")"); done < <(grep '^arg ' "$FILE")
+while read -r _ f; do mkdir -p "$DATA/Extensions" && cp -R "$(expand "$f")" "$DATA/Extensions/"; done < <(grep '^extension ' "$FILE")
+while read -r _ f; do mkdir -p "$DATA/home/Library/Logs/DiagnosticReports" && cp "$(expand "$f")" "$DATA/home/Library/Logs/DiagnosticReports/"; done < <(grep '^crash-report ' "$FILE")
+for i in "${!app_env[@]}"; do app_env[$i]="$(expand "${app_env[$i]}")"; done
 
-DRIFT_DATA_DIR="$DATA" DRIFT_COMMAND_FILE="$CMD" DRIFT_HITCH_LOG="$HITCH" DRIFT_TEST_BACKGROUND=1 \
+DRIFT_DATA_DIR="$DATA" DRIFT_COMMAND_FILE="$CMD" DRIFT_HITCH_LOG="$HITCH" DRIFT_TEST_BACKGROUND=1 DRIFT_WEBKIT_HOSTS=localhost \
   DRIFT_ARC_DIR="$FIXTURES/Arc" DRIFT_FLAGS="${DRIFT_FLAGS:-}" \
-  "$APP/Contents/MacOS/Drift" >"$OUT/stdout.log" 2>&1 &
+  "${app_env[@]}" "$APP/Contents/MacOS/Drift" ${app_args[@]+"${app_args[@]}"} >"$OUT/stdout.log" 2>&1 &
 PID=$!
 PIDS+=("$PID")
 
 cleanup() {
   for p in "${PIDS[@]}"; do kill -KILL "$p" 2>/dev/null; done
-  kill "$SERVER" 2>/dev/null
+  kill "$SERVER" "$STALLER" "$TRICKLER" 2>/dev/null
   cp "$DATA"/drift*.log "$OUT/" 2>/dev/null
   rm -rf "$DATA"
 }
@@ -122,7 +246,6 @@ sleep 2
 PACE=0.2
 RSS_BUDGET=1500 MAXSTALL=1500 STALLS50=10 LAUNCHSTALL=1000 PERFCPU=0.1
 BASELINE=""
-expand() { local s="$1"; s="${s//\$\{FIXTURES\}/$FIXTURES}"; s="${s//\$\{PAGE\}/$PAGE}"; s="${s//\$\{EXTENSION_ID\}/$EXTENSION_ID}"; s="${s//\$\{SIDE_PANEL_EXTENSION_ID\}/$SIDE_PANEL_EXTENSION_ID}"; printf '%s' "$s"; }
 
 echo "$NAME (pid $PID, logs in ${OUT#$ROOT/})"
 while IFS= read -r raw || [ -n "$raw" ]; do
@@ -174,16 +297,23 @@ while IFS= read -r raw || [ -n "$raw" ]; do
       ! grep -Eq "$re" "$DATA"/drift*.log "$OUT/stdout.log" 2>/dev/null || problem "a log line matching: $re" ;;
     snapshot)
       shot="$OUT/snapshots/$3.png"; ref="$ROOT/Tests/Snapshots/$3.png"
-      mkdir -p "$OUT/snapshots"; send "drift://debug?snapshot=$2&out=$shot"
-      for _ in $(seq 1 25); do [ -s "$shot" ] && break; sleep 0.2; done
-      if [ ! -s "$shot" ]; then problem "no snapshot of $2"
+      # A name shot twice (before and after a relaunch) must not find the first file and stop waiting.
+      shot1x="$OUT/snapshots/$3.1x.png"
+      mkdir -p "$OUT/snapshots"; rm -f "$shot" "$shot1x"; send "drift://debug?snapshot=$2&out=$shot"
+      for _ in $(seq 1 25); do [ -s "$shot" ] || [ -s "$shot1x" ] && break; sleep 0.2; done
+      # References are 2x. On a 1x display (an external monitor, DRIFT_TEST_SCREEN) text and images
+      # are only scaled up, so every one would differ; say that instead, and never record it.
+      if [ -s "$shot1x" ]; then
+        if [ "${DRIFT_SNAPSHOT_RECORD:-}" = "1" ]; then problem "snapshot $3: the window is on a 1x display; record on a Retina one"
+        else budget_problem "snapshot $3: not compared, the window is on a 1x display (references are 2x; use a Retina screen)"; fi
+      elif [ ! -s "$shot" ]; then problem "no snapshot of $2"
       elif [ "${DRIFT_SNAPSHOT_RECORD:-}" = "1" ]; then mkdir -p "$ROOT/Tests/Snapshots"; cp "$shot" "$ref"; echo "  recorded $3"
       elif [ ! -f "$ref" ]; then problem "no reference Tests/Snapshots/$3.png (DRIFT_SNAPSHOT_RECORD=1 records one)"
       else
         [ -x "$OUT/compare-png" ] || xcrun swiftc -O "$ROOT/scripts/compare-png.swift" -o "$OUT/compare-png" 2>"$OUT/compare-png.log"
-        verdict=$("$OUT/compare-png" "$ref" "$shot" "$OUT/snapshots/$3.diff.png" 2>&1) || problem "snapshot $3: $verdict"
+        verdict=$("$OUT/compare-png" "$ref" "$shot" "$OUT/snapshots/$3.diff.png" 2>&1) || budget_problem "snapshot $3: $verdict"
       fi ;;
-    fresh|requires|port) ;;
+    fresh|requires|port|seed|env|arg|extension|home|crash-report) ;;
     *) problem "unknown scenario line: $line" ;;
   esac
 done < "$FILE"
@@ -194,7 +324,7 @@ if alive; then
   rss=$(ps -o rss= -p "$PID" | tr -d ' ')
   total=$(( rss + $(ps -o rss= -p "$(pgrep -P "$PID" | paste -sd, -)" 2>/dev/null | awk '{s+=$1} END {print s+0}') ))
   echo "  memory: Drift $((rss / 1024)) MB, with helpers $((total / 1024)) MB (budget $RSS_BUDGET MB for Drift)"
-  [ $((rss / 1024)) -le "$RSS_BUDGET" ] || problem "Drift uses $((rss / 1024)) MB, budget $RSS_BUDGET MB"
+  [ $((rss / 1024)) -le "$RSS_BUDGET" ] || budget_problem "Drift uses $((rss / 1024)) MB, budget $RSS_BUDGET MB"
 else
   problem "Drift is not running at the end"
 fi
@@ -206,9 +336,9 @@ read -r launch maxstall over50 < <(cat "$OUT/hitch.earlier" "$HITCH" 2>/dev/null
   $2 == "stall" && started { if ($3 > m) m = $3; if ($3 > 50) n++ }
   END { printf "%d %d %d\n", l, m, n }' || echo "0 0 0")
 echo "  stalls: start-up ${launch} ms (budget ${LAUNCHSTALL}); then longest ${maxstall} ms, ${over50} over 50 ms (budget ${MAXSTALL} ms, ${STALLS50})"
-[ "${launch:-0}" -le "$LAUNCHSTALL" ] || problem "a ${launch} ms main-thread stall at start-up, budget ${LAUNCHSTALL} ms"
-[ "${maxstall:-0}" -le "$MAXSTALL" ] || problem "a ${maxstall} ms main-thread stall, budget ${MAXSTALL} ms"
-[ "${over50:-0}" -le "$STALLS50" ] || problem "${over50} stalls over 50 ms, budget ${STALLS50}"
+[ "${launch:-0}" -le "$LAUNCHSTALL" ] || budget_problem "a ${launch} ms main-thread stall at start-up, budget ${LAUNCHSTALL} ms"
+[ "${maxstall:-0}" -le "$MAXSTALL" ] || budget_problem "a ${maxstall} ms main-thread stall, budget ${MAXSTALL} ms"
+[ "${over50:-0}" -le "$STALLS50" ] || budget_problem "${over50} stalls over 50 ms, budget ${STALLS50}"
 
 # The performance recorder (#91): what it costs, and whether it saw the stalls HitchMonitor saw.
 if alive; then
@@ -230,7 +360,7 @@ if abs(seen - hitch) > max(2, hitch // 5): print(f"PROBLEM the recorder counted 
 PY
 )
     echo "  $(head -1 <<< "$verdict")"
-    while IFS= read -r l; do [[ "$l" == PROBLEM* ]] && problem "${l#PROBLEM }"; done <<< "$verdict"
+    while IFS= read -r l; do [[ "$l" == PROBLEM* ]] && budget_problem "${l#PROBLEM }"; done <<< "$verdict"
   fi
 fi
 
@@ -239,6 +369,13 @@ if alive; then
   send "drift://debug?quit=1"
   for _ in $(seq 1 100); do alive || break; sleep 0.2; done
   alive && problem "Drift did not quit within 20 s"
+fi
+# How the Drift this script started ended: a crash on the way out (#227) shows here at once, while
+# ReportCrash can take longer than the wait below to write its report. A relaunched Drift isn't
+# this shell's child; its crash shows only as a report.
+if [ "$PID" = "${PIDS[0]}" ] && ! alive; then
+  wait "$PID" 2>/dev/null; status=$?
+  [ "$status" -gt 128 ] && problem "Drift ended on signal $((status - 128)) (a crash; while quitting unless reported above)"
 fi
 count_faults
 [ "$FAULTS" -eq 0 ] || problem "$FAULTS fault line(s) in drift.log (faults.txt)"
@@ -256,6 +393,6 @@ done
 result="passed"; [ ${#PROBLEMS[@]} -eq 0 ] || result="FAILED"
 echo "$NAME: $result"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-  echo "| $NAME${DRIFT_FLAGS:+ ($DRIFT_FLAGS)} | $result | ${maxstall:-?} ms / ${over50:-?} | ${rss:+$((rss / 1024)) MB} | ${PROBLEMS[*]:-} |" >> "$GITHUB_STEP_SUMMARY"
+  echo "| $NAME${DRIFT_FLAGS:+ ($DRIFT_FLAGS)} | $result | ${maxstall:-?} ms / ${over50:-?} | ${rss:+$((rss / 1024)) MB} | ${PROBLEMS[*]:-} ${NOTES[*]:+(over budget: ${NOTES[*]})} |" >> "$GITHUB_STEP_SUMMARY"
 fi
 [ ${#PROBLEMS[@]} -eq 0 ]

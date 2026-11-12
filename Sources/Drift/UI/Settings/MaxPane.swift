@@ -13,17 +13,29 @@ struct MaxPane: View {
         @Bindable var store = store
         let available = service.status == .available
         SettingsCardPane {
-            MaxCard {
-                MaxFeatureRow(title: "Tidy Tabs", isOn: $store.settings.tidyTabs, enabled: available) {
+            SettingsFeatureCard {
+                SettingsSwitchRow("Tidy Tabs",
+                                  detail: Text("Press the \(Image(nsImage: BroomGlyph.image).renderingMode(.template)) icon to let your Sidebar organize itself whenever you have six or more Today Tabs."),
+                                  isOn: $store.settings.tidyTabs, enabled: available) {
                     TidyTabsPicture()
-                } description: {
-                    Text("Press the \(Image(nsImage: BroomGlyph.image).renderingMode(.template)) icon to let your Sidebar organize itself whenever you have six or more Today Tabs.")
                 }
                 SettingsCardDivider()
-                MaxFeatureRow(title: "Tidy Tab Titles", isOn: $store.settings.tidyTabTitles, enabled: available) {
+                SettingsSwitchRow("Tidy Tab Titles",
+                                  detail: "Have your tabs automatically renamed with tidier, shorter titles when you Pin them.",
+                                  isOn: $store.settings.tidyTabTitles, enabled: available) {
                     TidyTabTitlesPicture()
-                } description: {
-                    Text("Have your tabs automatically renamed with tidier, shorter titles when you Pin them.")
+                }
+                SettingsCardDivider()
+                SettingsSwitchRow("Tidy Downloads",
+                                  detail: "Keep your many files more organized with smartly renamed downloads — and make them a little easier to find later.",
+                                  isOn: $store.settings.tidyDownloads, enabled: available) {
+                    TidyDownloadsPicture()
+                }
+                SettingsCardDivider()
+                SettingsSwitchRow("5-Second Previews",
+                                  detail: "Instant summaries appear when you hover over links on certain websites (Google results, X and Hacker News). Or hold Shift while hovering to preview any link.",
+                                  isOn: $store.settings.fiveSecondPreviews, enabled: available) {
+                    FiveSecondPreviewsPicture()
                 }
             }
             MaxFooter(status: service.status) { service.openSystemSettings() }
@@ -37,60 +49,6 @@ struct MaxPane: View {
                 try? await Task.sleep(for: .seconds(3))
             }
         }
-    }
-}
-
-/// The card around Max's rows: a hairline border on a lighter fill, rows split by hairlines.
-struct MaxCard<Content: View>: View {
-    @ViewBuilder let content: Content
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        VStack(spacing: 0) { content }
-            .frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: SettingsMetrics.cardCorner, style: .continuous)
-                .fill(scheme == .dark ? Color.white.opacity(0.04) : Color.white.opacity(0.6)))
-            .overlay(RoundedRectangle(cornerRadius: SettingsMetrics.cardCorner, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.1), lineWidth: 1))
-    }
-}
-
-/// One Max feature: picture, name over description, switch. Off while Apple Intelligence can't run.
-struct MaxFeatureRow<Picture: View, Description: View>: View {
-    let title: String
-    @Binding var isOn: Bool
-    var enabled = true
-    @ViewBuilder let picture: Picture
-    @ViewBuilder let description: Description
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 14) {
-            MaxPictureFrame { picture }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.system(size: 14))
-                description
-                    .font(.system(size: 12)).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 8)
-            Toggle(title, isOn: Binding(get: { isOn && enabled }, set: { isOn = $0 }))
-                .toggleStyle(.switch).labelsHidden()
-                .disabled(!enabled)
-        }
-        .padding(10)
-    }
-}
-
-/// Arc frames each picture in white: 3 pt round a tile with 6 pt corners.
-private struct MaxPictureFrame<Content: View>: View {
-    @ViewBuilder let content: Content
-    var body: some View {
-        content
-            .frame(width: 88, height: 56)
-            .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-            .padding(3)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white))
-            .accessibilityHidden(true)
     }
 }
 
@@ -117,6 +75,28 @@ private struct MaxFooter: View {
     }
 }
 
+/// Arc's Tidy Downloads picture: the "Download renamed to:" card on blue.
+private struct TidyDownloadsPicture: View {
+    private let grey = Color(white: 0.55)
+    var body: some View {
+        ZStack {
+            Color(red: 0.16, green: 0.20, blue: 0.93)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 3) {
+                    Text("Download renamed to:").font(.system(size: 4)).foregroundStyle(grey).lineLimit(1).fixedSize()
+                    Spacer(minLength: 0)
+                    Image(systemName: "arrow.uturn.backward").font(.system(size: 4.5, weight: .semibold)).foregroundStyle(grey)
+                    Image(systemName: "xmark").font(.system(size: 4.5, weight: .semibold)).foregroundStyle(grey)
+                }
+                Text("Navan Itinerary.pdf").font(.system(size: 6, weight: .medium)).foregroundStyle(.black).lineLimit(1).fixedSize()
+                Text("387494875.pdf").font(.system(size: 4.5)).strikethrough().foregroundStyle(grey).lineLimit(1).fixedSize()
+            }
+            .padding(.horizontal, 5).padding(.vertical, 4)
+            .frame(width: 70)
+            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.white))
+        }
+    }
+}
 
 /// Arc's Tidy Tab Titles picture: a renamed tab, "Double-click to rename" under it, sparkles round
 /// it, on mauve.
@@ -160,6 +140,42 @@ private struct TidyTabsPicture: View {
                 Image(systemName: "xmark").font(.system(size: 9, weight: .semibold)).foregroundStyle(ink)
             }
             .offset(x: -2)
+        }
+    }
+}
+
+/// Arc's 5-Second Previews picture: a summary card with bullet points on teal.
+private struct FiveSecondPreviewsPicture: View {
+    private let grey = Color(white: 0.55)
+    var body: some View {
+        ZStack {
+            Color(red: 0.10, green: 0.52, blue: 0.50)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 2) {
+                    Image(systemName: "link").font(.system(size: 4)).foregroundStyle(grey)
+                    Text("news.ycombinator.com").font(.system(size: 4.5, weight: .medium)).foregroundStyle(.black).lineLimit(1).fixedSize()
+                    Spacer(minLength: 0)
+                    Image(systemName: "sparkles").font(.system(size: 4)).foregroundStyle(Color(red: 0.55, green: 0.45, blue: 0.90))
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 2) {
+                        Circle().fill(grey).frame(width: 1.5, height: 1.5)
+                        RoundedRectangle(cornerRadius: 1).fill(grey.opacity(0.7)).frame(width: 44, height: 2)
+                    }
+                    HStack(spacing: 2) {
+                        Circle().fill(grey).frame(width: 1.5, height: 1.5)
+                        RoundedRectangle(cornerRadius: 1).fill(grey.opacity(0.7)).frame(width: 50, height: 2)
+                    }
+                    HStack(spacing: 2) {
+                        Circle().fill(grey).frame(width: 1.5, height: 1.5)
+                        RoundedRectangle(cornerRadius: 1).fill(grey.opacity(0.7)).frame(width: 34, height: 2)
+                    }
+                }
+                .padding(.top, 1)
+            }
+            .padding(.horizontal, 5).padding(.vertical, 4)
+            .frame(width: 70)
+            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.white))
         }
     }
 }

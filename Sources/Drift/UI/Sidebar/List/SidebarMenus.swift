@@ -27,9 +27,14 @@ enum SidebarMenus {
         menu.addItem(item)
     }
 
-    private static func submenu(_ menu: NSMenu, _ title: String) -> NSMenu {
+    private static func submenu(_ menu: NSMenu, _ title: String, image: NSImage? = nil) -> NSMenu {
         let sub = Self.menu()
         let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        if let image {
+            let icon = image.copy() as! NSImage
+            icon.size = NSSize(width: 16, height: 16)
+            item.image = icon
+        }
         item.submenu = sub
         menu.addItem(item)
         return sub
@@ -38,6 +43,21 @@ enum SidebarMenus {
     private static func copy(_ string: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(string, forType: .string)
+    }
+
+    /// UserDefaults key: "Never show me this again." was ticked on the share warning.
+    static let skipsShareWarningKey = "skipsShareLinkWarning"
+
+    /// Arc asks before it makes a share link (AppDialog.shareLink): Copy Link to Folder goes on,
+    /// Cancel or Escape stops; ticking "Never show me this again." and going on skips it from then on.
+    private static func confirmShare(over window: NSWindow?, _ share: @escaping () -> Void) {
+        guard !UserDefaults.standard.bool(forKey: skipsShareWarningKey), let window = window ?? AppDialog.parentWindow else { share(); return }
+        let dialog = AppDialog.shareLink()
+        dialog.present(over: window) { response in
+            guard response == .alertFirstButtonReturn else { return }
+            if dialog.isSuppressed { UserDefaults.standard.set(true, forKey: skipsShareWarningKey) }
+            share()
+        }
     }
 
     // MARK: Tab groups
@@ -55,14 +75,7 @@ enum SidebarMenus {
         let store = list.store, ui = list.ui, actions = list.actions
         let id = m.id
         let menu = menu()
-        let group = list.closeGroup(for: id)
-        if group.count > 1 {
-            folderItems(menu, ui.group(for: id, in: store), list: list)
-            menu.addItem(.separator())
-            add(menu, "Close \(group.count) Tabs") { list.closeTabs(group) }
-            add(menu, "Deselect All") { ui.clearPicks() }
-            return menu
-        }
+        if list.closeGroup(for: id).count > 1 { return picked(ui.group(for: id, in: store), clicked: id, list: list) }
         guard let item = store.item(id), let tab = item.tab else { return menu }
         if m.pinned {
             add(menu, action: "pinTab", "Unpin Tab") { store.unpinTab(id) }
@@ -75,11 +88,39 @@ enum SidebarMenus {
             add(menu, action: "favoriteTab", "Add to Favorites") { store.addToFavorites(id) }
         }
         menu.addItem(.separator())
+        // Arc's Today and pinned tab menus: Change Icon…, as Favorites have it.
+        let favicons = list.favicons
+        add(menu, "Change Icon…") {
+            let panel = NSOpenPanel()
+            panel.allowedContentTypes = [.image]
+            panel.prompt = "Use Icon"
+            panel.message = "Choose an image for \(item.displayTitle)."
+            guard panel.runModal() == .OK, let url = panel.url else { return }
+            guard let key = favicons.importCustomIcon(from: url) else { NSSound.beep(); return }
+            let old = store.item(id)?.tab?.customIconKey
+            store.setCustomIcon(key, for: id)
+            if let old { favicons.removeCustomIcon(old) }
+        }
+        if let key = tab.customIconKey {
+            add(menu, "Use Site Icon") {
+                store.setCustomIcon(nil, for: id)
+                favicons.removeCustomIcon(key)
+            }
+        }
         add(menu, action: "renameTab", "Rename…") { ui.renamingID = id }
         if item.title != nil { add(menu, "Use Page Title") { store.rename(id, to: nil) } }
         if m.pinned, tab.liveItemURL == nil { pinnedURLItems(menu, id, navigatedAway: m.navigatedAway, store: store, actions: actions) }
+        // Arc: "Add Split View" on the open tab, "Open in Split View" on any other.
+        if store.isSelected(id, window: ui.windowID) {
+            add(menu, action: "addSplitView", "Add Split View") { actions.performAction("addSplitView") }
+        } else if store.selectedTabID(window: ui.windowID) != nil, store.spaceID(ofItem: id) == store.focusedSpaceID(window: ui.windowID) {
+            add(menu, "Open in Split View") { actions.performAction("openInSplit:\(id.uuidString)") }
+        }
         add(menu, action: "duplicateTab", "Duplicate") { _ = store.duplicateTab(id) }
-        add(menu, action: "copyURL", "Copy Link") { copy(tab.url) }
+        add(menu, action: "copyURL", "Copy Link") { copy(CleanURL.withoutTrackers(tab.url)) }
+        if let url = URL(string: CleanURL.withoutTrackers(tab.url)), url.scheme?.hasPrefix("http") == true {
+            SharePicker.addMenu(to: menu, url: url)
+        }
         add(menu, action: "muteTab", tab.muted ? "Unmute" : "Mute") {
             store.setMuted(id, !tab.muted)
             actions.performAction("muteTab:\(id)")
@@ -91,7 +132,7 @@ enum SidebarMenus {
         menu.addItem(.separator())
         let spaces = submenu(menu, "Move to Space")
         for s in store.orderedSpaces {
-            add(spaces, "\(s.emoji) \(s.title)", enabled: !store.isInSpace(id, s.id)) { store.moveTab(id, toSpace: s.id, window: ui.windowID) }
+            add(spaces, s.labeled, enabled: !store.isInSpace(id, s.id)) { store.moveTab(id, toSpace: s.id, window: ui.windowID) }
         }
         folderItems(menu, [id], list: list)
         menu.addItem(.separator())
@@ -102,13 +143,101 @@ enum SidebarMenus {
             add(menu, "Archive Tab") { store.archiveTab(id, reason: .manual) }
         } else {
             add(menu, action: "closeTab", "Archive") { actions.closeTab(id) }
+            // Arc's Today tab menu: Archive Tab, Archive Tabs Below.
+            if let parent = item.parentID, let rows = store.item(parent)?.children, rows.last != id,
+               store.spaceID(ofItem: id).flatMap(store.space)?.todayContainerID == parent {
+                add(menu, "Archive Tabs Below") { store.archiveTabsBelow(id) }
+            }
         }
         return menu
     }
 
-    /// The pinned URL's item on pinned tabs and favorites, beside Rename… since it edits the
-    /// same item. Greyed out while the tab is on its pinned page.
+    /// The menu on a tab that is one of several picked with ⌘/⇧-click (#356): Arc's rows for every
+    /// pick at once, from PickedTabsMenu. `ids` are the picks in sidebar order, `clicked` the row.
+    static func picked(_ ids: [UUID], clicked: UUID, list: SpaceListView) -> NSMenu {
+        let store = list.store, ui = list.ui, actions = list.actions
+        let menu = menu()
+        let tabs = ids.compactMap { id in store.item(id)?.tab.map { (id, $0) } }
+        let picks = PickedTabsMenu.Picks(count: ids.count, anyEasel: tabs.contains { Easel.id(fromURL: $0.1.url) != nil },
+                                         clickedInToday: !store.isPinned(clicked),
+                                         allMuted: !tabs.isEmpty && tabs.allSatisfy { $0.1.muted },
+                                         anySound: tabs.contains { $0.1.muted || ui.audibleTabIDs.contains($0.0) },
+                                         anyInSplit: ids.contains { store.splitContaining($0) != nil })
+        for (i, section) in PickedTabsMenu.shown(for: picks).enumerated() {
+            if i > 0 { menu.addItem(.separator()) }
+            for row in section {
+                let title = PickedTabsMenu.title(row, for: picks), enabled = PickedTabsMenu.isEnabled(row, for: picks)
+                switch row {
+                case "copyLinks":
+                    // What ⇧⌘C copies with tabs picked (#322): each link without trackers, one per line.
+                    add(menu, title) {
+                        copy(CleanURL.links(tabs.map { $0.1.url }))
+                        actions.showToast("Copied item links")
+                    }
+                case "share":
+                    // Arc's Share N Items… copied an arc.net folder link ("Copied Folder URL"); Drift's link
+                    // carries the picks after its #, as Share Folder… does (FolderShareLink, #357).
+                    let link = FolderShareLink.url(for: FolderShareLink.picked(ids.compactMap(store.item)))
+                    add(menu, title, enabled: link != nil) {
+                        guard let link else { return }
+                        confirmShare(over: list.window) {
+                            copy(link)
+                            actions.showToast("Copied Folder URL")
+                        }
+                    }
+                case "mute":
+                    add(menu, title, enabled: enabled) {
+                        for (id, _) in tabs {
+                            store.setMuted(id, !picks.allMuted)
+                            actions.performAction("muteTab:\(id)")
+                        }
+                    }
+                case "openInSplitView":
+                    add(menu, title, enabled: enabled) {
+                        guard let split = store.createSplit(with: ids) else { return }
+                        ui.clearPicks()
+                        store.selectTab(store.paneID(for: ids[0], in: split) ?? ids[0], window: ui.windowID)
+                    }
+                case "duplicate":
+                    add(menu, title) { for id in ids { _ = store.duplicateTab(id) } }
+                case "moveTo":
+                    // Arc: the spaces, the picks' own checked, then New Space… (which takes them along).
+                    let sub = submenu(menu, title)
+                    let own = store.spaceID(ofItem: ids[0])
+                    for s in store.orderedSpaces {
+                        add(sub, s.labeled, on: s.id == own) {
+                            guard s.id != own else { return }
+                            for id in ids { store.moveTab(id, toSpace: s.id, window: ui.windowID) }
+                            ui.clearPicks()
+                        }
+                    }
+                    sub.addItem(.separator())
+                    add(sub, "New Space…") { actions.newSpaceWith(ids) }
+                case "newFolder":
+                    add(menu, title) { ui.renamingID = store.createFolder(with: ids).id }
+                case "archive":
+                    // Arc archives every pick, pinned ones too, without asking; a Today tab goes as ⌘W does.
+                    add(menu, title) {
+                        let open = store.selectedTabID(window: ui.windowID)
+                        for id in ids.filter({ $0 != open }) + ids.filter({ $0 == open }) {
+                            if store.isPinned(id) { store.archiveTab(id, reason: .manual) } else { actions.closeTab(id) }
+                        }
+                        ui.clearPicks()
+                    }
+                default:
+                    // Change Icon… and Archive Tabs Below: dimmed, as Arc draws them for several tabs.
+                    add(menu, title, enabled: enabled) {}
+                }
+            }
+        }
+        return menu
+    }
+
+    /// The pinned URL's items on pinned tabs and favorites (#54), beside Rename… since they edit
+    /// the same item. Arc puts them in an Edit Pinned Page submenu; Drift lists them flat, as
+    /// Anoninz suggested on PR #55. Replace is greyed out while the tab is on its pinned page.
     static func pinnedURLItems(_ menu: NSMenu, _ id: UUID, navigatedAway: Bool, store: SidebarStore, actions: SidebarActions) {
+        add(menu, "Edit Pinned URL…") { actions.editPinnedURL(id) }
         add(menu, "Replace Pinned URL with Current", enabled: navigatedAway) { store.setPinnedHomeToCurrent(id) }
     }
 
@@ -143,6 +272,7 @@ enum SidebarMenus {
         let store = list.store, ui = list.ui
         let id = item.id
         let menu = menu()
+        add(menu, "Change Icon…") { list.showFolderIconPicker(id) }
         add(menu, "Rename…") { ui.renamingID = id }
         add(menu, "New Folder Inside") {
             let f = store.createFolder(named: "New Folder", in: id, index: 0)
@@ -150,6 +280,18 @@ enum SidebarMenus {
             ui.renamingID = f.id
         }
         iconColor(menu, item, list: list)
+        menu.addItem(.separator())
+        // Arc's Share Folder… copied an arc.net link ("Copied Folder URL"); Drift's link carries the
+        // folder after its #, so nothing is stored anywhere (FolderShareLink, #357).
+        let link = FolderShareLink.url(for: FolderShareLink.folder(item) { store.children(of: $0) })
+        let toast = list.actions.showToast
+        add(menu, "Share Folder…", enabled: link != nil) {
+            guard let link else { return }
+            confirmShare(over: list.window) {
+                copy(link)
+                toast("Copied Folder URL")
+            }
+        }
         menu.addItem(.separator())
         add(menu, "Delete Folder (archives tabs)") { store.deleteFolder(id) }
         return menu
@@ -162,75 +304,135 @@ enum SidebarMenus {
         let id = item.id
         let live = item.liveFolder ?? LiveFolderData()
         let menu = menu()
-        note(menu, manager.refreshing.contains(id) ? "Updating…" : LiveFolderText.lastUpdate(live))
-        add(menu, "Refresh") { manager.refresh(id) }
-        menu.addItem(.separator())
-        for (title, attribute) in [("My Pull Requests", GitHubLiveFilter.Attributes.authored),
-                                   ("Review Requests", .reviewRequests),
-                                   ("Team Review Requests", .teamReviewRequests)] {
-            let on = live.filter.attributes.contains(attribute)
-            add(menu, title, on: on) {
-                store.updateLiveFolder(id) { l in
-                    if on { l.filter.attributes.remove(attribute) } else { l.filter.attributes.insert(attribute) }
+        let entry = LiveFolderPluginStore.shared.entry(for: live)
+        let requests = submenu(menu, entry?.presentation.menuTitle ?? item.title ?? "Live Folder", image: entry?.icon)
+        note(requests, manager.refreshing.contains(id) ? "Updating…" : LiveFolderText.lastUpdate(live))
+        if let detail = live.plugin?.detailLabel { note(requests, detail) }
+        add(requests, "Refresh") { manager.refresh(id) }
+        requests.addItem(.separator())
+        for filter in entry?.presentation.filters ?? [] {
+            let on = live.plugin?.filters.contains(filter.id) == true
+            add(requests, filter.title, on: on) {
+                store.updateLiveFolder(id) { live in
+                    if on { live.plugin?.filters.removeAll { $0 == filter.id } }
+                    else { live.plugin?.filters.append(filter.id) }
                 }
                 manager.refresh(id, force: true)
             }
         }
-        let repos = manager.repositories[id] ?? live.filter.hiddenRepositories
-        if !repos.isEmpty {
-            let sub = submenu(menu, "Repositories")
-            note(sub, "This list is generated based on your currently active pull requests.")
+        let repos = store.liveRepositories(id, fetched: manager.repositories[id])
+        if !repos.isEmpty, let groups = entry?.presentation.groups {
+            requests.addItem(.separator())
+            let sub = submenu(requests, groups.title)
+            note(sub, groups.description)
             sub.addItem(.separator())
             for repo in repos {
-                let shown = !live.filter.hiddenRepositories.contains(repo)
+                let shown = !live.filter.isRepositoryHidden(repo)
                 add(sub, repo, on: shown) {
                     store.updateLiveFolder(id) { l in
-                        l.filter.hiddenRepositories.removeAll { $0 == repo }
-                        if shown { l.filter.hiddenRepositories.append(repo) }
+                        l.filter.setRepository(repo, hidden: shown)
                     }
                     manager.refresh(id, force: true)
                 }
             }
         }
-        if live.lastError == .notSignedIn {
-            menu.addItem(.separator())
-            add(menu, "Sign In to GitHub…") { actions.openURL(live.signInURL) }
-        } else if !live.ssoOrganizations.isEmpty {
-            menu.addItem(.separator())
-            note(menu, "SSO ensures all of your organizations’ PRs appear")
-            for org in live.ssoOrganizations {
-                add(menu, "Sign In to \(org) with SSO…") { actions.openURL("https://github.com/orgs/\(org)/sso") }
+        if live.lastError == .notSignedIn, let signIn = live.plugin?.signIn {
+            requests.addItem(.separator())
+            add(requests, signIn.title) { actions.openURL(signIn.url) }
+        } else if let snapshot = live.plugin?.snapshot, !snapshot.actions.isEmpty {
+            requests.addItem(.separator())
+            if let message = snapshot.actionMessage { note(requests, message) }
+            for action in snapshot.actions { add(requests, action.title) { actions.openURL(action.url) } }
+        }
+        menu.addItem(.separator())
+        let spaces = submenu(menu, "Move to")
+        for space in store.orderedSpaces {
+            let current = store.isInSpace(id, space.id)
+            add(spaces, space.labeled, on: current) {
+                if !current { store.moveTab(id, toSpace: space.id, window: ui.windowID) }
             }
         }
         menu.addItem(.separator())
-        add(menu, "Rename…") { ui.renamingID = id }
         iconColor(menu, item, list: list)
+        add(menu, "Rename…") { ui.renamingID = id }
         add(menu, "Copy All Links as Markdown", enabled: !item.children.isEmpty) {
-            let lines = store.children(of: id).compactMap { c in c.tab.map { "- [\(c.displayTitle)](\($0.liveItemURL ?? $0.url))" } }
+            let lines = store.tabs(under: id).compactMap { c in c.tab.map { "- [\(c.displayTitle)](\($0.liveItemURL ?? $0.url))" } }
             copy(lines.joined(separator: "\n"))
         }
         menu.addItem(.separator())
-        add(menu, "Delete Live Folder") { confirmDeleteLiveFolder(item, store: store) }
+        let window = list.window
+        add(menu, "Delete Live Folder") { confirmDeleteLiveFolder(item, store: store, in: window) }
         return menu
     }
 
-    /// Arc asks first ("Delete your %@ Live Folder?") and says how to get it back.
-    static func confirmDeleteLiveFolder(_ item: SidebarItem, store: SidebarStore) {
-        let alert = NSAlert()
-        alert.messageText = "Delete your \(item.title ?? "Pull Requests") Live Folder?"
-        alert.informativeText = "You can add it again with New GitHub Live Folder in the sidebar’s menu or the command bar."
-        alert.addButton(withTitle: "Delete")
-        alert.addButton(withTitle: "Cancel")
-        alert.buttons.first?.hasDestructiveAction = true
+    /// Arc asks first ("Delete your %@ Live Folder?") and says how to get it back, in its own words.
+    static func confirmDeleteLiveFolder(_ item: SidebarItem, store: SidebarStore, in window: NSWindow? = nil) {
+        let alert = AppDialog(title: "Delete your \(item.title ?? "Pull Requests") Live Folder?",
+                              message: "You can restore this folder at any time by right-clicking the sidebar.",
+                              actions: [DialogAction("Delete Folder", role: .destructive), .cancel])
         let id = item.id
-        if let window = NSApp.keyWindow {
-            alert.beginSheetModal(for: window) { if $0 == .alertFirstButtonReturn { store.deleteFolder(id) } }
+        if let window = window ?? AppDialog.parentWindow {
+            alert.present(over: window) { if $0 == .alertFirstButtonReturn { store.deleteFolder(id) } }
         } else if alert.runModal() == .alertFirstButtonReturn {
             store.deleteFolder(id)
         }
     }
 
     // MARK: Splits
+
+    static func addLiveFolderPlugins(to menu: NSMenu, space: UUID, store: SidebarStore, window: NSWindow?) {
+        let registry = LiveFolderPluginStore.shared
+        for entry in registry.entries.values.sorted(by: { $0.package.manifest.name < $1.package.manifest.name }) {
+            let existing = store.liveFolders.filter { store.isInSpace($0.id, space) && $0.liveFolder?.plugin?.id == entry.package.manifest.id }
+                .sorted { ($0.liveFolder?.plugin?.instanceLabel ?? "") < ($1.liveFolder?.plugin?.instanceLabel ?? "") }
+            if entry.presentation.setup == nil {
+                add(menu, entry.package.manifest.name, enabled: !store.isStandalone(space: space), on: !existing.isEmpty) {
+                    if let folder = existing.first { confirmDeleteLiveFolder(folder, store: store, in: window) }
+                    else { addPluginFolder(entry, space: space, store: store, window: window) }
+                }
+            } else {
+                for folder in existing {
+                    add(menu, folder.liveFolder?.plugin?.instanceLabel ?? entry.package.manifest.name, on: true) {
+                        confirmDeleteLiveFolder(folder, store: store, in: window)
+                    }
+                }
+                add(menu, entry.package.manifest.name + "…", enabled: !store.isStandalone(space: space) && window != nil) {
+                    addPluginFolder(entry, space: space, store: store, window: window)
+                }
+            }
+        }
+
+    }
+
+    static func addPluginFolder(_ entry: LiveFolderPluginStore.Entry, space: UUID, store: SidebarStore, window: NSWindow?) {
+        func create(_ settings: [String: String]) {
+            Task {
+                do {
+                    var configuration = try LiveFolderManager.configuration(entry: entry, settings: settings,
+                        filters: entry.presentation.filters.filter(\.enabledByDefault).map(\.id))
+                    try await LiveFolderManager.shared.updateSignIn(&configuration, entry: entry)
+                    guard let folder = store.createPluginFolder(configuration, title: entry.presentation.folderTitle, inSpace: space,
+                        legacySource: entry.package.manifest.legacySource) else { return }
+                    store.setExpanded(folder.id, true)
+                    LiveFolderManager.shared.refresh(folder.id, force: true)
+                } catch { AppDialog(title: "Could not add live folder", message: error.localizedDescription).runModal(over: window) }
+            }
+        }
+        guard let setup = entry.presentation.setup else { create([:]); return }
+        guard let window else { return }
+        let dialog = AppDialog(title: setup.title, message: setup.message,
+            actions: [DialogAction("Add Folder"), .cancel], input: "", placeholder: setup.placeholder,
+            icon: .none, width: 496, buttonSpacing: 30, buttonOutset: 0)
+        dialog.present(over: window) { response in
+            guard response == .alertFirstButtonReturn else { return }
+            let input = (dialog.input ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let address = LiveFolderPluginConfiguration.normalizedAddress(input.isEmpty ? setup.defaultValue : input) else {
+                DispatchQueue.main.async { AppDialog(title: setup.invalidTitle, message: setup.invalidMessage).runModal(over: window) }
+                return
+            }
+            create([setup.key: address])
+        }
+    }
 
     /// Arc 1.171's split menu, item for item where Drift has the feature (no Share or Change Icon).
     /// It is pinned by dragging it into Pinned or with Pin Tab (⌘D), not from here.
@@ -269,7 +471,7 @@ enum SidebarMenus {
         let spaces = submenu(menu, "Move to")
         for s in store.orderedSpaces {
             let current = store.isInSpace(id, s.id)
-            add(spaces, "\(s.emoji) \(s.title)", on: current) { if !current { store.moveTab(id, toSpace: s.id, window: ui.windowID) } }
+            add(spaces, s.labeled, on: current) { if !current { store.moveTab(id, toSpace: s.id, window: ui.windowID) } }
         }
         menu.addItem(.separator())
         add(menu, "Archive Item") { for c in children { store.archiveTab(c, reason: .manual) } }
@@ -309,6 +511,8 @@ enum SidebarMenus {
         }
         add(menu, action: "newTab", "New Tab") { actions.openCommandBar(.newTab) }
         add(menu, action: "newFolder") { actions.performAction("newFolder") }
+        let liveFolders = submenu(menu, "Live Folders")
+        addLiveFolderPlugins(to: liveFolders, space: space, store: store, window: list.window)
         menu.addItem(.separator())
         if let s = store.space(space), !store.children(of: s.todayContainerID).isEmpty {
             add(menu, action: "clearToday") { store.clearToday(space) }

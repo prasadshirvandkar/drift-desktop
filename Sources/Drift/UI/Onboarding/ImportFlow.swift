@@ -196,7 +196,18 @@ final class ImportFlowModel {
         set { store.settings.blockAdsAndTrackers = newValue }
     }
 
-    func continueFromPrivacy() { go(.source) }
+    /// Dia's disclosure step, its other checkbox ("Help improve Dia by sharing content data"):
+    /// usage stats and crash reports together, off until ticked (DriftCore Sharing).
+    var sharesToImproveDrift: Bool {
+        get { store.settings.sharesToImproveDrift }
+        set { store.settings.setSharesToImproveDrift(newValue) }
+    }
+
+    /// Ticked or not, the row was the question: the sidebar's sharing card doesn't ask again.
+    func continueFromPrivacy() {
+        store.settings.askedToShare = true
+        go(.source)
+    }
 
     /// Skipping the import on first launch still shows the rest of the onboarding.
     func skipImport() {
@@ -256,7 +267,7 @@ final class ImportFlowModel {
         guard canContinueFromSource, let source else { return }
         switch source.kind {
         case .safari: go(.safariExport)
-        case .firefox: go(.passwordsFile)
+        case .firefox, .zen: go(.passwordsFile)
         case .arc, .dia, .chromium: credentialProfiles.isEmpty ? goToSpaces() : go(.unlock)
         }
     }
@@ -357,7 +368,7 @@ final class ImportFlowModel {
     }
 
     /// Safari's exported .zip or folder (bookmarks, history, passwords) or
-    /// Firefox's exported passwords CSV.
+    /// Firefox's (or Zen's) exported passwords CSV.
     func readExport(_ url: URL) {
         guard let source, !readingExport else { return }
         readingExport = true
@@ -411,7 +422,7 @@ final class ImportFlowModel {
         credentialsStaged = false
         switch source.kind {
         case .safari: go(.safariExport)
-        case .firefox: go(.passwordsFile)
+        case .firefox, .zen: go(.passwordsFile)
         default: go(.unlock)
         }
     }
@@ -684,7 +695,7 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate {
             let f = p.frame
             window.setFrameOrigin(NSPoint(x: f.midX - Self.size.width / 2, y: f.midY - Self.size.height / 2))
         } else {
-            window.center()
+            window.centerOnTestScreen()
         }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)

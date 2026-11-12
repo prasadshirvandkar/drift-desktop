@@ -48,14 +48,73 @@ struct ModelFixtureTests {
         try decoder.decode(T.self, from: encoder.encode(value)) == value
     }
 
-    @Test(arguments: ["sidebar.json", "sidebar-legacy.json"])
+    @Test(arguments: ["sidebar.json", "sidebar-legacy.json", "sidebar-stacked-icon.json", "sidebar-auto-theme.json",
+                     "sidebar-plugin-folder.json"])
     func sidebarLoadsAsRecorded(name: String) throws {
         let (loaded, recorded) = try Self.load(name, as: SidebarDocument.self)
         #expect(loaded == recorded)
         #expect(try Self.roundTrips(loaded))
     }
 
-    @Test(arguments: ["settings.json", "settings-legacy.json", "settings-empty.json", "settings-bad-routes.json"])
+    /// sidebar.json as Drift 0.1.37 reads it: a live folder's `source` is github or gitlab, and any
+    /// other value fails the whole file (it is set aside as corrupt and the sidebar starts empty).
+    private struct OlderSidebar: Decodable {
+        struct Item: Decodable {
+            struct Live: Decodable {
+                enum Source: String, Decodable { case github, gitlab }
+                var source: Source?
+            }
+            var id: UUID
+            var liveFolder: Live?
+        }
+        var items: [Item]
+    }
+
+    /// A plugin's own folder (Jira here) saves under `pluginFolder`, so an older Drift still opens the
+    /// sidebar and shows it as a plain folder with its tabs; a migrated GitHub folder stays a GitHub one.
+    @Test func pluginFoldersStayReadableByOlderDrift() throws {
+        let (loaded, _) = try Self.load("sidebar-plugin-folder.json", as: SidebarDocument.self)
+        let saved = try Self.encoder.encode(loaded)
+        let older = try Self.decoder.decode(OlderSidebar.self, from: saved)
+        let jira = UUID(uuidString: "D0000000-0000-0000-0000-0000000000A1")!
+        let github = UUID(uuidString: "D0000000-0000-0000-0000-000000000005")!
+        #expect(older.items.first { $0.id == jira }.map { $0.liveFolder == nil } == true)
+        #expect(older.items.first { $0.id == github }?.liveFolder?.source == .github)
+        let reloaded = try Self.decoder.decode(SidebarDocument.self, from: saved)
+        #expect(reloaded.items.first { $0.id == jira }?.liveFolder?.plugin?.id == "drift.jira")
+        #expect(reloaded.items.first { $0.id == jira }?.liveFolder?.source == .plugin)
+    }
+
+    /// A newer Drift's source this one doesn't know loads as a plugin folder, not as a corrupt file.
+    @Test func unknownLiveFolderSourceLoads() throws {
+        let live = try Self.decoder.decode(LiveFolderData.self, from: Data(#"{"source":"notion"}"#.utf8))
+        #expect(live.source == .plugin)
+    }
+
+    /// Auto spaces keep both halves through a load (#155). A dark half without its optional fields
+    /// gets them off, and one that can't be read is dropped with its space kept: until 0.1.33 either
+    /// set the whole sidebar.json aside as corrupt.
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/155"))
+    func autoSpacesKeepBothHalves() throws {
+        let (loaded, _) = try Self.load("sidebar-auto-theme.json", as: SidebarDocument.self)
+        #expect(loaded.spaces.map(\.title) == ["Editor Auto", "Short half", "Broken half"])
+        #expect(loaded.spaces.map { $0.theme.followsSystem } == [true, true, true])
+        #expect(loaded.spaces.map { $0.theme.dark != nil } == [true, true, false])
+        for space in loaded.spaces.prefix(2) {
+            #expect(!space.theme.resolved(systemDark: false).isDark && space.theme.resolved(systemDark: true).isDark)
+        }
+    }
+
+    /// 0.1.31's Edit Space… → Save wrote 🌱 beside an imported space's symbol (#205): the symbol
+    /// stays and the emoji goes, so the sidebar draws one icon again.
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/205"))
+    func stackedSpaceIconLoadsAsItsSymbol() throws {
+        let (loaded, _) = try Self.load("sidebar-stacked-icon.json", as: SidebarDocument.self)
+        #expect(loaded.spaces.map(\.emoji) == [""])
+        #expect(loaded.spaces.map(\.icon) == [.symbol("square.on.square.fill")])
+    }
+
+    @Test(arguments: ["settings.json", "settings-legacy.json", "settings-empty.json", "settings-bad-routes.json", "settings-long-archive.json"])
     func settingsLoadAsRecorded(name: String) throws {
         let (loaded, recorded) = try Self.loadSettings(name)
         #expect(loaded == recorded)
@@ -91,7 +150,25 @@ struct ModelFixtureTests {
 
     /// pinned-extensions.json: the one list of before #107 loads as every profile's and stays an
     /// array when saved; per-profile lists keep an emptied profile's empty list.
-    @Test(arguments: ["pinned-extensions.json", "pinned-extensions-profiles.json"])
+    /// protected-media.json (docs/protected-media.md): the Safari's Engine choices and closed toasts,
+    /// kept as written; a file from before a key existed loads with that list empty.
+    @Test func protectedMediaChoicesLoadAsRecorded() throws {
+        let (loaded, recorded) = try Self.load("protected-media.json", as: ProtectedMediaChoices.self)
+        #expect(loaded == recorded)
+        #expect(try Self.roundTrips(loaded))
+        #expect(try Self.encoder.encode(loaded) == Self.data("recorded", "protected-media.json").dropLast(
+            try Self.data("recorded", "protected-media.json").last == 0x0A ? 1 : 0))
+        let sites = ProtectedMediaSites(extraHosts: loaded.added, removedHosts: loaded.removed)
+        #expect(sites.engine(for: "https://www.viaplay.dk/film") == .webKit)
+        #expect(sites.engine(for: "https://stream.example.org/") == .webKit)
+        #expect(sites.engine(for: "https://www.netflix.com/") == .chromium)
+        let empty = try Self.decoder.decode(ProtectedMediaChoices.self, from: Data(#"{"told":["Netflix"]}"#.utf8))
+        #expect(empty == ProtectedMediaChoices(told: ["Netflix"]))
+        #expect(empty.telling("Netflix") == empty && empty.telling("Max").told == ["Netflix", "Max"])
+        #expect(empty.choosing(.webKit, for: "https://www.viaplay.dk/").added == ["www.viaplay.dk"])
+    }
+
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/107"), arguments: ["pinned-extensions.json", "pinned-extensions-profiles.json"])
     func pinnedExtensionsLoadAsRecorded(name: String) throws {
         let (loaded, recorded) = try Self.load(name, as: PinnedExtensions.self)
         #expect(loaded == recorded)
@@ -140,7 +217,7 @@ struct ModelFixtureTests {
         #expect(legacy.showToolbar, "Arc's toolbar preference wins over the 0.1.0 value")
 
         let bad = try Self.loadSettings("settings-bad-routes.json").loaded
-        #expect(bad.defaultLinkDestination == .littleWindow && bad.linkRoutes.isEmpty)
+        #expect(bad.defaultLinkDestination == .littleWindowInUse && bad.linkRoutes.isEmpty)
     }
 
     @Test func legacyWindowsBecomeOneWindow() throws {

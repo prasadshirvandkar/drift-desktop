@@ -71,7 +71,10 @@ whether Drift was active. Per process kind (browser, renderer, GPU, utility, oth
 Chromium's `--type=` argument): CPU, memory footprint, disk reads and writes, wakeups (in the
 file only), and processes started and ended. The Mac: CPU, memory pressure, thermal state, Low
 Power Mode, free disk, and Drift's average CPU while nobody used the Mac (`idle`: 5-second samples
-with no keyboard or mouse input for a minute). Tabs by state, sleep refusals by reason, and
+with no keyboard or mouse input for a minute). Tabs by state; tab sleeping's pages closed
+(`tabSlept`), pages refusing (`sleepRefusal`, once per page and reason, then `sleepRetry` for
+each ask after the back-off) and candidates passed over without being asked (`sleepSkip`:
+loading, DevTools, Picture in Picture…, once per page and reason; drift.log names the site); and
 timings for tab switch (without the page created for a tab that had none, which is page
 create), page create, page load, waking a slept tab and framing an extension's popup. In the visible page,
 read with the long tasks every 5 s and never in background tabs: long tasks, Chromium's long
@@ -79,7 +82,8 @@ animation frames (`longFrames`, `longestFrameMs`: a passive observer, it asks fo
 the frames its videos played and dropped (`getVideoPlaybackQuality`). Renderer crashes, hangs
 and failed loads with their codes. Start-up phases (store loaded, Chromium started, windows shown, then the first page shown,
 committed and loaded), JSON load and save times (saves run on the
-persistence queue, so `jsonSave` is never a main-thread stall), the profile's and caches' size
+persistence queue, so `jsonSave` is never a main-thread stall; `fileSaved` counts the writes by
+file name), the profile's and caches' size
 (at export only). The session: a random id, the launch number, the previous session and whether
 it quit. The totals in `tabs` are since launch; `history.json`, in the export too, has stalls
 and long tasks per 5 minutes.
@@ -89,7 +93,7 @@ text, an installation id. Incognito pages give counts only.
 
 ## Files
 
-`Application Support/Drift Native/Perf/`, written atomically (not through `JSONStore`, which copies a
+`Application Support/Drift/Perf/`, written atomically (not through `JSONStore`, which copies a
 `.bak` on every save), and only by the Drift that owns the data folder:
 
 | File | When | Size |
@@ -178,3 +182,15 @@ real export. On `fifty-tabs` the 13.5 ms were: observer 6.7, process sample 5.1 
 6. The harness lists that compile `Perf.swift` and `DriftCore/Perf/*.swift`
    (`Tests/test-browser-manager.sh`, `scripts/test-store.sh`, `scripts/fuzz.sh`), and the
    perf invariant in `scripts/scenario.sh`.
+
+### Recorder cost reduction (November 2026)
+
+The process sampler reads Chromium arguments only for helpers whose names do not
+identify their renderer/GPU role. The main-loop observer uses a stable allocated
+unfair lock directly on its hot path, preserving the same pass boundaries,
+watchdog, histogram and one-in-256 wall-clock cost sampling. The system sampler
+uses `statfs` for available blocks instead of Foundation’s important-usage
+capacity estimate. `freeDiskBytes` now describes immediately available filesystem
+space, excluding potentially reclaimable/purgeable data. The one-minute cache
+interval and unknown-on-error behavior remain unchanged. The scenario’s 0.1%
+recorder budget and build configuration are unchanged.

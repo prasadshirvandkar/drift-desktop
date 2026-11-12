@@ -4,6 +4,13 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
+	<!-- British English for the system's own menu items (Summarise, Colours) where macOS
+	     prefers it, as in Arc; Drift's own words stay as they are. -->
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>en-GB</string>
+	</array>
 	<key>CFBundleExecutable</key>
 	<string>Drift</string>
 	<key>CFBundleIdentifier</key>
@@ -22,16 +29,35 @@
 	<string>__BUILD__</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
+	<!-- Keeps the icon picked in Settings in the Dock while Drift is not running. -->
+	<key>NSDockTilePlugIn</key>
+	<string>DriftDockTile.docktileplugin</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
+	<key>NSAppleScriptEnabled</key>
+	<true/>
+	<key>OSAScriptingDefinition</key>
+	<string>Drift.sdef</string>
 	<key>NSPrincipalClass</key>
 	<string>DriftApplication</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSSupportsAutomaticGraphicsSwitching</key>
 	<true/>
+	<!-- Software updates: Sparkle with Arc's settings (8-hour checks, background downloads).
+	     scripts/build.sh drops SUFeedURL outside release builds. -->
+	<key>SUFeedURL</key>
+	<string>https://github.com/VictorKildahl/cra/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>/ZvLn/gEyw0MSGRKJif47YTqQPI1WhxGYbF/nOBHu7E=</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUAutomaticallyUpdate</key>
+	<true/>
+	<key>SUScheduledCheckInterval</key>
+	<integer>28800</integer>
 	<key>NSCameraUsageDescription</key>
 	<string>Web sites you visit can ask to use the camera.</string>
 	<key>NSMicrophoneUsageDescription</key>
@@ -44,6 +70,10 @@
 	     name over mDNS instead of handing the page this Mac's local IP address. -->
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Video calls and other web sites can connect to devices on your network, like someone on the same Wi-Fi or your router's settings page.</string>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>NSUserActivityTypeBrowsingWeb</string>
+	</array>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

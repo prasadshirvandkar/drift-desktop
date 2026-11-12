@@ -1,12 +1,14 @@
 import AppKit
 
-/// A browser the import can read: Arc, Dia, Chrome, Brave, Edge, Opera, Vivaldi, Chromium,
-/// Firefox and Safari, the same list as Drift's.
+/// A browser the import can read: Dia's list (Arc, Brave, Chrome, Edge,
+/// Firefox, Opera, Opera GX, Safari) plus Dia itself, Vivaldi, Chromium, Helium and Zen.
 struct ImportSource: Identifiable, Hashable {
     enum Kind: Hashable {
         /// Arc and Dia: their own sidebar stores, and a Chromium profile for passwords and cookies.
         case arc, dia
         case chromium, firefox
+        /// Zen: Firefox underneath, with Arc-style spaces, Essentials and pinned tabs.
+        case zen
         /// Safari: only what Safari exports itself.
         case safari
     }
@@ -46,15 +48,20 @@ struct ImportSource: Identifiable, Hashable {
         chromium("brave", "Brave", "com.brave.Browser", "BraveSoftware/Brave-Browser", account: "Brave"),
         chromium("edge", "Edge", "com.microsoft.edgemac", "Microsoft Edge", account: "Microsoft Edge"),
         chromium("opera", "Opera", "com.operasoftware.Opera", "com.operasoftware.Opera", account: "Opera"),
+        chromium("operagx", "Opera GX", "com.operasoftware.OperaGX", "com.operasoftware.OperaGX", account: "Opera GX"),
         chromium("vivaldi", "Vivaldi", "com.vivaldi.Vivaldi", "Vivaldi", account: "Vivaldi"),
         chromium("chromium", "Chromium", "org.chromium.Chromium", "Chromium", account: "Chromium"),
+        // Helium renames its Keychain item instead of using "<Name> Safe Storage".
+        chromium("helium", "Helium", "net.imput.helium", "net.imput.helium", account: "Helium", service: "Helium Storage Key"),
         ImportSource(id: "firefox", name: "Firefox", bundleID: "org.mozilla.firefox", kind: .firefox,
                      dataDir: support.appendingPathComponent("Firefox", isDirectory: true)),
+        ImportSource(id: "zen", name: "Zen", bundleID: "app.zen-browser.zen", kind: .zen,
+                     dataDir: support.appendingPathComponent("zen", isDirectory: true)),
         ImportSource(id: "safari", name: "Safari", bundleID: "com.apple.Safari", kind: .safari,
                      dataDir: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Safari", isDirectory: true)),
     ]
 
-    /// Installed with data to bring over. Arc and Dia only need their data
+    /// Installed with data to bring over. Arc, Dia and Zen only need their data
     /// (the import also runs after they are deleted); Safari is always there.
     var isAvailable: Bool {
         switch kind {
@@ -65,6 +72,8 @@ struct ImportSource: Identifiable, Hashable {
             return isInstalled && !ChromiumImporter.profiles(userData: dataDir).isEmpty
         case .firefox:
             return isInstalled && FirefoxImporter.defaultProfile(root: dataDir) != nil
+        case .zen:
+            return FirefoxImporter.defaultProfile(root: dataDir) != nil
         }
     }
 
@@ -79,6 +88,7 @@ struct ImportSource: Identifiable, Hashable {
         case .dia: return try DiaImporter.plan()
         case .chromium: return try ChromiumImporter.plan(browser: name, userData: dataDir)
         case .firefox: return try FirefoxImporter.plan(browser: name, root: dataDir)
+        case .zen: return try ZenImporter.plan(root: dataDir)
         case .safari: return ImportPlan(source: name)
         }
     }
@@ -91,7 +101,7 @@ struct ImportSource: Identifiable, Hashable {
     func topSites(limit: Int) -> [TopSite] {
         switch kind {
         case .arc, .dia, .chromium: return ChromiumImporter.topSites(userData: dataDir, limit: limit)
-        case .firefox: return FirefoxImporter.topSites(root: dataDir, limit: limit)
+        case .firefox, .zen: return FirefoxImporter.topSites(root: dataDir, limit: limit)
         case .safari: return []
         }
     }
@@ -99,7 +109,7 @@ struct ImportSource: Identifiable, Hashable {
     func favicons(hosts: [String]) -> [String: NSImage] {
         switch kind {
         case .arc, .dia, .chromium: return ChromiumImporter.favicons(userData: dataDir, hosts: hosts)
-        case .firefox: return FirefoxImporter.favicons(root: dataDir, hosts: hosts)
+        case .firefox, .zen: return FirefoxImporter.favicons(root: dataDir, hosts: hosts)
         case .safari: return [:]
         }
     }
@@ -107,7 +117,7 @@ struct ImportSource: Identifiable, Hashable {
     func extensions() -> [ImportableExtension] {
         switch kind {
         case .arc, .dia, .chromium: return ExtensionImporter.extensions(inUserData: dataDir)
-        case .firefox, .safari: return []
+        case .firefox, .zen, .safari: return []
         }
     }
 

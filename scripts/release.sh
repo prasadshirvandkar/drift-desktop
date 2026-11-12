@@ -1,37 +1,61 @@
 #!/bin/bash
-# Full distributable build: build, sign, notarize, package and notarize the DMG.
+# Full distributable build: build, sign, notarize, package, notarize the DMG, and
+# write the Sparkle appcast for the update archive, once per CPU.
 #   DRIFT_VERSION=0.1.0 DRIFT_SIGN_IDENTITY="Developer ID Application: …" scripts/release.sh
+# Every release ships Apple silicon (Drift.dmg, Drift.zip, appcast.xml) and Intel
+# (Drift-Intel.dmg, Drift-Intel.zip, appcast-intel.xml). DRIFT_ARCHS="arm64" (or "x86_64")
+# builds one; the Release workflow runs one per job and merges them.
 # Without DRIFT_SIGN_IDENTITY it still produces an ad-hoc build and packages, so
-# the pipeline can be exercised before certificates exist.
+# the pipeline can be exercised before certificates exist. The appcast needs the
+# update signing key (SPARKLE_PRIVATE_KEY, or the "drift" key in the login keychain).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export DRIFT_VERSION="${DRIFT_VERSION:-0.1.0}"
+# One build number for both CPUs.
+export DRIFT_BUILD="${DRIFT_BUILD:-$(date +%Y%m%d%H%M)}"
 # Release builds carry the update feed (scripts/build.sh drops it otherwise).
 export DRIFT_RELEASE=1
 IDENTITY="${DRIFT_SIGN_IDENTITY:--}"
+ARCHS="${DRIFT_ARCHS:-arm64 x86_64}"
 
-scripts/build.sh release
-APP="build/Drift.app"
-
-if [ "$IDENTITY" != "-" ]; then
-  # Notarize the app first (as a zip), staple it, then package the stapled app.
-  TMPZIP="$(mktemp -d /tmp/drift-notarize.XXXXXX)/Drift.zip"
-  ditto -c -k --keepParent "$APP" "$TMPZIP"
-  scripts/notarize.sh "$TMPZIP" "$APP"
-  rm -rf "$(dirname "$TMPZIP")"
+# A release ships the newest stable CEF: Chromium fixes security bugs only in its newest
+# version. DRIFT_ALLOW_OLD_CEF=1 ships the pinned one anyway (an urgent fix while the new CEF
+# is still building); say so in the release notes.
+if [ "${DRIFT_ALLOW_OLD_CEF:-}" != 1 ]; then
+  scripts/check-cef-update.sh --check ||
+    { echo "Release stopped: CEF is behind (DRIFT_ALLOW_OLD_CEF=1 to ship it anyway)" >&2; exit 1; }
 fi
 
-scripts/package.sh "$APP"
+rm -rf build/dist
+for ARCH in $ARCHS; do
+  DRIFT_ARCH="$ARCH" scripts/build.sh release
+  # build.sh's rule: the host CPU builds build/Drift.app, the other one build/<arch>/Drift.app.
+  if [ "$ARCH" = "$(uname -m)" ]; then APP="build/Drift.app"; else APP="build/$ARCH/Drift.app"; fi
+  SUFFIX="$(scripts/asset-suffix.sh "$APP")"
 
-if [ "$IDENTITY" != "-" ]; then
-  scripts/notarize.sh "build/dist/Drift.dmg"
-  # Re-zip the stapled app so the zip download carries the ticket too.
-  ditto -c -k --keepParent "$APP" "build/dist/Drift.zip"
-  (cd build/dist && shasum -a 256 Drift.zip Drift.dmg > SHA256SUMS.txt)
-  # On its own line so set -e fails the release when Gatekeeper rejects the app.
-  spctl --assess --type execute --verbose=2 "$APP"
-  echo "Gatekeeper accepts $APP"
-else
-  echo "Ad-hoc build: not notarized. Set DRIFT_SIGN_IDENTITY and notary credentials for a distributable build." >&2
-fi
-echo "Release artifacts in build/dist"
+  if [ "$IDENTITY" != "-" ]; then
+    # Notarize the app first (as a zip), staple it, then package the stapled app.
+    TMPZIP="$(mktemp -d /tmp/drift-notarize.XXXXXX)/Drift.zip"
+    ditto -c -k --keepParent "$APP" "$TMPZIP"
+    scripts/notarize.sh "$TMPZIP" "$APP"
+    rm -rf "$(dirname "$TMPZIP")"
+  fi
+
+  scripts/package.sh "$APP"
+
+  if [ "$IDENTITY" != "-" ]; then
+    scripts/notarize.sh "build/dist/Drift$SUFFIX.dmg"
+    # Re-zip the stapled app so the zip download carries the ticket too.
+    ditto -c -k --keepParent "$APP" "build/dist/Drift$SUFFIX.zip"
+    # On its own line so set -e fails the release when Gatekeeper rejects the app.
+    spctl --assess --type execute --verbose=2 "$APP"
+    echo "Gatekeeper accepts $APP"
+  else
+    echo "Ad-hoc build: not notarized. Set DRIFT_SIGN_IDENTITY and notary credentials for a distributable build." >&2
+  fi
+  # Installed copies update from the zip; the appcast must sign the final one.
+  scripts/appcast.sh "build/dist/Drift$SUFFIX.zip" "$APP" "${DRIFT_RELEASE_NOTES:-}"
+done
+(cd build/dist && shasum -a 256 Drift*.zip Drift*.dmg > SHA256SUMS.txt)
+echo "Release artifacts in build/dist:"
+ls -la build/dist

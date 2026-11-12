@@ -64,7 +64,10 @@ public struct TabData: Codable, Equatable {
     public var muted: Bool = false
     public var timeLastActiveAt: Date?
     public var activeTabBeforeCreationID: UUID?
-    /// Host used as favicon cache key.
+    /// The tab a link opened this one from (Arc: referrerID). Back with no page behind closes this
+    /// tab and shows that one (BackToReferrer, #273). Saved, as the page's history is (PageHistory).
+    public var referrerID: UUID?
+    /// Favicon cache key: the host, then the page's own icon once it loads (FaviconKey, #211).
     public var faviconKey: String?
     /// Favicon cache key of an image the user picked; wins over the site's favicon.
     public var customIconKey: String?
@@ -103,7 +106,7 @@ public struct TabData: Codable, Equatable {
         guard url != savedURL else { return }
         url = savedURL
         if let homeTitle { savedTitle = homeTitle }
-        if let key = FaviconKey.key(for: savedURL) { faviconKey = key }
+        faviconKey = FaviconKey.key(after: faviconKey, goingTo: savedURL)
     }
 
     public init(url: String, title: String = "") {
@@ -174,6 +177,9 @@ public struct SidebarItem: Identifiable, Codable, Equatable {
     public var data: ItemData
     /// A folder's glyph colour; nil is Auto (it follows the theme).
     public var folderIcon: FolderIconStyle? = nil
+    /// The symbol picked with Change Icon… (Arc's folder icon picker). A key of its own, beside
+    /// `folderIcon`, so a Drift that predates symbols still reads the file.
+    public var folderSymbol: FolderSymbol? = nil
     /// Set on a folder that fills itself (Arc: list.automaticLiveFolderData).
     public var liveFolder: LiveFolderData? = nil
     /// A Today folder shown as a group header, as Tidy Tabs makes them (Arc: SidebarItemData.tabGroup,
@@ -181,7 +187,7 @@ public struct SidebarItem: Identifiable, Codable, Equatable {
     public var tabGroup: Bool? = nil
 
     public init(id: UUID, parentID: UUID?, title: String?, children: [UUID], isUnread: Bool, createdAt: Date, data: ItemData,
-                folderIcon: FolderIconStyle? = nil, liveFolder: LiveFolderData? = nil, tabGroup: Bool? = nil) {
+                folderIcon: FolderIconStyle? = nil, folderSymbol: FolderSymbol? = nil, liveFolder: LiveFolderData? = nil, tabGroup: Bool? = nil) {
         self.id = id
         self.parentID = parentID
         self.title = title
@@ -190,8 +196,47 @@ public struct SidebarItem: Identifiable, Codable, Equatable {
         self.createdAt = createdAt
         self.data = data
         self.folderIcon = folderIcon
+        self.folderSymbol = folderSymbol
         self.liveFolder = liveFolder
         self.tabGroup = tabGroup
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, parentID, title, children, isUnread, createdAt, data, folderIcon, folderSymbol, liveFolder, pluginFolder, tabGroup
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        parentID = try c.decodeIfPresent(UUID.self, forKey: .parentID)
+        title = try c.decodeIfPresent(String.self, forKey: .title)
+        children = try c.decode([UUID].self, forKey: .children)
+        isUnread = try c.decode(Bool.self, forKey: .isUnread)
+        createdAt = try c.decode(Date.self, forKey: .createdAt)
+        data = try c.decode(ItemData.self, forKey: .data)
+        folderIcon = try c.decodeIfPresent(FolderIconStyle.self, forKey: .folderIcon)
+        folderSymbol = try c.decodeIfPresent(FolderSymbol.self, forKey: .folderSymbol)
+        liveFolder = try c.decodeIfPresent(LiveFolderData.self, forKey: .pluginFolder)
+            ?? c.decodeIfPresent(LiveFolderData.self, forKey: .liveFolder)
+        tabGroup = try c.decodeIfPresent(Bool.self, forKey: .tabGroup)
+    }
+
+    /// A folder from a plugin with no GitHub or GitLab source of its own (Jira, an installed plugin)
+    /// is saved under `pluginFolder`: Drift 0.1.37 and older fail the whole sidebar.json on a
+    /// `liveFolder` source they don't know, and read this key's folder as a plain one with its tabs.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encodeIfPresent(parentID, forKey: .parentID)
+        try c.encodeIfPresent(title, forKey: .title)
+        try c.encode(children, forKey: .children)
+        try c.encode(isUnread, forKey: .isUnread)
+        try c.encode(createdAt, forKey: .createdAt)
+        try c.encode(data, forKey: .data)
+        try c.encodeIfPresent(folderIcon, forKey: .folderIcon)
+        try c.encodeIfPresent(folderSymbol, forKey: .folderSymbol)
+        try c.encodeIfPresent(liveFolder, forKey: liveFolder?.source == .plugin ? .pluginFolder : .liveFolder)
+        try c.encodeIfPresent(tabGroup, forKey: .tabGroup)
     }
 
     public var tab: TabData? {
@@ -267,9 +312,15 @@ public struct Space: Identifiable, Codable, Equatable {
     public var profileID: UUID?
     /// An SF Symbol from the Icon tab of Arc's icon picker, shown instead of `emoji` (then empty).
     public var symbol: String? = nil
+    /// The Blank Window this space belongs to (Arc: a `standalone` sidebar container keyed by its
+    /// window). Such a space is in no window's space list and goes when its window closes (BlankWindow).
+    public var standaloneWindowID: UUID? = nil
+    /// GitHub #306, not in Arc (one engine per profile there): the Chromium keyword of the engine
+    /// the command bar searches in this space; nil searches the profile's default.
+    public var searchEngine: String? = nil
 
     public init(id: UUID, title: String, emoji: String, theme: SpaceTheme, favoritesContainerID: UUID, pinnedContainerID: UUID,
-                todayContainerID: UUID, createdAt: Date, profileID: UUID? = nil, symbol: String? = nil) {
+                todayContainerID: UUID, createdAt: Date, profileID: UUID? = nil, symbol: String? = nil, standaloneWindowID: UUID? = nil) {
         self.id = id
         self.title = title
         self.emoji = emoji
@@ -280,6 +331,7 @@ public struct Space: Identifiable, Codable, Equatable {
         self.createdAt = createdAt
         self.profileID = profileID
         self.symbol = symbol
+        self.standaloneWindowID = standaloneWindowID
     }
 }
 
@@ -378,8 +430,9 @@ public struct ArchivedItem: Codable, Identifiable, Equatable {
     }
 }
 
+/// Arc offers 12 hours to 30 days; 90 and 180 days are Drift's (#278).
 public enum AutoArchiveThreshold: String, Codable, CaseIterable, Identifiable {
-    case twelveHours, twentyFourHours, sevenDays, thirtyDays
+    case twelveHours, twentyFourHours, sevenDays, thirtyDays, ninetyDays, oneHundredEightyDays
     public var id: String { rawValue }
     public var seconds: TimeInterval {
         switch self {
@@ -387,6 +440,8 @@ public enum AutoArchiveThreshold: String, Codable, CaseIterable, Identifiable {
         case .twentyFourHours: return 24 * 3600
         case .sevenDays: return 7 * 86400
         case .thirtyDays: return 30 * 86400
+        case .ninetyDays: return 90 * 86400
+        case .oneHundredEightyDays: return 180 * 86400
         }
     }
     public var label: String {
@@ -395,7 +450,31 @@ public enum AutoArchiveThreshold: String, Codable, CaseIterable, Identifiable {
         case .twentyFourHours: return "24 hours"
         case .sevenDays: return "7 days"
         case .thirtyDays: return "30 days"
+        case .ninetyDays: return "90 days"
+        case .oneHundredEightyDays: return "180 days"
         }
+    }
+
+    /// Drift 0.1.36 and older know Arc's four and set the whole settings.json aside as corrupt on
+    /// any other value, so a longer one is saved as 30 days with `AppSettings.autoArchiveDays`
+    /// beside it, which they ignore. A value from a newer Drift loads as the longest one this Drift
+    /// knows: a threshold only ever archives later than asked, never sooner.
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = Self(rawValue: raw) ?? Self.allCases.last!
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        try c.encode(longerThanArc ? Self.thirtyDays.rawValue : rawValue)
+    }
+
+    var longerThanArc: Bool { seconds > Self.thirtyDays.seconds }
+    var days: Int { Int(seconds / 86400) }
+
+    /// The shortest threshold that archives no sooner than `days`.
+    init(days: Int) {
+        self = Self.allCases.first { $0.seconds >= TimeInterval(days) * 86400 } ?? Self.allCases.last!
     }
 }
 
@@ -433,7 +512,11 @@ public enum SearchEngine: String, Codable, CaseIterable, Identifiable {
 }
 
 public struct AppSettings: Codable, Equatable {
-    public var autoArchive: AutoArchiveThreshold = .twelveHours
+    public var autoArchive: AutoArchiveThreshold = .twelveHours {
+        didSet { autoArchiveDays = autoArchive.longerThanArc ? autoArchive.days : nil }
+    }
+    /// 90 or 180 when `autoArchive` is longer than Arc's 30 days, which settings.json then holds.
+    public private(set) var autoArchiveDays: Int?
     public var searchEngine: SearchEngine = .google
     public var newTabsAtTop: Bool = true
     /// Tabs ▸ "Show the New Tab button above tabs": the + New Tab row leads Today
@@ -456,13 +539,16 @@ public struct AppSettings: Codable, Equatable {
     /// Arc's per-site Developer Mode (⌃D): the toolbar shows the full URL in
     /// monospace with the developer icons, and the nav buttons move to the sidebar.
     public var developerHosts: Set<String> = []
+    /// Arc's `disabledDefaultHosts`: local servers start in Developer Mode, and ⌃D on one
+    /// records its host here (#228).
+    public var disabledDefaultDeveloperHosts: Set<String> = []
     /// Host pages in Chrome-style windows: Chrome extensions and Chrome's own
     /// DevTools docking. Needs a restart to change.
     public var chromeEngine: Bool = true
     /// Air Traffic Control's "Default": where links from other apps open when no route
     /// matches. Arc's "Links from other apps open in Little Arc" switch is this set to
     /// Little Arc (on) or the most recent space (off).
-    public var defaultLinkDestination: LinkDestination = .mostRecentSpace
+    public var defaultLinkDestination: LinkDestination = .littleWindowInUse
     /// Air Traffic Control routes, checked in order (LinkRouting.swift). Starts with Arc's
     /// Google Meet route.
     public var linkRoutes: [LinkRoute] = [.googleMeet]
@@ -475,14 +561,22 @@ public struct AppSettings: Codable, Equatable {
     /// Arc's "Open a Peek window when clicking on links with Shift held"
     /// (shiftClickModalEntryPointEnabled).
     public var peekOnShiftClick: Bool = true
-    /// GitHub #183, not in Arc (Chrome's way): a page's "Open Link in New Tab" leaves the page in
-    /// front and the new tab loading behind it (LinkMenu). Off like Arc, which switches to it.
-    public var openLinksInBackground: Bool = false
+    /// Arc's "Open Little Arc when I press ⌥⌘N" (globalLittleBrowserHotkeyEnabled, on by default):
+    /// New Little Window's shortcut works from every app, full-screen ones too (GitHub #195).
+    public var littleWindowShortcutEverywhere: Bool = true
+    /// A page's "Open Link in New Tab" switches to the tab it opens (LinkMenu). Off as in Arc, whose
+    /// item leaves the page in front and the tab loading behind it (GitHub #276). A new key: #183's
+    /// openLinksInBackground was off (switch) in every settings.json that never turned it on.
+    public var openLinksInForeground: Bool = false
     /// Arc's Previews ▸ Folders (folderPreviewEnabled): resting the pointer on a closed folder
     /// lists its tabs, most recent first, with a search field.
     public var folderPreviews: Bool = true
-    /// Arc: "Enable Picture in Picture when you leave a video tab".
+    /// Arc: "Enable Picture in Picture when you leave a video tab". The default for every site
+    /// without a choice of its own in `autoPictureInPictureSites`.
     public var autoPictureInPicture: Bool = true
+    /// The Site Control Center's Automatic Picture-In-Picture switch, per site like Arc's (#326):
+    /// a site's own choice, which outlasts a change to `autoPictureInPicture`.
+    public var autoPictureInPictureSites: [String: Bool] = [:]
     /// Dia's onboarding privacy choice "Block third-party ads and trackers": requests
     /// to listed ad and tracker domains are cancelled unless they are first-party.
     public var blockAdsAndTrackers: Bool = true
@@ -490,6 +584,9 @@ public struct AppSettings: Codable, Equatable {
     public var hapticFeedbackOnReorder: Bool = true
     /// Dia's Advanced ▸ "Warn before quitting" (shouldWarnBeforeQuitting, off by default).
     public var warnBeforeQuitting: Bool = false
+    /// GitHub #231, not in Arc (Arc quits on ⌘Q): ⌘Q puts the pages away and Drift stays in the menu
+    /// bar, so ⌥⌘N opens a Little Window without a launch. Off, ⌘Q quits as in Arc (MenuBarMode).
+    public var keepInMenuBar: Bool = false
     /// Dia's Tabs ▸ "Clean up tabs I haven't used in:" checkbox; `autoArchive` keeps the
     /// threshold while this is off.
     public var autoArchiveEnabled: Bool = true
@@ -502,9 +599,60 @@ public struct AppSettings: Codable, Equatable {
     public var tabSleepOnMemoryPressure: Bool = false
     /// Privacy ▸ "Always use secure connections": Chrome's HTTPS-Only Mode.
     public var httpsOnly: Bool = false
+    /// Privacy ▸ "Fingerprinting protection" (not in Arc, off by default): Drift's Chromium adds
+    /// faint noise to what pages read back from canvas, WebGL and offline audio, and reports 8
+    /// processor cores, with a seed per site, profile and launch (fingerprinting-protection.patch).
+    public var fingerprintingProtection: Bool = false
+    /// Arc's View ▸ Appearance: what websites see as the colour scheme.
+    public var websiteAppearance: WebsiteAppearance = .automatic
+    /// Arc's Settings ▸ Advanced "Play Arc sound effects" (the capture shutter), on by default.
+    public var soundEffects: Bool = true
+    /// Arc's Library ▸ Media: off until "Show Media" is pressed (reading Desktop and Documents
+    /// asks macOS for access), then the folders the Library button's "Show media" menu ticks.
+    public var mediaLibraryEnabled: Bool = false
+    public var mediaFolders: [MediaLibrary.Folder] = MediaLibrary.Folder.allCases
+    /// Files taken off Library ▸ Media with Arc's "Hide from Arc" (the file stays on disk).
+    public var mediaHidden: [String] = []
+    /// Arc's Settings ▸ Links ▸ "Archive Little Arcs after:".
+    public var littleWindowArchiveAfter: LittleWindowArchive = .sixHours
+    /// Arc's Settings ▸ Advanced "When opening Arc, restore windows from previous session", on by default.
+    public var restoreWindows: Bool = true
+    /// Settings ▸ Advanced "When opening Drift, start on a new tab" (X DM 7 Nov 2026, not in Arc): off,
+    /// Drift opens on the tab in use last, as Arc does (LaunchStart).
+    public var startOnNewTab: Bool = false
+    /// Arc's Settings ▸ Advanced "Allow websites to get your theme data" (ArcThemeData), on by default.
+    public var shareThemeWithWebsites: Bool = true
+    /// Arc's Settings ▸ General "Block Cookie Banners" (CookieBanners), off by default as in Arc.
+    public var blockCookieBanners: Bool = false
+    /// Arc's View ▸ Developer ▸ "Allow JavaScript from Apple Events": AppleScript's `execute`, off by default.
+    public var allowAppleEventsJavaScript: Bool = false
+    /// Arc's Settings ▸ Advanced "Allow window dragging from the top of webpages" (PageTopDrag), on by default.
+    public var pageTopWindowDrag: Bool = true
+    /// Arc's Settings ▸ Advanced "Enable Boosts on websites you visit", on by default.
+    public var boostsEnabled: Bool = true
+    /// Arc's Settings ▸ General ▸ Previews: hovering a Gmail favorite shows its unread mail.
+    public var favoritePreviews: Bool = true
+    /// Drift's addition (PR #267, Dia-like): the open favorite's rim takes its logo's colours.
+    /// Off keeps Arc's neutral 2 pt rim.
+    public var favoriteLogoOutline: Bool = false
+    /// Arc's Live Calendar on a Google Calendar favorite (the favorite's menu ▸ Live Calendar), on
+    /// until "Disable Live Calendar".
+    public var liveCalendar: Bool = true
+    /// Live Calendar ▸ Show Hover Preview: today's timeline when the pointer rests on the tile.
+    public var calendarHoverPreview: Bool = true
+    /// Live Calendar ▸ Show Time to Next Meeting: the tile counts down to it.
+    public var calendarTimeToNextMeeting: Bool = true
+    /// Live Calendar ▸ Show Next Meeting Link, Two Minutes Before in Arc.
+    public var calendarMeetingLink: CalendarPreview.LinkTiming = .twoMinutes
     /// Arc's searchSuggestEnabled: the command bar asks the search engine for suggestions
     /// as you type and fills its rows with them.
     public var searchSuggestions: Bool = true
+    /// GitHub #307, not in Arc: ⌘T searches and lists only the open tabs of the window's space
+    /// (`TabSearchScope.commandBarTabs`). Off is Arc's bar, which finds a tab in any space.
+    public var commandBarCurrentSpaceOnly: Bool = false
+    /// GitHub #344, not in Arc: a click on the sidebar's URL field edits the address where it is
+    /// (`SidebarAddressEdit`). Off is Arc's, which opens the command bar; ⌘L opens it either way.
+    public var editAddressInPlace: Bool = false
     /// Arc's showSpaceHeaderOnSingleUnnamedSpaces: with only one space, its header (and the
     /// dock's lone space icon) can be hidden, for people who don't use spaces.
     public var showSpaceHeaderOnSingleSpace: Bool = true
@@ -530,6 +678,30 @@ public struct AppSettings: Codable, Equatable {
     /// Arc Max's Tidy Downloads (renameDownloadsEnabled): a finished download gets a readable name from
     /// the Mac's Apple Intelligence model. Off by default, like Arc Max.
     public var tidyDownloads: Bool = false
+    /// Arc Max's 5-Second Previews (fiveSecondPreviewsEnabled / fiveSecondPreviews): hover or Shift-hover
+    /// on a link generates a summary of the webpage using the Mac's Apple Intelligence model.
+    /// Off by default, like Arc Max.
+    public var fiveSecondPreviews: Bool = false
+    /// Arc's per-profile Download location (#190), by DownloadLocation.key(profileID:). A profile
+    /// that isn't here saves to the Downloads folder without asking.
+    public var downloadLocations: [String: DownloadLocation] = [:]
+    /// Settings ▸ Privacy ▸ "Share anonymous usage stats" and onboarding's Privacy step (Dia's
+    /// "Help improve Dia" row): a daily UsageStats report. Off unless the user turns it on.
+    public var shareUsageStats: Bool = false
+    /// Settings ▸ Privacy ▸ Crash reports: after a crash Drift asks before sending the report
+    /// (CrashReports.reduce), sends it without asking, or never.
+    public var crashReports: CrashReportChoice = .ask
+    /// The sidebar's "Help improve Drift" card was answered (Share, its ✕) or onboarding's Privacy
+    /// step was passed: the card doesn't come back (SharingPrompt).
+    public var askedToShare: Bool = false
+
+    public func downloadLocation(profileID: UUID?) -> DownloadLocation {
+        downloadLocations[DownloadLocation.key(profileID: profileID)] ?? DownloadLocation()
+    }
+
+    public mutating func setDownloadLocation(_ location: DownloadLocation, profileID: UUID?) {
+        downloadLocations[DownloadLocation.key(profileID: profileID)] = location == DownloadLocation() ? nil : location
+    }
 
     public init() {}
 
@@ -539,10 +711,22 @@ public struct AppSettings: Codable, Equatable {
     /// Arc's "Links from other apps open in Little Arc" (URLs handed over by other apps
     /// open in a small disposable window instead of a sidebar tab).
     public var openExternalLinksInLittleWindow: Bool {
-        get { defaultLinkDestination == .littleWindow }
-        set { defaultLinkDestination = newValue ? .littleWindow : .mostRecentSpace }
+        get { defaultLinkDestination.isLittleWindow }
+        set {
+            guard newValue != openExternalLinksInLittleWindow else { return }
+            defaultLinkDestination = newValue ? .littleWindowInUse : .mostRecentSpace
+        }
     }
-    public func isDeveloperMode(url: String) -> Bool { AppSettings.siteKey(for: url).map(developerHosts.contains) ?? false }
+    /// Hosts Arc puts in Developer Mode by itself, on any port: localhost, 127.0.0.1 and any
+    /// *.localhost, not [::1] (Arc 1.172, checked live 8 Nov 2026).
+    public static func isDefaultDeveloperHost(_ host: String) -> Bool {
+        host == "localhost" || host == "127.0.0.1" || host.hasSuffix(".localhost")
+    }
+    public func isDeveloperMode(url: String) -> Bool {
+        guard let k = AppSettings.siteKey(for: url) else { return false }
+        return developerHosts.contains(k)
+            || (Self.isDefaultDeveloperHost(k) && !disabledDefaultDeveloperHosts.contains(k))
+    }
     /// Whether a page shown alone carries a bar above it: the toolbar while it is shown, and
     /// Arc's developer bar on a Developer Mode site even with the toolbar hidden (#185). A
     /// split's panes always carry bars (#178); the shell adds that rule.
@@ -551,7 +735,22 @@ public struct AppSettings: Codable, Equatable {
     }
     public mutating func toggleDeveloperMode(url: String) {
         guard let k = AppSettings.siteKey(for: url) else { return }
-        if developerHosts.contains(k) { developerHosts.remove(k) } else { developerHosts.insert(k) }
+        let on = isDeveloperMode(url: url)
+        if Self.isDefaultDeveloperHost(k) {
+            developerHosts.remove(k)
+            if on { disabledDefaultDeveloperHosts.insert(k) } else { disabledDefaultDeveloperHosts.remove(k) }
+        } else if on { developerHosts.remove(k) } else { developerHosts.insert(k) }
+    }
+    /// Whether leaving a video tab on this page's site opens Picture in Picture.
+    public func allowsAutoPictureInPicture(url: String) -> Bool {
+        AppSettings.siteKey(for: url).flatMap { autoPictureInPictureSites[$0] } ?? autoPictureInPicture
+    }
+    /// The Site Control Center's switch: flips this site only. A site switched back to the setting
+    /// for every site follows that setting again.
+    public mutating func toggleAutoPictureInPicture(url: String) {
+        guard let k = AppSettings.siteKey(for: url) else { return }
+        let on = !allowsAutoPictureInPicture(url: url)
+        autoPictureInPictureSites[k] = on == autoPictureInPicture ? nil : on
     }
     /// Settings saved without `toolbarDefaultMigrated` take the toolbar from Arc's View ▸
     /// Show Toolbar (nil without Arc: off), once. Arc's preference is read only then.
@@ -591,6 +790,9 @@ public struct WindowPrefs: Codable, Equatable {
     /// Arc's topAppsEmptyStateDismissedForProfiles: favorites containers whose empty-state card
     /// ("Drag to add Favorites") was closed with its ×. It stays closed.
     public var favoritesEmptyStateDismissed: Set<UUID> = []
+    /// Arc's commandBarSearchSuggestionsPrivacyHasBeenExplicitlyDismissed: Dismiss on the command bar's
+    /// "We talk to your search engine…" banner. The (i) that opens it stays gone (SearchSuggestionsNotice).
+    public var searchSuggestionsNoticeDismissed: Bool = false
     /// Closed folders that keep tabs in sight (FolderPeek): folder → its peeked tabs.
     public var peekedFolders: [UUID: [UUID]] = [:]
     /// Open browser windows, restored at launch. Never empty.
@@ -655,8 +857,14 @@ extension AppSettings {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        autoArchive = try c.decodeIfPresent(AutoArchiveThreshold.self, forKey: .autoArchive) ?? .twelveHours
-        searchEngine = try c.decodeIfPresent(SearchEngine.self, forKey: .searchEngine) ?? .google
+        if let days = try? c.decodeIfPresent(Int.self, forKey: .autoArchiveDays) {
+            autoArchive = AutoArchiveThreshold(days: days)
+        } else {
+            autoArchive = (try? c.decodeIfPresent(AutoArchiveThreshold.self, forKey: .autoArchive)) ?? .twelveHours
+        }
+        // An initializer doesn't run didSet.
+        autoArchiveDays = autoArchive.longerThanArc ? autoArchive.days : nil
+        searchEngine = (try? c.decodeIfPresent(SearchEngine.self, forKey: .searchEngine)) ?? .google
         newTabsAtTop = try c.decodeIfPresent(Bool.self, forKey: .newTabsAtTop) ?? true
         if try c.decodeIfPresent(Bool.self, forKey: .newTabButtonDefaultMigrated) == true {
             newTabButtonAtTop = try c.decodeIfPresent(Bool.self, forKey: .newTabButtonAtTop) ?? true
@@ -670,8 +878,10 @@ extension AppSettings {
         toolbarShowsFullURL = try c.decodeIfPresent(Bool.self, forKey: .toolbarShowsFullURL) ?? false
         hasSeenImportPrompt = try c.decodeIfPresent(Bool.self, forKey: .hasSeenImportPrompt) ?? false
         developerHosts = try c.decodeIfPresent(Set<String>.self, forKey: .developerHosts) ?? []
+        disabledDefaultDeveloperHosts = try c.decodeIfPresent(Set<String>.self, forKey: .disabledDefaultDeveloperHosts) ?? []
         chromeEngine = try c.decodeIfPresent(Bool.self, forKey: .chromeEngine) ?? true
         autoPictureInPicture = try c.decodeIfPresent(Bool.self, forKey: .autoPictureInPicture) ?? true
+        autoPictureInPictureSites = (try? c.decodeIfPresent([String: Bool].self, forKey: .autoPictureInPictureSites)) ?? [:]
         blockAdsAndTrackers = try c.decodeIfPresent(Bool.self, forKey: .blockAdsAndTrackers) ?? true
         if let d = try? c.decodeIfPresent(LinkDestination.self, forKey: .defaultLinkDestination) {
             defaultLinkDestination = d
@@ -684,16 +894,40 @@ extension AppSettings {
         peekLinksToOtherSites = try c.decodeIfPresent(Bool.self, forKey: .peekLinksToOtherSites) ?? true
         peekInEveryTab = try c.decodeIfPresent(Bool.self, forKey: .peekInEveryTab) ?? false
         peekOnShiftClick = try c.decodeIfPresent(Bool.self, forKey: .peekOnShiftClick) ?? true
-        openLinksInBackground = try c.decodeIfPresent(Bool.self, forKey: .openLinksInBackground) ?? false
+        littleWindowShortcutEverywhere = try c.decodeIfPresent(Bool.self, forKey: .littleWindowShortcutEverywhere) ?? true
+        openLinksInForeground = try c.decodeIfPresent(Bool.self, forKey: .openLinksInForeground) ?? false
         folderPreviews = try c.decodeIfPresent(Bool.self, forKey: .folderPreviews) ?? true
         hapticFeedbackOnReorder = try c.decodeIfPresent(Bool.self, forKey: .hapticFeedbackOnReorder) ?? true
         warnBeforeQuitting = try c.decodeIfPresent(Bool.self, forKey: .warnBeforeQuitting) ?? false
+        keepInMenuBar = try c.decodeIfPresent(Bool.self, forKey: .keepInMenuBar) ?? false
         autoArchiveEnabled = try c.decodeIfPresent(Bool.self, forKey: .autoArchiveEnabled) ?? true
         tabSleepTimerEnabled = try c.decodeIfPresent(Bool.self, forKey: .tabSleepTimerEnabled) ?? true
         tabSleepAfter = (try? c.decodeIfPresent(TabSleepThreshold.self, forKey: .tabSleepAfter)) ?? .fourHours
         tabSleepOnMemoryPressure = try c.decodeIfPresent(Bool.self, forKey: .tabSleepOnMemoryPressure) ?? false
         httpsOnly = try c.decodeIfPresent(Bool.self, forKey: .httpsOnly) ?? false
+        fingerprintingProtection = try c.decodeIfPresent(Bool.self, forKey: .fingerprintingProtection) ?? false
+        websiteAppearance = (try? c.decodeIfPresent(WebsiteAppearance.self, forKey: .websiteAppearance)) ?? .automatic
+        soundEffects = try c.decodeIfPresent(Bool.self, forKey: .soundEffects) ?? true
+        mediaLibraryEnabled = try c.decodeIfPresent(Bool.self, forKey: .mediaLibraryEnabled) ?? false
+        mediaFolders = (try? c.decodeIfPresent([MediaLibrary.Folder].self, forKey: .mediaFolders)) ?? MediaLibrary.Folder.allCases
+        mediaHidden = (try? c.decodeIfPresent([String].self, forKey: .mediaHidden)) ?? []
+        littleWindowArchiveAfter = (try? c.decodeIfPresent(LittleWindowArchive.self, forKey: .littleWindowArchiveAfter)) ?? .sixHours
+        restoreWindows = try c.decodeIfPresent(Bool.self, forKey: .restoreWindows) ?? true
+        startOnNewTab = try c.decodeIfPresent(Bool.self, forKey: .startOnNewTab) ?? false
+        shareThemeWithWebsites = try c.decodeIfPresent(Bool.self, forKey: .shareThemeWithWebsites) ?? true
+        blockCookieBanners = try c.decodeIfPresent(Bool.self, forKey: .blockCookieBanners) ?? false
+        allowAppleEventsJavaScript = try c.decodeIfPresent(Bool.self, forKey: .allowAppleEventsJavaScript) ?? false
+        pageTopWindowDrag = try c.decodeIfPresent(Bool.self, forKey: .pageTopWindowDrag) ?? true
+        boostsEnabled = try c.decodeIfPresent(Bool.self, forKey: .boostsEnabled) ?? true
+        favoritePreviews = try c.decodeIfPresent(Bool.self, forKey: .favoritePreviews) ?? true
+        favoriteLogoOutline = try c.decodeIfPresent(Bool.self, forKey: .favoriteLogoOutline) ?? false
+        liveCalendar = try c.decodeIfPresent(Bool.self, forKey: .liveCalendar) ?? true
+        calendarHoverPreview = try c.decodeIfPresent(Bool.self, forKey: .calendarHoverPreview) ?? true
+        calendarTimeToNextMeeting = try c.decodeIfPresent(Bool.self, forKey: .calendarTimeToNextMeeting) ?? true
+        calendarMeetingLink = (try? c.decodeIfPresent(CalendarPreview.LinkTiming.self, forKey: .calendarMeetingLink)) ?? .twoMinutes
         searchSuggestions = try c.decodeIfPresent(Bool.self, forKey: .searchSuggestions) ?? true
+        commandBarCurrentSpaceOnly = try c.decodeIfPresent(Bool.self, forKey: .commandBarCurrentSpaceOnly) ?? false
+        editAddressInPlace = try c.decodeIfPresent(Bool.self, forKey: .editAddressInPlace) ?? false
         showSpaceHeaderOnSingleSpace = try c.decodeIfPresent(Bool.self, forKey: .showSpaceHeaderOnSingleSpace) ?? true
         sharedFavorites = try c.decodeIfPresent(Bool.self, forKey: .sharedFavorites) ?? false
         edgeToEdgeContent = try c.decodeIfPresent(Bool.self, forKey: .edgeToEdgeContent) ?? false
@@ -702,6 +936,11 @@ extension AppSettings {
         tidyTabs = try c.decodeIfPresent(Bool.self, forKey: .tidyTabs) ?? true
         tidyTabTitles = try c.decodeIfPresent(Bool.self, forKey: .tidyTabTitles) ?? false
         tidyDownloads = try c.decodeIfPresent(Bool.self, forKey: .tidyDownloads) ?? false
+        fiveSecondPreviews = try c.decodeIfPresent(Bool.self, forKey: .fiveSecondPreviews) ?? false
+        downloadLocations = (try? c.decodeIfPresent([String: DownloadLocation].self, forKey: .downloadLocations)) ?? [:]
+        shareUsageStats = try c.decodeIfPresent(Bool.self, forKey: .shareUsageStats) ?? false
+        crashReports = (try? c.decodeIfPresent(CrashReportChoice.self, forKey: .crashReports)) ?? .ask
+        askedToShare = try c.decodeIfPresent(Bool.self, forKey: .askedToShare) ?? false
     }
 }
 
@@ -715,6 +954,7 @@ extension WindowPrefs {
         expandedFolders = try c.decodeIfPresent(Set<UUID>.self, forKey: .expandedFolders) ?? []
         collapsedPinnedSpaces = try c.decodeIfPresent(Set<UUID>.self, forKey: .collapsedPinnedSpaces) ?? []
         favoritesEmptyStateDismissed = try c.decodeIfPresent(Set<UUID>.self, forKey: .favoritesEmptyStateDismissed) ?? []
+        searchSuggestionsNoticeDismissed = try c.decodeIfPresent(Bool.self, forKey: .searchSuggestionsNoticeDismissed) ?? false
         peekedFolders = (try? c.decodeIfPresent([UUID: [UUID]].self, forKey: .peekedFolders)) ?? [:]
         if let saved = try? c.decodeIfPresent([WindowSession].self, forKey: .windows), !saved.isEmpty {
             windows = saved
@@ -754,6 +994,11 @@ extension Space {
         createdAt = try c.decode(Date.self, forKey: .createdAt)
         profileID = try c.decodeIfPresent(UUID.self, forKey: .profileID)
         symbol = try c.decodeIfPresent(String.self, forKey: .symbol)
+        standaloneWindowID = try c.decodeIfPresent(UUID.self, forKey: .standaloneWindowID)
+        searchEngine = try c.decodeIfPresent(String.self, forKey: .searchEngine)
+        // Edit Space… → Save in 0.1.31 and older wrote 🌱 beside a space's symbol, and the sidebar
+        // drew both stacked (#205). The symbol was the space's icon, so the emoji beside it goes.
+        if symbol?.isEmpty == false { emoji = "" }
     }
 }
 
@@ -766,6 +1011,7 @@ extension TabData {
         muted = try c.decodeIfPresent(Bool.self, forKey: .muted) ?? false
         timeLastActiveAt = try c.decodeIfPresent(Date.self, forKey: .timeLastActiveAt)
         activeTabBeforeCreationID = try c.decodeIfPresent(UUID.self, forKey: .activeTabBeforeCreationID)
+        referrerID = try c.decodeIfPresent(UUID.self, forKey: .referrerID)
         faviconKey = try c.decodeIfPresent(String.self, forKey: .faviconKey) ?? URL(string: url)?.host
         customIconKey = try c.decodeIfPresent(String.self, forKey: .customIconKey)
         tileColor = try c.decodeIfPresent(String.self, forKey: .tileColor)
@@ -776,3 +1022,36 @@ extension TabData {
         homeTitle = try c.decodeIfPresent(String.self, forKey: .homeTitle)
     }
 }
+
+/// Arc's View ▸ Appearance ("Websites, Easels, and Notes will use:", in the command bar "Switch to
+/// Light Mode" and the like): Automatic follows the Mac. Light and Dark turn the browser as well as
+/// its pages, as Arc's do: its windows, menus, command bar and Auto space themes (#362).
+public enum WebsiteAppearance: String, Codable, CaseIterable, Sendable {
+    case automatic, light, dark
+
+    /// The appearance the browser itself takes: true dark, false light, nil the Mac's.
+    public var forcesDark: Bool? {
+        switch self {
+        case .automatic: nil
+        case .light: false
+        case .dark: true
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .automatic: "Automatic"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
+    /// What Chromium's colour mode takes: 0 the system's, 1 light, 2 dark.
+    public var chromiumMode: Int {
+        switch self {
+        case .automatic: 0
+        case .light: 1
+        case .dark: 2
+        }
+    }
+}
+

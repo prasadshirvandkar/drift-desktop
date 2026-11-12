@@ -4,13 +4,14 @@ import SwiftUI
 /// Arc 1.171's theme editor (SpaceStyleEditor), which Edit Theme Color… opens beside the
 /// sidebar and the Edit Space sheet shows inline. Measured from 2x captures of an offline Arc
 /// (1 Nov): a 355 × 503 pt card, the window behind it darkened by ~58%; a 340 pt dotted colour pad
-/// with Auto / Light / Dark on top and − / + (one to three colours) at the bottom; nine swatches
+/// with Auto / Light / Dark on top and − / + (none to three colours; none is Arc's colourless
+/// theme, SpaceThemeVariants.colourless) at the bottom; nine swatches
 /// between paging arrows, five pages of Arc's catalog colours (SpaceColorPresets); a wave slider
 /// for the intensity and a dotted dial for the grain. Every change goes to `onChange` at once (the
 /// caller previews it); nothing here writes. Like Arc's editor state it keeps the pad's colours,
 /// the intensity, the grain and Auto / Light / Dark, and builds the theme from them
-/// (SpaceThemeVariants): one colour is Arc's one-dot theme, two or three a gradient whose Auto
-/// gets a light and a dark half.
+/// (SpaceThemeVariants): one colour is Arc's one-dot fill, two or three a gradient, and Auto
+/// always gets a light and a dark half (#155).
 struct SpaceStyleEditor: View {
     @State private var theme: SpaceTheme
     @State private var pad: PadState
@@ -41,16 +42,15 @@ struct SpaceStyleEditor: View {
                 HStack(spacing: 5.5) {
                     let page = SpaceColorPresets.pages[swatchPage]
                     ForEach(Array(page.swatches.enumerated()), id: \.offset) { i, colors in
-                        Circle()
-                            .fill(LinearGradient(colors: colors.map { Color(hex: $0) }, startPoint: .topLeading, endPoint: .bottomTrailing))
-                            .frame(width: 24, height: 24)
-                            .contentShape(Circle())
-                            .onTapGesture { pad.key = colors }
-                            // Arc: "Set space color to Catalog color: … ColorPickerBrandN".
-                            .accessibilityElement()
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityLabel("Set space color to \(page.name(i))")
-                            .accessibilityAction { pad.key = colors }
+                        Button { pad.key = colors } label: {
+                            Circle()
+                                .fill(LinearGradient(colors: colors.map { Color(hex: $0) }, startPoint: .topLeading, endPoint: .bottomTrailing))
+                                .frame(width: 24, height: 24)
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(ColorPillButtonStyle())
+                        // Arc: "Set space color to Catalog color: … ColorPickerBrandN".
+                        .accessibilityLabel("Set space color to \(page.name(i))")
                     }
                 }
                 pageArrow("chevron.right", to: swatchPage + 1, label: "Move to next preset page.")
@@ -86,16 +86,37 @@ struct SpaceStyleEditor: View {
 
     private func pageArrow(_ symbol: String, to page: Int, label: String) -> some View {
         let ok = SpaceColorPresets.pages.indices.contains(page)
-        return Button {
-            guard ok else { return }
+        return PageArrow(symbol: symbol, enabled: ok, label: label) {
             swatchPage = page
             UserDefaults.standard.set(page, forKey: Self.pageKey)
-        } label: {
-            Image(systemName: symbol).font(.system(size: 15, weight: .medium)).frame(width: 36, height: 30)
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(.white.opacity(ok ? 0.55 : 0.2))
-        .accessibilityLabel(label)
+    }
+}
+
+/// A paging arrow: white 0.55, brighter under the pointer with a pointing hand (Arc's
+/// SpaceStyleButtonStyle); the arrow past the last page is 0.2 and does neither. Not a SwiftUI
+/// Button: a Button keeps the plain arrow pointer whatever pointer style it's given.
+private struct PageArrow: View {
+    let symbol: String
+    let enabled: Bool
+    let label: String
+    let action: () -> Void
+    @State private var isHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let hot = enabled && isHovered
+        Image(systemName: symbol).font(.system(size: 15, weight: .medium)).frame(width: 36, height: 30)
+            .contentShape(Rectangle())
+            .foregroundStyle(.white.opacity(enabled ? (hot ? 0.85 : 0.55) : 0.2))
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hot)
+            .onHover { isHovered = $0 }
+            .onTapGesture { if enabled { action() } }
+            .editorPointer(enabled ? .link : nil)
+            .accessibilityElement()
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(label)
+            .accessibilityAction { if enabled { action() } }
     }
 }
 
@@ -113,6 +134,9 @@ struct PadState: Equatable {
 /// colour follow the first 40° either side; dragging any handle turns the set.
 private struct ColorPad: View {
     @Binding var pad: PadState
+    @State private var hoveredKnob: Int?
+    @State private var draggingKnob: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let reach: CGFloat = 153
 
     var body: some View {
@@ -145,15 +169,33 @@ private struct ColorPad: View {
                         .overlay(Circle().strokeBorder(.white, lineWidth: main ? 4.5 : 2.5))
                         .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
                         .frame(width: main ? 44 : 27, height: main ? 44 : 27)
+                        // Arc's PadWheel knob: grows under the pointer, shrinks while held (the
+                        // swatches' scales); an open hand over it, a closed one while dragging.
+                        .scaleEffect(draggingKnob == i ? ColorPillButtonStyle.pressed : hoveredKnob == i ? ColorPillButtonStyle.hovered : 1)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hoveredKnob == i)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: draggingKnob == i)
+                        .onHover { inside in
+                            if inside { hoveredKnob = i } else if hoveredKnob == i { hoveredKnob = nil }
+                        }
+                        // Arc: an open hand over a knob, a closed one while dragging it.
+                        .editorPointer(draggingKnob == i ? .grabbing : .grab)
                         .position(Self.point(for: hex, centre: centre))
-                        .gesture(DragGesture(minimumDistance: 0).onChanged { g in place(handle: i, at: g.location, centre: centre) })
+                        .gesture(DragGesture(minimumDistance: 0)
+                            .onChanged { g in
+                                // SwiftUI re-reads pointer styles on moves, not drags: hold the closed hand.
+                                if #available(macOS 15, *) { NSCursor.closedHand.set() }
+                                draggingKnob = i
+                                place(handle: i, at: g.location, centre: centre)
+                            }
+                            .onEnded { _ in draggingKnob = nil })
                 }
                 VStack {
                     AppearanceToggles(appearance: $pad.appearance).padding(.top, 24)
                     Spacer()
                     HStack(spacing: 16) {
-                        padButton("minus", enabled: pad.key.count > 1) { pad.key.removeLast() }
-                        padButton("plus", enabled: !pad.key.isEmpty && pad.key.count < 3) { addColor() }
+                        // − takes the last colour too: an empty pad is Arc's colourless theme (#300).
+                        padButton("minus", label: "Remove a color", enabled: SpaceColorWheel.canRemove(pad.key.count)) { pad.key.removeLast() }
+                        padButton("plus", label: "Add a color", enabled: SpaceColorWheel.canAdd(pad.key.count)) { addColor() }
                     }
                     .padding(.bottom, 20)
                 }
@@ -161,13 +203,14 @@ private struct ColorPad: View {
         }
     }
 
-    private func padButton(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+    private func padButton(_ symbol: String, label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 15, weight: .medium)).frame(width: 24, height: 24)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(.white.opacity(enabled ? 0.55 : 0.18))
+        .buttonStyle(SpaceStyleButtonStyle(opacity: enabled ? 0.55 : 0.18, enabled: enabled))
         .disabled(!enabled)
+        .accessibilityLabel(label)
     }
 
     /// Handle `i` goes under the pointer; the others keep their place around it.
@@ -222,9 +265,9 @@ private struct AppearanceToggles: View {
                 .font(.system(size: 15, weight: .medium))
                 .frame(width: 32, height: 32)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(appearance == value ? 0.12 : 0)))
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(.white.opacity(appearance == value ? 0.8 : 0.55))
+        .buttonStyle(SpaceStyleButtonStyle(opacity: appearance == value ? 0.8 : 0.55, enabled: appearance != value))
     }
 }
 
@@ -236,9 +279,9 @@ private struct WaveSlider: View {
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
-            let x = 8 + (w - 16) * value
+            let x = 8 + (w - 16) * CGFloat(value)
             let wave = Path { p in
-                let amp = 3 + (h / 2 - 12) * value
+                let amp = 3 + (h / 2 - 12) * CGFloat(value)
                 for px in stride(from: 8.0, through: w - 8, by: 1) {
                     let y = h / 2 - amp * sin((px - 8) / (w - 16) * CGFloat.pi * 14)
                     px == 8 ? p.move(to: CGPoint(x: px, y: y)) : p.addLine(to: CGPoint(x: px, y: y))
@@ -297,5 +340,59 @@ private struct NoiseDisc: View {
     let amount: Double
     var body: some View {
         Rectangle().fill(ImagePaint(image: Image(nsImage: NoiseTexture.image), scale: 0.5)).opacity(0.15 + 0.6 * amount)
+    }
+}
+
+/// Arc's ColorPillButtonStyle for the preset swatches: a circle grows a little under the pointer and
+/// shrinks while pressed, both eased; scaled, never resized, so the row keeps its 29.5 pt pitch.
+/// The pad's knobs use the same scales (GitHub #189).
+struct ColorPillButtonStyle: ButtonStyle {
+    static let hovered: CGFloat = 1.08
+    static let pressed: CGFloat = 0.92
+    @State private var isHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? Self.pressed : isHovered ? Self.hovered : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: configuration.isPressed)
+            .onHover { isHovered = $0 }
+    }
+}
+
+/// Arc's SpaceStyleButtonStyle (paging arrows, − / +, Auto / Light / Dark): white at `opacity`,
+/// brighter under the pointer while it can be pressed.
+struct SpaceStyleButtonStyle: ButtonStyle {
+    var opacity: Double
+    var enabled = true
+    @State private var isHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        let hot = enabled && isHovered
+        return configuration.label
+            .foregroundStyle(.white.opacity(hot ? min(1, opacity + 0.3) : opacity))
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hot)
+            .onHover { isHovered = $0 }
+    }
+}
+
+/// The pointer Arc shows over the editor: a pointing hand on a paging arrow, an open hand over a
+/// pad knob and a closed one while dragging it. SwiftUI's pointer styles (macOS 15 and later; on 14
+/// the arrow stays).
+enum EditorPointer { case link, grab, grabbing }
+
+extension View {
+    @ViewBuilder func editorPointer(_ pointer: EditorPointer?) -> some View {
+        if #available(macOS 15, *), let pointer {
+            switch pointer {
+            case .link: self.pointerStyle(.link)
+            case .grab: self.pointerStyle(.grabIdle)
+            case .grabbing: self.pointerStyle(.grabActive)
+            }
+        } else {
+            self
+        }
     }
 }

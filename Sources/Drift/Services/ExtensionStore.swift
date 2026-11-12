@@ -17,8 +17,8 @@ final class ExtensionStore {
         let url: URL
         /// Chromium's extension ID (from the manifest key, else the folder path).
         var extensionID: String = ""
-        /// The action's manifest icon (16 px preferred): its default_icon, else the extension's
-        /// icons, as Chrome's toolbar picks it.
+        /// The action's manifest icon at 16 pt, with the files for 1x and 2x screens: its
+        /// default_icon, else the extension's icons, as Chrome's toolbar picks it.
         var icon: NSImage?
         /// action / browser_action / page_action default_popup, relative to the folder.
         var popupPath: String?
@@ -53,8 +53,18 @@ final class ExtensionStore {
 
     /// The folders --load-extension loads at start-up, in name order, and the switch that says
     /// which profiles load each (DriftCEFRuntime.setExtensionPaths).
-    nonisolated static func loadList() -> (paths: [String], profiles: String?) {
+    nonisolated static func loadList(profileIsFree: Bool = true) -> (paths: [String], profiles: String?) {
         let fm = FileManager.default
+        // Before Chromium starts: a copy the store already installed in a profile must not load
+        // there again, or --load-extension would put the copy back over the store's install.
+        let profiles = chromiumProfiles()
+        if profileIsFree {
+            let settings = { (profile: String) in
+                ExtensionImporter.settings(inProfile: AppPaths.chromiumCache.appendingPathComponent(profile, isDirectory: true))
+            }
+            dropWebStoreCopies(profiles: profiles, settings: settings)
+            dropUnpackedCopies(profiles: profiles, settings: settings)
+        }
         let names = ((try? fm.contentsOfDirectory(atPath: directory.path)) ?? []).sorted()
             .filter { fm.fileExists(atPath: directory.appendingPathComponent($0).appendingPathComponent("manifest.json").path) }
         return (names.map { directory.appendingPathComponent($0, isDirectory: true).path }, loadProfiles().commandLineValue(forFolders: names))
@@ -97,6 +107,185 @@ final class ExtensionStore {
         try fm.moveItem(at: staging, to: dest)
     }
 
+    /// Drift's Chromium profile folders ("Default", "Profile <id>"), sorted.
+    nonisolated static func chromiumProfiles() -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: AppPaths.chromiumCache.path)) ?? [])
+            .filter { $0 == "Default" || $0.hasPrefix("Profile ") }.sorted()
+    }
+
+    // MARK: Web Store installs (GitHub #203)
+
+    /// The folders in Extensions/ that hold a Web Store extension (an import from Arc, Dia or
+    /// Chrome), with their manifest.
+    nonisolated static func webStoreCopies() -> [(folder: String, manifest: [String: Any])] {
+        let names = ((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []).sorted()
+        return names.compactMap { name in
+            let dir = directory.appendingPathComponent(name, isDirectory: true)
+            guard let data = try? Data(contentsOf: dir.appendingPathComponent("manifest.json")),
+                  let m = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  WebStoreInstalls.isWebStoreCopy(folder: name, extensionID: chromiumID(key: m["key"] as? String, folder: dir),
+                                                  updateURL: m["update_url"] as? String) else { return nil }
+            return (name, m)
+        }
+    }
+
+    /// Each profile where the store has installed a copy's extension stops loading the copy;
+    /// a copy no profile loads any more is deleted. True when anything changed.
+    @discardableResult
+    nonisolated private static func dropWebStoreCopies(profiles: [String], settings: (String) -> [String: Any]) -> Bool {
+        var scopes = loadProfiles()
+        var changed = false
+        for copy in webStoreCopies() {
+            for profile in profiles where scopes.loads(folder: copy.folder, inProfile: profile)
+                && hasStoreInstall(copy.folder, inProfile: profile, settings: settings(profile)) {
+                var next = scopes
+                let removeCopy = next.movedToWebStore(folder: copy.folder, profile: profile, allProfiles: Set(profiles))
+                if removeCopy {
+                    do { try FileManager.default.removeItem(at: directory.appendingPathComponent(copy.folder, isDirectory: true)) }
+                    catch {
+                        DriftLog.note("extension \(copy.folder): could not remove its migrated copy (\(error.localizedDescription))")
+                        continue
+                    }
+                }
+                scopes = next
+                changed = true
+                DriftLog.note("extension \(copy.folder) is the Web Store's install in \(profile) now")
+                if removeCopy { break }
+            }
+        }
+        if changed {
+            do { try saveProfiles(scopes) }
+            catch { DriftLog.note("extension migration: could not save profile scopes (\(error.localizedDescription))") }
+        }
+        return changed
+    }
+
+    // MARK: Copies of extensions loaded in place (GitHub #299)
+
+    /// A copy in Extensions/ stops loading in each profile that loads its original folder with
+    /// chrome://extensions' "Load unpacked", or chrome://extensions lists both; a copy no profile
+    /// loads any more is deleted. Before Chromium starts, as dropWebStoreCopies.
+    nonisolated private static func dropUnpackedCopies(profiles: [String], settings: (String) -> [String: Any]) {
+        let names = ((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []).sorted()
+        var scopes = loadProfiles()
+        var changed = false
+        for folder in names where !folder.hasPrefix(".") {
+            for profile in profiles where scopes.loads(folder: folder, inProfile: profile)
+                && isLoadedInPlace(folder: folder, settings: settings(profile)) {
+                var next = scopes
+                let removeCopy = next.stopsLoading(folder: folder, inProfile: profile, allProfiles: Set(profiles))
+                if removeCopy {
+                    do { try FileManager.default.removeItem(at: directory.appendingPathComponent(folder, isDirectory: true)) }
+                    catch {
+                        DriftLog.note("extension \(folder): could not remove its copy (\(error.localizedDescription))")
+                        continue
+                    }
+                }
+                scopes = next
+                changed = true
+                DriftLog.note("extension \(folder) is loaded unpacked from its own folder in \(profile); its copy stops loading there")
+                if removeCopy { break }
+            }
+        }
+        if changed {
+            do { try saveProfiles(scopes) }
+            catch { DriftLog.note("extension copies: could not save profile scopes (\(error.localizedDescription))") }
+        }
+    }
+
+    /// Whether a profile with these extensions.settings loads Extensions/<folder>'s extension
+    /// from the folder it was copied from (UnpackedCopies).
+    nonisolated private static func isLoadedInPlace(folder: String, settings: [String: Any]) -> Bool {
+        let dir = directory.appendingPathComponent(folder, isDirectory: true)
+        guard let manifest = manifest(in: dir) else { return false }
+        return UnpackedCopies.isLoadedInPlace(copyFolder: folder, copyPath: dir.resolvingSymlinksInPath().path,
+                                              copyExtensionID: chromiumID(key: manifest["key"] as? String, folder: dir),
+                                              copyName: manifest["name"] as? String, settings: settings) { path in
+            Self.manifest(in: URL(fileURLWithPath: path, isDirectory: true))?["name"] as? String
+        }
+    }
+
+    nonisolated private static func manifest(in folder: URL) -> [String: Any]? {
+        guard let data = try? Data(contentsOf: folder.appendingPathComponent("manifest.json")) else { return nil }
+        return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    }
+
+    nonisolated private static func hasStoreInstall(_ id: String, inProfile profile: String, settings: [String: Any]) -> Bool {
+        let profileDirectory = AppPaths.chromiumCache.appendingPathComponent(profile, isDirectory: true).resolvingSymlinksInPath()
+        guard let installed = WebStoreInstalls.storeInstallDirectory(settings: settings[id] as? [String: Any], extensionID: id,
+                                                                    profileDirectory: profileDirectory)?.resolvingSymlinksInPath(),
+              installed.deletingLastPathComponent() == profileDirectory.appendingPathComponent("Extensions/\(id)", isDirectory: true),
+              let data = try? Data(contentsOf: installed.appendingPathComponent("manifest.json")),
+              let manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let version = manifest["version"] as? String, !version.isEmpty,
+              manifest["manifest_version"] is Int else { return false }
+        return true
+    }
+
+    /// Web Store copies whose store install was live this session ("<profile>/<id>"). The copy
+    /// keeps its folder until the next launch, when the store install is on disk.
+    @ObservationIgnored private var liveStoreInstalls: Set<String> = []
+
+    /// A store install seen this session that has left its profile's live settings was removed
+    /// (chrome://extensions deletes an INTERNAL extension's entry), so its copy stops loading
+    /// there, or the next launch would bring the extension back. The copy goes once no profile
+    /// loads it; Chromium stopped reading it when the store install replaced it.
+    private func dropRemovedStoreInstalls(profiles: [String], live: [String: [String: Any]]) {
+        var scopes = Self.loadProfiles()
+        var changed = false
+        for copy in Self.webStoreCopies() {
+            for profile in profiles where scopes.loads(folder: copy.folder, inProfile: profile) {
+                guard let settings = live[profile] else { continue }
+                let key = "\(profile)/\(copy.folder)"
+                if Self.hasStoreInstall(copy.folder, inProfile: profile, settings: settings) {
+                    liveStoreInstalls.insert(key)
+                    continue
+                }
+                guard liveStoreInstalls.contains(key), settings[copy.folder] == nil else { continue }
+                var next = scopes
+                if next.movedToWebStore(folder: copy.folder, profile: profile, allProfiles: Set(profiles)) {
+                    do { try FileManager.default.removeItem(at: Self.directory.appendingPathComponent(copy.folder, isDirectory: true)) }
+                    catch {
+                        DriftLog.note("extension \(copy.folder): could not remove its copy (\(error.localizedDescription))")
+                        continue
+                    }
+                }
+                liveStoreInstalls.remove(key)
+                scopes = next
+                changed = true
+                DriftLog.note("extension \(copy.folder) was removed from \(profile) after its Web Store install; its copy stops loading there")
+            }
+        }
+        if changed {
+            do { try Self.saveProfiles(scopes) }
+            catch { DriftLog.note("extension migration: could not save profile scopes (\(error.localizedDescription))") }
+        }
+    }
+
+    /// Extension IDs asked of the store in a profile this session ("<profile>/<id>"), each once.
+    @ObservationIgnored private var webStoreAsked: Set<String> = []
+
+    /// A page in `profile` has loaded, so the profile's extensions are up: its Web Store copies
+    /// are installed from the store there (Drift.installFromWebStore, the store's own install).
+    /// The store's version may not ask for more permissions than the copy the person picked.
+    func installFromWebStore(using browser: DriftBrowser, profile: String) {
+        let scopes = Self.loadProfiles()
+        let live = Self.extensionSettings(inProfile: profile)
+        for copy in Self.webStoreCopies() where !webStoreAsked.contains("\(profile)/\(copy.folder)") {
+            guard !WebStoreInstalls.pendingProfiles(folder: copy.folder, extensionID: copy.folder, scopes: scopes,
+                                                    profiles: [profile], settings: { _ in live }).isEmpty,
+                  let params = try? JSONSerialization.data(withJSONObject: ["id": copy.folder, "manifest": copy.manifest]) else { continue }
+            webStoreAsked.insert("\(profile)/\(copy.folder)")
+            DriftLog.note("extension \(copy.folder): installing from the Web Store in \(profile)")
+            browser.sendDevToolsMethod("Drift.installFromWebStore", params: String(decoding: params, as: UTF8.self)) { [weak self] _, error in
+                DispatchQueue.main.async {
+                    if let error { DriftLog.note("extension \(copy.folder): Web Store install in \(profile) failed (\(error)); it keeps loading from its folder") }
+                    self?.reload()
+                }
+            }
+        }
+    }
+
     // MARK: Profiles of the Extensions/ folders (GitHub #131)
 
     nonisolated private static var profilesFile: URL { AppPaths.file("extension-profiles.json") }
@@ -108,7 +297,7 @@ final class ExtensionStore {
 
     nonisolated private static func saveProfiles(_ profiles: ExtensionProfiles) throws {
         if profiles.folders.isEmpty {
-            try? FileManager.default.removeItem(at: profilesFile)
+            if FileManager.default.fileExists(atPath: profilesFile.path) { try FileManager.default.removeItem(at: profilesFile) }
         } else {
             try JSONEncoder().encode(profiles).write(to: profilesFile, options: .atomic)
         }
@@ -127,16 +316,30 @@ final class ExtensionStore {
     func reload() {
         let fm = FileManager.default
         try? fm.createDirectory(at: ExtensionStore.directory, withIntermediateDirectories: true)
-        let names = (try? fm.contentsOfDirectory(atPath: ExtensionStore.directory.path)) ?? []
         let root = AppPaths.chromiumCache
-        let profiles = ((try? fm.contentsOfDirectory(atPath: root.path)) ?? []).filter { $0 == "Default" || $0.hasPrefix("Profile ") }.sorted()
-        let settings = Dictionary(uniqueKeysWithValues: profiles.map { ($0, Self.extensionSettings(inProfile: $0)) })
+        let profiles = Self.chromiumProfiles()
+        let live = Dictionary(uniqueKeysWithValues: profiles.compactMap { p in Self.liveExtensionSettings(inProfile: p).map { (p, $0) } })
+        let settings = Dictionary(uniqueKeysWithValues: profiles.map {
+            ($0, live[$0] ?? ExtensionImporter.settings(inProfile: root.appendingPathComponent($0, isDirectory: true)))
+        })
+        dropRemovedStoreInstalls(profiles: profiles, live: live)
+        let names = (try? fm.contentsOfDirectory(atPath: ExtensionStore.directory.path)) ?? []
         let disabled = settings.mapValues(ExtensionImporter.disabledIDs(settings:))
         let scopes = Self.loadProfiles()
-        let list = names.sorted().compactMap { name -> Entry? in
+        var list = names.sorted().compactMap { name -> Entry? in
             guard var entry = Self.entry(id: name, folder: ExtensionStore.directory.appendingPathComponent(name, isDirectory: true),
                                          extensionID: nil) else { return nil }
             entry.profiles = scopes.profiles(ofFolder: name)
+            // The store's install, or the folder it copies loaded in place (#299), stands in for it there.
+            let migrated = Set(profiles.filter {
+                scopes.loads(folder: name, inProfile: $0)
+                    && (Self.hasStoreInstall(entry.extensionID, inProfile: $0, settings: settings[$0] ?? [:])
+                        || Self.isLoadedInPlace(folder: name, settings: settings[$0] ?? [:]))
+            })
+            if !migrated.isEmpty {
+                entry.profiles = (entry.profiles ?? Set(profiles)).subtracting(migrated)
+                if entry.profiles?.isEmpty == true { return nil }
+            }
             entry.disabledProfiles = Set(profiles.filter { disabled[$0]?.contains(entry.extensionID) == true })
             return entry
         }
@@ -145,8 +348,14 @@ final class ExtensionStore {
         var managed: [Entry] = []
         for profile in profiles {
             // Turned-off ones stay listed (as off) so their pins come back with them.
-            for e in ExtensionImporter.extensions(settings: settings[profile] ?? [:], inProfile: root.appendingPathComponent(profile, isDirectory: true))
-            where !loaded.contains(e.id) {
+            for e in ExtensionImporter.extensions(settings: settings[profile] ?? [:], inProfile: root.appendingPathComponent(profile, isDirectory: true)) {
+                // The store's install of a copy that still loads from its folder in other profiles.
+                if loaded.contains(e.id) {
+                    guard let i = list.firstIndex(where: { $0.extensionID == e.id }), list[i].profiles?.contains(profile) == false else { continue }
+                    list[i].profiles?.insert(profile)
+                    if !e.isEnabled { list[i].disabledProfiles.insert(profile) }
+                    continue
+                }
                 var i = managed.firstIndex(where: { $0.extensionID == e.id })
                 if i == nil, var entry = Self.entry(id: e.id, folder: e.folder, extensionID: e.id) {
                     entry.managedByChrome = true
@@ -215,12 +424,16 @@ final class ExtensionStore {
     /// or a switch, so a profile that has loaded answers from memory (and says when it changes);
     /// the files only for one no space has opened yet, where nothing can have changed.
     private static func extensionSettings(inProfile name: String) -> [String: Any] {
+        liveExtensionSettings(inProfile: name)
+            ?? ExtensionImporter.settings(inProfile: AppPaths.chromiumCache.appendingPathComponent(name, isDirectory: true))
+    }
+
+    /// A loaded profile's extensions.settings from Chromium's memory; nil before it loads or
+    /// once it has shut down.
+    private static func liveExtensionSettings(inProfile name: String) -> [String: Any]? {
         let dir = AppPaths.chromiumCache.appendingPathComponent(name, isDirectory: true)
-        if let json = DriftCEFRuntime.extensionSettings(forProfile: name == "Default" ? nil : dir.path),
-           let live = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any] {
-            return live
-        }
-        return ExtensionImporter.settings(inProfile: dir)
+        guard let json = DriftCEFRuntime.extensionSettings(forProfile: name == "Default" ? nil : dir.path) else { return nil }
+        return try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
     }
 
     /// The extension whose options page `url` is (its options_ui/options_page, or Chrome's
@@ -246,16 +459,17 @@ final class ExtensionStore {
         let options = (m["options_ui"] as? [String: Any])?["page"] as? String ?? m["options_page"] as? String
         // A path or {size: path} (React DevTools' grey "disabled" icon until a page uses React).
         let actionIcons = action?["default_icon"] as? [String: String] ?? (action?["default_icon"] as? String).map { ["16": $0] }
-        return Entry(id: id, name: title.isEmpty ? id : title, version: str("version"), description: str("description"), url: dir,
+        let description = ExtensionImporter.localizedDescription(manifest: m, folder: dir)
+        return Entry(id: id, name: title.isEmpty ? id : title, version: str("version"), description: description, url: dir,
                      extensionID: extensionID ?? chromiumID(key: m["key"] as? String, folder: dir),
-                     icon: actionIcons.flatMap { ExtensionImporter.icon(manifest: ["icons": $0], folder: dir, minPixels: 16) }
-                        ?? ExtensionImporter.icon(manifest: m, folder: dir, minPixels: 16),
+                     icon: actionIcons.flatMap { ExtensionImporter.icon(manifest: ["icons": $0], folder: dir, points: 16) }
+                        ?? ExtensionImporter.icon(manifest: m, folder: dir, points: 16),
                      popupPath: (action?["default_popup"] as? String).flatMap { $0.isEmpty ? nil : $0 }, optionsPath: options)
     }
 
     /// Chromium's ID: the first 128 bits of SHA-256 over the manifest key (or the
     /// unpacked folder's path), each hex digit mapped 0-f → a-p.
-    static func chromiumID(key: String?, folder: URL) -> String {
+    nonisolated static func chromiumID(key: String?, folder: URL) -> String {
         let input = key.flatMap { Data(base64Encoded: $0) } ?? Data(folder.path.utf8)
         let digest = SHA256.hash(data: input).prefix(16)
         let a = UInt8(ascii: "a")

@@ -17,7 +17,7 @@ Everything is scripted; the only manual part is obtaining the certificate once.
 3. **Notarization credentials.** Create an app-specific password at appleid.apple.com.
    Locally you can store it once: `xcrun notarytool store-credentials drift --apple-id
    you@example.com --team-id ABCDE12345` and then set `NOTARY_KEYCHAIN_PROFILE=drift`.
-4. **GitHub secrets** on `prasadshirvandkar/drift-desktop` (Settings → Secrets and variables → Actions):
+4. **GitHub secrets** on `VictorKildahl/cra` (Settings → Secrets and variables → Actions):
 
    | Secret | Value |
    |---|---|
@@ -40,7 +40,7 @@ Gatekeeper only checks files carrying the quarantine flag, which browsers set an
 does not. So the friction-free path for an ad-hoc build is `scripts/install.sh`, run as
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/prasadshirvandkar/drift-desktop/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/VictorKildahl/cra/main/scripts/install.sh | bash
 ```
 
 It downloads `releases/latest/download/Drift.zip`, replaces the app in `/Applications`
@@ -53,12 +53,31 @@ download page all carry both paths; keep them in step.
 
 ## Cutting a release
 
+Run the manual checks in [release-checklist.md](release-checklist.md) for every area the
+release touched first.
+
 ```sh
 # 1. Add the release to the website's src/content/releases.ts and bump DRIFT_VERSION defaults if needed.
 # 2. Tag and push. The Release workflow builds, signs, notarizes, packages and publishes.
 git tag v0.1.0
 git push origin v0.1.0
 ```
+
+### Sponsors in the release notes
+
+Before writing the notes, run `scripts/sponsors.py`. It reads the GitHub Sponsors tiers and
+lists who the tiers promise a name in these notes (one-time $50 and up since the last tag,
+monthly $5 and up once a year), which Backers to ask first about the next big feature, and
+which companies need their logo on /support. Thank monthly sponsors with their `@login` in
+the sentence, so next year's run sees they were thanked. Private sponsors are counted, never
+named. It needs the VictorKildahl `gh` login with the `user` scope. Also list the public
+sponsors you thank in the release's `sponsors` field (`login` and `name`), which puts their
+GitHub avatars under the summary on the release's page.
+
+A run of fixes or small changes goes in a highlight's `items`, one fix per item with its
+issue and who reported it, never as a paragraph of sentences. A contributor thanked for the
+first time also goes in the website's `src/content/people.ts` (credited name → GitHub login),
+so the release page shows their avatar next to the thank-you.
 
 ### Clips in the release notes
 
@@ -77,13 +96,28 @@ It writes `public/releases/<version>/<name>.mp4` (H.264, silent, ≤1520 px) and
 in `alt`). A `.png` works too, for still changes. The release notes page loops clips muted
 while they're on screen. Keep them under ~8 s and ~2 MB.
 
+Every clip is the whole clip window (1100 x 700 pt, encoded 1520 x 967): the release page
+shows clips on an 11:7 stage of that shape, and a sidebar crop or a strip shrinks to a sliver
+on it. The encoder refuses other shapes (landscape 1.5-1.65:1, at least 1400 px wide,
+density 2), the website build fails on them for releases after 0.1.37
+(`src/content/release-media-rules.ts`), and the hook below blocks the tag.
+
 A Claude Code hook (`.claude/settings.json` → `scripts/clips/check-release-media.sh`) blocks
 pushing a `v*` tag when `Sources/Drift/UI` changed since the previous tag and the release's
 entry has no `media`. If there is nothing to film, add `// no clip: <reason>` to the entry.
 
-Artifacts land on the GitHub release: `Drift.dmg`, `Drift.zip`, `SHA256SUMS.txt`. The names
-carry no version so `releases/latest/download/Drift.dmg` always resolves; the website's
-download button and `scripts/install.sh` rely on that.
+Every release ships both CPUs. The workflow builds Apple silicon and Intel in two parallel
+jobs on the same Apple silicon runner (Intel is cross-compiled) and a third job publishes:
+
+| Apple silicon | Intel |
+|---|---|
+| `Drift.dmg` | `Drift-Intel.dmg` |
+| `Drift.zip` | `Drift-Intel.zip` |
+| `appcast.xml` | `appcast-intel.xml` |
+
+plus one `SHA256SUMS.txt` for all four archives. The names carry no version so
+`releases/latest/download/Drift.dmg` always resolves; the website's download buttons and
+`scripts/install.sh` (which picks the zip by CPU) rely on that.
 
 ## Locally
 
@@ -94,10 +128,18 @@ NOTARY_KEYCHAIN_PROFILE=drift \
 scripts/release.sh
 ```
 
-`scripts/release.sh` runs `build.sh` (sign, innermost first, with the CEF entitlements),
-notarizes and staples the app, runs `package.sh` (zip, DMG with an Applications link,
-checksums), then notarizes and staples the DMG and checks it with `spctl`.
-Without `DRIFT_SIGN_IDENTITY` it produces an ad-hoc build and skips notarization.
+`scripts/release.sh` does this once per CPU (`DRIFT_ARCHS`, default `arm64 x86_64`): it runs
+`build.sh` (sign, innermost first, with the CEF entitlements), notarizes and staples the
+app, runs `package.sh` (zip, DMG with an Applications link, checksums), then notarizes and
+staples the DMG, checks it with `spctl` and writes that CPU's appcast. Both CPUs share one
+build number. Without `DRIFT_SIGN_IDENTITY` it produces an ad-hoc build and skips notarization.
+
+`DRIFT_ARCH=x86_64 scripts/build.sh` builds the other CPU on its own: the host CPU keeps
+`vendor/cef` and `build/Drift.app`, the other one gets `vendor/cef-<arch>` (that CPU's CEF,
+read by `Package.swift` through `DRIFT_CEF_DIR`), `build/swiftpm-<arch>` and
+`build/<arch>/Drift.app`. `build.sh` stops if any executable in the bundle lacks that CPU's
+code. An Intel build runs on Apple silicon under Rosetta, which is enough for a launch
+check; Intel-only problems still need a real Intel Mac.
 
 ## The DMG window
 
@@ -160,6 +202,39 @@ One-time setup, as the Account Holder:
 the keychain group, iCloud Keychain once approved), because macOS refuses to launch an
 app that claims an entitlement its profile lacks. Ad-hoc builds never get them.
 
+## iCloud sync
+
+Settings ▸ General ▸ Sync keeps the sidebar, the settings and the shortcuts the same on the
+user's Macs through Drift's iCloud Documents container (no server of Drift's own; a folder in
+Dropbox or a similar service is the other option and needs nothing here). Apple grants iCloud
+Documents to Developer ID apps through the provisioning profile (Supported capabilities,
+macOS). One-time setup, as the Account Holder:
+
+1. Identifiers → `dev.drift.native` → Capabilities → tick **iCloud**, keep **Include CloudKit
+   support** (the portal's default; Drift still claims only CloudDocuments), Configure → tick
+   container `iCloud.dev.drift.native` (register it under Identifiers → iCloud Containers first if
+   the list is empty). Save. Done 9 Nov 2026.
+2. Profiles → the Developer ID profile for `dev.drift.native` → Edit → Save, so it carries the
+   iCloud entitlements, then download it. Check:
+   `security cms -D -i Drift.provisionprofile | grep -A3 ubiquity`.
+3. Replace the `MACOS_PROVISIONING_PROFILE` secret (`base64 -i Drift.provisionprofile | pbcopy`).
+
+`build.sh` copies the container identifiers the profile grants into `Drift.entitlements`
+(`ubiquity-container-identifiers`, `icloud-container-identifiers`, `icloud-services` =
+CloudDocuments, `icloud-container-environment` = Production as Xcode's Developer ID export
+claims it) and names the first in Info.plist (`NSUbiquitousContainers`), so the bundle
+shows in iCloud Drive as a "Drift" folder. Without them the switch in Settings is off with a note.
+
+To try it before the release profile has the entitlement, with an Apple Developer account of
+your own: register an App ID in your namespace (say `io.example.drift.sync`) with iCloud
+Documents and a container, make a Development profile for your Mac, and build with
+`DRIFT_BUNDLE_ID=io.example.drift.sync DRIFT_SIGN_IDENTITY="Apple Development: …"
+DRIFT_PROVISIONING_PROFILE=<path> scripts/build.sh`. Run it with `DRIFT_DATA_DIR`, since another
+bundle identifier still uses Drift's data folder. Two such instances on one Mac share the
+account's iCloud and sync within seconds; two Macs on one Apple ID is the full test.
+`DRIFT_SYNC_ICLOUD_DIR=<folder>` makes any build treat a folder as the container, for the
+store test and a check without an entitlement.
+
 ## Safe Browsing
 
 Chromium's phishing and malware lists come from Google's Safe Browsing API, which
@@ -207,7 +282,8 @@ are the controls. Details and Arc's original are in `docs/arc-reverse-engineerin
   updated again.
 - **Appcast.** `scripts/release.sh` ends with `scripts/appcast.sh`, which signs the final
   `Drift.zip` and writes `build/dist/appcast.xml`; the workflow uploads it with the other
-  assets. `DRIFT_RELEASE_NOTES=<file.html>` adds release notes to the update window.
+  assets. Each archive holds one CPU's app, so Intel copies have their own feed:
+  `build.sh` points their `SUFeedURL` at `appcast-intel.xml`, which signs `Drift-Intel.zip`. `DRIFT_RELEASE_NOTES=<file.html>` adds release notes to the update window.
 - **Version numbers.** Sparkle compares `CFBundleVersion`, the build number `build.sh`
   takes from the clock, so every release is newer than the last.
 - **Dev builds** have no feed (`build.sh` drops `SUFeedURL` unless `DRIFT_RELEASE=1`), so they
@@ -234,6 +310,16 @@ from a different source. To change the build without a CEF version bump, bump th
 `codecsN` suffix of `CEF_RELEASE` and publish again. Needs Xcode's Metal toolchain
 (`xcodebuild -downloadComponent MetalToolchain`).
 
+**Patch rounds and Intel.** Once `build-cef.sh` has built a version, a new or changed
+patch goes through `rebuild-cef.sh`, which builds from that checkout for both CPUs
+(minutes each) and never reruns CEF's patcher (rerunning it compiles Web Push out). The
+Intel (`macosx64`) build is cross-compiled on the same Mac from the same sources, in its
+own `out/Release_GN_x64` (~12 GB; the first one compiles everything):
+
+    scripts/rebuild-cef.sh [arm64] [x64]           # both when no CPU is given
+    scripts/publish-cef.sh                         # arm64 asset
+    CEF_ARCH=macosx64 scripts/publish-cef.sh       # Intel asset, same release
+
 **Staying current.** Chromium only ships security fixes for its newest version. The
 "CEF updates" workflow (`.github/workflows/cef-updates.yml`, daily, free Linux runner)
 runs `scripts/check-cef-update.sh`: when Spotify's index lists a newer stable CEF for
@@ -241,15 +327,54 @@ macOS arm64, it opens one "Chromium engine update available" issue, assigned to 
 owner, with the exact command. The build itself runs on the Mac, because GitHub's free
 macOS runners are too small (3 cores, 14 GB disk, 6 hour jobs) and larger ones are billed:
 
-    scripts/update-cef.sh <cef_version>   # build, publish, pin, rebuild Drift
+    scripts/update-cef.sh <cef_version>   # build + publish arm64 and x64, pin, rebuild Drift
 
-A same-major update reuses the checkout (1–2 hours); a new Chromium major compiles
-everything again. Then test `build/Drift.app`, commit `scripts/fetch-cef.sh`, close the
+A same-major update reuses the checkout: `build-cef.sh` moves it to the new Chromium tag
+itself, and ninja recompiles nearly everything (about 2½ hours on the M2 Max). A new Chromium
+major needs a fresh checkout as well. Then test `build/Drift.app`, commit `scripts/fetch-cef.sh`, close the
 issue and tag a release.
 
-## Later
+**A release ships the newest CEF.** Pushing a `vX.Y.Z` tag from Claude Code runs
+`scripts/check-cef-release-hook.sh` (in `.claude/settings.json`), and `scripts/release.sh` (so the
+Release workflow too) runs `scripts/check-cef-update.sh --check` before it builds. Both stop the
+release when Spotify's index lists a newer stable CEF than `fetch-cef.sh` pins; the hook also
+stops it when the pinned `CEF_RELEASE` lacks the arm64 or the Intel archive. The Chromium version
+decides first: a CEF on a newer Chromium is an update whatever its own number, and a later CEF on
+the same Chromium is one too. A later CEF on an *older* Chromium is not, since building it would take
+Chromium back. That happens when Drift pins CEF's branch head on a newer Chromium patch than Spotify
+built (156.0.27 on .96, while Spotify's 156.0.28 is on .88, #355). For such a CEF, look at its
+CEF-only commits with `gh api repos/chromiumembedded/cef/compare/<ours>...<theirs>`.
+`DRIFT_ALLOW_OLD_CEF=1` ships the pinned CEF anyway, for an urgent fix while the new one builds.
+In CI that's the repository variable `DRIFT_ALLOW_OLD_CEF` = `1` (Settings → Secrets and variables →
+Actions → Variables, or `gh variable set DRIFT_ALLOW_OLD_CEF --body 1`), which the Release workflow
+passes to `release.sh`. Delete it once the release is out, so the next one is checked again. It also
+fits a newer CEF on the same Chromium that changes nothing on macOS (check the compare above).
 
-- **Homebrew.** A cask (`brew install --cask drift`) pointing at the DMG and
-  `SHA256SUMS.txt`.
-- **Intel.** The CEF fetch pins `macosarm64`; a universal build needs both CEF
-  distributions and `lipo`.
+## Homebrew
+
+```sh
+brew install --cask victorkildahl/tap/drift
+```
+
+The cask lives in [VictorKildahl/homebrew-tap](https://github.com/VictorKildahl/homebrew-tap)
+(`Casks/drift.rb`). It installs `Drift.dmg` or `Drift-Intel.dmg` from the tagged release, so it
+depends on the asset names in [Cutting a release](#cutting-a-release) and on
+`SHA256SUMS.txt` listing both DMGs. Naming the tap in full makes Homebrew trust it, so
+there's no `brew trust` step.
+
+A release needs nothing extra. The tap's `bump-drift.yml` runs every hour, and when
+`releases/latest` has a newer tag it reads that release's `SHA256SUMS.txt`, rewrites the
+version and both checksums and commits. Run it at once with
+`gh workflow run bump-drift.yml -R VictorKildahl/homebrew-tap`. The cask says
+`auto_updates true`, so `brew upgrade` leaves installed copies to Sparkle. Check a cask edit
+with `brew style` and `brew audit --cask --strict --online victorkildahl/tap/drift`.
+
+Someone who installed from the DMG first gets "there is already an App at
+'/Applications/Drift.app'"; `--adopt` takes that copy over when it's the same version.
+
+**Homebrew's own list.** `brew install --cask drift` needs the cask in
+[Homebrew/homebrew-cask](https://github.com/Homebrew/homebrew-cask). Its audit
+(`brew audit --cask --new --online`) wants the repository to be 30 days old, which
+VictorKildahl/cra is from 23 November 2026. It meets the star bar for a cask its own author
+sends (225). Once that's merged, Homebrew's autobump follows the `livecheck` block, the
+tap's workflow can go, and the docs switch to `brew install --cask drift`.

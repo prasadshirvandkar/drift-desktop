@@ -1,0 +1,22 @@
+# No extension installed and the toolbar hidden (Drift's default): hovering the sidebar's header
+# shows Copy Link and the Site Control Center's sliders in the URL field, and a press on the
+# sliders opens the Site Control Center (Share, Boost, Capture, settings), as in Arc. Until
+# 0.1.33 the sliders showed only with an extension installed, so there was no way in (#226).
+# Then View > Show Toolbar: the toolbar carries the sliders without extensions too.
+# promise: #226
+budget rss=600 stalls50=6
+drift://debug?windowSize=1280x800
+drift://open?url=${PAGE}?n=sitecontrols
+wait 3
+drift://debug?urlFieldHover=1
+expect-log url field: copyURL siteControls$
+drift://debug?urlFieldPress=siteControls
+wait 1
+expect-log url field press siteControls: pressed true, site control center shown
+drift://debug?urlFieldHover=0
+drift://action/toggleToolbar
+wait 1
+drift://debug?urlFieldHover=1
+expect-log url field: none
+drift://action/toggleToolbar
+wait 1

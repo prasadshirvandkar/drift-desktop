@@ -1,6 +1,6 @@
 import Foundation
 
-/// `Application Support/Drift Native/Perf/`: the black box (the last minute), the 24-hour history, the
+/// `Application Support/Drift/Perf/`: the black box (the last minute), the 24-hour history, the
 /// session marker and the hang files. Written atomically (a temporary file renamed over the
 /// old one), not through JSONStore, which copies a `.bak` on every save. Under 2 MB in all.
 struct PerfFiles {

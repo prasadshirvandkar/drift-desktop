@@ -8,6 +8,10 @@
 #                               adds the passkey entitlements the profile grants
 #   DRIFT_INSTALL_DIR=<dir> scripts/build.sh
 #                               also copies the app to <dir>/Drift.app
+#   DRIFT_ARCH=x86_64 scripts/build.sh
+#                               builds for the other CPU (arm64 or x86_64) into
+#                               build/<arch>/Drift.app, with that CPU's CEF in
+#                               vendor/cef-<arch> and SwiftPM's files in build/swiftpm-<arch>
 # Dev builds are version 0.0.0-dev and stay unregistered with LaunchServices, so
 # opening Drift (or a drift:// link) always picks the installed release.
 set -euo pipefail
@@ -17,31 +21,70 @@ CONFIG="${1:-release}"
 VERSION="${DRIFT_VERSION:-0.0.0-dev}"
 BUILD_NUMBER="${DRIFT_BUILD:-$(date +%Y%m%d%H%M)}"
 
-scripts/fetch-cef.sh
+# The host CPU keeps the usual paths; the other one gets its own CEF, SwiftPM folder and
+# app, so building it never replaces vendor/cef (worktrees share it) or build/Drift.app.
+# scripts/release.sh finds the app with the same rule.
+ARCH="${DRIFT_ARCH:-$(uname -m)}"
+case "$ARCH" in
+  arm64)  CEF_PLATFORM=macosarm64 ;;
+  x86_64) CEF_PLATFORM=macosx64 ;;
+  *) echo "DRIFT_ARCH must be arm64 or x86_64, not $ARCH" >&2; exit 1 ;;
+esac
+if [ "$ARCH" = "$(uname -m)" ]; then
+  CEF_DIR=vendor/cef
+  FINAL_APP="$ROOT/build/Drift.app"
+  SWIFT_ARGS=(-c "$CONFIG")
+else
+  CEF_DIR="vendor/cef-$ARCH"
+  FINAL_APP="$ROOT/build/$ARCH/Drift.app"
+  SWIFT_ARGS=(-c "$CONFIG" --arch "$ARCH" --scratch-path "$ROOT/build/swiftpm-$ARCH")
+  export DRIFT_CEF_DIR="$ROOT/$CEF_DIR"  # read by Package.swift
+fi
 
-swift build -c "$CONFIG"
-BIN="$(swift build -c "$CONFIG" --show-bin-path)"
+CEF_DIR="$CEF_DIR" CEF_ARCH="$CEF_PLATFORM" scripts/fetch-cef.sh
+scripts/fetch-sparkle.sh
+
+swift build "${SWIFT_ARGS[@]}"
+BIN="$(swift build "${SWIFT_ARGS[@]}" --show-bin-path)"
 
 # Stage the bundle, then sync it into place so the existing Drift.app directory
 # keeps its identity (LaunchServices otherwise launches duplicate instances).
-FINAL_APP="$ROOT/build/Drift.app"
 STAGE="$(mktemp -d /tmp/drift-stage.XXXXXX)"
 APP="$STAGE/Drift.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 
 cp "$BIN/Drift" "$APP/Contents/MacOS/Drift"
+cp "$BIN/DriftPluginHost" "$APP/Contents/MacOS/DriftPluginHost"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" resources/Info.plist > "$APP/Contents/Info.plist"
+# DRIFT_BUNDLE_ID builds under another identifier: a test build signed with one's own team and
+# a provisioning profile for it (docs/release.md, "iCloud sync"). The data folder stays Drift's,
+# so run such a build with DRIFT_DATA_DIR.
+[ -n "${DRIFT_BUNDLE_ID:-}" ] && /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $DRIFT_BUNDLE_ID" "$APP/Contents/Info.plist"
+# Only release builds (scripts/release.sh) check the update feed; a dev build would
+# otherwise replace itself with the latest release. Intel copies have their own feed,
+# since each update archive holds one CPU's app (scripts/appcast.sh).
+[ "$ARCH" = x86_64 ] && /usr/libexec/PlistBuddy -c "Set :SUFeedURL https://github.com/VictorKildahl/cra/releases/latest/download/appcast-intel.xml" "$APP/Contents/Info.plist"
+[ "${DRIFT_RELEASE:-}" = 1 ] || /usr/libexec/PlistBuddy -c "Delete :SUFeedURL" "$APP/Contents/Info.plist"
 # Google API key for Safe Browsing (docs/release.md); DriftCEF hands it to Chromium.
 [ -n "${DRIFT_GOOGLE_API_KEY:-}" ] && /usr/libexec/PlistBuddy -c "Add :DriftGoogleAPIKey string $DRIFT_GOOGLE_API_KEY" "$APP/Contents/Info.plist"
 echo -n "APPL????" > "$APP/Contents/PkgInfo"
 [ -f resources/AppIcon.icns ] && cp resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+# The AppleScript dictionary (Arc's, same terms and codes: Info.plist OSAScriptingDefinition).
+cp resources/Drift.sdef "$APP/Contents/Resources/Drift.sdef"
 [ -d resources/web ] && cp -R resources/web "$APP/Contents/Resources/web"
 [ -d resources/brand ] && cp -R resources/brand "$APP/Contents/Resources/brand"
 [ -d resources/blocklist ] && cp -R resources/blocklist "$APP/Contents/Resources/blocklist"
 [ -d resources/browsers ] && cp -R resources/browsers "$APP/Contents/Resources/browsers"
+[ -d resources/app-icons ] && cp -R resources/app-icons "$APP/Contents/Resources/app-icons"
+[ -d resources/licenses ] && cp -R resources/licenses "$APP/Contents/Resources/licenses"
+[ -d resources/fonts ] && cp -R resources/fonts "$APP/Contents/Resources/fonts"
+cp -R resources/live-folder-plugins "$APP/Contents/Resources/live-folder-plugins"
 
-FRAMEWORK_SRC="$ROOT/vendor/cef/Release/Chromium Embedded Framework.framework"
+FRAMEWORK_SRC="$ROOT/$CEF_DIR/Release/Chromium Embedded Framework.framework"
 cp -R "$FRAMEWORK_SRC" "$APP/Contents/Frameworks/"
+# Sparkle's XPC services are only for sandboxed apps; Drift uses Autoupdate and Updater.app.
+ditto "$ROOT/vendor/sparkle/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
+rm -rf "$APP/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices" "$APP/Contents/Frameworks/Sparkle.framework/XPCServices"
 
 # CEF needs one helper app per process type (see cef_variables.cmake,
 # CEF_HELPER_APP_SUFFIXES). Format: "<name suffix>|<plist suffix>".
@@ -65,6 +108,20 @@ for entry in "|" " (Alerts)|.alerts" " (GPU)|.gpu" " (Plugin)|.plugin" " (Render
   fi
 done
 
+# The Dock tile plug-in (Info.plist NSDockTilePlugIn), a SwiftPM dynamic library in a bundle.
+DOCK_TILE="$APP/Contents/PlugIns/DriftDockTile.docktileplugin"
+mkdir -p "$DOCK_TILE/Contents/MacOS"
+cp "$BIN/libDriftDockTile.dylib" "$DOCK_TILE/Contents/MacOS/DriftDockTile"
+sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" resources/DockTile-Info.plist > "$DOCK_TILE/Contents/Info.plist"
+
+# Every executable must run on the CPU this build is for (Sparkle ships universal).
+for exe in "$APP/Contents/MacOS/Drift" "$APP/Contents/MacOS/DriftPluginHost" "$APP"/Contents/Frameworks/*.app/Contents/MacOS/* \
+           "$DOCK_TILE/Contents/MacOS/DriftDockTile" \
+           "$APP/Contents/Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework" \
+           "$APP/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle"; do
+  lipo "$exe" -verify_arch "$ARCH" || { echo "$exe has no $ARCH code: $(lipo -archs "$exe")" >&2; exit 1; }
+done
+
 # Code signing, innermost first. Ad-hoc by default; set DRIFT_SIGN_IDENTITY to a
 # "Developer ID Application: …" identity for a distributable build with the
 # hardened runtime, timestamps and the CEF entitlements. scripts/release.sh
@@ -83,7 +140,13 @@ sign() {  # sign <path> [entitlements]
 FW="$APP/Contents/Frameworks/Chromium Embedded Framework.framework"
 find "$FW/Libraries" -name '*.dylib' -print0 2>/dev/null | while IFS= read -r -d '' lib; do sign "$lib"; done
 sign "$FW"
+SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
+sign "$SPARKLE/Versions/B/Autoupdate"
+sign "$SPARKLE/Versions/B/Updater.app"
+sign "$SPARKLE"
+sign "$APP/Contents/MacOS/DriftPluginHost"
 for h in "$APP"/Contents/Frameworks/*.app; do sign "$h" "$ROOT/resources/DriftHelper.entitlements"; done
+sign "$DOCK_TILE"
 # Passkeys need entitlements only a provisioning profile can grant: the Touch ID
 # keychain group ("<app id>.webauthn", scripts/cef-patches) and, once Apple approves
 # it, iCloud Keychain (web-browser.public-key-credential). With
@@ -109,6 +172,31 @@ if [ -n "${DRIFT_PROVISIONING_PROFILE:-}" ] && [ "$IDENTITY" != "-" ]; then
     $PB -c "Add :com.apple.developer.web-browser.public-key-credential bool true" "$APP_ENTITLEMENTS"
   else
     echo "Note: the provisioning profile has no web-browser.public-key-credential; iCloud Keychain passkeys stay off" >&2
+  fi
+  # iCloud sync (Settings ▸ General ▸ Sync) needs the container entitlements the profile grants
+  # once iCloud Documents is on for the App ID. The first container is also named in Info.plist,
+  # so the folder shows in iCloud Drive as "Drift".
+  if CONTAINER="$($PB -c "Print :Entitlements:com.apple.developer.ubiquity-container-identifiers:0" "$PROFILE" 2>/dev/null)"; then
+    for key in com.apple.developer.ubiquity-container-identifiers com.apple.developer.icloud-container-identifiers; do
+      $PB -c "Add :$key array" "$APP_ENTITLEMENTS"
+      i=0
+      while id="$($PB -c "Print :Entitlements:com.apple.developer.ubiquity-container-identifiers:$i" "$PROFILE" 2>/dev/null)"; do
+        $PB -c "Add :$key:$i string $id" "$APP_ENTITLEMENTS"
+        i=$((i + 1))
+      done
+    done
+    $PB -c "Add :com.apple.developer.icloud-services array" -c "Add :com.apple.developer.icloud-services:0 string CloudDocuments" "$APP_ENTITLEMENTS"
+    # A Developer ID profile grants Development and Production; a distributed build uses
+    # Production, as Xcode's Developer ID export claims it.
+    if $PB -c "Print :Entitlements:com.apple.developer.icloud-container-environment" "$PROFILE" >/dev/null 2>&1; then
+      $PB -c "Add :com.apple.developer.icloud-container-environment string Production" "$APP_ENTITLEMENTS"
+    fi
+    $PB -c "Add :NSUbiquitousContainers dict" -c "Add :NSUbiquitousContainers:$CONTAINER dict" \
+        -c "Add :NSUbiquitousContainers:$CONTAINER:NSUbiquitousContainerIsDocumentScopePublic bool true" \
+        -c "Add :NSUbiquitousContainers:$CONTAINER:NSUbiquitousContainerName string Drift" \
+        -c "Add :NSUbiquitousContainers:$CONTAINER:NSUbiquitousContainerSupportedFolderLevels string Any" "$APP/Contents/Info.plist"
+  else
+    echo "Note: the provisioning profile grants no iCloud container; iCloud sync stays off" >&2
   fi
 fi
 sign "$APP" "$APP_ENTITLEMENTS"

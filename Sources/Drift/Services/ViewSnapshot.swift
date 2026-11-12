@@ -6,14 +6,14 @@ import AppKit
 @MainActor
 enum ViewSnapshot {
     /// "PaneToolbarView" or "PaneToolbarView,1": the first (or nth) view of that class on screen
-    /// in the window, left to right and top to bottom (the pager keeps other spaces' columns
+    /// in the window (else in the first other window that has one), left to right and top to bottom (the pager keeps other spaces' columns
     /// laid out beside the visible one).
-    static func write(_ spec: String, in window: NSWindow?, to path: String) {
+    static func find(_ spec: String, in window: NSWindow?) -> NSView? {
         let parts = spec.split(separator: ",").map(String.init)
-        guard let root = window?.contentView?.superview ?? window?.contentView else { return }
+        guard let name = parts.first, let root = window?.contentView?.superview ?? window?.contentView else { return nil }
         var found: [NSView] = []
         func walk(_ v: NSView) {
-            if String(describing: type(of: v)) == parts[0], !v.isHiddenOrHasHiddenAncestor, !v.visibleRect.isEmpty,
+            if String(describing: type(of: v)) == name, !v.isHiddenOrHasHiddenAncestor, !v.visibleRect.isEmpty,
                v.convert(v.bounds, to: nil).intersects(root.bounds) { found.append(v) }
             v.subviews.forEach(walk)
         }
@@ -23,11 +23,30 @@ enum ViewSnapshot {
             return (a.minX, -a.maxY) < (b.minX, -b.maxY)
         }
         let index = parts.count > 1 ? Int(parts[1]) ?? 0 : 0
-        guard index < found.count, let png = render(found[index]) else {
+        return index < found.count ? found[index] : nil
+    }
+
+    /// The view `find` picks, drawn to a PNG at `path`. The references are 2x: on a 1x display the
+    /// text and images are drawn at 1x and only scaled up, so that drawing goes to `<name>.1x.png`
+    /// instead, and scripts/scenario.sh says so rather than comparing it.
+    static func write(_ spec: String, in window: NSWindow?, to path: String) {
+        // A view in a panel of its own (the Little Window's "Open in" menu) is found in any window.
+        guard let view = find(spec, in: window) ?? NSApp.windows.lazy.compactMap({ find(spec, in: $0) }).first,
+              let png = render(view) else {
             DriftLog.note("snapshot: no visible \(spec)")
             return
         }
-        do { try png.write(to: URL(fileURLWithPath: path)) } catch { DriftLog.note("snapshot: \(error.localizedDescription)") }
+        // Where it is, from the window's top left as clickAt counts, for a scenario's clicks.
+        if let w = view.window {
+            let r = view.convert(view.bounds, to: nil)
+            DriftLog.note("snapshot: \(spec) at \(Int(r.minX)),\(Int(w.frame.height - r.maxY)) size \(Int(r.width))x\(Int(r.height))")
+        }
+        var out = path
+        if let scale = view.window?.backingScaleFactor, scale < 2, path.hasSuffix(".png") {
+            out = String(path.dropLast(4)) + ".1x.png"
+            DriftLog.note("snapshot: \(spec) is on a \(Int(scale))x display; written to \(out)")
+        }
+        do { try png.write(to: URL(fileURLWithPath: out)) } catch { DriftLog.note("snapshot: \(error.localizedDescription)") }
     }
 
     private static func render(_ view: NSView) -> Data? {

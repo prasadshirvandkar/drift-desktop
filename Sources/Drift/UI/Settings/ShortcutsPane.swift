@@ -235,8 +235,10 @@ struct SettingsSearchField: NSViewRepresentable {
 }
 
 /// One-line descriptions for the detail column (Dia: "Create a new tab.").
+@MainActor
 enum ShortcutDescriptions {
     static func text(for a: KeyAction) -> String {
+        if let description = LiveFolderPluginStore.shared.entry(forCommand: a.id)?.package.manifest.command?.description { return description }
         if let t = table[a.id] { return t }
         if a.id.hasPrefix("item"), let n = a.id.dropFirst(4).first { return "Switch to the \(n). tab in the sidebar." }
         if a.id.hasPrefix("space"), let n = a.id.dropFirst(5).first { return "Switch to the \(n). space." }
@@ -248,12 +250,14 @@ enum ShortcutDescriptions {
         "newTab": "Create a new tab.",
         "newWindow": "Open a new window.",
         "newIncognitoWindow": "Open a window that keeps no history, cookies or tabs once closed.",
+        "newLittleWindow": "Open a small, disposable window for a quick look.",
         "reopenClosedTab": "Bring back the tab you closed last.",
         "editURL": "Open the command bar to search or enter a URL.",
         "newFolder": "Create a folder in the sidebar.",
         "newSpace": "Create a new space.",
         "closeWindow": "Close the current window.",
         "closeTab": "Close the current tab.",
+        "capturePage": "Take a screenshot of the page.",
         "print": "Print the page.",
         "copyURL": "Copy the page’s URL.",
         "copyURLMarkdown": "Copy the page’s title and URL as a Markdown link.",
@@ -279,6 +283,7 @@ enum ShortcutDescriptions {
         "addSplitView": "Open another page beside this one.",
         "closeSplitPane": "Close the focused split pane.",
         "separateFromSplit": "Move the page out of the split view into its own tab.",
+        "expandSplitPane": "Give the focused split pane the window, leaving the other panes narrow.",
         "flipSplitOrientation": "Switch the split view between side by side and stacked.",
         "nextSplitPane": "Focus the next split pane.",
         "previousSplitPane": "Focus the previous split pane.",
@@ -304,12 +309,14 @@ enum ShortcutDescriptions {
         "viewArchive": "Open the archive of closed tabs.",
         "openLibrary": "Open the Library.",
         "viewDownloads": "Show your downloads.",
-        "promoteLittleWindow": "Move the Little Window’s page into a space.",
+        "promoteLittleWindow": "Move the Little Window’s or Peek’s page into the space its Open in button names.",
+        "closeLittleWindows": "Close all Little Windows.",
         "settings": "Open Settings.",
         "setDefaultBrowser": "Make Drift the default browser.",
         "importData": "Bring tabs, spaces and extensions over from Arc or Dia.",
         "rebuildArcProfiles": "Put spaces imported from Arc back on their Arc profiles, with their sign-ins and extensions.",
         "clearBrowsingData": "Delete history, cookies and cached files with Chrome’s dialog.",
+        "languageSettings": "Choose the languages websites show their pages in, for this space’s profile.",
         "checkForUpdates": "Look for a newer version of Drift.",
     ]
 }

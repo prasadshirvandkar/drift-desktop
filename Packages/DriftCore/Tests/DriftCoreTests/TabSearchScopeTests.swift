@@ -7,14 +7,15 @@ struct TabSearchScopeTests {
     typealias C = TabSearchScope.Candidate<String>
     let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
 
-    @Test(arguments: [("%", true), (" % ", true), ("%a", false), ("50%", false), ("%%", false), ("", false)])
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/49"), arguments: [("%", true), (" % ", true), ("%a", false), ("50%", false), ("%%", false), ("", false)])
     func percentAloneOffersTheScope(query: String, offered: Bool) {
         #expect(TabSearchScope.isOffered(by: query) == offered)
     }
 
     /// "%" Tab lists the space's tabs: the latest first, tabs not opened since launch after them
     /// in sidebar order.
-    @Test func nothingTypedListsByRecency() {
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/49"))
+    func nothingTypedListsByRecency() {
         let tabs = [
             C(id: "unopened-a", score: 0, lastActive: nil),
             C(id: "old", score: 0, lastActive: now.addingTimeInterval(-3600)),
@@ -25,7 +26,8 @@ struct TabSearchScopeTests {
     }
 
     /// Typed: scattered-letter matches drop out, the best match leads and recency breaks ties.
-    @Test func typedRanksByMatchThenRecency() {
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/49"))
+    func typedRanksByMatchThenRecency() {
         let tabs = [
             C(id: "scattered", score: 45, lastActive: now),
             C(id: "word", score: 85, lastActive: now.addingTimeInterval(-60)),
@@ -36,8 +38,34 @@ struct TabSearchScopeTests {
         #expect(TabSearchScope.rank(tabs, typed: true) == ["prefix-new", "prefix-old", "word", "url"])
     }
 
-    @Test func noTabsNoRows() {
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/49"))
+    func noTabsNoRows() {
         #expect(TabSearchScope.rank([C](), typed: false).isEmpty)
         #expect(TabSearchScope.rank([C(id: "a", score: 10, lastActive: now)], typed: true).isEmpty)
+    }
+
+    /// ⌘T's scope (#307): off, Arc's bar finds a tab in any space; on, only the window's space's
+    /// tabs are searched and listed, in the order given.
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/307"))
+    func commandBarTabsFollowTheSetting() {
+        let home = UUID(), work = UUID()
+        let tabs: [(name: String, space: UUID?)] = [("home-a", home), ("work-a", work), ("loose", nil), ("home-b", home)]
+        func listed(currentSpaceOnly: Bool, window: UUID) -> [String] {
+            TabSearchScope.commandBarTabs(tabs, space: \.space, windowSpace: window, currentSpaceOnly: currentSpaceOnly).map(\.name)
+        }
+        #expect(listed(currentSpaceOnly: false, window: home) == ["home-a", "work-a", "loose", "home-b"])
+        #expect(listed(currentSpaceOnly: true, window: home) == ["home-a", "home-b"])
+        #expect(listed(currentSpaceOnly: true, window: work) == ["work-a"])
+    }
+
+    /// The setting is off in a settings.json written before #307 and survives a save.
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/307"))
+    func currentSpaceOnlySettingDefaultsOffAndRoundTrips() throws {
+        let decoder = JSONDecoder()
+        let older = try decoder.decode(AppSettings.self, from: Data("{}".utf8))
+        #expect(!older.commandBarCurrentSpaceOnly)
+        var on = older
+        on.commandBarCurrentSpaceOnly = true
+        #expect(try decoder.decode(AppSettings.self, from: JSONEncoder().encode(on)).commandBarCurrentSpaceOnly)
     }
 }

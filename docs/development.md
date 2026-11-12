@@ -18,13 +18,17 @@ Notes for working on the code. How to send a change is in
 you.
 
 Requirements: macOS 14+ on Apple silicon, Xcode 16+, CMake (`brew install cmake`), about
-1 GB of disk for CEF and the build products.
+1 GB of disk for CEF and the build products. `DRIFT_ARCH=x86_64 scripts/build.sh` cross-compiles the
+Intel app into `build/x86_64/Drift.app` (another ~1 GB); every release ships both.
 
 `scripts/fetch-cef.sh` pins the CEF version and downloads it into `vendor/cef` (not
 committed). It fetches Drift's own CEF build, made by `scripts/build-cef.sh` with H.264/AAC
 and the patches in `scripts/cef-patches` and published as a `cef-*` release by
 `scripts/publish-cef.sh`; `CEF_URL` points it at Spotify's stock build instead. A daily workflow (`.github/workflows/cef-updates.yml`) opens an
 issue when a newer stable CEF is out; `scripts/update-cef.sh` moves the pin.
+If the release download fails, `scripts/download-cef.py` retrieves the same Drift asset
+through GitHub's public API and verifies its published SHA-256 before unpacking.
+Custom `CEF_URL` downloads never fall back to a different Drift build.
 
 ## Layout
 
@@ -33,6 +37,8 @@ issue when a newer stable CEF is out; `scripts/update-cef.sh` moves the pin.
   view, windows, settings, onboarding)
 - `Sources/DriftCEF` — Objective-C++ bridge between Swift and CEF
 - `Sources/DriftHelper` — Chromium subprocess executable
+- `Sources/Drift/Services/WebKit` — the WebKit page that DRM services open in
+  ([protected-media.md](protected-media.md))
 - `Packages/DriftCore` — models and decisions with no AppKit or Chromium (the sidebar model,
   settings and the other data-folder files, Air Traffic Control, live folder data, key chords,
   space themes, Arc theme import, the favorites grid), visible in every `Sources/Drift` file.
@@ -44,9 +50,21 @@ issue when a newer stable CEF is out; `scripts/update-cef.sh` moves the pin.
 - `docs/release.md` — signing, notarization and the release workflow
 - `vendor/cef` — CEF binary distribution (fetched, not committed)
 
-Data lives in `~/Library/Application Support/Drift Native`: the sidebar and archive as JSON,
-`keybindings.json`, cached favicons, the logs and a Chromium profile folder. Delete it to
+Data lives in `~/Library/Application Support/Drift`: the sidebar and archive as JSON,
+`keybindings.json`, each tab's back and forward list in `PageHistory/`, cached favicons, the logs
+and a Chromium profile folder. Delete it to
 start over.
+
+Settings ▸ General ▸ Sync keeps `sidebar.json`, `settings.json` (minus each Mac's own fields,
+`AppSettings.forSync`) and `keybindings.json` the same on the user's Macs, through iCloud
+(`Documents/Drift` in the app's iCloud Documents container; docs/release.md says how the signed
+build gets the entitlement) or through a folder a file provider syncs: `SettingsSyncService`
+writes them with a `manifest.json` into a `Drift` folder there and applies a newer bundle another
+Mac wrote (`SettingsSync` in DriftCore decides). `sync.json` in the data folder holds the location
+and the last bundle written or applied. To try it on one Mac, run a second instance on another
+`DRIFT_DATA_DIR` with `DRIFT_SYNC_DEVICE=<name>` (a Mac is known in the folder by a hash of its
+hardware UUID, which two instances share);
+`DRIFT_SYNC_ICLOUD_DIR=<folder>` makes both treat that folder as the iCloud container.
 
 `drift.log` is Drift's own log: each tab's page opening, showing, loading, failing to load (with
 the net error and the extension that set the proxy) and closing, and three seconds after a tab
@@ -65,13 +83,14 @@ the save panel.
 
     scripts/test.sh                  # everything below except the smoke test, in seconds
     scripts/test.sh core             # only Packages/DriftCore
+    scripts/test-folder-glyph.sh      # folder emblems: layer projection, colors and Retina resolution
     Tests/smoke-launch.sh            # launches build/Drift.app three times, about 30 s
     scripts/scenario.sh all          # user journeys in build/Drift.app, about 6 minutes
     scripts/scenario.sh sleep-tabs   # one of them (Tests/Scenarios/<name>.scenario)
     scripts/coverage.py              # line coverage, and the changed-lines gate against origin/main
     scripts/coverage.py --base <ref> # the same against another base (CI passes the PR's)
     scripts/fuzz.sh                  # mutated importer fixtures under AddressSanitizer
-    scripts/mutate.py [word]         # mutation testing of the pure code, minutes; a word limits it
+    scripts/mutate.py [word]         # mutation testing of the pure code, about an hour; a word limits it
 
 [testing.md](testing.md) has the rules, the layers, the gates and how to write a scenario.
 
@@ -95,9 +114,39 @@ to Markdown or `docs/` alone runs nothing.
   `ManualScheduler`, against the made-up Arc and Chromium profiles in `Tests/Fixtures`.
 - `scripts/test-policies.sh`: the decisions pulled out of the window controllers
   (`ExtensionLaunch`, `DevToolsToggle`, `FeatureFlags`).
+- `scripts/test-folder-glyph.sh`: the standalone folder component's real AppKit layers and image
+  pixels: emblems follow the front panel's perspective, keep their colors and proportions, and
+  update at 1x/Retina. No CEF or visible window; coverage uses the same harness as `scripts/test.sh`.
+- `scripts/test-window-content-grabber.sh`: the page-top grabber on AppKit windows:
+  clicks reach the page immediately, non-arrow cursors keep the gesture, native resize edges and rounded corners stay free,
+  a child page's drag starts in its browser window's coordinates, and the page stays outside WindowServer's native drag region.
+- `scripts/test-link-summary-share.sh`: 5-Second Previews' Copy as Image (`LinkSummaryShareImage`)
+  against Arc's own copy of a card: size at 3x, the picture's inset, the dashed line's pattern and place,
+  the footer colour.
+- `scripts/test-link-summary-panel.sh`: 5-Second Previews' card window (`LinkSummaryPanel`) off screen with
+  a stub service: the loading card, the answer growing in under the link, the small card above its link, closing.
+- `scripts/test-music-notes.sh`: the production note sprites over fixed white and black backgrounds
+  at 1x and 2x, checking light-theme contrast and the dark-theme tint without CEF or a visible window.
+- `scripts/test-live-folder-plugins.sh`: the real `DriftPluginHost` (sandboxed JavaScriptCore) and
+  the bundled GitHub, GitLab and Jira providers in `resources/live-folder-plugins`, through
+  `LiveFolderPluginProcess` with made-up session responses: permissions, timeouts, and each
+  provider's parsing and sign-in cases (`Tests/LiveFolderProviderTests.swift`).
+- `scripts/test-key-bindings.sh`: `KeyBindingRegistry`'s command list on a `keybindings.json` of its
+  own: the live folder plugins' commands after New Folder, and shortcuts kept through a synced file,
+  a reset and Reset All.
+- `scripts/test-sidebar-creation-menu.sh`: the sidebar + menu's real window and view off screen:
+  rows and keys, clicks on enabled and disabled rows, Arc's open and close timings, and the +
+  turning into an × on its spring.
+- `scripts/test-easel-canvas.sh`: the real `EaselSheetView` in an off-screen window, driven with
+  synthetic mouse and key events: one click picks a text block, a double click edits it, Return and
+  Escape end editing, Delete removes it, its size pill follows a drag. Then `EaselBrowser` against
+  a stub `DriftBrowser`: Peek's opaque canvas, and the clear page and dark bar it reports to the tab
+  that takes it over with ⤢.
 - `scripts/test-perf.sh`: the performance recorder on a real main run loop: injected stalls,
   hang files with a `sample` stack, the session marker, ownership, the recording switch
   ([performance.md](performance.md)).
+- `python3 Tests/test_cef_download.py`: offline checks for direct downloads, API fallback,
+  checksum and metadata failures, and custom URLs; included in `scripts/test.sh`.
 - `scripts/lint.py`: Drift's own rules (testing.md), checked by `scripts/test.sh`.
 - `Tests/smoke-launch.sh [app]`: starts the app on a throwaway data folder with no pages,
   with a page opened, then with it restored, and quits it like ⌘Q after a settings write.
@@ -109,12 +158,20 @@ behave. Check those by hand, and say how in the PR.
 
 Scenario hooks for a command file (`drift://debug?…`): `checkStore=1` logs a fault per broken
 sidebar link, `pageJS=<js>` runs script in the focused page, `installExtension=<folder>` and
-`removeExtension=<id>`, `extensionAction=<id>`, `fullscreen=1|0`, `windowSize=1280x800`,
+`removeExtension=<id>`, `extensionAction=<id>`, `sidePanelJS=<js>` (the value in the extension side panel's
+page, to drift.log), `fullscreen=1|0`, `appActive=1|0` (the sidebar drawn as if
+Drift were in front or behind, e.g. the download bin's dimming), `windowSize=1280x800`,
 `snapshot=<ViewClass[,n]>&out=<png>`, `sleepTabs=<seconds>` (the 10 tabs used last too), `memoryPressure=warning|critical` (one
-memory-pressure sweep at that level, if Settings ▸ Tabs has it on), `stall=<ms>` (blocks the main
+memory-pressure sweep at that level, if Settings ▸ Tabs has it on), `sleep=1` (what the Mac going to
+sleep does: notes Chromium's audio service), `wake=1` (what waking the Mac does: the now-playing cards
+re-read their tabs' sound, a tab-sleeping pass runs and drift.log says whether the audio service lived), `stall=<ms>` (blocks the main
 thread), `perfReport=<path>` (the recorder's perf.json now), `systemAppearance=light|dark|system`
 (the appearance Auto space themes follow, without changing the Mac's), `themeEditor=1` (Edit
-Theme Color… for the focused space), `relaunch=1` and `quit=1`.
+Theme Color… for the focused space), `sidebarShown=<label>` (whether the window shows its sidebar,
+and the View menu's Hide/Show Sidebar row: its title and the key it answers to, an App Shortcut's
+when one names it), `relaunch=1`, `quit=1`, and `nowPlaying=state|toggle|next|previous|pip|dismiss` (the sidebar player's
+newest card, then a `Drift nowPlaying[<label>] <host> playing=… prev=… next=… video=… pip=…` line per card
+on stdout; `&label=` tells checks apart).
 
 ## Running a test instance
 
@@ -155,6 +212,14 @@ swipe (22 trackpad samples of 14 pt) and `drift://debug?scroll=30,30,150,700` sc
 scroll view at x 150, y 700 of the window (from its top left) 30 pt a frame for 30 frames.
 Measure them with `sample <pid> 6 1` and compare the main thread's busy time between builds.
 
+`DRIFT_TEST_SCREEN=<display>` opens every window of a test instance on that display instead of
+the one you are using: `left`, `right`, `main` (the menu bar's) or a display's name as System
+Settings ▸ Displays shows it (part of it is enough when only one display matches). Export it in
+`~/.zshenv` and every launcher that runs the binary directly passes it on (`scenario.sh`,
+`smoke-launch.sh`, `dev.sh`), so test copies started by agents stay on
+one screen. Saved window frames keep their place relative to their display; `clip.sh` ignores it.
+Unset, or naming no connected display, windows open as usual.
+
 Tidy Tabs needs Apple Intelligence. `DRIFT_TIDY_FAKE_MODEL=1` stands in a model that groups by
 site (after a 1.6 s pause), so a test instance on any Mac shows the button, the squiggle and the
 groups, Tidy Tab Titles names a pinned tab after its title's first part and Tidy Downloads tidies a
@@ -162,6 +227,13 @@ download's file name by hand; `DRIFT_TIDY_FAKE_MODEL=off` (or `preparing`, `inel
 without Apple Intelligence would. `drift://debug?tidy=1` runs Tidy on the window's space without
 hovering the divider, `drift://debug?undoTidy=1` is ⌘Z's undo and `drift://debug?settingsPane=max`
 opens Settings on a pane.
+
+`drift://debug?dragEnd=<text>` ends a drag of the window's tab whose URL holds the text, let go
+with nothing taking it, the way a drag out of the sidebar ends: outside every Drift window it opens
+in a new Blank Window (`&at=x,y` picks the point, from the screen's top left).
+`drift://debug?blankMoveTo=<n>` picks the nth space in the Blank Window's "Move to…".
+`drift://debug?browserWindows=<label>` logs each browser window's kind (normal, blank, incognito),
+space, tabs, open tab and frame; drift.log gets the kinds and counts only.
 
 `drift://debug?menuAt=315,24` opens the menu a click at that window point would open (the
 developer-mode ⌄ here), and `&button=right` the context menu, a tab row's for instance.
@@ -183,13 +255,38 @@ empty, click-through and never key. Pages go back into their window while DevToo
 `DRIFT_EMBED_PAGES=0` (or `defaults write dev.drift.native embedPages -bool NO`) keeps pages in
 their own child windows, the hosting before 0.1.17, for comparing the two.
 
+DevTools are a Chromium window too, made 10 pt square in a corner of the screen. Whoever owns
+the page hangs it over the page's area and lays the page's window over the room the docked
+frontend leaves (`DevToolsPlaceholder` in DriftCore, `DevToolsWindowChrome`): `MainWindowController`
+for a pane, `LittleWindowController` for a Little Window and a Peek (#348).
+`drift://debug?inspectAt=x,y` is Inspect in the page's right-click menu (`&target=little` for the
+newest Little Window or Peek) and `drift://debug?devToolsShown=<label>` logs where each Little
+Window's DevTools are.
+
+### Cleaning up after test copies
+
+A renamed test copy leaves files outside its own folder: a 300 MB–1 GB code sign clone in
+the per-user temp folder when it's killed instead of quit, plus caches, preferences and
+LaunchServices entries under its bundle id. Dozens of them filled a 460 GB disk. Give a
+copy a bundle id starting with `dev.drift.native.test.` (or another `dev.drift.native`,
+`dk.kildahl.test.`, `app.crabrowser.` or `dev.drift.` id), quit it through its menu rather
+than killing it, and delete it when you're done.
+
+`scripts/clean-test-leftovers.sh` removes what's left: clones no process has open, the data
+of test bundle ids that aren't running, Claude Code scratchpads of this repo that haven't
+changed for a day, and LaunchServices entries of deleted Drift bundles. It never touches
+the installed Drift's ids, DriftClip, a running app or anything changed in the last hour. Use
+`--dry-run` to see what it would do. In Claude Code it runs in the background at most every
+30 minutes as a Stop hook (`.claude/settings.json`), and the log of the last run is
+`$(getconf DARWIN_USER_TEMP_DIR)drift-clean-test-leftovers.log`.
+
 ## Scripting hooks
 
 Drift registers the `drift://` scheme so it can be driven from a shell:
 
     open "drift://action/newTab"              # any action id from KeyBindings.swift
     open "drift://commandbar?query=github"    # open the command bar with text
-    open "drift://open?url=https://example.com&background=1"
+    open "drift://open?url=https://example.com&background=1"   # a tab behind; Drift stays where it is
     open "drift://open?url=https://example.com&little=1"   # in a Little Window
     open "drift://open?url=https://example.com&space=<space id>"   # in that space (its id in sidebar.json)
     open "drift://import?source=arc&archive=1&settings=1"  # headless import
@@ -209,13 +306,19 @@ raw `NSVisualEffectView.Material` value, `alpha` scales the gradient opacity.
 
 ## Brand assets
 
-The icon's source is `brand/drift-icon.svg` (see `brand/README.md`). `resources/AppIcon.icns` and the
-PNG marks in `resources/brand` used by `BrandMark` come from the same artwork as the Electron Drift.
+Logo sources are in `brand/` (see `brand/README.md`). `resources/brand/*.png` are WebKit
+renders of them (so the multiply blends survive) used by `BrandMark`, and
+`resources/AppIcon.icns` is built from `brand/drift-segments-icon.svg` (render at 1024 px,
+`iconutil`). The marketing site lives in a separate private repository.
 
 ## Releasing
 
 `scripts/release.sh` builds, signs with a Developer ID, notarizes, and packages a DMG and
-zip into `build/dist`. Pushing a `v*` tag runs the same through GitHub Actions and
+zip into `build/dist`, for Apple silicon and Intel. Pushing a `v*` tag runs the same through GitHub Actions and
 publishes a release. Releases with UI changes get short clips on the release notes first
 (`scripts/clips`, `.claude/skills/release-clips`). See [release.md](release.md) for the
 one-time certificate setup.
+
+## MCP
+
+See [Agents in Drift (MCP)](mcp.md) for setup, tools and access boundaries.

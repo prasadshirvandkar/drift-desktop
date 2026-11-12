@@ -15,17 +15,26 @@ final class TabRuntime {
     /// auto Picture in Picture); coming back brings the video home.
     var autoPictureInPicture = false
     var pendingAutoPictureInPicture = false
+    /// When Drift last ran the page's own `enterpictureinpicture` handler on leaving the tab (a
+    /// Google Meet call opens its Document Picture in Picture window); coming back closes it.
+    var sessionPictureInPictureAt: Date?
     /// The tab switcher's thumbnail, taken while the page was last on screen.
     var snapshot: NSImage?
     var snapshotWork: DispatchWorkItem?
+    /// The page's back and forward list saved after it settles (PageHistory, #273).
+    var historyWork: ScheduledWork?
     /// The page probe for this time on screen, until it has run (BrowserManager.scheduleProbe).
     var probeWork: DispatchWorkItem?
     /// Drift votes to freeze the page (BrowserManager.freezeIdleTabs); Chromium decides.
     var freezeVoted = false
     /// When the page last went off screen (nil while shown); tab sleeping counts from here.
     var hiddenAt: Date?
+    /// The `hiddenAt` its page window last drew for, so Chromium's evicted frame let go (HiddenFrameRelease, #195).
+    var hiddenFrameReleasedFor: Date?
     /// When the page last started or stopped playing sound; tab sleeping waits as long after it.
     var audibleAt: Date?
+    /// Immediate sound state for music notes; the speaker's audible state has a 2 s hold.
+    var soundPlaying = false
     /// Tab sleeping discarded the page in place (Cra.discard): Chromium keeps its history and
     /// scroll position and loads it again when the tab is shown.
     var discarded = false
@@ -35,6 +44,9 @@ final class TabRuntime {
     var sleepProbeAfter: Date?
     /// Why the page last refused to sleep ("" when it didn't), so the log says it once.
     var sleepRefusal: String?
+    /// Why tab sleeping last passed the page over without asking it (nil: it didn't), so the log
+    /// and the recorder say it once (#214).
+    var sleepHold: TabSleepPolicy.Hold?
     /// Whether this page's DevTools are open, closing or asked for (DevToolsToggle).
     var devTools = DevToolsToggle()
     /// Loads of an extension's page Chromium blocked because the extension wasn't up yet
@@ -42,6 +54,10 @@ final class TabRuntime {
     var extensionPageRetries = 0
     /// The next of those loads (LiveScheduler runs work only while its handle is kept).
     var extensionPageRetry: ScheduledWork?
+    /// Chromium's translate state for the page (#310), for Arc's translate button and popover.
+    var translation: PageTranslation?
+    /// Pop-ups Chromium's blocker held back on the page (#357), for the blocked pop-ups button.
+    var blockedPopups = BlockedPopups()
     /// Chrome-style hosting: the page's own window (nil until created, or for Alloy).
     var hostWindow: NSWindow? { browser.hostWindow }
     init(tabID: UUID, browser: DriftBrowser) {
@@ -53,7 +69,8 @@ final class TabRuntime {
 @MainActor
 protocol BrowserManagerDelegate: AnyObject {
     func browserManagerDidUpdate(_ tabID: UUID)
-    func browserManager(statusMessage: String)
+    /// The status bubble's text (a hovered link's URL, "" when the pointer leaves it) and the tab whose page shows it.
+    func browserManager(statusMessage: String, tabID: UUID?)
     /// Find in page results for the visible tab; -1 = no new value.
     func browserManager(findMatches count: Int, activeMatch: Int)
     func browserManager(download: DriftDownloadInfo)
@@ -73,9 +90,28 @@ protocol BrowserManagerDelegate: AnyObject {
     /// An extension asked for this tab to be in front (chrome.tabs.update with active: true),
     /// or with byPage the page did (window.focus(), clients.focus() from a notification click).
     func browserManagerActivationRequested(_ tabID: UUID, byPage: Bool)
+    /// Arc's toast for the page's translation (#310): done, failed, or back to the original.
+    func browserManagerTranslationToast(_ tabID: UUID, text: String)
     /// Arc's Peek: a link the user clicked (or Shift-clicked) in `tabID`, whose page is at
     /// `pageURL`. Return true when it opens in a Peek instead.
     func browserManagerOpensPeek(url: String, fromTab tabID: UUID, pageURL: String, shiftClick: Bool, newTab: Bool) -> Bool
+    /// The page's context menu: Open Link in New Window, Little Window or Incognito Window.
+    func browserManagerOpenLink(_ url: String, in kind: DriftLinkWindow, space: UUID?, fromIncognito: Bool)
+    /// The page's context menu: Open Link in Split View, a pane beside `tabID`'s (#257).
+    func browserManagerOpenLinkInSplit(_ url: String, fromTab tabID: UUID)
+    /// The page's context menu on an image: Capture Image… (page points from the top left).
+    func browserManagerCaptureImage(at point: NSPoint, tabID: UUID)
+}
+
+/// A page's permission request on its way to Drift's sheet; `completion` answers it in Chromium.
+private struct PermissionRequest {
+    let tabID: UUID
+    let browser: DriftBrowser
+    let origin: String
+    /// What drift.log calls the site: its host, or "(incognito)".
+    let logName: String
+    let kinds: UInt
+    let completion: (Bool) -> Void
 }
 
 /// Creates, shows, hides and tears down CEF browsers inside a container view.
@@ -103,6 +139,11 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     /// A tab's page closed (the tab closed or went to sleep), with what Chromium kept for it.
     var pageClosed: (UUID) -> Void = { _ in }
     private var byBrowser: [ObjectIdentifier: UUID] = [:]
+    /// Pages' permission requests that haven't asked yet: their tab is behind, or another
+    /// request's sheet is up (PermissionAsk, #286).
+    private var waitingPermissions: [PermissionRequest] = []
+    /// The request whose sheet is up.
+    private var permissionSheet: (request: PermissionRequest, dialog: AppDialog)?
     /// CEF's client holds its owner weakly; keep retired browsers alive until teardown finishes.
     private var closingBrowsers: [ObjectIdentifier: DriftBrowser] = [:]
 
@@ -135,9 +176,13 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         }
         log(tabID, "opens a page for \(site(tab.url, tabID))")
         if sleptTabs.remove(tabID) != nil { Perf.begin(.tabWake, tabID.uuidString) }
+        // Chromium, or WebKit for a DRM service (ProtectedMediaSites), with the back and forward
+        // list the tab had (PageHistory, #273): after a relaunch or a close, Back goes where it went.
+        let incognito = store.isIncognito(item: tabID)
+        let history = incognito ? nil : PageHistoryStore.shared.load(tabID)
         let browser = Perf.time(.pageCreate) {
-            DriftBrowser(frame: container.bounds, url: tab.url, delegate: self, incognito: store.isIncognito(item: tabID),
-                       profilePath: store.profilePath(item: tabID))
+            PageEngines.makeBrowser(frame: container.bounds, url: tab.url, delegate: self, incognito: incognito,
+                                    profilePath: store.profilePath(item: tabID), history: history)
         }
         return register(browser: browser, tabID: tabID)
     }
@@ -145,20 +190,21 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     /// Take over a live browser from elsewhere (a Little Window being promoted
     /// to a tab): it keeps its history, scroll position and page state.
     @discardableResult
-    func adopt(_ browser: DriftBrowser, for tabID: UUID) -> TabRuntime {
+    func adopt(_ browser: DriftBrowser, for tabID: UUID, from origin: String = "a Little Window's") -> TabRuntime {
         if let host = browser.hostWindow, let parent = host.parent { parent.removeChildWindow(host) }
         browser.containerView.removeFromSuperview()
         browser.delegate = self
         let rt = register(browser: browser, tabID: tabID)
-        log(tabID, "takes over a Little Window's page")
+        log(tabID, "takes over \(origin) page")
         store.updateTab(tabID, url: browser.currentURL, title: browser.currentTitle)
         return rt
     }
 
-    /// Popup host: a browser shell CEF will fill with window.open content.
-    func makePopupHost(for tabID: UUID) -> DriftBrowser {
-        let browser = DriftBrowser(frame: container.bounds, url: nil, delegate: self, incognito: store.isIncognito(item: tabID),
-                                 profilePath: store.profilePath(item: tabID))
+    /// Popup host: a browser shell its opener's engine will fill with window.open content, or
+    /// Chromium with an extension's chrome.tabs.create (no opener of this window's).
+    func makePopupHost(for tabID: UUID, opener: DriftBrowser?) -> DriftBrowser {
+        let browser = PageEngines.makeBrowser(frame: container.bounds, url: nil, delegate: self, incognito: store.isIncognito(item: tabID),
+                                              profilePath: store.profilePath(item: tabID), opener: opener)
         register(browser: browser, tabID: tabID)
         return browser
     }
@@ -201,12 +247,15 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         rt.snapshotWork = nil
         rt.probeWork?.cancel()
         rt.probeWork = nil
+        rt.historyWork?.cancel()
+        rt.historyWork = nil
         if rt.browser.hasDevTools { rt.browser.closeDevTools() }
         devToolsViews[tabID] = nil
         devToolsPlaceholders[tabID] = nil
         devToolsDockedState[tabID] = nil
         if visibleTabID == tabID { visibleTabID = nil }
         visibleTabIDs.removeAll { $0 == tabID }
+        handOffPermissions(of: tabID, browser: rt.browser)
         if let host = rt.hostWindow {
             // Embedded page views live in the pane card, outside their host window.
             // Detach them now; their cached identity remains available for a handoff.
@@ -231,6 +280,8 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         let newSet = Set(tabIDs)
         for previous in visibleTabIDs where !newSet.contains(previous) {
             runtimes[previous]?.hiddenAt = clock.now
+            // Where the page was scrolled to goes with its history.
+            saveHistory(previous)
             if tabIDs.contains(where: { !visibleTabIDs.contains($0) && isSplitCopy($0, of: previous) }) {
                 hibernate(previous)
             } else {
@@ -298,6 +349,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         syncDevToolsVisibility()
         delegate?.browserManagerPageWindowsChanged(focus: focus)
         if wasVisible != Set(shown) { Perf.time(.tabSwitch, ms: Perf.ms(since: started) - creating) }
+        askNextPermission()
     }
 
     // MARK: Diagnostics
@@ -332,6 +384,60 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
 
     /// Chromium renders nothing for a hidden page, so thumbnails are taken while a tab is
     /// on screen: a moment after it appears or finishes loading, and when the switcher opens.
+    // MARK: Page history
+
+    /// The tab's back and forward list goes to its file a second after the page settles, so a
+    /// burst of loads (redirects, pushState) writes once.
+    private func scheduleHistorySave(_ id: UUID) {
+        guard let rt = runtimes[id], !rt.browser.isIncognito else { return }
+        rt.historyWork?.cancel()
+        rt.historyWork = clock.after(1) { [weak self] in self?.saveHistory(id) }
+    }
+
+    /// Asks the page for its back and forward list and saves it as the tab's (PageHistory, #273),
+    /// as Chrome's session service and Arc keep it: Chromium's serialized entries, or WKWebView's
+    /// interactionState. Incognito pages and easels keep none; a page with nothing committed
+    /// leaves the last saved list. `now` writes before `completion` (quit).
+    func saveHistory(_ id: UUID, now: Bool = false, completion: (() -> Void)? = nil) {
+        guard let rt = runtimes[id], !rt.browser.isIncognito, PageEngines.savesHistory(rt.browser), rt.browser.isCreated,
+              !rt.browser.isClosed, store.item(id)?.isTab == true else { completion?(); return }
+        rt.historyWork?.cancel()
+        rt.historyWork = nil
+        if let page = rt.browser as? WebKitBrowser {
+            if let state = page.savedInteractionState {
+                PageHistoryStore.shared.save(PageHistory(engine: .webKit, url: page.currentURL, state: state, savedAt: clock.now), for: id, now: now)
+            }
+            completion?()
+            return
+        }
+        rt.browser.sendDevToolsMethod("Drift.getHistory", params: "{}") { [weak self, weak rt] result, _ in
+            MainActor.assumeIsolated {
+                defer { completion?() }
+                guard let self, let rt, self.runtimes[id] === rt, let result,
+                      let reply = try? JSONSerialization.jsonObject(with: Data(result.utf8)) as? [String: Any],
+                      let encoded = reply["history"] as? String, let state = Data(base64Encoded: encoded), !state.isEmpty,
+                      let url = reply["url"] as? String else { return }
+                PageHistoryStore.shared.save(PageHistory(engine: .chromium, url: url, state: state, index: reply["index"] as? Int ?? 0,
+                                                         savedAt: self.clock.now), for: id, now: now)
+            }
+        }
+    }
+
+    /// Every page's list, written before `completion` (quit).
+    func saveAllHistory(completion: @escaping () -> Void) {
+        let group = DispatchGroup()
+        for id in runtimes.keys {
+            group.enter()
+            saveHistory(id, now: true) { group.leave() }
+        }
+        group.notify(queue: .main, execute: completion)
+    }
+
+    func browser(_ browser: DriftBrowser, didRestoreHistoryEntries count: Int, error: String?) {
+        guard let id = tabID(of: browser) else { return }
+        if let error { log(id, "opens without its history: \(error)") } else { log(id, "opens with \(count) \(count == 1 ? "page" : "pages") of history") }
+    }
+
     private func scheduleSnapshot(_ id: UUID, after delay: TimeInterval = 1) {
         guard let rt = runtimes[id] else { return }
         rt.snapshotWork?.cancel()
@@ -410,9 +516,21 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     func sleepIdleTabs(_ policy: TabSleepPolicy) {
         let now = clock.now
         let cutoff = now.addingTimeInterval(-policy.hiddenFor)
-        var asked = 0
+        var asked = 0, waiting = 0
+        var held: [TabSleepPolicy.Hold: Int] = [:]
+        let pass = SleepPass(reason: policy.reason, done: sleepPassLogged)
         for id in policy.candidates(sleepPages, visible: visibleTabIDs, protectedRecent: protectedRecentTabs, now: now) {
-            guard let rt = runtimes[id], canSleep(rt, before: cutoff), rt.sleepProbeAfter.map({ $0 <= now }) ?? true else { continue }
+            guard let rt = runtimes[id] else { continue }
+            if let hold = sleepHold(rt, before: cutoff) {
+                held[hold, default: 0] += 1
+                passOver(rt, hold)
+                continue
+            }
+            rt.sleepHold = nil
+            guard rt.sleepProbeAfter.map({ $0 <= now }) ?? true else {
+                waiting += 1
+                continue
+            }
             if let limit = policy.limit, asked >= limit { break }
             asked += 1
             let b = rt.browser
@@ -424,20 +542,20 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
                 DispatchQueue.main.async {
                     guard let self, let rt, self.stillSleepable(id, rt, url, navigationRevision, cutoff) else { return }
                     let refusal = Self.sleepRefusal(result)
-                    guard refusal.isEmpty else { return self.keepAwake(rt, url, refusal) }
+                    guard refusal.isEmpty else { return self.keepAwake(rt, url, refusal, pass) }
                     rt.browser.sendDevToolsMethod("Runtime.evaluate", params: Self.beforeUnloadProbe) { [weak self, weak rt] result, _ in
                         DispatchQueue.main.async {
                             guard let self, let rt, self.stillSleepable(id, rt, url, navigationRevision, cutoff) else { return }
                             let refusal = Self.sleepRefusal(result)
-                            guard refusal.isEmpty else { return self.keepAwake(rt, url, refusal) }
+                            guard refusal.isEmpty else { return self.keepAwake(rt, url, refusal, pass) }
                             // Chromium knows about calls, devices and capture that the page's own
                             // world can't show; an older CEF without Drift's methods doesn't say.
                             rt.browser.sendDevToolsMethod("Cra.getFreezingState", params: "{}") { [weak self, weak rt] result, _ in
                                 DispatchQueue.main.async {
                                     guard let self, let rt, self.stillSleepable(id, rt, url, navigationRevision, cutoff) else { return }
                                     let refusal = TabSleepPolicy.refusal(freezingReasons: Self.freezingReasons(result))
-                                    guard refusal.isEmpty else { return self.keepAwake(rt, url, refusal) }
-                                    self.discard(id, rt, url, policy)
+                                    guard refusal.isEmpty else { return self.keepAwake(rt, url, refusal, pass) }
+                                    self.discard(id, rt, url, policy, pass)
                                 }
                             }
                         }
@@ -445,11 +563,32 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
                 }
             }
         }
+        // A pressure sweep that asks nothing says why (#237); the minute's timer pass, with
+        // nothing old enough most of the time, stays quiet.
+        if asked == 0, policy.reason == .memoryPressure {
+            let why = policy.nothingToClose(sleepPages, visible: visibleTabIDs, held: held, waiting: waiting, now: now)
+            DriftLog.note("tab sleep for memory pressure closes nothing: \(why)")
+        }
     }
+
+    /// One pass's closed pages, logged as one line once the last of its pages has answered and
+    /// its callbacks let it go (#237: a sweep of twelve pages wrote twelve identical lines).
+    private final class SleepPass {
+        var log: TabSleepPolicy.PassLog
+        let done: (TabSleepPolicy.PassLog) -> Void
+        init(reason: TabSleepPolicy.Reason, done: @escaping (TabSleepPolicy.PassLog) -> Void) {
+            log = TabSleepPolicy.PassLog(reason: reason)
+            self.done = done
+        }
+        deinit { done(log) }
+    }
+
+    /// Where a finished pass's lines go: drift.log (a test reads them here).
+    var sleepPassLogged: (TabSleepPolicy.PassLog) -> Void = { for line in $0.lines { DriftLog.note(line) } }
 
     /// Chrome's in-place discard (Cra.discard, which needs WebContentsDiscard). A CEF without it
     /// answers an error: the page closes instead, and its tab loads the URL again when shown.
-    private func discard(_ id: UUID, _ rt: TabRuntime, _ url: String, _ policy: TabSleepPolicy) {
+    private func discard(_ id: UUID, _ rt: TabRuntime, _ url: String, _ policy: TabSleepPolicy, _ pass: SleepPass) {
         rt.browser.sendDevToolsMethod("Cra.discard", params: "{}") { [weak self, weak rt] result, error in
             DispatchQueue.main.async {
                 guard let self, let rt, self.runtimes[id] === rt, !self.visibleTabIDs.contains(id) else { return }
@@ -457,21 +596,32 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
                 let discarded = reply?["discarded"] as? Bool == true
                 // Chromium keeps a page whose navigation was about to commit; ask again later.
                 // A split's copy can't wait: the hidden page would play on. It closes instead.
-                if error == nil, !discarded, policy.reason != .splitCopy { return self.keepAwake(rt, url, "navigating") }
+                if error == nil, !discarded, policy.reason != .splitCopy { return self.keepAwake(rt, url, "navigating", pass) }
                 self.sleptTabs.insert(id)
                 Perf.count(.tabSlept, policy.reason.rawValue)
                 if !rt.browser.isIncognito {
-                    let why = policy.reason == .memoryPressure ? ", the Mac is short of memory"
-                        : policy.reason == .splitCopy ? ", a split shows its copy" : ""
-                    let how = !discarded ? "unloads" : reply?["processEnded"] as? Bool == true ? "discards (its renderer ended)" : "discards"
-                    DriftLog.note("tab sleep \(how) \(DriftLog.host(url)) (hidden \(Int(self.clock.now.timeIntervalSince(rt.hiddenAt ?? self.clock.now) / 60)) min\(why))")
+                    pass.log.closed(host: DriftLog.host(url), hiddenFor: self.clock.now.timeIntervalSince(rt.hiddenAt ?? self.clock.now),
+                                    discarded: discarded, processEnded: reply?["processEnded"] as? Bool == true)
                 }
                 guard discarded else { return self.unload(id) }
                 rt.discarded = true
+                rt.soundPlaying = false
+                rt.sleepRefusal = nil
+                // Its page is gone, as a closed one's is: the card would play nothing (#275).
+                self.nowPlaying?.remove(id)
                 if rt.freezeVoted { self.setFreezingVote(rt, false) }
                 self.delegate?.browserManagerDidUpdate(id)
             }
         }
+    }
+
+    /// An MCP client works in the page (MCPServer): that counts as use, so sleeping and freezing
+    /// wait as they do after the user looks at a tab, and a discarded page loads again.
+    func touchedByAgent(_ id: UUID) {
+        guard let rt = runtimes[id] else { return }
+        if rt.hiddenAt != nil { rt.hiddenAt = clock.now }
+        if rt.freezeVoted { setFreezingVote(rt, false) }
+        wake(id, rt)
     }
 
     /// Shown again: Chromium loads a discarded page when it becomes visible; Cra.load starts it
@@ -498,12 +648,24 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         runtimes[id] === rt && rt.navigationRevision == revision && rt.browser.currentURL == url && canSleep(rt, before: cutoff)
     }
 
-    /// Asked again after the back-off; the log names the site once per reason (never an incognito one).
-    private func keepAwake(_ rt: TabRuntime, _ url: String, _ refusal: String) {
+    /// Asked again after the back-off; the log names the site once per reason (never an incognito
+    /// one), and the recorder counts the page once per reason and its later refusals as retries (#214).
+    private func keepAwake(_ rt: TabRuntime, _ url: String, _ refusal: String, _ pass: SleepPass) {
         rt.sleepProbeAfter = clock.now.addingTimeInterval(Self.refusalBackoff)
+        pass.log.refused(refusal)
+        guard rt.sleepRefusal != refusal else { return Perf.count(.sleepRetry, refusal) }
         Perf.count(.sleepRefusal, refusal)
-        if rt.sleepRefusal != refusal, !rt.browser.isIncognito { DriftLog.note("tab sleep keeps \(DriftLog.host(url)) awake: \(refusal)") }
+        if !rt.browser.isIncognito { DriftLog.note("tab sleep keeps \(DriftLog.host(url)) awake: \(refusal)") }
         rt.sleepRefusal = refusal
+    }
+
+    /// A candidate held awake before its page is asked (loading, DevTools…): said once per reason,
+    /// so a sweep that comes late can be explained from drift.log and the recorder (#214).
+    private func passOver(_ rt: TabRuntime, _ hold: TabSleepPolicy.Hold) {
+        guard rt.sleepHold != hold else { return }
+        rt.sleepHold = hold
+        Perf.count(.sleepSkip, hold.rawValue)
+        if !rt.browser.isIncognito { DriftLog.note("tab sleep passes over \(DriftLog.host(rt.browser.currentURL)): \(hold.rawValue)") }
     }
 
     static let refusalBackoff: TimeInterval = 10 * 60
@@ -552,21 +714,26 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         TabSleepPolicy.recentlyShown(sleepPages, visible: visibleTabIDs, count: protectedRecentTabs)
     }
 
-    private func canSleep(_ rt: TabRuntime, before cutoff: Date) -> Bool {
+    private func canSleep(_ rt: TabRuntime, before cutoff: Date) -> Bool { sleepHold(rt, before: cutoff) == nil }
+
+    private func sleepHold(_ rt: TabRuntime, before cutoff: Date) -> TabSleepPolicy.Hold? {
         let b = rt.browser
-        return !rt.discarded && rt.hiddenAt.map { $0 < cutoff } == true && rt.audibleAt.map { $0 < cutoff } != false
-            && !visibleTabIDs.contains(rt.tabID) && b.isCreated && !b.isClosed && !b.isLoading && !b.isInPictureInPicture
-            && !b.isCapturingMedia && !b.isAudible && !b.hasDevTools
+        return TabSleepPolicy.hold(.init(discarded: rt.discarded, hiddenAt: rt.hiddenAt, audibleAt: rt.audibleAt,
+                                         visible: visibleTabIDs.contains(rt.tabID), created: b.isCreated, closed: b.isClosed,
+                                         loading: b.isLoading, pictureInPicture: b.isInPictureInPicture,
+                                         capturing: b.isCapturingMedia, audible: b.isAudible, devTools: b.hasDevTools),
+                                   before: cutoff)
     }
 
-    /// In Drift's isolated world: "" when the page has nothing to lose, else why it must stay:
-    /// media playing, or text the user typed that is still there on the same URL (PageScript
-    /// records trusted input; values a framework set, or text submitted by a navigation, don't
-    /// count).
+    /// In Drift's isolated world: "" when the page has nothing to lose, else why it must stay: text
+    /// the user typed that is still there on the same URL (PageScript records trusted input;
+    /// values a framework set, or text submitted by a navigation, don't count). Whether it plays
+    /// is Chromium's to say, as in Chrome and Arc (`audible`, `audibleAt`): a video Chromium
+    /// suspends in a hidden tab still reads `paused == false` here, and kept every YouTube tab
+    /// awake all night (#275).
     private static let sleepProbe: String = {
         let js = """
         (() => {
-          if ([...document.querySelectorAll('video,audio')].some(m => !m.paused && !m.ended && !m.muted && m.volume > 0)) return 'playing';
           const edited = e => e.isContentEditable ? e.textContent.trim() !== ''
             : e.type === 'checkbox' || e.type === 'radio' ? e.checked !== e.defaultChecked
             : e.tagName === 'SELECT' ? [...e.options].some(o => o.selected !== o.defaultSelected)
@@ -619,7 +786,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         }
     }
 
-    private func tabID(of browser: DriftBrowser) -> UUID? {
+    func tabID(of browser: DriftBrowser) -> UUID? {
         guard let id = byBrowser[ObjectIdentifier(browser)], runtimes[id]?.browser === browser else { return nil }
         return id
     }
@@ -666,10 +833,45 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     /// It goes through the protocol's user gesture like the player's button:
     /// the key press that lends the page activation raced the page going
     /// hidden, and PiP sometimes never opened.
-    private func leaveTab(_ tabID: UUID) {
-        guard store.settings.autoPictureInPicture, let rt = runtimes[tabID], !rt.browser.isInPictureInPicture else { return }
+    ///
+    /// A call goes first through Chrome's own automatic Picture in Picture
+    /// (AutoPictureInPictureTabHelper, which Arc uses for Google Meet), driven by Drift's tab switch
+    /// since CEF has no tab strip for it to watch (`Drift.autoPictureInPicture`). A page that uses
+    /// the camera or microphone and registered an `enterpictureinpicture` media session handler
+    /// has it run, and Chromium lets it open its Picture in Picture window without a gesture:
+    /// Meet's "Automatic picture-in-picture" opens a Document Picture in Picture window of the
+    /// call, which no `<video>` request can (GitHub #198). Chrome's per-site permission for
+    /// automatic picture-in-picture applies. Any other page gets the video request; `video: false`
+    /// skips that (a silent page when the window goes out of sight). The Site Control Center turns
+    /// it off or on for one site (#326).
+    private func leaveTab(_ tabID: UUID, video: Bool = true) {
+        guard let rt = runtimes[tabID], store.settings.allowsAutoPictureInPicture(url: rt.browser.currentURL),
+              !rt.browser.isInPictureInPicture else { return }
         rt.pendingAutoPictureInPicture = true
-        requestPictureInPicture(tabID, automatic: true)
+        guard rt.browser.isCapturingMedia, !(rt.browser is WebKitBrowser) else {
+            if video { requestPictureInPicture(tabID, automatic: true) }
+            return
+        }
+        let asked = clock.now
+        rt.browser.sendDevToolsMethod("Drift.autoPictureInPicture", params: #"{"tab":"hidden"}"#) { [weak self, weak rt] result, _ in
+            DispatchQueue.main.async {
+                guard let self, let rt, self.runtimes[tabID] === rt else { return }
+                let answer = Self.jsonObject(result) ?? [:]
+                if answer["asked"] as? Bool == true {
+                    self.log(tabID, "asks the page for Picture in Picture")
+                    rt.sessionPictureInPictureAt = asked
+                    // Back on the tab before Chromium answered.
+                    if !rt.pendingAutoPictureInPicture { self.returnToTab(rt) }
+                    rt.pendingAutoPictureInPicture = false
+                } else if answer["pictureInPicture"] as? Bool == true {
+                    rt.pendingAutoPictureInPicture = false
+                } else if video, rt.pendingAutoPictureInPicture {
+                    self.requestPictureInPicture(tabID, automatic: true)
+                } else {
+                    rt.pendingAutoPictureInPicture = false
+                }
+            }
+        }
     }
 
     /// A split pane that stands in for a pinned tab: the Today copy `createSplit` and
@@ -686,7 +888,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     private func hibernate(_ tabID: UUID) {
         guard let rt = runtimes[tabID], !rt.browser.isInPictureInPicture else { return }
         log(tabID, "sleeps: its split copy shows the page")
-        discard(tabID, rt, rt.browser.currentURL, .splitCopy)
+        discard(tabID, rt, rt.browser.currentURL, .splitCopy, SleepPass(reason: .splitCopy, done: sleepPassLogged))
     }
 
     /// The window is out of sight: covered by another app, on another desktop or in the Dock.
@@ -694,17 +896,23 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
 
     /// Arc's presentPipForOccludedWindow: a window out of sight and not key leaves its video tabs
     /// the way a tab switch does (a four-finger swipe to another desktop, another app on top), and
-    /// the video comes back when the window is key again. Only pages playing sound are asked:
-    /// the automatic request wants an unmuted video playing, and a page without one in its main
-    /// frame gets the activation nudge, which an app switch shouldn't send to every page.
+    /// the video comes back when the window is key again. Only pages playing sound get the video
+    /// request: it wants an unmuted video playing, and a page without one in its main frame gets
+    /// the activation nudge, which an app switch shouldn't send to every page. A call (camera or
+    /// microphone in use) has its own `enterpictureinpicture` handler run (Meet, #198).
     func windowVisibilityChanged(covered: Bool) {
         guard covered != windowCovered else { return }
         windowCovered = covered
         for id in visibleTabIDs {
             guard let rt = runtimes[id] else { continue }
             if covered {
-                if rt.browser.isAudible { leaveTab(id) }
-            } else if rt.autoPictureInPicture || rt.pendingAutoPictureInPicture {
+                // A WebKit page's own fullscreen window covers this one: that is the video on
+                // screen, not out of sight. Asked then, WebKit's Picture in Picture got stuck in its
+                // transition and never opened for that video again.
+                if rt.browser.isAudible || rt.browser.isCapturingMedia, !PageEngines.isInOwnFullscreen(rt.browser) {
+                    leaveTab(id, video: rt.browser.isAudible)
+                }
+            } else if rt.autoPictureInPicture || rt.pendingAutoPictureInPicture || rt.sessionPictureInPictureAt != nil {
                 returnToTab(rt)
             }
         }
@@ -730,6 +938,23 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     private func returnToTab(_ rt: TabRuntime) {
         rt.pendingAutoPictureInPicture = false
         if rt.browser.isInPictureInPicture { rt.browser.exitPictureInPicture() }
+        if let asked = rt.sessionPictureInPictureAt {
+            rt.sessionPictureInPictureAt = nil
+            closeAutomaticPictureInPicture(rt, again: clock.now.timeIntervalSince(asked) < 2)
+        }
+    }
+
+    /// Chrome closes the window automatic Picture in Picture opened when its tab is in front
+    /// again, and the page takes its content back as the window goes (Meet's call returns to the
+    /// tab). A window the page was still opening (the user came straight back) is closed once it
+    /// is up, a second later, if the tab is still in front.
+    private func closeAutomaticPictureInPicture(_ rt: TabRuntime, again: Bool) {
+        rt.browser.sendDevToolsMethod("Drift.autoPictureInPicture", params: #"{"tab":"shown"}"#) { _, _ in }
+        guard again else { return }
+        clock.after(1) { [weak self, weak rt] in
+            guard let self, let rt, self.visibleTabIDs.contains(rt.tabID), !self.windowCovered else { return }
+            rt.browser.sendDevToolsMethod("Drift.autoPictureInPicture", params: #"{"tab":"shown"}"#) { _, _ in }
+        }
     }
 
     func browser(_ browser: DriftBrowser, didChangePictureInPicture active: Bool) {
@@ -738,7 +963,9 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
             if active { np.pictureInPicture.insert(id) } else { np.pictureInPicture.remove(id) }
         }
         log(id, active ? "enters Picture in Picture" : "leaves Picture in Picture")
-        if active {
+        // WebKit's video goes to the system's own Picture in Picture window, with its own controls.
+        if browser is WebKitBrowser {
+        } else if active {
             // The floating window's hover controls act on this tab.
             PictureInPictureChrome.shared.actions = PictureInPictureActions(
                 backToTab: { [weak self] in self?.bringToFront(id) },
@@ -746,6 +973,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
                 skip: { [weak browser] s in browser?.skipPictureInPicture(by: s) },
                 close: { [weak browser] in browser?.closePictureInPicture() })
             PictureInPictureChrome.shared.isPlaying = browser.isPictureInPicturePlaying
+            PictureInPictureChrome.shared.address = PictureInPictureLayout.address(of: browser.currentURL)
             PictureInPictureChrome.shared.videoEntered()
         } else {
             PictureInPictureChrome.shared.videoLeft()
@@ -771,6 +999,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
 
     func browser(_ browser: DriftBrowser, didChangeMediaCapture capturing: Bool) {
         guard let id = tabID(of: browser) else { return }
+        log(id, capturing ? "uses the camera or microphone" : "stopped using the camera and microphone")
         delegate?.browserManagerDidUpdate(id)
     }
 
@@ -788,11 +1017,23 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         delegate?.browserManagerDidUpdate(id)
     }
 
+    /// Music notes follow sound immediately; the speaker and player cards keep the audible hold.
+    /// A card paused then resumed within that hold also needs the immediate start event.
+    func browser(_ browser: DriftBrowser, didChangeSoundPlaying playing: Bool) {
+        guard let id = tabID(of: browser), let rt = runtimes[id] else { return }
+        let changed = rt.soundPlaying != playing
+        rt.soundPlaying = playing
+        let resumesCard = playing && nowPlaying?.entries.contains(where: { $0.id == id && !$0.playing }) == true
+        if resumesCard { nowPlaying?.update(id) { $0.playing = true } }
+        guard changed || resumesCard else { return }
+        delegate?.browserManagerDidUpdate(id)
+    }
+
     // MARK: Now playing
 
     /// Play/pause, previous and next for the sidebar player. The page's own media session
-    /// handlers go first (PageScript keeps them; YouTube, Spotify and SoundCloud skip tracks
-    /// that way), else the page's media elements. Runs as a user gesture so play() is allowed.
+    /// handlers go first (YouTube, Spotify and SoundCloud skip tracks that way), else the page's
+    /// media elements.
     func performNowPlaying(_ id: UUID, _ action: NowPlaying.Action) {
         let op: String
         switch action {
@@ -811,6 +1052,51 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         case .toggleMute, .show: return
         }
         guard let rt = runtimes[id] else { nowPlaying?.remove(id); return }
+        if rt.browser is WebKitBrowser { return performWebKitNowPlaying(id, rt, op) }
+        // Chromium routes the page's own media session handlers (YouTube, Spotify and SoundCloud
+        // skip tracks that way), as Arc does: `Drift.mediaSession` runs the handler the way
+        // Chrome's media keys do, and a page without one has its media elements played or paused.
+        let run = { [weak self, weak rt] (op: String) in
+            guard let rt else { return }
+            rt.browser.sendDevToolsMethod("Drift.mediaSession", params: Self.jsonObjectString(["action": op])) { result, _ in
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    if Self.jsonObject(result)?["handled"] as? Bool == true {
+                        if op == "play" || op == "pause" { self.nowPlaying?.update(id) { $0.playing = op == "play" } }
+                    } else if op == "play" || op == "pause" {
+                        self.mediaElements(id, rt, op)
+                    }
+                }
+            }
+        }
+        guard op == "toggle" else { return run(op) }
+        mediaElements(id, rt, "state") { playing in run(playing ? "pause" : "play") }
+    }
+
+    /// The page's media elements: "state" reads whether any plays, "play" plays the one that
+    /// played last (or the first), "pause" pauses them all. No user gesture: the page has been
+    /// playing, so it already has its activation.
+    private func mediaElements(_ id: UUID, _ rt: TabRuntime, _ op: String, then: ((Bool) -> Void)? = nil) {
+        let js = """
+        ((op) => {
+          const media = [...document.querySelectorAll('video,audio')];
+          const playing = media.some(m => !m.paused && !m.ended);
+          if (op === 'pause') media.forEach(m => m.pause());
+          else if (op === 'play') (media.find(m => m.currentTime > 0 && !m.ended) ?? media[0])?.play();
+          return op === 'pause' ? 'paused' : op === 'play' || playing ? 'playing' : 'paused';
+        })(\(Self.jsonString(op)))
+        """
+        rt.browser.evaluate(inIsolatedWorld: PageScript.world, params: Self.evaluateParams(js, userGesture: false)) { [weak self] result, _ in
+            DispatchQueue.main.async {
+                guard let state = Self.stringResult(result) else { return }
+                if let then { return then(state == "playing") }
+                self?.nowPlaying?.update(id) { $0.playing = state == "playing" }
+            }
+        }
+    }
+
+    /// A WebKit page: its media session handlers through PageScript's wrapper.
+    private func performWebKitNowPlaying(_ id: UUID, _ rt: TabRuntime, _ op: String) {
         let js = """
         ((op) => {
           const drift = window.__cra, has = drift ? drift.query() : [];
@@ -838,41 +1124,82 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     /// Picture doesn't reliably reach it; the protocol's user gesture does. Only a player in an
     /// iframe falls back to the page path. Leaving a tab takes only an audible, playing video of
     /// some size, as the page path does (muted ones are hover previews or GIF-like loops).
+    ///
+    /// The gesture goes only to a page that has such a video: a first look runs without one. A
+    /// user gesture is a page's licence to open pop-ups for the next few seconds, and leaving any
+    /// tab handed one out, so a page could open a window as it was left (#357).
     private func requestPictureInPicture(_ id: UUID, automatic: Bool) {
         guard let browser = runtimes[id]?.browser else { return }
-        let js = """
-        ((auto) => {
+        let script = { (request: Bool) in """
+        ((auto, request) => {
           if (document.pictureInPictureElement) return 'ok';
           const area = v => { const r = v.getBoundingClientRect(); return r.width * r.height; };
           const v = [...document.querySelectorAll('video')].filter(v => !v.disablePictureInPicture && v.readyState >= 1)
             .filter(v => !auto || (!v.paused && !v.ended && !v.muted && v.volume > 0 && v.videoWidth > 0 && area(v) >= 20000))
             .sort((a, b) => ((b.paused ? 0 : 1) - (a.paused ? 0 : 1)) || (area(b) - area(a)))[0];
-          return v ? v.requestPictureInPicture().then(() => 'ok', e => e.name + ': ' + e.message) : 'none';
-        })(\(automatic))
-        """
-        let params: [String: Any] = ["expression": js, "returnByValue": true, "awaitPromise": true, "userGesture": true]
-        let json = String(data: try! JSONSerialization.data(withJSONObject: params), encoding: .utf8)!
-        browser.sendDevToolsMethod("Runtime.evaluate", params: json) { [weak browser] result, _ in
-            DispatchQueue.main.async {
-                let answer = Self.stringResult(result)
+          if (!v) return 'none';
+          return request ? v.requestPictureInPicture().then(() => 'ok', e => e.name + ': ' + e.message) : 'video';
+        })(\(automatic), \(request))
+        """ }
+        func evaluate(_ request: Bool, then: @escaping (String?) -> Void) {
+            let params: [String: Any] = ["expression": script(request), "returnByValue": true, "awaitPromise": true, "userGesture": request]
+            let json = String(data: try! JSONSerialization.data(withJSONObject: params), encoding: .utf8)!
+            browser.sendDevToolsMethod("Runtime.evaluate", params: json) { result, _ in
+                DispatchQueue.main.async { then(Self.stringResult(result)) }
+            }
+        }
+        evaluate(false) { [weak browser] look in
+            guard look == "video" else {
+                if look == nil || look == "none" { browser?.requestPictureInPicture(automatic: automatic) }
+                return
+            }
+            evaluate(true) { [weak browser] answer in
                 if answer == nil || answer == "none" { browser?.requestPictureInPicture(automatic: automatic) }
                 else if let answer, answer != "ok" { NSLog("Drift: Picture in Picture request failed: %@", answer) }
             }
         }
     }
 
-    /// Which track buttons the page answers (media session handlers).
+    /// The Mac woke (#275): Chromium's audio service can end in the night without telling a tab
+    /// it went quiet, so every card reads its tab's sound again, and a playing one its buttons.
+    func systemDidWake() {
+        guard let np = nowPlaying else { return }
+        for entry in np.entries {
+            guard let rt = runtimes[entry.id], !rt.discarded else { np.remove(entry.id); continue }
+            let audible = rt.browser.isAudible
+            np.update(entry.id) { $0.playing = audible }
+            if audible { refreshMediaControls(entry.id) }
+        }
+    }
+
+    /// Which track buttons the page answers (media session handlers), and whether it has a video.
     private func refreshMediaControls(_ id: UUID) {
+        guard let browser = runtimes[id]?.browser else { return }
+        let webKit = browser is WebKitBrowser
         let js = """
-        (() => { const has = window.__cra?.query() ?? [];
+        (() => { const has = \(webKit ? "window.__cra?.query() ?? []" : "[]");
           return (has.includes('previoustrack') ? 'p' : '') + (has.includes('nexttrack') ? 'n' : '') + (document.querySelector('video') ? 'v' : ''); })()
         """
-        runtimes[id]?.browser.evaluate(inIsolatedWorld: PageScript.world, params: Self.evaluateParams(js, userGesture: false)) { [weak self] result, _ in
+        browser.evaluate(inIsolatedWorld: PageScript.world, params: Self.evaluateParams(js, userGesture: false)) { [weak self] result, _ in
             DispatchQueue.main.async {
                 guard let has = Self.stringResult(result) else { return }
-                self?.nowPlaying?.update(id) { $0.hasPrevious = has.contains("p"); $0.hasNext = has.contains("n"); $0.hasVideo = has.contains("v") }
+                self?.nowPlaying?.update(id) {
+                    $0.hasVideo = has.contains("v")
+                    if webKit { $0.hasPrevious = has.contains("p"); $0.hasNext = has.contains("n") }
+                }
             }
         }
+        guard !webKit else { return }
+        browser.sendDevToolsMethod("Drift.mediaSession", params: "{}") { [weak self] result, _ in
+            DispatchQueue.main.async {
+                guard let actions = Self.jsonObject(result)?["actions"] as? [String] else { return }
+                self?.nowPlaying?.update(id) { $0.hasPrevious = actions.contains("previoustrack"); $0.hasNext = actions.contains("nexttrack") }
+            }
+        }
+    }
+
+    private static func jsonObjectString(_ object: [String: Any]) -> String {
+        String(data: try! JSONSerialization.data(withJSONObject: object), encoding: .utf8)!
     }
 
     private static func evaluateParams(_ js: String, userGesture: Bool) -> String {
@@ -900,6 +1227,8 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         // A restored page has no address yet when it is shown.
         if id == visibleTabID { Perf.visibleSite(browser.isIncognito ? nil : SiteNames.siteHost(of: url)) }
         store.updateTab(id, url: url)
+        // A page's own address change (pushState) adds an entry without a load.
+        scheduleHistorySave(id)
         if !browser.isIncognito { LiveFolderManager.shared.pageChanged(tab: id, to: url) }
         delegate?.browserManagerDidUpdate(id)
     }
@@ -913,6 +1242,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
             Perf.end(.tabWake, id.uuidString)
         }
         if !loading { runtimes[id]?.progress = 0 }
+        if !loading { scheduleHistorySave(id) }
         // Two seconds on, the page (a video player especially) has settled before it is captured.
         if !loading { scheduleSnapshot(id, after: 2) }
         if !loading, let rt = runtimes[id], rt.probeWork != nil { scheduleProbe(id, rt, after: 3) }
@@ -925,7 +1255,52 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         guard let id = tabID(of: browser) else { return }
         // Start-up phases: firstPageShown, then the page's navigation committed, then loaded.
         if committed, id == visibleTabID { Perf.phase("firstPageCommitted") }
+        if committed {
+            shareTheme(id, with: browser)
+            applyBoost(to: browser, clearing: false)
+            if let css = store.cookieBannerCSS(item: id) { adopt(css, as: "__craCookieBanners", in: browser) }
+        }
         delegate?.browserManagerDidUpdate(id)
+    }
+
+    /// Arc's "Allow websites to get your theme data": the space's palette as `--arc-palette-*` and
+    /// `--arc-background-*` variables on the page's root (ArcThemeData), in the scheme its pages see.
+    /// A stylesheet adopted from Drift's world, so the page's markup shows no trace of it, as in Arc.
+    private func shareTheme(_ id: UUID, with browser: DriftBrowser) {
+        let systemDark = NSApp?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        guard let css = store.themeDataCSS(item: id, systemDark: systemDark) else { return }
+        adopt(css, as: "__craArcTheme", in: browser)
+    }
+
+    /// Arc's Boosts: the site's boost for this page (set by the app; BoostStore), nil for none.
+    static var boostFor: ((String) -> (css: String, js: String)?)?
+
+    /// The page's boost: its stylesheet adopted like the theme data, its script run in the page.
+    /// An emptied boost clears what an earlier one adopted.
+    func applyBoost(to browser: DriftBrowser, clearing: Bool = true) {
+        let boost = Self.boostFor?(browser.currentURL)
+        // A new document has nothing adopted: no call unless there is a boost to put on it.
+        guard boost != nil || clearing else { return }
+        adopt(boost?.css ?? "", as: "__craBoost", in: browser)
+        if let js = boost?.js, !js.isEmpty { browser.executeJavaScript(js) }
+    }
+
+    /// Every page on `host` gets its boost again (the editor's changes, live).
+    func reapplyBoosts(host: String) {
+        for rt in runtimes.values where URL(string: rt.browser.currentURL)?.host.map(Boost.siteHost).map({ $0 == host || $0.hasSuffix("." + host) }) == true {
+            applyBoost(to: rt.browser)
+        }
+    }
+
+    /// A stylesheet adopted by the page's document from Drift's world, kept under `name` there so a
+    /// later commit of the same document replaces it.
+    private func adopt(_ css: String, as name: String, in browser: DriftBrowser) {
+        guard let literal = String(data: (try? JSONSerialization.data(withJSONObject: [css], options: [])) ?? Data(), encoding: .utf8) else { return }
+        let script = "(()=>{let s=window.\(name);if(!s){s=window.\(name)=new CSSStyleSheet();"
+            + "document.adoptedStyleSheets=[...document.adoptedStyleSheets,s];}s.replaceSync(\(literal)[0]);})()"
+        guard let params = try? JSONSerialization.data(withJSONObject: ["expression": script]),
+              let json = String(data: params, encoding: .utf8) else { return }
+        browser.evaluate(inIsolatedWorld: PageScript.world, params: json) { _, _ in }
     }
 
     func browser(_ browser: DriftBrowser, didChangeProgress progress: Double) {
@@ -935,10 +1310,13 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     }
 
     func browser(_ browser: DriftBrowser, didFinishLoadingURL url: String, title: String, statusCode: Int) {
-        guard let id = tabID(of: browser) else { return }
+        // CEF ends the load of the page a discard just closed: nothing loaded, and nothing was visited (#214).
+        guard let id = tabID(of: browser), runtimes[id]?.discarded != true else { return }
         log(id, "loaded \(site(url, id, browser)) (HTTP \(statusCode))")
         if statusCode != 0 { runtimes[id]?.extensionPageRetries = 0 }
         guard !browser.isIncognito else { return }
+        // The profile's extensions are up: imported Web Store copies become store installs (#203).
+        ExtensionStore.shared.installFromWebStore(using: browser, profile: store.profileDirectoryName(item: id))
         if url.hasPrefix("chrome://settings") { watchClearBrowsingData(browser) }
         store.recordVisit(url: url, title: title.isEmpty ? (store.item(id)?.tab?.savedTitle ?? "") : title)
     }
@@ -966,27 +1344,30 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
 
     func browser(_ browser: DriftBrowser, didLoadFavicon image: NSImage, forURL iconURL: String) {
         guard let id = tabID(of: browser), let tab = store.item(id)?.tab else { return }
-        let key = FaviconKey.key(for: tab.url) ?? tab.faviconKey
-        guard let key else { return }
-        favicons.store(image, forKey: key, persist: !browser.isIncognito)
-        if tab.faviconKey != key { store.updateTab(id, url: tab.url) }
+        guard let site = FaviconKey.key(for: tab.url) ?? tab.faviconKey.map(FaviconKey.siteKey(of:)) else { return }
+        let key = FaviconKey.key(site: site, tabID: id)
+        let persist = !browser.isIncognito
+        favicons.store(image, forKey: site, persist: persist)
+        favicons.store(image, forKey: key, persist: persist)
+        store.setFaviconKey(id, key)
     }
 
     func browser(_ browser: DriftBrowser, didReportThemeColor hex: String) {
-        guard let id = tabID(of: browser) else { return }
+        // The blank document a discard leaves answers the load end's probe with white (#237).
+        guard let id = tabID(of: browser), runtimes[id]?.discarded != true else { return }
         runtimes[id]?.themeColor = hex
         store.setThemeColor(id, hex)
         delegate?.browserManagerDidUpdate(id)
     }
 
     func browser(_ browser: DriftBrowser, didReportBackgroundColor hex: String) {
-        guard let id = tabID(of: browser), let rt = runtimes[id], rt.backgroundColor != hex else { return }
+        guard let id = tabID(of: browser), let rt = runtimes[id], !rt.discarded, rt.backgroundColor != hex else { return }
         rt.backgroundColor = hex
         delegate?.browserManagerDidUpdate(id)
     }
 
     func browser(_ browser: DriftBrowser, didChangeStatusMessage message: String) {
-        delegate?.browserManager(statusMessage: message)
+        delegate?.browserManager(statusMessage: message, tabID: tabID(of: browser))
     }
 
     func browser(_ browser: DriftBrowser, didFindMatches count: Int, activeMatch: Int) {
@@ -1000,18 +1381,49 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     }
 
     func browser(_ browser: DriftBrowser, requestsNewTabWithURL url: String, inBackground background: Bool) {
+        openLinkTab(url, from: tabID(of: browser), inBackground: background)
+    }
+
+    func browser(_ browser: DriftBrowser, requestsCaptureOfImageAt point: NSPoint) {
+        guard let id = tabID(of: browser) else { return }
+        delegate?.browserManagerCaptureImage(at: point, tabID: id)
+    }
+
+    func browser(_ browser: DriftBrowser, requestsWindowWithURL url: String, kind: DriftLinkWindow) {
+        guard let id = tabID(of: browser) else { return }
+        delegate?.browserManagerOpenLink(url, in: kind, space: store.spaceID(ofItem: id), fromIncognito: browser.isIncognito)
+    }
+
+    func browser(_ browser: DriftBrowser, requestsSplitPaneWithURL url: String) {
+        guard let id = tabID(of: browser) else { return }
+        delegate?.browserManagerOpenLinkInSplit(url, fromTab: id)
+    }
+
+    /// An Option-clicked link, which Chromium downloads, opens in Split View as in Arc (#298).
+    func browser(_ browser: DriftBrowser, opensSplitForDownloadURL url: String, clickModifiers: UInt, clickAge: TimeInterval) -> Bool {
+        guard let id = tabID(of: browser),
+              LinkSplitClick.opensSplit(downloadOf: url, clickModifiers: clickModifiers, clickAge: clickAge) else { return false }
+        // After Chromium's call returns: the pane makes a page of its own.
+        DispatchQueue.main.async { [weak self] in self?.delegate?.browserManagerOpenLinkInSplit(url, fromTab: id) }
+        return true
+    }
+
+    /// A link that asks for a new tab, from `source`'s page or from a Peek over it (#202): a
+    /// Today tab in `source`'s space, else the window's.
+    func openLinkTab(_ url: String, from source: UUID?, inBackground background: Bool) {
         // drift:// is Drift's scripting scheme (DevTools Protocol, key presses); a page must not drive it.
         if url.lowercased().hasPrefix("drift:") { return }
-        let sourceSpace = tabID(of: browser).flatMap { store.spaceID(ofItem: $0) }
-        let parentIndex = tabID(of: browser).flatMap { id -> Int? in
+        let sourceSpace = source.flatMap { store.spaceID(ofItem: $0) }
+        let parentIndex = source.flatMap { id -> Int? in
             guard let it = store.item(id), let p = it.parentID, store.rootContainer(of: id) != nil,
                   case .today = store.rootContainer(of: id)! else { return nil }
             return (store.item(p)?.children.firstIndex(of: id) ?? -1) + 1
         }
-        // Links from a today tab open right below it (Arc); otherwise at the top.
+        // Links from a today tab open right below it (Arc); otherwise at the top. Back on the new
+        // tab, with no page behind, closes it and shows `source` again (#273).
         let tab = store.createTab(url: url, in: sourceSpace, select: !background,
-                                  parent: parentIndex != nil ? store.item(tabID(of: browser)!)?.parentID : nil,
-                                  index: parentIndex, window: windowID)
+                                  parent: parentIndex != nil ? source.flatMap { store.item($0)?.parentID } : nil,
+                                  index: parentIndex, window: windowID, referrer: source)
         if background {
             store.markUnread(tab.id, true)
             ensureRuntime(for: tab.id)  // load it so the title and favicon fill in
@@ -1020,12 +1432,52 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
 
     func browser(_ browser: DriftBrowser, popupHostForURL url: String, inBackground background: Bool) -> DriftBrowser? {
         if url.lowercased().hasPrefix("drift:") { return nil }
-        let sourceSpace = tabID(of: browser).flatMap { store.spaceID(ofItem: $0) }
-        let tab = store.createTab(url: url, in: sourceSpace, select: !background, window: windowID)
+        let source = tabID(of: browser)
+        // The page opened a pop-up Chromium blocked before (a shared folder's next click): the
+        // blocked pop-ups button no longer offers it (#357).
+        if let source, runtimes[source]?.blockedPopups.markOpened(url: url) == true { delegate?.browserManagerDidUpdate(source) }
+        let sourceSpace = source.flatMap { store.spaceID(ofItem: $0) }
+        let tab = store.createTab(url: url, in: sourceSpace, select: !background, window: windowID, referrer: source)
         if background { store.markUnread(tab.id, true) }
-        let host = makePopupHost(for: tab.id)
+        let host = makePopupHost(for: tab.id, opener: browser)
         if !background { show(tab.id, focus: true) }
         return host
+    }
+
+    /// A page about to navigate where the other engine has to show it (ProtectedMediaSites): the
+    /// navigation stops here and the tab's page opens again in that engine, at that address.
+    func browser(_ browser: DriftBrowser, handsOffNavigationToURL url: String, method: String) -> Bool {
+        guard let id = tabID(of: browser), let engine = PageEngines.handoffTarget(from: browser, to: url, method: method) else { return false }
+        log(id, "moves to \(engine == .webKit ? "WebKit" : "Chromium") for \(site(url, id, browser))")
+        // Not from inside Chromium's navigation callback: the page closes a turn later.
+        DispatchQueue.main.async { [weak self, weak browser] in
+            guard let self, let browser else { return }
+            self.reopen(id, at: url, replacing: browser)
+        }
+        return true
+    }
+
+    /// The Site Control Center's Safari's Engine switch: the tab's page opens again at its address
+    /// in the engine it now gets (PageEngines.choose first), in its place on screen.
+    func reopenInItsEngine(_ id: UUID) {
+        guard let rt = runtimes[id] else { return }
+        let url = rt.browser.currentURL
+        guard PageEngines.engine(of: rt.browser) != PageEngines.sites.engine(for: url) else { return }
+        log(id, "moves to \(PageEngines.engine(of: rt.browser) == .webKit ? "Chromium" : "WebKit") for \(site(url, id, rt.browser)), as chosen")
+        reopen(id, at: url, replacing: rt.browser)
+    }
+
+    /// The tab's page closes and opens again at `url`, in the engine the address gets, on screen
+    /// where it was (its split pane, the focus).
+    private func reopen(_ id: UUID, at url: String, replacing old: DriftBrowser) {
+        guard runtimes[id]?.browser === old, store.item(id)?.isTab == true else { return }
+        let visible = visibleTabIDs
+        let focused = visibleTabID
+        let hadFocus = old.containerView.window?.firstResponder.map { r in (r as? NSView)?.isDescendant(of: old.containerView) ?? false } ?? false
+        store.updateTab(id, url: url)
+        unload(id)
+        ensureRuntime(for: id)
+        if visible.contains(id) { show(visible, focused: focused, focus: hadFocus || focused == id) }
     }
 
     func browser(_ browser: DriftBrowser, opensPeekForURL url: String, shiftClick: Bool, newTab: Bool) -> Bool {
@@ -1077,12 +1529,8 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         }
     }
 
-    /// Chrome's docked frontend reported where the page goes: `bounds` are points with a
-    /// top-left origin inside a DevTools window whose content measured `frontendSize`.
-    struct DevToolsPlaceholder: Equatable {
-        var bounds: NSRect
-        var frontendSize: NSSize
-    }
+    /// Chrome's docked frontend reported where the page goes (DriftCore DevToolsPlaceholder): `bounds`
+    /// are points with a top-left origin inside a DevTools window whose content measured `frontendSize`.
     private(set) var devToolsPlaceholders: [UUID: DevToolsPlaceholder] = [:]
     /// False once the user undocked Chrome's frontend into its own window.
     private(set) var devToolsDockedState: [UUID: Bool] = [:]
@@ -1143,13 +1591,91 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         downloadSourceTab = nil
     }
 
+    /// A page asks for the camera, microphone, notifications… Chrome asks in the tab that wants
+    /// it while that tab is in front; Drift's sheet covers the window, so a request from a tab
+    /// behind waits until its tab is shown, and sheets come one at a time (PermissionAsk, #286).
     func browser(_ browser: DriftBrowser, requestsPermissionForOrigin origin: String, kinds: UInt, completion: @escaping (Bool) -> Void) {
-        let alert = NSAlert()
-        alert.messageText = PermissionPrompt.message(origin: origin, kinds: kinds)
-        alert.addButton(withTitle: "Allow")
-        alert.addButton(withTitle: "Block")
-        guard let window = container.window else { completion(false); return }
-        alert.beginSheetModal(for: window) { resp in completion(resp == .alertFirstButtonReturn) }
+        guard let id = tabID(of: browser) else {
+            // A page Drift already closed: Chromium drops the request with it.
+            DriftLog.note(PermissionAsk.outcomeLine(origin: browser.isIncognito ? "(incognito)" : origin, kinds: kinds, outcome: .tabGone))
+            return
+        }
+        let logName = site(origin, id, browser)
+        let shown = visibleTabIDs.contains(id)
+        let waits = PermissionAsk.waits(tabShown: shown, sheetUp: permissionSheet != nil)
+        DriftLog.note(PermissionAsk.requestLine(origin: logName, kinds: kinds, tab: String(id.uuidString.prefix(8)), shown: shown, waits: waits,
+                                              camera: CaptureAccess.camera, microphone: CaptureAccess.microphone))
+        let request = PermissionRequest(tabID: id, browser: browser, origin: origin, logName: logName, kinds: kinds, completion: completion)
+        if waits { waitingPermissions.append(request) } else { askPermission(request) }
+    }
+
+    /// Chromium dropped the page's request (it navigated, or a newer request replaced it): its
+    /// sheet goes, or it no longer waits. Nothing is answered.
+    func browserWithdrewPermissionRequest(_ browser: DriftBrowser) {
+        dropPermissions(.withdrawn) { $0.browser === browser }
+    }
+
+    private func askPermission(_ request: PermissionRequest) {
+        let alert = AppDialog(title: PermissionPrompt.message(origin: request.origin, kinds: request.kinds),
+                              actions: [DialogAction("Allow"), DialogAction("Block", role: .cancel)])
+        guard let window = container.window else { request.completion(false); return }
+        permissionSheet = (request, alert)
+        alert.present(over: window) { [weak self] resp in
+            // A sheet Drift took down (the request was withdrawn) answers nothing.
+            guard let self, self.permissionSheet?.dialog === alert else { return }
+            self.permissionSheet = nil
+            let allowed = resp == .alertFirstButtonReturn
+            DriftLog.note(PermissionAsk.outcomeLine(origin: request.logName, kinds: request.kinds, outcome: allowed ? .allowed : .blocked))
+            request.completion(allowed)
+            self.askNextPermission()
+        }
+    }
+
+    /// The oldest waiting request whose tab is on screen asks, once no sheet is up.
+    private func askNextPermission() {
+        guard permissionSheet == nil,
+              let i = waitingPermissions.firstIndex(where: { visibleTabIDs.contains($0.tabID) }) else { return }
+        let request = waitingPermissions.remove(at: i)
+        DriftLog.note(PermissionAsk.shownLine(origin: request.logName, kinds: request.kinds))
+        askPermission(request)
+    }
+
+    /// The tab's page left this manager: it closed or slept, or it moved to another window or a
+    /// Little Window. Its requests go with the page to its new owner, once the move is done; a
+    /// page that is closing drops them unanswered, as Chromium does.
+    private func handOffPermissions(of tabID: UUID, browser: DriftBrowser) {
+        var moving = waitingPermissions.filter { $0.tabID == tabID }
+        waitingPermissions.removeAll { $0.tabID == tabID }
+        if let sheet = permissionSheet, sheet.request.tabID == tabID {
+            permissionSheet = nil
+            sheet.dialog.close()
+            moving.insert(sheet.request, at: 0)
+        }
+        guard !moving.isEmpty else { return }
+        askNextPermission()
+        DispatchQueue.main.async { [weak self, weak browser] in
+            for r in moving {
+                guard let browser, let owner = browser.delegate, owner !== self || self?.tabID(of: browser) != nil else {
+                    DriftLog.note(PermissionAsk.outcomeLine(origin: r.logName, kinds: r.kinds, outcome: .tabGone))
+                    continue
+                }
+                owner.browser(browser, requestsPermissionForOrigin: r.origin, kinds: r.kinds, completion: r.completion)
+            }
+        }
+    }
+
+    /// Requests that will never be answered: they leave the queue, and a sheet up for one goes.
+    private func dropPermissions(_ outcome: PermissionAsk.Outcome, where matches: (PermissionRequest) -> Bool) {
+        var dropped = waitingPermissions.filter(matches)
+        waitingPermissions.removeAll(where: matches)
+        if let sheet = permissionSheet, matches(sheet.request) {
+            permissionSheet = nil
+            sheet.dialog.close()
+            dropped.append(sheet.request)
+        }
+        guard !dropped.isEmpty else { return }
+        for r in dropped { DriftLog.note(PermissionAsk.outcomeLine(origin: r.logName, kinds: r.kinds, outcome: outcome)) }
+        askNextPermission()
     }
 
     func browserDidReceiveFocus(_ browser: DriftBrowser) {

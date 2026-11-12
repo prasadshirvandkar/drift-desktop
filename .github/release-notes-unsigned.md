@@ -3,7 +3,7 @@
 **Easiest: paste this into Terminal** (Applications → Utilities → Terminal)
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/prasadshirvandkar/drift-desktop/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/VictorKildahl/cra/main/scripts/install.sh | bash
 ```
 
 It puts Drift in your Applications folder and opens it, with no security prompts. From then on Drift keeps itself up to date.

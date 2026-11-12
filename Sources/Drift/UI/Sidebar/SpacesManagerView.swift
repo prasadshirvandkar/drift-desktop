@@ -14,8 +14,6 @@ enum SpacesManagerMetrics {
     static let plus: CGFloat = 29
     static let plusGap: CGFloat = 34
     static let trail: CGFloat = 37.5
-    /// What the page keeps beside the Spaces page, whatever the window's width (Arc 1.171).
-    static let pageRoom: CGFloat = 56
 
     /// The Library's width on this page: Arc widens the sidebar to fit every card.
     static func width(spaces n: Int) -> CGFloat {
@@ -38,12 +36,18 @@ final class SpacesManagerView: NSView {
         b.isBordered = false
         b.wantsLayer = true
         b.layer?.cornerRadius = SpacesManagerMetrics.plus / 2
-        b.layer?.backgroundColor = NSColor(hex: "#2147F5").cgColor
-        b.contentTintColor = .white
+        b.layer?.backgroundColor = accent.fill.cgColor
+        b.contentTintColor = accent.ink
         b.toolTip = "New Space"
         b.setAccessibilityLabel("New Space")
         return b
     }()
+
+    /// The + takes the window's space colours (Arc 1.172.1, 8 Nov 2026: a cream disc with a dark +
+    /// in an olive space; the blue one measured 1 Nov was a blue space's).
+    var accent: (fill: NSColor, ink: NSColor) = (NSColor(hex: "#2147F5"), .white) {
+        didSet { plus.layer?.backgroundColor = accent.fill.cgColor; plus.contentTintColor = accent.ink }
+    }
 
     init(store: SidebarStore, ui: SidebarUIState, actions: SidebarActions, favicons: FaviconCache) {
         self.store = store
@@ -204,12 +208,12 @@ private final class SpaceManagerCard: NSView {
               let down = NSEvent.mouseEvent(with: .rightMouseDown, location: event.locationInWindow, modifierFlags: [],
                                             timestamp: event.timestamp, windowNumber: event.windowNumber, context: nil,
                                             eventNumber: 0, clickCount: 1, pressure: 1),
-              let m = SpaceMenu.make(spaceID: spaceID, store: store, ui: ui, actions: actions, anchor: self, rename: {}) else { return }
+              let m = SpaceMenu.make(spaceID: spaceID, store: store, ui: ui, actions: actions, anchor: self, from: .library, rename: {}) else { return }
         NSMenu.popUpContextMenu(m, with: down, for: self)
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
-        SpaceMenu.make(spaceID: spaceID, store: store, ui: ui, actions: actions, anchor: self, rename: {})
+        SpaceMenu.make(spaceID: spaceID, store: store, ui: ui, actions: actions, anchor: self, from: .library, rename: {})
     }
 
     override func layout() {
@@ -271,7 +275,7 @@ private final class SpaceMoveHandle: NSView {
     }
 }
 
-/// The cards' row. Like the tab lists (SpaceListScrollView) it stays off responsive scrolling,
+/// The cards' row. Like the tab lists (SidebarListScrollView) it stays off responsive scrolling,
 /// which would take a gesture's events past the window's scroll monitor once it starts here:
 /// a swipe that starts with the cards at their end has to reach the monitor to leave the Library.
 final class SpacesStripScrollView: NSScrollView {

@@ -1,6 +1,10 @@
 import AppKit
 import DriftCEF
 
+if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--mcp" {
+    MCPConnection.bridge(path: CommandLine.arguments[2])
+}
+
 MainActor.assumeIsolated {
     // Start-up phases count from here, before AppDelegate decodes the data folder's files.
     Perf.launch()
@@ -16,6 +20,9 @@ MainActor.assumeIsolated {
     NewestCopy.openNewerInstalledCopy()
     NewestCopy.replaceOlderRunningCopy()
 
+    // The icon picked in Settings, before the Dock first shows the running app.
+    AppIconManager.shared.applyAtLaunch()
+
     // Passwords and cookies staged by the import go into the profile while no
     // Chromium has it open: before initializing, and only when no other Drift runs.
     // The run loop has not started, so the list can still hold a Drift that just quit.
@@ -29,12 +36,14 @@ MainActor.assumeIsolated {
         let profile = AppPaths.chromiumCache.appendingPathComponent("Default", isDirectory: true)
         if CredentialImport.hasPending { CredentialImport.applyPending(root: AppPaths.chromiumCache) }
         CredentialImport.repairImportedCookies(profileDir: profile)
+        // WebKit's data for a deleted profile goes with its Chromium folder (PageEngines).
+        ProfileCleanup.removed = { name in MainActor.assumeIsolated { WebKitStores.removeProfile(folderName: name) } }
         ProfileCleanup.run()
     }
 
     NativeMessagingHosts.link(into: AppPaths.chromiumCache)
 
-    let extensions = ExtensionStore.loadList()
+    let extensions = ExtensionStore.loadList(profileIsFree: profileIsFree)
     DriftCEFRuntime.setExtensionPaths(extensions.paths, profiles: extensions.profiles)
     if let p = extensions.profiles { DriftLog.note("extension profiles: \(p)") }
 
@@ -59,14 +68,14 @@ MainActor.assumeIsolated {
         exit(0)
     }
     if !started {
-        let alert = NSAlert()
-        alert.messageText = "Drift could not start Chromium"
-        alert.informativeText = "Chromium Embedded Framework failed to initialize. See \(AppPaths.log.path)."
+        let alert = AppDialog(title: "Drift could not start Chromium",
+                              message: "Chromium Embedded Framework failed to initialize. See \(AppPaths.log.path).")
         alert.runModal()
         exit(1)
     }
 
     ChromiumBluetoothCache.install()
+    ChromiumDockTile.install()
 
     // Only now: the "another Drift is running" and failed-start exits above leave no session marker.
     Perf.phase("chromiumStarted")

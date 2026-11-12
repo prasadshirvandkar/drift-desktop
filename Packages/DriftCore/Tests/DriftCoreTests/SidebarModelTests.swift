@@ -48,7 +48,8 @@ struct SidebarModelTests {
     /// The line under a tab's title (GitHub #88, #139): Arc's TabCellState.subtitle is a
     /// developer-mode site's host (and port), else a pull request's author. Leaving a pinned
     /// page shows none.
-    @Test func sidebarSubtitle() {
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/88"), .bug("https://github.com/VictorKildahl/cra/issues/139"))
+    func sidebarSubtitle() {
         var tab = TabData(url: "https://www.youtube.com/watch?v=1", title: "Video")
         #expect(tab.sidebarSubtitle(developerMode: false) == nil)
         #expect(tab.sidebarSubtitle(developerMode: true) == "youtube.com", "developer mode: the host, without www.")
@@ -64,7 +65,8 @@ struct SidebarModelTests {
 
     /// GitHub #139: a pinned tab that goes back to its page shows that page's name and favicon,
     /// not the last page's, before it loads again.
-    @Test func returningHomeShowsTheHomesNameAndIcon() throws {
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/139"))
+    func returningHomeShowsTheHomesNameAndIcon() throws {
         var tab = TabData(url: "https://github.com/", title: "")
         tab.noteTitle("GitHub", pinned: true)
         #expect(tab.homeTitle == "GitHub")
@@ -120,8 +122,8 @@ struct SidebarModelTests {
     }
 
     @Test func thresholds() {
-        #expect(AutoArchiveThreshold.allCases.map(\.seconds) == [43_200, 86_400, 604_800, 2_592_000])
-        #expect(AutoArchiveThreshold.allCases.map(\.label) == ["12 hours", "24 hours", "7 days", "30 days"])
+        #expect(AutoArchiveThreshold.allCases.map(\.seconds) == [43_200, 86_400, 604_800, 2_592_000, 7_776_000, 15_552_000])
+        #expect(AutoArchiveThreshold.allCases.map(\.label) == ["12 hours", "24 hours", "7 days", "30 days", "90 days", "180 days"])
         #expect(AutoArchiveThreshold.allCases.map(\.id) == AutoArchiveThreshold.allCases.map(\.rawValue))
     }
 
@@ -141,19 +143,81 @@ struct SidebarModelTests {
         var settings = AppSettings()
         #expect(AppSettings.siteKey(for: "https://www.Example.com/a") == "example.com")
         #expect(AppSettings.siteKey(for: "notes") == nil)
-        settings.toggleDeveloperMode(url: "http://localhost:3000/")
-        #expect(settings.isDeveloperMode(url: "http://localhost:8080/other"))
+        settings.toggleDeveloperMode(url: "http://example.dev:3000/")
+        #expect(settings.isDeveloperMode(url: "http://example.dev:8080/other"))
         #expect(!settings.isDeveloperMode(url: "https://example.com"))
         #expect(!settings.isDeveloperMode(url: "notes"))
-        settings.toggleDeveloperMode(url: "http://localhost/")
+        settings.toggleDeveloperMode(url: "http://example.dev/")
         #expect(settings.developerHosts.isEmpty)
         settings.toggleDeveloperMode(url: "notes")
         #expect(settings.developerHosts.isEmpty, "no host, nothing to toggle")
     }
 
+    /// #228 (Balajitechlabs): Arc turns Developer Mode on by itself for local servers, on any
+    /// port: localhost, 127.0.0.1 and *.localhost, not [::1]. ⌃D turns it off for that host, and
+    /// Arc remembers that in StorableDeveloperModeState.json's `disabledDefaultHosts`.
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/228"))
+    func localServersStartInDeveloperMode() throws {
+        var settings = AppSettings()
+        #expect(settings.isDeveloperMode(url: "http://localhost:3000/"))
+        #expect(settings.isDeveloperMode(url: "http://127.0.0.1:8080/api"))
+        #expect(settings.isDeveloperMode(url: "http://app.localhost:5173/"))
+        #expect(!settings.isDeveloperMode(url: "http://[::1]:3000/"))
+        #expect(!settings.isDeveloperMode(url: "http://localhost.example.com/"))
+        #expect(!settings.isDeveloperMode(url: "https://example.com"))
+        settings.toggleDeveloperMode(url: "http://localhost:5173/")
+        #expect(!settings.isDeveloperMode(url: "http://localhost:3000/"), "off for the host, every port")
+        #expect(settings.isDeveloperMode(url: "http://127.0.0.1:8080/"), "127.0.0.1 keeps its own")
+        let saved = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+        #expect(!saved.isDeveloperMode(url: "http://localhost:3000/"), "turned off stays off")
+        settings.toggleDeveloperMode(url: "http://localhost/")
+        #expect(settings.isDeveloperMode(url: "http://localhost:3000/"))
+        #expect(settings.developerHosts.isEmpty && settings.disabledDefaultDeveloperHosts.isEmpty)
+        // Turned on by hand before it was a default: one ⌃D still turns it off.
+        settings.developerHosts = ["localhost"]
+        settings.toggleDeveloperMode(url: "http://localhost/")
+        #expect(!settings.isDeveloperMode(url: "http://localhost/"))
+    }
+
+    /// #326 (CallMeAl3x): the Site Control Center's Automatic Picture-In-Picture switch is per site
+    /// in Arc. Turning it off on music.youtube.com left youtube.com, every other site and Settings ▸
+    /// Tabs' "Enable Picture in Picture when you leave a video tab" (the default) as they were.
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/326"))
+    func automaticPictureInPictureIsPerSite() throws {
+        var settings = AppSettings()
+        #expect(settings.autoPictureInPicture)
+        #expect(settings.allowsAutoPictureInPicture(url: "https://music.youtube.com/watch?v=1"))
+        settings.toggleAutoPictureInPicture(url: "https://music.youtube.com/watch?v=1")
+        #expect(!settings.allowsAutoPictureInPicture(url: "https://music.youtube.com/playlist"), "off for that site")
+        #expect(settings.allowsAutoPictureInPicture(url: "https://www.youtube.com/watch?v=2"), "another site keeps it")
+        #expect(settings.autoPictureInPicture, "the setting for every site stays on")
+        let saved = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+        #expect(!saved.allowsAutoPictureInPicture(url: "https://music.youtube.com/"), "turned off stays off")
+
+        // Off everywhere, a site can still be turned on, and the site turned off stays off.
+        settings.autoPictureInPicture = false
+        #expect(!settings.allowsAutoPictureInPicture(url: "https://www.youtube.com/"))
+        settings.toggleAutoPictureInPicture(url: "https://www.youtube.com/")
+        #expect(settings.allowsAutoPictureInPicture(url: "https://youtube.com/watch"))
+        #expect(!settings.allowsAutoPictureInPicture(url: "https://example.com/"))
+        #expect(!settings.allowsAutoPictureInPicture(url: "https://music.youtube.com/"))
+        #expect(!settings.autoPictureInPicture)
+
+        // A site switched back to the setting follows it again; music.youtube.com's own choice stays.
+        settings.toggleAutoPictureInPicture(url: "https://www.youtube.com/")
+        #expect(settings.autoPictureInPictureSites == ["music.youtube.com": false])
+        settings.autoPictureInPicture = true
+        #expect(!settings.allowsAutoPictureInPicture(url: "https://music.youtube.com/"), "its own choice outlasts the setting")
+        settings.toggleAutoPictureInPicture(url: "https://music.youtube.com/")
+        #expect(settings.autoPictureInPictureSites.isEmpty)
+        settings.toggleAutoPictureInPicture(url: "notes")
+        #expect(settings.autoPictureInPictureSites.isEmpty && settings.autoPictureInPicture, "no host, nothing to toggle")
+    }
+
     /// #185: Developer Mode from the Site Control Center showed nothing with the toolbar hidden
     /// (Drift's default). Arc shows its developer bar above that site's pages anyway.
-    @Test func developerBarShowsWithTheToolbarHidden() {
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/185"))
+    func developerBarShowsWithTheToolbarHidden() {
         var settings = AppSettings()
         #expect(!settings.showToolbar)
         #expect(!settings.showsBar(above: "https://example.com/a"))
@@ -166,7 +230,9 @@ struct SidebarModelTests {
         #expect(settings.showsBar(above: "https://other.org/") && settings.showsBar(above: nil))
     }
 
-    @Test func toolbarShowsTheHostOnlyUnlessAsked() throws {
+    /// The toolbar shows the host only, Arc's default, unless Show Full URL is on (#88).
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/88"))
+    func toolbarShowsTheHostOnlyUnlessAsked() throws {
         #expect(!AppSettings().toolbarShowsFullURL, "Arc's default: the host only")
         let decode = { (json: String) in try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8)) }
         #expect(try !decode("{}").toolbarShowsFullURL, "settings from before the option keep Arc's default")
@@ -176,16 +242,13 @@ struct SidebarModelTests {
         #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings)).toolbarShowsFullURL)
     }
 
-    /// Drift opens links from other apps in a tab of the most recent space; the switch still
-    /// reads and writes an older settings file's Little Window choice.
-    @Test func linksFromOtherAppsOpenInATabByDefault() {
+    @Test func littleWindowSwitchIsTheDefaultDestination() {
         var settings = AppSettings()
-        #expect(!settings.openExternalLinksInLittleWindow)
-        #expect(settings.defaultLinkDestination == .mostRecentSpace)
+        #expect(settings.openExternalLinksInLittleWindow)
         settings.openExternalLinksInLittleWindow = false
         #expect(settings.defaultLinkDestination == .mostRecentSpace)
         settings.openExternalLinksInLittleWindow = true
-        #expect(settings.defaultLinkDestination == .littleWindow)
+        #expect(settings.defaultLinkDestination == .littleWindowInUse)
     }
 
     @Test func incognitoWindowsAreNeverSaved() {

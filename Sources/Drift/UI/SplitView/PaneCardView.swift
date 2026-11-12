@@ -12,6 +12,7 @@ final class PaneCardView: NSView {
     let toolbarHost: NSView
     /// Where the Chromium view lives (or where the page window is positioned).
     let webArea = NSView()
+    let pageTopGrabber = WindowContentGrabber()
     /// Hairline under the toolbar when the pane has no page (Arc draws it on the tinted card).
     private let hairline = NSView()
     /// The card behind the toolbar, in the toolbar's colour. A card with a page paints nothing else:
@@ -59,7 +60,13 @@ final class PaneCardView: NSView {
     /// The no-tab stand-in: toolbar on the gradient, no card at all.
     var transparent = false { didSet { refreshBackground(); syncShadow() } }
     /// While a pane is being dragged open/closed its page keeps its last size.
-    var frozenWebBounds: NSRect?
+    var frozenWebBounds: NSRect? { didSet { if frozenWebBounds == nil { frozenPageInWindow = nil } } }
+    /// The page's final frame in the window while the sidebar slides. Cleared with `frozenWebBounds`.
+    var frozenPageInWindow: NSRect?
+    var pageBounds: NSRect {
+        if let f = frozenPageInWindow, window != nil { return webArea.convert(f, from: nil) }
+        return frozenWebBounds ?? webArea.bounds
+    }
     /// The page is on screen in another window: Arc keeps the tab selected here and shows a
     /// blurred snapshot of it (BlurredItemContent) until this window is used again.
     var elsewhereSnapshot: NSImage? {
@@ -91,6 +98,7 @@ final class PaneCardView: NSView {
             if shadowView.superview !== superview { superview.addSubview(shadowView, positioned: .below, relativeTo: self) }
         } else {
             shadowView.removeFromSuperview()
+            pageTopGrabber.removeFromSuperview()
         }
         syncShadow()
     }
@@ -168,8 +176,11 @@ final class PaneCardView: NSView {
         // gradient plus about +9/+11/+12 per channel, i.e. a white veil at ~0.2.
         layer?.backgroundColor = transparent || hasPage ? NSColor.clear.cgColor : NSColor(white: 1, alpha: isDark ? 0.08 : 0.2).cgColor
         let bar = developerBar ?? toolbarColor.map { NSColor(Color(hex: $0)) } ?? .white
-        toolbarBackground.layer?.backgroundColor = (hasPage && !transparent ? bar : NSColor.clear).cgColor
-        let page = pageColor.map { NSColor(Color(hex: $0)) } ?? DriftBrowser.pageCanvasColor
+        // A page of Drift's own over the backdrop (an Easel) takes its veil under the toolbar too, as Arc's does.
+        let veiled = pageColor == "clear" ? NSColor(white: 0, alpha: 0.5) : bar
+        toolbarBackground.layer?.backgroundColor = (hasPage && !transparent ? veiled : NSColor.clear).cgColor
+        // "clear": a page of Drift's own that lets the window's backdrop through (an Easel, as in Arc).
+        let page = pageColor == "clear" ? NSColor.clear : pageColor.map { NSColor(Color(hex: $0)) } ?? DriftBrowser.pageCanvasColor
         pageBackground.layer?.backgroundColor = (hasPage && !transparent ? page : NSColor.clear).cgColor
         hairline.isHidden = hasPage || transparent || !showToolbar
         hairline.layer?.backgroundColor = NSColor(white: isDark ? 1 : 0, alpha: 0.08).cgColor
@@ -200,8 +211,7 @@ final class PaneCardView: NSView {
         elsewhereView.frame = fill
         elsewhereView.layer?.cornerRadius = pageBackground.layer?.cornerRadius ?? 0
         elsewhereView.layer?.maskedCorners = pageBackground.layer?.maskedCorners ?? []
-        let wb = frozenWebBounds ?? webArea.bounds
-        for sub in webArea.subviews where sub.frame != wb { sub.frame = wb }
+        EmbeddedPages.place(webArea.subviews, in: pageBounds)
         ring.frame = b
     }
 

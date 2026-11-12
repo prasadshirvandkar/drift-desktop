@@ -1,58 +1,47 @@
 import SwiftUI
 
-/// General: Drift on this Mac (default browser, Dock, login), search, and quitting.
+/// System integration (Dia asks for these in onboarding and shows the default-browser prompt at
+/// the top of its Account pane): default browser, Dock, login, each with what it does under its
+/// name; then Sync and App Icon.
 struct GeneralPane: View {
-    let actions: SettingsActions
-    @Environment(SidebarStore.self) private var store
     private let system = SystemIntegration.shared
 
     var body: some View {
-        @Bindable var store = store
         SettingsCardPane {
-            SettingsHeader("Drift on this Mac")
-            SettingsCard {
-                SettingsItemRow(title: "Default browser", detail: "Links from other apps open in Drift.",
-                                symbol: "globe", color: Color(nsColor: .systemBlue)) {
+            SettingsHeader("System")
+            SettingsFeatureCard {
+                SettingsPlainRow("Default browser",
+                                   detail: system.isDefaultBrowser
+                                       ? "Links you click in other apps open in Drift."
+                                       : "Links you click in other apps open in \(system.defaultBrowserName ?? "another browser"). Drift works best as your default browser.",
+                                   trailing: {
                     if system.isDefaultBrowser {
-                        Label("Drift", systemImage: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(.secondary)
+                        Label("Default", systemImage: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(.secondary)
                     } else {
                         Button(system.isPromptingDefault ? "Confirm in the Dialog…" : "Make Default") {
                             Task { await system.makeDefaultBrowser() }
                         }
                         .disabled(system.isPromptingDefault)
                     }
-                }
+                })
                 SettingsCardDivider()
-                SettingsItemRow(title: "Dock", symbol: "dock.rectangle", color: Color(nsColor: .systemGray)) {
+                SettingsPlainRow("Dock",
+                                   detail: system.isInDock ? "Drift is in the Dock." : "Keep Drift in the Dock to open it with one click.",
+                                   trailing: {
                     if system.isInDock {
                         Label("In the Dock", systemImage: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(.secondary)
                     } else {
                         Button("Add to Dock") { if !system.addToDock() { error = "Drift could not be added to the Dock." } }
                     }
-                }
+                })
                 SettingsCardDivider()
-                SettingsItemRow("Open Drift at login", symbol: "power", color: Color(nsColor: .systemGreen),
-                                isOn: Binding(get: { system.launchesAtLogin }, set: { error = system.setLaunchAtLogin($0) }))
-            }
-            if !system.isDefaultBrowser {
-                SettingsFootnote(system.defaultBrowserName.map { "\($0) is your default browser now. Drift works best as the default." } ?? "Drift works best as your default browser.")
+                SettingsToggleRow("Open Drift at login",
+                                  detail: "Drift opens by itself when you log in to your Mac.",
+                                  isOn: Binding(get: { system.launchesAtLogin }, set: { error = system.setLaunchAtLogin($0) }))
             }
             if let error { SettingsFootnote(error).foregroundStyle(.red) }
-
-            SettingsSection(title: "Search") {
-                SettingsItemRow(title: "Search engine", detail: "Used for searches from the command bar.",
-                                symbol: "magnifyingglass", color: Color(nsColor: .systemBlue)) {
-                    SearchEnginePicker(store: store, openURL: actions.openURL)
-                }
-                SettingsCardDivider()
-                SettingsItemRow("Show search suggestions", detail: "Suggestions come from your search engine as you type.",
-                                symbol: "text.magnifyingglass", color: Color(nsColor: .systemBlue), isOn: $store.settings.searchSuggestions)
-            }
-            .padding(.top, 20)
-            SettingsSection(title: "Quitting") {
-                SettingsItemRow("Warn before quitting", detail: "Ask before ⌘Q closes every window.",
-                                symbol: "exclamationmark.triangle.fill", color: Color(nsColor: .systemOrange), isOn: $store.settings.warnBeforeQuitting)
-            }
+            SyncSection().padding(.top, 20)
+            AppIconSection().padding(.top, 20)
         }
         .onAppear { system.refresh() }
     }

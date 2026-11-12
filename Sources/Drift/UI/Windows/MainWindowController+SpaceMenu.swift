@@ -26,6 +26,11 @@ extension MainWindowController {
         popover.contentSize = NSSize(width: 272, height: 272)
         guard let content = anchor.window?.contentView else { return }
         var rect = anchor.convert((anchor as? SpaceHeaderView)?.iconRect ?? anchor.bounds, to: content)
+        // From the dock (#339) Arc opens it above the bar, its arrow pointing down at the icon.
+        if anchor is SpaceCellView {
+            popover.show(relativeTo: rect, of: content, preferredEdge: content.isFlipped ? .minY : .maxY)
+            return
+        }
         // Arc's arrow tip sits a point higher, at the icon box's last row.
         rect.origin.y += content.isFlipped ? -1 : 1
         popover.show(relativeTo: rect, of: content, preferredEdge: content.isFlipped ? .maxY : .minY)
@@ -65,7 +70,7 @@ extension MainWindowController {
 
     /// Settings ▸ Profiles ▸ Create Profile…: the same dialog over Settings, no space ticked.
     func showNewProfileDialog(over window: NSWindow, ticked: Set<UUID> = []) {
-        DialogOverlayWindow.present(over: window) { close in
+        DialogPanel.present(over: window) { close in
             NewProfileDialog(spaces: profileSpaces, ticked: ticked, onCreate: { [weak self] name, ids in
                 self?.createProfile(name: name, forSpaces: ids)
                 close()
@@ -77,7 +82,7 @@ extension MainWindowController {
     func showChangeProfileDialog(forSpace id: UUID) {
         guard let window, let space = store.space(id) else { return }
         let store = self.store
-        DialogOverlayWindow.present(over: window) { close in
+        DialogPanel.present(over: window) { close in
             ChangeProfileDialog(space: space, profiles: store.profiles, spaces: profileSpaces, onChange: { p in
                 store.setProfile(p, forSpace: id)
                 close()

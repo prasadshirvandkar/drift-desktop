@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Drift's mark (brand/drift-icon.svg, the app icon), as PNGs in resources/brand:
-/// the colour mark and a greyscale one.
+/// The Drift "segments" mark from brand/drift-segments.svg, rendered at build time
+/// into resources/brand (WebKit, so the multiply blends survive).
 struct BrandMark: View {
     var size: CGFloat = 48
     var mono = false

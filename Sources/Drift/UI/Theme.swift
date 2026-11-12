@@ -2,26 +2,6 @@ import AppKit
 import Observation
 import SwiftUI
 
-extension Color {
-    init(hex: String) {
-        let c = HexColor.components(hex) ?? (0.5, 0.5, 0.5)
-        self.init(.sRGB, red: c.r, green: c.g, blue: c.b, opacity: 1)
-    }
-
-    init(_ c: RGB) { self.init(.sRGB, red: c.r, green: c.g, blue: c.b, opacity: 1) }
-}
-
-extension NSColor {
-    convenience init(hex: String) {
-        let c = HexColor.components(hex) ?? (0.5, 0.5, 0.5)
-        self.init(srgbRed: c.r, green: c.g, blue: c.b, alpha: 1)
-    }
-
-    convenience init(_ c: RGB, alpha: CGFloat = 1) {
-        self.init(srgbRed: c.r, green: c.g, blue: c.b, alpha: alpha)
-    }
-}
-
 /// Colors derived from a space theme, the way Arc derives a
 /// semanticColorPalette from the window theme.
 struct SpacePalette {
@@ -33,7 +13,11 @@ struct SpacePalette {
     let hoverFill: Color
     let selectedFill: Color
     let separator: Color
+    /// The sidebar URL pill and a favorite tile at rest; both take `pillHoverFill` under the pointer.
     let pillFill: Color
+    /// Arc 1.172.1 (live, 9 Nov 2026, GitHub #293): the URL pill and the favorite tiles share one hover,
+    /// a shade darker on light themes and lighter on dark ones. Drift's pill went near-white instead.
+    let pillHoverFill: Color
     let toolbarFill: Color
     let folderTint: Color
     /// Light themes: Arc's folder glyph (FolderTones), an opaque front in tintedLight, the outline in
@@ -44,8 +28,6 @@ struct SpacePalette {
     /// A renamed split's pane count (Arc: the palette's cutoutColor). Arc 1.171 live, 3 Nov: the theme
     /// colour at ~60% on a dark theme; a light theme takes tintedLight, as the folder front does.
     let countBadgeFill: Color
-    /// Selected row in the command bar (Arc tints it with the space color).
-    let commandHighlight: Color
     let noise: Double
     /// Opacity of the gradient over the blurred desktop at the top and bottom
     /// stops (1 when not vibrant). Arc's light themes get more opaque downwards.
@@ -128,7 +110,6 @@ extension SpaceTheme {
         var stops = base.map { SpaceTheme.mix($0, towardWhite: !dark, amount: pull) }
         if stops.count == 1 { stops.append(SpaceTheme.mix(base[0], towardWhite: !dark, amount: pull + 0.15)) }
 
-        let accent = SpaceTheme.mix(base[0], towardWhite: dark, amount: dark ? 0.25 : -0.0)
         let folder = FolderTones(themeColor: self.accent ?? base[0], dark: dark)
         let alphaTop = solid ? SpacePalette.solidAlpha(intensity: intensity)
             : vibrant ? (dark ? max(0.35, min(0.9, intensity * 2.2)) : min(0.95, intensity * 1.70)) : 1
@@ -150,14 +131,14 @@ extension SpaceTheme {
             hoverFill: dark ? .white.opacity(0.07) : .black.opacity(0.045),
             selectedFill: dark ? .white.opacity(0.13) : .white.opacity(0.74),
             separator: dark ? .white.opacity(0.12) : .black.opacity(0.09),
-            pillFill: dark ? .white.opacity(0.08) : .black.opacity(0.045),
+            pillFill: Color(SidebarTones.pill(dark: dark)),
+            pillHoverFill: Color(SidebarTones.pillHover(dark: dark)),
             // Arc: the toolbar is the first theme color at ~46% (dark) / lightened a touch (dark themes).
             toolbarFill: SpaceTheme.toolbarColor(self.accent ?? base[0], dark: dark),
             folderTint: dark ? ground.blendedToward(.white, 0.85) : Color(folder.outline),
             folderFill: dark ? darkFill : Color(folder.front),
             folderBack: dark ? darkFill : Color(folder.back),
             countBadgeFill: dark ? Color(hex: self.accent ?? base[0]).opacity(0.6) : Color(folder.front),
-            commandHighlight: dark ? accent.opacity(0.55) : SpaceTheme.mix(base[0], towardWhite: false, amount: 0.45).opacity(0.75),
             noise: noise,
             // Calibrated against Arc's rendering of a 0.25-intensity vibrant theme.
             // Fitted to Arc's Victor theme (intensity 0.25) over white and black
@@ -177,8 +158,8 @@ extension SpaceTheme {
     }
 }
 
-/// macOS' light or dark appearance, which an Auto space theme follows (Arc: appearanceBased).
-/// Drift never sets NSApp.appearance, so the app's effective appearance is the system's.
+/// The app's light or dark appearance, which an Auto space theme follows (Arc: appearanceBased):
+/// macOS', unless View ▸ Appearance sets NSApp.appearance to Light or Dark, as Arc's does (#362).
 @Observable
 final class SystemAppearance: @unchecked Sendable {
     static let shared = SystemAppearance()
@@ -200,6 +181,9 @@ final class SystemAppearance: @unchecked Sendable {
 }
 
 extension Color {
+    /// A sidebar tone: white or black at its opacity.
+    init(_ tone: SidebarTones.Tone) { self = (tone.white ? Color.white : Color.black).opacity(tone.alpha) }
+
     /// Mix toward another color in sRGB (amount 0...1).
     func blendedToward(_ other: Color, _ amount: Double) -> Color {
         guard amount > 0 else { return self }
@@ -508,8 +492,6 @@ final class PagedGradientView: NSView {
 
 /// Layout constants measured from Arc 1.168 at 2x (see docs).
 enum DriftMetrics {
-    static let sidebarMinWidth: CGFloat = 220
-    static let sidebarMaxWidth: CGFloat = 520
     static let sidebarDefaultWidth: CGFloat = 328
     static let rowHeight: CGFloat = 40
     static let rowSpacing: CGFloat = 1
@@ -521,16 +503,8 @@ enum DriftMetrics {
     /// favicon 10 pt into the fill (18 pt in), the same on the right (fill ends 8 pt short).
     static let rowInset: CGFloat = 8
     static let rowLeading: CGFloat = 10
-    /// The margin around the page card: 6 pt, so the page gets most of the window.
-    static let contentInset: CGFloat = 6
-    /// Split panes' corners, and the least a card's corners can be.
+    static let contentInset: CGFloat = 10
     static let contentCornerRadius: CGFloat = 6
-    /// The page card's corners: concentric with the window's, whose radius they take less the
-    /// margin between them (never under `contentCornerRadius`).
-    @MainActor static func cardCornerRadius(in window: NSWindow?) -> CGFloat {
-        guard let window else { return contentCornerRadius }
-        return max(contentCornerRadius, LittleWindow.cornerRadius(of: window) - contentInset)
-    }
     static let toolbarHeight: CGFloat = 32
     /// Arc's developer-mode bar is taller (Arc 1.170 at 2x: 80 px against 64).
     static let developerToolbarHeight: CGFloat = 40

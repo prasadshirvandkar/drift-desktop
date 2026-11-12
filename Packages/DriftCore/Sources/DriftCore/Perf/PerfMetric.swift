@@ -32,14 +32,30 @@ public enum PerfCounter: String, Codable, CaseIterable, Sendable {
     /// Chromium's "Page Unresponsive" (about 15 s without handling input), and its recovery.
     case rendererUnresponsive
     case rendererResponsive
-    /// Tab sleeping closed a page, or kept one awake; the key is why.
+    /// Tab sleeping closed a page; the key is why (the policy).
     case tabSlept
+    /// A page that refused to sleep, once per page and reason (what drift.log says); the key is the
+    /// reason. `sleepRetry` counts the same page refusing again after the back-off (GitHub #214:
+    /// one page asked eight times read like eight pages).
     case sleepRefusal
+    case sleepRetry
+    /// A candidate tab sleeping passed over without asking its page (loading, Picture in
+    /// Picture, DevTools…), once per page and reason; the key is TabSleepPolicy.Hold.
+    case sleepSkip
+    /// A data-folder JSON file written; the key is its name, so `jsonSave`'s count can be told
+    /// apart by file (GitHub #214).
+    case fileSaved
 }
 
 /// The kinds of process Drift runs, from the name macOS gives each one.
 public enum PerfProcessKind: String, Codable, CaseIterable, Sendable {
     case browser, renderer, gpu, utility, other
+
+    /// Named renderer/GPU helpers already identify their role. Only generic helpers need
+    /// a process-argument lookup; avoid reading every renderer's full argument/environment buffer.
+    public static func needsType(name: String) -> Bool {
+        name.contains("Helper") && !name.hasSuffix("(Renderer)") && !name.hasSuffix("(GPU)")
+    }
 
     /// Chromium's `--type=` argument says what a helper is: CEF runs its GPU process from the plain
     /// `Drift Helper` app, so the app's name alone would call it a utility. Without one (it couldn't

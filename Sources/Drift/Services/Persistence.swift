@@ -9,12 +9,16 @@ enum ProfileCleanup {
         file.saveNow(Array(Set(file.load(or: { [] }) + [directoryName])))
     }
 
+    /// Told each folder name removed (WebKit's data for that profile goes too).
+    nonisolated(unsafe) static var removed: ((String) -> Void)?
+
     /// Call before Chromium initializes.
     static func run() {
         let names = file.load(or: { [] })
         guard !names.isEmpty else { return }
         for name in names where name.hasPrefix("Profile ") {
             try? FileManager.default.removeItem(at: AppPaths.chromiumCache.appendingPathComponent(name, isDirectory: true))
+            removed?(name)
         }
         file.saveNow([])
     }
@@ -106,7 +110,10 @@ final class JSONStore<T: Codable> {
             try? fm.removeItem(at: bak)
             try? fm.copyItem(at: url, to: bak)
         }
-        do { try data.write(to: url, options: .atomic) } catch {
+        do {
+            try data.write(to: url, options: .atomic)
+            Perf.count(.fileSaved, url.lastPathComponent)
+        } catch {
             DriftLog.fault("\(url.lastPathComponent) not saved: \(error.localizedDescription)")
         }
     }

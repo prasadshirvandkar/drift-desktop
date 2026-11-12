@@ -4,6 +4,7 @@ import AppKit
 
 public protocol DriftBrowserDelegate: AnyObject {
     func browserDidClose(_ browser: DriftBrowser)
+    func browser(_ browser: DriftBrowser, requestsPermissionForOrigin origin: String, kinds: UInt, completion: @escaping (Bool) -> Void)
     func browser(_ browser: DriftBrowser, didChangeURL url: String)
     func browser(_ browser: DriftBrowser, didChangeTitle title: String)
     func browser(_ browser: DriftBrowser, didChangeLoading loading: Bool, canGoBack: Bool, canGoForward: Bool)
@@ -11,8 +12,11 @@ public protocol DriftBrowserDelegate: AnyObject {
 
 public final class DriftDownloadInfo {}
 
+@objc public enum DriftLinkWindow: Int { case new, incognito, little }
+
+/// `open`: the app subclasses it (WebKitBrowser, faked in AppServices.swift).
 @MainActor
-public final class DriftBrowser {
+open class DriftBrowser {
     public weak var delegate: DriftBrowserDelegate?
     public let containerView: NSView
     public var hostWindow: NSWindow?
@@ -25,6 +29,9 @@ public final class DriftBrowser {
     public var isPictureInPicturePlaying = false
     public var isCapturingMedia = false
     public var isAudible = false
+    /// Chrome's pop-up site setting (#357).
+    public private(set) var popupsAllowed = false
+    public func setPopupsAllowed(_ allowed: Bool) { popupsAllowed = allowed }
     public var hasDevTools = false
     public var closedByPage = false
     public let isIncognito: Bool
@@ -40,6 +47,14 @@ public final class DriftBrowser {
         self.delegate = delegate
         isIncognito = incognito
         self.profilePath = profilePath
+    }
+
+    /// The saved back and forward list the page was made with (Drift.restoreHistory's params).
+    public private(set) var restoredHistory: [String: Any]?
+    public convenience init(frame: NSRect, url: String, delegate: DriftBrowserDelegate?, incognito: Bool, profilePath: String?,
+                            history: [String: Any]?) {
+        self.init(frame: frame, url: url, delegate: delegate, incognito: incognito, profilePath: profilePath)
+        restoredHistory = history
     }
 
     public func close() { closeRequested = true; onClose?() }
@@ -71,8 +86,13 @@ public final class DriftBrowser {
         lastParams = params
         replies.append((method, completion))
     }
+    /// Scripts run in the page's own world (a Boost's JavaScript), in order.
+    public private(set) var scripts: [String] = []
+    public func executeJavaScript(_ script: String) { scripts.append(script) }
+    public private(set) var lastIsolatedParams = ""
     /// Recorded as "<world>:Runtime.evaluate".
     public func evaluate(inIsolatedWorld world: String, params: String, completion: @escaping (String?, String?) -> Void) {
+        lastIsolatedParams = params
         replies.append(("\(world):Runtime.evaluate", completion))
     }
     public func reply(to method: String, with result: String?) {
