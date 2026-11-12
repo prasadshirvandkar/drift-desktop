@@ -542,7 +542,6 @@ final class PaneToolbarView: NSView {
     private func addressMenu() -> NSMenu? {
         guard model.kind == .normal || model.kind == .developer else { return nil }
         let menu = NSMenu()
-        let focus = { [weak self] in if let id = self?.paneTabID { self?.actions.focusPane(id) } }
         menu.addItem(ToolbarMenuAction.item("Copy URL", shortcut: "copyURL", { [weak self] in self?.copyURL() }))
         menu.addItem(.separator())
         menu.addItem(ToolbarMenuAction.item("Manage Extensions…", { [weak self] in self?.actions.performAction("manageExtensions") }))

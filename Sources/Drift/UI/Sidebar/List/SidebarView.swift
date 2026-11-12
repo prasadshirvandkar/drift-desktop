@@ -31,7 +31,6 @@ final class SidebarView: NSView {
     func debugURLFieldType(_ text: String, commit: Bool) -> Bool { topBar.debugURLFieldType(text, commit: commit) }
     private let pager: SpacePagerView
     private let trayHost: DownloadsTrayView
-    private let player: NowPlayingTrayView
     private let trayMask = CAGradientLayer()
     private let dock: SpaceDockView
     private var libraryHost: LibraryView?
@@ -50,16 +49,14 @@ final class SidebarView: NSView {
         topBar = SidebarTopBarView(store: store, ui: ui, actions: actions)
         pager = SpacePagerView(store: store, ui: ui, actions: actions, favicons: favicons)
         trayHost = DownloadsTrayView(ui: ui)
-        player = NowPlayingTrayView(store: store, ui: ui, favicons: favicons)
         dock = SpaceDockView(store: store, ui: ui, actions: actions)
         super.init(frame: .zero)
         wantsLayer = true
         pager.wantsLayer = true
         trayMask.startPoint = CGPoint(x: 0.5, y: 0)
         trayMask.endPoint = CGPoint(x: 0.5, y: 1)
-        for v in [topBar, pager, player, trayHost, dock] as [NSView] { tabs.addSubview(v) }
+        for v in [topBar, pager, trayHost, dock] as [NSView] { tabs.addSubview(v) }
         addSubview(tabs)
-        player.onCountChange = { [weak self] in self?.needsLayout = true }
         ui.observeLibraryReveal { [weak self] in self?.applyLibraryReveal() }
         observe()
         observeRenameCard()
@@ -138,8 +135,6 @@ final class SidebarView: NSView {
             palette = space.theme.palette
             let colors = SidebarColors(palette)
             trayHost.colors = colors
-            let shown = space.theme.shown
-            player.setTheme(shown.accent ?? shown.colors.first, dark: palette.isDark)
             libraryHost?.palette = palette
         }
         updateTrayMask(open: trayOpen, rows: recentCount)
@@ -285,9 +280,7 @@ final class SidebarView: NSView {
         let dockH: CGFloat = 36
         dock.frame = NSRect(x: 10, y: b.height - 6 - dockH, width: b.width - 20, height: dockH)
         let bannerTop = b.height - 6 - dockH - 8
-        // The player rests where the list ends and takes that room from it; opened, it grows over the list.
-        player.frame = NSRect(x: 0, y: th, width: b.width, height: max(0, bannerTop - th))
-        let listBottom = bannerTop - NowPlayingMetrics.restHeight(cards: player.shownCount)
+        let listBottom = bannerTop
         pager.frame = NSRect(x: 0, y: th, width: b.width, height: max(0, listBottom - th))
         let rows = DownloadHistory.shared.recent.count
         let trayH = DownloadsTrayMetrics.listHeight(rows: rows) + 4
@@ -491,7 +484,6 @@ final class SidebarTopBarView: NSView {
                                              ext.badge(for: $0, profile: profile, tab: tab?.id), tint: colors.textSecondary))
                 }
             }
-            let translation = tab.flatMap { ui.navState(for: $0.id).translation }
             // Blocked pop-ups (#357) take the translate line while they wait: they go with the
             // page's next navigation.
             let popups = tab.map { ui.navState(for: $0.id).blockedPopups } ?? 0
@@ -1034,7 +1026,6 @@ final class SpaceDockView: NSView {
         guard !store.isBlank(window: ui.windowID) else { return }
         ArcTooltipController.shared.dismiss()
         let selected = store.selectedTabID(window: ui.windowID)
-        let url = selected.flatMap { store.item($0)?.tab?.url }.flatMap(URL.init(string:))
         let canSplit = selected.map { store.paneTabIDs(for: $0).count < 4 } ?? false
         let entries: [(String, String, String, Bool)] = [
             ("newSpace", "New Space", "plus.rectangle.on.rectangle", true),
