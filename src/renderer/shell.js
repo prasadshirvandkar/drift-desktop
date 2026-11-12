@@ -62,9 +62,47 @@ function tabRow(el, it) {
   el.className = 'row tab' + (it.active ? ' active' : '') + (it.shown ? ' shown' : '') + (it.live ? ' live' : '')
     + (it.audible ? ' audible' : '') + (it.muted ? ' muted' : '') + (it.changed ? ' changed' : '') + (it.partners ? ' split' : '') + (it.grouped ? ' grouped' : '')
     + (it.capture && it.capture.length ? ' capturing' : '') + (it.shared ? ' sharing' : '') + (/^https?:/i.test(it.url) ? ' web' : '')
-    + (sel.has(it.id) ? ' sel' : '') + (flashId === it.id ? ' flash' : '') + (it.groupStart ? ' group-start' : '');
-  // Premier onglet d'un groupe du jour (src/main/tidy.js) : le nom du groupe au-dessus de lui.
-  if (it.groupStart) el.dataset.group = it.groupStart; else delete el.dataset.group;
+    + (sel.has(it.id) ? ' sel' : '') + (flashId === it.id ? ' flash' : '')
+    + (it.inGroup ? ' in-group' : '') + (it.groupStart ? ' group-start' : '') + (it.groupEnd ? ' group-end' : '')
+    + (it.inGroup ? (it.groupOpen === false ? ' group-closed' : ' group-open') : '');
+  // Groupe du jour (Tidy / Dia) : en-tête cliquable coloré sur le premier onglet de la suite.
+  if (it.groupStart) {
+    el.dataset.group = it.groupStart;
+    if (!el._ghead) {
+      const head = document.createElement('button');
+      head.type = 'button';
+      head.className = 'group-head';
+      head.draggable = false;
+      head.innerHTML = `${icon('chevron', 'i chev')}<span class="group-title"></span>`;
+      head.addEventListener('mousedown', (e) => e.stopPropagation());
+      head.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const name = head.dataset.group || el.dataset.group;
+        if (name) send('toggleGroup', name);
+      });
+      el.insertBefore(head, el.firstChild);
+      el._ghead = head;
+      el._gtitle = head.querySelector('.group-title');
+    }
+    el._ghead.dataset.group = it.groupStart;
+    if (el._gt !== it.groupStart) { el._gt = it.groupStart; el._gtitle.textContent = it.groupStart; }
+  } else if (el._ghead) {
+    el._ghead.remove();
+    el._ghead = null;
+    el._gtitle = null;
+    el._gt = null;
+    delete el.dataset.group;
+  } else delete el.dataset.group;
+  if (it.inGroup && it.groupColor) {
+    el.style.setProperty('--group-c', it.groupColor);
+    if (it.groupHeader) el.style.setProperty('--group-h', it.groupHeader);
+    if (it.groupText) el.style.setProperty('--group-t', it.groupText);
+  } else {
+    el.style.removeProperty('--group-c');
+    el.style.removeProperty('--group-h');
+    el.style.removeProperty('--group-t');
+  }
   // Témoin de capture : écran, caméra ou micro (le premier de la liste).
   const cap = (it.capture && it.capture[0]) || '';
   if (el._c !== cap) { el._c = cap; if (cap) { el._cap.setAttribute('href', '#i-' + cap); el._cap.closest('button').title = it.capture.map((k) => t('capture.' + k)).join(' · '); } }
@@ -97,7 +135,7 @@ function tabRow(el, it) {
 // que rien d'autre n'a touché la ligne depuis (classes posées par un geste, une
 // animation, la sélection), elle est laissée telle quelle. Comparaison champ par
 // champ, sans rien allouer : à 1 000 onglets, c'est ce passage qui coûtait.
-const ROW_FIELDS = ['title', 'url', 'favicon', 'icon', 'loading', 'audible', 'muted', 'live', 'changed', 'grouped', 'active', 'shown', 'split', 'noBadge', 'shared', 'groupStart'];
+const ROW_FIELDS = ['title', 'url', 'favicon', 'icon', 'loading', 'audible', 'muted', 'live', 'changed', 'grouped', 'active', 'shown', 'split', 'noBadge', 'shared', 'groupStart', 'groupEnd', 'inGroup', 'groupColor', 'groupHeader', 'groupText', 'groupOpen'];
 const rowStats = { drawn: 0, kept: 0 };
 function keepRow(el, it) {
   el._vm = it;
@@ -753,6 +791,8 @@ function rangeSel(id) {
 const sidebar = $('sidebar');
 
 sidebar.addEventListener('click', (e) => {
+  // En-tête d'un groupe du jour : ne pas activer l'onglet (le bouton envoie déjà toggleGroup).
+  if (e.target.closest('.group-head')) { e.stopPropagation(); return undefined; }
   const act = e.target.closest('[data-act]');
   const row = e.target.closest('[data-id]');
   // ⌘clic (Ctrl hors macOS) ou ⇧clic sur un onglet : sélection, sans l'afficher.
@@ -1583,7 +1623,7 @@ function structSigOf(s) {
   let out = String(s.activeId);
   const walk = (list) => {
     for (const it of list) {
-      out += '/' + it.id + (it.grouped ? '~' : '');
+      out += '/' + it.id + (it.grouped ? '~' : '') + (it.groupOpen === false ? '=' : '');
       if (it.children) { out += it.open ? '[' : '('; walk(it.children); out += ']'; }
     }
   };

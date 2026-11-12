@@ -451,9 +451,92 @@ body.parting #scroll .row, body.parting #divider { transform: translateY(0); tra
 #b-tidy:hover { color: var(--fg); background: var(--hover); }
 #b-tidy:active { transform: scale(0.94); }
 #b-tidy.busy { pointer-events: none; color: var(--faint); }
-/* Group of Today tabs: its name sits above its first tab. */
-.row.tab.group-start { margin-top: 18px; content-visibility: visible; }
-.row.tab.group-start::before { content: attr(data-group); position: absolute; left: 10px; right: 10px; top: -16px; font-size: 11px; font-weight: 600; line-height: 14px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+/* Groupes du jour (Tidy / Dia) : blocs colorés repliables — en-tête teinté, fond léger, onglet actif contrasté. */
+.row.tab.in-group {
+  --group-c: #e8b84a;
+  --group-h: color-mix(in srgb, var(--group-c) 42%, #fff);
+  --group-t: color-mix(in srgb, var(--group-c) 55%, #1a1a1a);
+  background: color-mix(in srgb, var(--group-c) 11%, transparent);
+  border-radius: 0;
+  margin-top: -5px; /* colle les suites malgré le gap de .list */
+  content-visibility: visible;
+}
+.row.tab.in-group:hover { background: color-mix(in srgb, var(--group-c) 18%, transparent); }
+.row.tab.in-group.active {
+  background: var(--active);
+  box-shadow: var(--active-shadow);
+  z-index: 1;
+}
+.row.tab.in-group.shown:not(.active) { background: color-mix(in srgb, var(--active) 55%, color-mix(in srgb, var(--group-c) 11%, transparent)); }
+.row.tab.group-start {
+  margin-top: 6px;
+  height: 64px;
+  padding-top: 28px;
+  border-radius: 12px 12px 0 0;
+  content-visibility: visible;
+}
+.row.tab.group-end { border-radius: 0 0 12px 12px; }
+.row.tab.group-start.group-end { border-radius: 12px; }
+.row.tab.group-start .group-head {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: 12px 12px 0 0;
+  background: var(--group-h, color-mix(in srgb, var(--group-c) 42%, #fff));
+  color: var(--group-t, color-mix(in srgb, var(--group-c) 55%, #1a1a1a));
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  text-align: left;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+.row.tab.group-start.group-end .group-head,
+.row.tab.group-start.group-closed:not(.active) .group-head { border-radius: 12px; }
+.row.tab.group-start .group-head .chev {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  color: inherit;
+  opacity: 0.85;
+  transform: rotate(90deg);
+  transition: transform var(--spring-snappy);
+}
+.row.tab.group-start.group-closed .group-head .chev { transform: rotate(0deg); }
+.row.tab.group-start .group-head .group-title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row.tab.group-start .group-head:hover { filter: brightness(0.97); }
+.row.tab.group-start .group-head:active { transform: none; }
+/* Replié : seuls l'en-tête et l'onglet actif restent visibles (comme un dossier). */
+.row.tab.in-group.group-closed:not(.group-start):not(.active) { display: none; }
+.row.tab.group-start.group-closed:not(.active) {
+  height: 28px;
+  padding-top: 0;
+  border-radius: 12px;
+  background: transparent;
+}
+.row.tab.group-start.group-closed:not(.active) > :not(.group-head) { display: none !important; }
+html[data-family="dark"] .row.tab.in-group {
+  background: color-mix(in srgb, var(--group-c) 16%, transparent);
+}
+html[data-family="dark"] .row.tab.in-group:hover { background: color-mix(in srgb, var(--group-c) 24%, transparent); }
+html[data-family="dark"] .row.tab.group-start .group-head {
+  background: color-mix(in srgb, var(--group-c) 38%, #2a2a2e);
+  color: color-mix(in srgb, var(--group-c) 35%, #f5f5f7);
+}
 
 #blank { flex: 1; min-height: 40px; }
 

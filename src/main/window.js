@@ -300,14 +300,10 @@ function tabMemory() {
 const THUMBS = 5;
 const THUMB_FRESH = 30e3; // ms : vignette d’une même page gardée sans nouvelle capture
 const thumbIds = [];
-// Groupes du jour (src/main/tidy.js) : le nom d'un groupe s'affiche au-dessus du premier de ses
-// onglets qui se suivent, pourvu qu'ils soient au moins deux à se suivre.
-function groupLabels(rows) {
-  rows.forEach((r, i) => {
-    const g = r.group;
-    if (g && (i === 0 || rows[i - 1].group !== g) && rows[i + 1] && rows[i + 1].group === g) r.groupStart = g;
-  });
-  return rows;
+// Groupes du jour (src/main/tidy.js) : blocs colorés repliables à la Dia — en-tête sur le
+// premier onglet d'une suite d'au moins deux, teinte dérivée du site / thème / nom.
+function groupLabels(rows, collapsed) {
+  return tidy.decorateGroups(rows, collapsed);
 }
 
 function keepThumb(rt, data) {
@@ -2535,6 +2531,18 @@ class OrbeWindow {
     this.changed();
   }
 
+  // Groupe du jour (Tidy / Dia) : replier ou déplier par son nom.
+  toggleGroup(name) {
+    const space = this.space;
+    const key = String(name || '');
+    if (!key) return;
+    if (!Array.isArray(space.groupCollapsed)) space.groupCollapsed = [];
+    const i = space.groupCollapsed.indexOf(key);
+    if (i >= 0) space.groupCollapsed.splice(i, 1);
+    else space.groupCollapsed.push(key);
+    this.changed();
+  }
+
   // « Tout déplier » / « Tout replier » : tous les dossiers de l'Espace, sous-dossiers compris.
   setFoldersOpen(open) {
     const each = (nodes) => { for (const n of nodes) if (n.type === 'folder') { n.open = !!open; each(n.children); } };
@@ -4520,6 +4528,7 @@ class OrbeWindow {
         ...(tab.group ? { group: tab.group } : null),
         url: tab.url,
         favicon: tab.favicon,
+        ...(alive && rt.themeColor ? { themeColor: rt.themeColor } : null),
         ...(tab.icon ? { icon: tab.icon } : null),
         loading: !!(alive && rt.loading),
         audible: !!(alive && rt.wc.isCurrentlyAudible()),
@@ -4554,7 +4563,7 @@ class OrbeWindow {
       return {
         space: { id: s.id, name: s.name, icon: s.icon, ...themeFields(s) },
         pinned: s.pinned.map(nodeVM).map(mark),
-        today: groupLabels(s.today.map(tabVM)).map(mark),
+        today: groupLabels(s.today.map(tabVM), s.groupCollapsed).map(mark),
       };
     };
     const spaceIndex = d.spaces.indexOf(space);
@@ -4584,7 +4593,7 @@ class OrbeWindow {
       near: { prev: near(d.spaces[spaceIndex - 1]), next: near(d.spaces[spaceIndex + 1]) },
       favorites: this.favorites.map(tabVM),
       pinned: space.pinned.map(nodeVM),
-      today: groupLabels(space.today.map(tabVM)),
+      today: groupLabels(space.today.map(tabVM), space.groupCollapsed),
       tidying: !!this.tidying,
       activeId,
       selRev: this.selRev || 0,
@@ -4699,6 +4708,7 @@ class OrbeWindow {
       case 'toastClick': return this.toastClick();
       case 'rename': return this.rename(a.id, a.name);
       case 'toggleFolder': return this.toggleFolder(a);
+      case 'toggleGroup': return this.toggleGroup(a);
       case 'move': {
         if (a && a.copy) return this.copyTo(a);
         return a && Array.isArray(a.ids) ? this.moveMany(a) : this.move(a);

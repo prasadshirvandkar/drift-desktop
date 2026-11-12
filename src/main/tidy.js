@@ -166,4 +166,165 @@ async function flushLabels() {
   if (queue.size) labelTimer = setTimeout(flushLabels, 200);
 }
 
-module.exports = { tidy, maybeAuto, ungroup, labelSoon, shownTitle, byHost, siteName, gather, AUTO_LOOSE };
+// --- Couleurs des groupes (Dia) -------------------------------------------------------------
+// Pastels stables : dérivés du site dominant ou de la couleur de thème des pages, sinon du nom.
+// Pas de teintes Chrome « blue/pink » brutes : des fonds lisibles sur les thèmes clair et sombre.
+const GROUP_PALETTE = [
+  { c: '#e8b84a', h: '#f6e7b8', t: '#7a4e10' }, // gold
+  { c: '#e88a9a', h: '#f7d5dc', t: '#8a2a3c' }, // rose
+  { c: '#7ab3e8', h: '#d4e6f7', t: '#1e4f7a' }, // blue
+  { c: '#7bc4a0', h: '#d5efe4', t: '#1f5c42' }, // green
+  { c: '#c4a0e8', h: '#e8daf7', t: '#5a2f7a' }, // purple
+  { c: '#e8a06a', h: '#f7dfc8', t: '#8a4520' }, // orange
+  { c: '#6bc4c8', h: '#d0eef0', t: '#1a5c60' }, // cyan
+  { c: '#a8b07a', h: '#e6e9d0', t: '#4a5220' }, // olive
+];
+
+// Teintes de marques courantes (hôte sans www.) → pastels du même esprit que la palette.
+const HOST_TONE = {
+  'github.com': 4, 'gist.github.com': 4,
+  'gitlab.com': 5,
+  'google.com': 2, 'docs.google.com': 2, 'drive.google.com': 2, 'mail.google.com': 2, 'calendar.google.com': 2,
+  'youtube.com': 5, 'youtu.be': 5,
+  'twitter.com': 2, 'x.com': 2,
+  'facebook.com': 2, 'instagram.com': 1, 'linkedin.com': 2,
+  'notion.so': 7, 'figma.com': 1, 'slack.com': 1,
+  'apple.com': 7, 'developer.apple.com': 2,
+  'stackoverflow.com': 5, 'stackexchange.com': 5,
+  'reddit.com': 5, 'netflix.com': 1, 'spotify.com': 3,
+  'amazon.com': 5, 'booking.com': 2, 'airbnb.com': 1,
+  'vercel.com': 7, 'linear.app': 4,
+};
+
+function hashTone(s) {
+  let h = 0;
+  const str = String(s || '');
+  for (let i = 0; i < str.length; i++) h = ((h * 33) + str.charCodeAt(i)) >>> 0;
+  return GROUP_PALETTE[h % GROUP_PALETTE.length];
+}
+
+function parseHex(hex) {
+  const m = typeof hex === 'string' ? /^#([0-9a-f]{6})$/i.exec(hex) : null;
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+
+function rgbToHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return { h: 0, s: 0, l };
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h = 0;
+  if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+  else if (max === g) h = ((b - r) / d + 2) / 6;
+  else h = ((r - g) / d + 4) / 6;
+  return { h, s, l };
+}
+
+function hslToHex(h, s, l) {
+  const hue = (p, q, t) => {
+    let x = t;
+    if (x < 0) x += 1;
+    if (x > 1) x -= 1;
+    if (x < 1 / 6) return p + (q - p) * 6 * x;
+    if (x < 1 / 2) return q;
+    if (x < 2 / 3) return p + (q - p) * (2 / 3 - x) * 6;
+    return p;
+  };
+  let r; let g; let b;
+  if (s === 0) r = g = b = l;
+  else {
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    r = hue(p, q, h + 1 / 3);
+    g = hue(p, q, h);
+    b = hue(p, q, h - 1 / 3);
+  }
+  const hex = (v) => Math.round(v * 255).toString(16).padStart(2, '0');
+  return `#${hex(r)}${hex(g)}${hex(b)}`;
+}
+
+// Une couleur de page (#rrggbb) → pastel d'en-tête + texte plus sombre + fond très clair.
+function pastelize(hex) {
+  const rgb = parseHex(hex);
+  if (!rgb) return null;
+  const { h, s } = rgbToHsl(rgb.r, rgb.g, rgb.b);
+  const sat = Math.min(0.55, Math.max(0.28, s || 0.4));
+  return {
+    c: hslToHex(h, sat, 0.58),
+    h: hslToHex(h, Math.min(0.45, sat), 0.86),
+    t: hslToHex(h, Math.min(0.65, sat + 0.15), 0.28),
+  };
+}
+
+function hostKey(host) {
+  const h = String(host || '').replace(/^www\./, '').toLowerCase();
+  if (!h) return '';
+  if (HOST_TONE[h] !== undefined) return h;
+  const parts = h.split('.');
+  if (parts.length > 2) {
+    const base = parts.slice(-2).join('.');
+    if (HOST_TONE[base] !== undefined) return base;
+  }
+  return h;
+}
+
+// Tone d'un groupe : { c, h, t, css } — `css` est la valeur posée en --group-c (couleur d'accent).
+function groupTone(name, { hosts = [], themes = [] } = {}) {
+  const counts = new Map();
+  for (const raw of hosts) {
+    const k = hostKey(raw);
+    if (!k) continue;
+    counts.set(k, (counts.get(k) || 0) + 1);
+  }
+  let top = ''; let n = 0;
+  for (const [k, v] of counts) if (v > n) { top = k; n = v; }
+  if (top && HOST_TONE[top] !== undefined) {
+    const tone = GROUP_PALETTE[HOST_TONE[top]];
+    return { ...tone, css: tone.c };
+  }
+  for (const th of themes) {
+    const tone = pastelize(th);
+    if (tone) return { ...tone, css: tone.c };
+  }
+  const tone = hashTone(name);
+  return { ...tone, css: tone.c };
+}
+
+// Marque les suites d'onglets d'un même groupe (≥ 2) pour la barre : en-tête, couleur, ouvert/replié.
+function decorateGroups(rows, collapsed = []) {
+  const closed = new Set(Array.isArray(collapsed) ? collapsed : []);
+  let i = 0;
+  while (i < rows.length) {
+    const g = rows[i].group;
+    if (!g) { i += 1; continue; }
+    let j = i + 1;
+    while (j < rows.length && rows[j].group === g) j += 1;
+    if (j - i < 2) { i = j; continue; }
+    const run = rows.slice(i, j);
+    const tone = groupTone(g, {
+      hosts: run.map((r) => { try { return new URL(r.url || '').hostname; } catch { return ''; } }),
+      themes: run.map((r) => r.themeColor).filter(Boolean),
+    });
+    const open = !closed.has(g);
+    run.forEach((r, k) => {
+      r.inGroup = g;
+      r.groupColor = tone.css;
+      r.groupHeader = tone.h;
+      r.groupText = tone.t;
+      r.groupOpen = open;
+      if (k === 0) r.groupStart = g;
+      if (k === run.length - 1) r.groupEnd = true;
+    });
+    i = j;
+  }
+  return rows;
+}
+
+module.exports = {
+  tidy, maybeAuto, ungroup, labelSoon, shownTitle, byHost, siteName, gather, AUTO_LOOSE,
+  groupTone, decorateGroups, pastelize, GROUP_PALETTE, HOST_TONE,
+};

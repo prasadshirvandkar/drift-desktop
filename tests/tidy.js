@@ -61,6 +61,28 @@ module.exports = async function tidyTests(ctx) {
   let p = vm();
   const starts = p.today.filter((r) => r.groupStart).map((r) => r.groupStart);
   check('barre latérale : le nom du groupe au-dessus de son premier onglet, une fois par groupe', starts.length === 2 && new Set(starts).size === 2 && starts.includes(d.tabs[a1.id].group), JSON.stringify(starts));
+  const colored = p.today.filter((r) => r.inGroup);
+  check('barre latérale : chaque onglet de groupe porte une couleur stable et un état ouvert', colored.length >= 4
+    && colored.every((r) => typeof r.groupColor === 'string' && /^#[0-9a-f]{6}$/i.test(r.groupColor) && r.groupOpen === true)
+    && colored.filter((r) => r.groupEnd).length === 2, JSON.stringify(colored.map((r) => [r.groupStart || r.inGroup, r.groupColor, r.groupOpen, !!r.groupEnd])));
+  const toneA = tidy.groupTone(d.tabs[a1.id].group, { hosts: ['127.0.0.1', '127.0.0.1'] });
+  const toneB = tidy.groupTone(d.tabs[a1.id].group, { hosts: ['127.0.0.1'] });
+  check('couleur d’un groupe : stable pour un même nom (et sites)', toneA.css === toneB.css && toneA.css === colored.find((r) => r.groupStart === d.tabs[a1.id].group).groupColor, toneA.css);
+  const githubTone = tidy.groupTone('Code', { hosts: ['github.com', 'github.com'] });
+  const nameTone = tidy.groupTone('Code', { hosts: [] });
+  check('couleur liée au site quand c’est possible (GitHub ≠ hash du seul nom)', githubTone.css !== nameTone.css || githubTone.css === tidy.GROUP_PALETTE[tidy.HOST_TONE['github.com']].c, githubTone.css + ' / ' + nameTone.css);
+  const fromTheme = tidy.pastelize('#2563eb');
+  check('couleur de thème de page : pastel utilisable pour un groupe', !!fromTheme && /^#[0-9a-f]{6}$/i.test(fromTheme.h) && fromTheme.t !== fromTheme.h, JSON.stringify(fromTheme));
+
+  // Replier / déplier un groupe (comme un dossier).
+  w.toggleGroup(d.tabs[a1.id].group);
+  p = vm();
+  const closed = p.today.filter((r) => r.inGroup === d.tabs[a1.id].group);
+  check('toggleGroup : le groupe est replié dans l’état envoyé à la barre', closed.length >= 2 && closed.every((r) => r.groupOpen === false) && Array.isArray(w.space.groupCollapsed) && w.space.groupCollapsed.includes(d.tabs[a1.id].group), JSON.stringify(w.space.groupCollapsed));
+  w.toggleGroup(d.tabs[a1.id].group);
+  p = vm();
+  check('toggleGroup : un second clic rouvre le groupe', p.today.filter((r) => r.inGroup === d.tabs[a1.id].group).every((r) => r.groupOpen === true) && !w.space.groupCollapsed.includes(d.tabs[a1.id].group));
+
   w.replay('undo');
   check('⌘Z : l’ordre et les groupes d’avant reviennent', JSON.stringify(space.today) === JSON.stringify(before) && mine().every((id) => !d.tabs[id].group));
   w.replay('redo');
