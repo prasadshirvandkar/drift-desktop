@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// Arc's toolbar above the page, in AppKit: nav buttons, the friendly URL (or the full URL in
-/// developer mode), extensions and Split View. With no tab it carries the nav buttons and a
+/// Arc's toolbar above the page, in AppKit: nav buttons, the contextual address (host + page
+/// title, or the full URL in developer mode), extensions and Split View. With no tab it carries the nav buttons and a
 /// centred "Search or Enter URL…" placeholder; an empty split pane shows only that.
 ///
 /// One bar per pane card. A tab switch points the same bar at another tab; the bar reads the
@@ -171,10 +171,12 @@ final class PaneToolbarView: NSView {
             m.tabID = item.id
             m.kind = !m.inSplit && store.settings.isDeveloperMode(url: t.url) ? .developer : .normal
             m.url = t.url
-            let human = SuggestionEngine.humanURL(t.url)
-            m.host = AppSettings.siteKey(for: t.url) ?? human
-            // Arc shows the host only unless "Show Full URL" is on (#88).
-            m.path = store.settings.toolbarShowsFullURL && human.hasPrefix(m.host) ? String(human.dropFirst(m.host.count)) : ""
+            // Resting label: host + contextual page title (`cursor.com / Page Title`); Show Full URL
+            // swaps the title for the path. Hover tip keeps the real URL (ToolbarURLButton).
+            let shown = ContextualAddress.display(url: t.url, title: item.displayTitle,
+                                                  showFullURL: store.settings.toolbarShowsFullURL)
+            m.host = shown.primary
+            m.path = shown.secondary
             // An easel's bar shows its name (Arc 1.172.1).
             if Easel.id(fromURL: t.url) != nil { m.host = item.displayTitle; m.path = "" }
         }
@@ -720,8 +722,9 @@ final class ToolbarGlyphButton: NSView {
     override func menu(for event: NSEvent) -> NSMenu? { menuProvider?() }
 }
 
-/// The URL in the middle of the bar: Arc's Copy Current URL glyph and the host (the dimmer path
-/// after it with Show Full URL; the full URL in monospace after a lock in developer mode).
+/// The URL in the middle of the bar: Arc's Copy Current URL glyph, the host, and a dimmer
+/// contextual page title (or the path with Show Full URL). Hover tip is the real URL; developer
+/// mode shows the full URL in monospace after a lock.
 final class ToolbarURLButton: NSView, NSTextFieldDelegate {
     var action: () -> Void = {}
     /// The link glyph's own click (Copy Current URL) and the address's right-click menu.
