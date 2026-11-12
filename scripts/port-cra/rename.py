@@ -18,7 +18,7 @@ SKIP_DIRS = {'.git', 'vendor', '.build', 'build', 'node_modules', 'cef-patches'}
 TEXT_EXT = {'.swift', '.h', '.m', '.mm', '.c', '.cc', '.cpp', '.sh', '.py', '.md', '.json', '.plist',
             '.entitlements', '.txt', '.yml', '.yaml', '.html', '.css', '.js', '.svg', '.strings',
             '.xcconfig', '.cmake', '.scenario', '.sdef', '.mjs', '.ts', ''}
-KEEP_FILES = {'LICENSE', 'fetch-cef.sh'}
+KEEP_FILES = {'LICENSE', 'fetch-cef.sh', '.git'}
 
 RULES = [
     (re.compile(r'Cra Safe Storage'), 'DriftSafeStorage'),
