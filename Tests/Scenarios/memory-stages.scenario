@@ -1,0 +1,11 @@
+# Memory at three moments, for docs/performance.md's memory notes: one page, twenty-one pages, and
+# the twenty closed again. Sampled from outside (phys_footprint per process) while it runs.
+budget rss=2000 stalls50=200
+drift://open?url=${PAGE}?n=first
+wait 10
+pace 0.3
+repeat 20 drift://open?url=${PAGE}?n=${i}
+wait 20
+pace 0.15
+repeat 20 drift://action/closeTab
+wait 30
