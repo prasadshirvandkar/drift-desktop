@@ -24,7 +24,7 @@ final class FloatingSidebarController {
     /// Called after the panel is attached so the overlay panel can be re-ordered above it.
     var didAttachPanel: (() -> Void)?
 
-    private(set) var isShown = false
+    private(set) var isShown = false { didSet { if isShown != oldValue { refreshPolling() } } }
     /// A completed hide must not take the panel away from a newer reveal or anchor.
     private var transitionGeneration: UInt64 = 0
     private var panel: FloatingSidebarPanel?
@@ -98,17 +98,25 @@ final class FloatingSidebarController {
         activation = [(NSApplication.didBecomeActiveNotification, true), (NSApplication.didResignActiveNotification, false)].map { name, on in
             center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
-                    self?.setPolling(on)
+                    self?.refreshPolling(active: on)
                     if !on { self?.resignedActive() }
                 }
             }
         }
-        setPolling(NSApp.isActive)
+        refreshPolling()
         displayOptions = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshBackdrop() }
         }
+    }
+
+    /// The pointer is sampled only while it can do something: Drift is the active app and the
+    /// sidebar is hidden (so the edge can bring it out) or out (so leaving it sends it away).
+    /// With the sidebar in place, as most of the time, the 30 Hz timer was 30 wake-ups a second
+    /// for nothing. The window calls this when the sidebar is shown or hidden.
+    func refreshPolling(active: Bool? = nil) {
+        setPolling((active ?? NSApp.isActive) && (isShown || sidebarHidden()))
     }
 
     private func setPolling(_ on: Bool) {

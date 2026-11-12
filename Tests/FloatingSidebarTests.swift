@@ -110,6 +110,14 @@ enum FloatingSidebarTests {
         expect(sidebar.isPolling, "becoming active starts the pointer timer")
         NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: NSApp)
         expect(!sidebar.isPolling, "leaving the app stops it")
+        // With the sidebar in place there is nothing to sample for: no timer, active or not.
+        sidebar.sidebarHidden = { false }
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
+        expect(!sidebar.isPolling, "an anchored sidebar installs no pointer timer")
+        sidebar.sidebarHidden = { true }
+        sidebar.refreshPolling(active: true)
+        expect(sidebar.isPolling, "hiding the sidebar starts it")
+        NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: NSApp)
         window.close()
         print("Floating sidebar: \(checks) checks passed")
     }

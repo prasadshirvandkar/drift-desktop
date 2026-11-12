@@ -591,6 +591,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         window?.title = selectedTab?.displayTitle ?? space.title
 
         syncIconRail(space: space)
+        floatingSidebar?.refreshPolling()
         if sidebarVisible != lastSidebarVisible {
             lastSidebarVisible = sidebarVisible
             (window as? DriftWindow)?.trafficLightsHidden = !lastSidebarVisible
@@ -1097,6 +1098,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         // A sidebar that came out over the page's full screen goes home when the shown one comes back (#315).
         if !fullscreen, sidebarVisible { floatingSidebar?.hide(animated: false) }
         shell.contentFullscreen = fullscreen
+        floatingSidebar?.refreshPolling()
         contentFullscreenTab = fullscreen ? tabID : nil
         if fullscreen, !window.styleMask.contains(.fullScreen) {
             enteredFullscreenForContent = true
