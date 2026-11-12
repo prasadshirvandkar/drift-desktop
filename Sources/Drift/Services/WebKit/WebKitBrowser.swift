@@ -684,8 +684,8 @@ final class WebKitBrowser: DriftBrowser, WKNavigationDelegate, WKUIDelegate, WKD
     static let isolatedAddOn = """
 
     (() => {
-      if (window.__craWebKit) return;
-      window.__craWebKit = true;
+      if (window.__driftWebKit) return;
+      window.__driftWebKit = true;
       const post = m => { try { webkit.messageHandlers.drift.postMessage(m); } catch {} };
       const media = () => [...document.querySelectorAll('video,audio')];
       let was = false;

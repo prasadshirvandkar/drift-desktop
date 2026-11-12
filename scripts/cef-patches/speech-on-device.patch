@@ -1,4 +1,4 @@
-Cra: Web Speech recognition on this Mac. Chromium sends audio to Google's speech
+Drift: Web Speech recognition on this Mac. Chromium sends audio to Google's speech
 service, which needs an API key Google doesn't give other browsers, so every
 start() failed with "network". Pages now get Chromium's on-device recognizer
 (SODA, as with processLocally), and a missing language pack starts downloading
@@ -13,7 +13,7 @@ diff --git a/content/browser/speech/speech_recognition_dispatcher_host.cc b/cont
  #endif  // !BUILDFLAG(IS_ANDROID)
 +
 +#if !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_ANDROID)
-+  // Cra: Google's speech service needs an API key Cra can't get, so pages
++  // Drift: Google's speech service needs an API key Cra can't get, so pages
 +  // recognize on this Mac (SODA), as if they had set processLocally, and no
 +  // audio goes to Google. A language that isn't installed yet starts
 +  // downloading in the availability check above (see
@@ -48,7 +48,7 @@ diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/ch
 +      speech::GetOnDeviceSpeechRecognitionAvailabilityStatus(context, language,
 +                                                             quality);
 +#if !BUILDFLAG(IS_ANDROID)
-+  // Cra: only SpeechRecognition.start() asks here, and Cra always recognizes on
++  // Drift: only SpeechRecognition.start() asks here, and Drift always recognizes on
 +  // device (speech_recognition_dispatcher_host.cc), so a missing SODA language
 +  // pack starts downloading now and serves a later start().
 +  std::optional<speech::SodaLanguagePackComponentConfig> config =

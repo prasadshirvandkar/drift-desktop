@@ -10,7 +10,7 @@ struct PageTopDragTests {
         #expect(PageTopDrag.holds(enabled: true, barHeight: 0, depthIntoPage: depth, clickCount: 1, modifiers: false) == holds)
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/363"),
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/363"),
           arguments: [(32.0, 27.0, true), (32.0, 27.9, true), (32.0, 28.0, false), (32.0, 30.0, false),
                       (40.0, 19.9, true), (40.0, 20.0, false), (60.0, 0.0, false), (70.0, 0.0, false)])
     func underABarTheBandIsWhatIsLeftOf60Points(bar: Double, depth: Double, holds: Bool) {

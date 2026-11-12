@@ -32,7 +32,7 @@ struct KeyChordTests {
     }
 
     /// A tooltip's key caps: one per modifier, then the key (Arc's space tip shows ⌃ and 3).
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/152"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/152"))
     func capsSplitTheDisplay() {
         #expect(KeyChord(key: "3", modifiers: KeyChord.Modifiers.control.rawValue).caps == ["⌃", "3"])
         #expect(KeyChord(key: "l", modifiers: Self.command | KeyChord.Modifiers.shift.rawValue).caps == ["⇧", "⌘", "L"])
@@ -45,7 +45,7 @@ struct KeyChordTests {
     }
 
     /// ⌘Return opens the command bar's row in a background tab (GitHub #85).
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/85"), arguments: [
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/85"), arguments: [
         (UInt16(36), command, true),                      // ⌘Return
         (76, command, true),                              // ⌘Enter on the keypad
         (36, command | 0x10000 | 0x800000, true),         // Caps Lock and the function-key bit don't count
@@ -81,7 +81,7 @@ struct KeyChordTests {
     }
 
     /// Turkish Q: each zoom key does what the View menu says, and no other key zooms (GitHub #212).
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/212"), arguments: [
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/212"), arguments: [
         ("-", UInt16(24), command, "zoomOut"),         // ⌘- (the ANSI "=" key) zooms out, not in
         ("*", 27, command, nil),                       // ⌘* (the ANSI "-" key) does nothing
         ("=", 29, command | shift, "zoomIn"),          // ⌘= is ⌘⇧0

@@ -5,7 +5,7 @@ import Testing
 struct PageTranslationTests {
     static let offer = #"{"url":"https://lenta.ru/","source":"ru","current":"ru","target":"en","available":true,"translated":false,"pending":false,"neverSite":false,"step":"offer","error":0,"userGesture":false}"#
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/310"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/310"))
     func decodesChromiumsState() throws {
         let s = try #require(PageTranslation(json: Self.offer))
         #expect(s == PageTranslation(url: "https://lenta.ru/", source: "ru", current: "ru", target: "en", available: true, step: .offer))
@@ -22,7 +22,7 @@ struct PageTranslationTests {
 
     /// The button stays once the offer is gone (the page in Chromium's same-language run, where it
     /// shows no bubble) and while the page is translated, so the original is a click away.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/310"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/310"))
     func buttonOutlivesTheAutomaticOffer() {
         #expect(PageTranslation(available: true).offersTranslation)
         #expect(PageTranslation(translated: true).offersTranslation)

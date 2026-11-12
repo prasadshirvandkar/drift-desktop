@@ -37,7 +37,7 @@ enum PerfTests {
     }
 
     @MainActor static func start(_ c: PerfRecorder.Config, owner: Bool = true, recording: Bool = true) {
-        PerfRecorder.configure(owner: owner, recording: recording, config: c, craVersion: "test", chromiumVersion: "0", onboarding: false)
+        PerfRecorder.configure(owner: owner, recording: recording, config: c, driftVersion: "test", chromiumVersion: "0", onboarding: false)
     }
 
     /// Runs the main run loop, as Drift's does, for `seconds`.

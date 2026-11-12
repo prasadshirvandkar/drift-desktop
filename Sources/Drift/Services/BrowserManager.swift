@@ -624,7 +624,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         wake(id, rt)
     }
 
-    /// Shown again: Chromium loads a discarded page when it becomes visible; Cra.load starts it
+    /// Shown again: Chromium loads a discarded page when it becomes visible; load starts it
     /// now, as Chrome does on selecting the tab, so a covered window doesn't wait.
     private func wake(_ id: UUID, _ rt: TabRuntime) {
         guard rt.discarded else { return }
@@ -638,7 +638,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         s?.data(using: .utf8).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
     }
 
-    /// Cra.getFreezingState's reasons for the page and the pages connected to it.
+    /// getFreezingState's reasons for the page and the pages connected to it.
     private static func freezingReasons(_ result: String?) -> [String] {
         guard let json = jsonObject(result) else { return [] }
         return (json["reasons"] as? [String] ?? []) + (json["connectedReasons"] as? [String] ?? [])
@@ -738,8 +738,8 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
             : e.type === 'checkbox' || e.type === 'radio' ? e.checked !== e.defaultChecked
             : e.tagName === 'SELECT' ? [...e.options].some(o => o.selected !== o.defaultSelected)
             : (e.value ?? '') !== '';
-          for (const [e, href] of window.__cra?.typed ?? []) {
-            if (!e.isConnected || href !== location.href) { window.__cra.typed.delete(e); continue; }
+          for (const [e, href] of window.__drift?.typed ?? []) {
+            if (!e.isConnected || href !== location.href) { window.__drift.typed.delete(e); continue; }
             if (edited(e)) return 'typed';
           }
           return '';
@@ -812,12 +812,12 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         let js = """
         (() => {
           if (typeof chrome === 'undefined' || typeof chrome.send !== 'function') return null;
-          return window.__craClearBrowsingData ??= new Promise(resolve => {
+          return window.__driftClearBrowsingData ??= new Promise(resolve => {
             const send = chrome.send;
             chrome.send = function (name, args) {
               if (name === 'clearBrowsingData') {
                 chrome.send = send;
-                window.__craClearBrowsingData = null;
+                window.__driftClearBrowsingData = null;
                 resolve(JSON.stringify((args ?? []).slice(1)));
               }
               return send.apply(this, arguments);
@@ -1057,7 +1057,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
             return
         case .setVolume(let v):
             nowPlaying?.update(id) { $0.volume = v }
-            let js = "(v => { if (window.__cra) window.__cra.volume = v; document.querySelectorAll('video,audio').forEach(m => m.volume = v); })(\(max(0, min(1, v))))"
+            let js = "(v => { if (window.__drift) window.__drift.volume = v; document.querySelectorAll('video,audio').forEach(m => m.volume = v); })(\(max(0, min(1, v))))"
             runtimes[id]?.browser.evaluate(inIsolatedWorld: PageScript.world, params: Self.evaluateParams(js, userGesture: false)) { _, _ in }
             return
         case .toggleMute, .show: return
@@ -1110,7 +1110,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     private func performWebKitNowPlaying(_ id: UUID, _ rt: TabRuntime, _ op: String) {
         let js = """
         ((op) => {
-          const drift = window.__cra, has = drift ? drift.query() : [];
+          const drift = window.__drift, has = drift ? drift.query() : [];
           const media = [...document.querySelectorAll('video,audio')];
           const playing = media.some(m => !m.paused && !m.ended);
           if (op === 'toggle') op = playing ? 'pause' : 'play';
@@ -1188,7 +1188,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         guard let browser = runtimes[id]?.browser else { return }
         let webKit = browser is WebKitBrowser
         let js = """
-        (() => { const has = \(webKit ? "window.__cra?.query() ?? []" : "[]");
+        (() => { const has = \(webKit ? "window.__drift?.query() ?? []" : "[]");
           return (has.includes('previoustrack') ? 'p' : '') + (has.includes('nexttrack') ? 'n' : '') + (document.querySelector('video') ? 'v' : ''); })()
         """
         browser.evaluate(inIsolatedWorld: PageScript.world, params: Self.evaluateParams(js, userGesture: false)) { [weak self] result, _ in
@@ -1269,7 +1269,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         if committed {
             shareTheme(id, with: browser)
             applyBoost(to: browser, clearing: false)
-            if let css = store.cookieBannerCSS(item: id) { adopt(css, as: "__craCookieBanners", in: browser) }
+            if let css = store.cookieBannerCSS(item: id) { adopt(css, as: "__driftCookieBanners", in: browser) }
         }
         delegate?.browserManagerDidUpdate(id)
     }
@@ -1280,7 +1280,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     private func shareTheme(_ id: UUID, with browser: DriftBrowser) {
         let systemDark = NSApp?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         guard let css = store.themeDataCSS(item: id, systemDark: systemDark) else { return }
-        adopt(css, as: "__craArcTheme", in: browser)
+        adopt(css, as: "__driftArcTheme", in: browser)
     }
 
     /// Arc's Boosts: the site's boost for this page (set by the app; BoostStore), nil for none.
@@ -1292,7 +1292,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         let boost = Self.boostFor?(browser.currentURL)
         // A new document has nothing adopted: no call unless there is a boost to put on it.
         guard boost != nil || clearing else { return }
-        adopt(boost?.css ?? "", as: "__craBoost", in: browser)
+        adopt(boost?.css ?? "", as: "__driftBoost", in: browser)
         if let js = boost?.js, !js.isEmpty { browser.executeJavaScript(js) }
     }
 

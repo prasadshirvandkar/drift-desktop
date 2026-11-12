@@ -75,7 +75,7 @@ index c60f22d1a..254c8ee7d 100644
 +
 +namespace {
 +
-+// Cra: a page's freezing vote, held while the client asks for it, like Arc's
++// Drift: a page's freezing vote, held while the client asks for it, like Arc's
 +// freeze token. Chromium's freezing policy freezes the page only while no
 +// CannotFreezeReason applies (audible, capturing, Web Locks, WebRTC,
 +// notification permission, ...).
@@ -96,7 +96,7 @@ index c60f22d1a..254c8ee7d 100644
 +  return list;
 +}
 +
-+// Cra: the page's media session as Chromium routes it (the frame whose
++// Drift: the page's media session as Chromium routes it (the frame whose
 +// navigator.mediaSession handlers answer), like Arc's media actions. Unlike a
 +// wrapper around setActionHandler in the page, this sees every handler however
 +// early the page registered it.
@@ -165,7 +165,7 @@ index c60f22d1a..254c8ee7d 100644
 +  result->Set("handled", routed);
 +}
 +
-+// Cra: Chrome's automatic Picture in Picture (AutoPictureInPictureTabHelper),
++// Drift: Chrome's automatic Picture in Picture (AutoPictureInPictureTabHelper),
 +// which a tab strip drives in Chrome and the client drives here.
 +// {"id":N,"method":"Cra.autoPictureInPicture","params":{"tab":"hidden"}}: the
 +// tab went out of sight. A page that registered an enterpictureinpicture media
@@ -204,7 +204,7 @@ index c60f22d1a..254c8ee7d 100644
 +
 +// {"id":N,"method":"Cra.setFreezingVote","params":{"vote":true|false}}: sets
 +// or drops the vote. {"id":N,"method":"Cra.getFreezingState"}: whether the
-+// page has Cra's vote, is frozen, and why the policy won't freeze it.
++// page has Drift's vote, is frozen, and why the policy won't freeze it.
 +// {"id":N,"method":"Cra.discard"}: discards the page in place, like Chrome's
 +// TabLifecycleUnit with WebContentsDiscard on: its renderer goes, the
 +// WebContents keeps its back/forward list and each entry's page state (scroll
@@ -218,7 +218,7 @@ index c60f22d1a..254c8ee7d 100644
 +                     base::DictValue* result,
 +                     std::string* error);
 +
-+// Cra (GitHub #273): a tab's back and forward list across a relaunch, the way
++// Drift (GitHub #273): a tab's back and forward list across a relaunch, the way
 +// Chrome's session service keeps it (and Arc, which maps its tabs to Chrome's
 +// session tabs).
 +// {"id":N,"method":"Cra.getHistory"}: the last committed entry and up to
@@ -372,7 +372,7 @@ index c60f22d1a..254c8ee7d 100644
 +  base::ScopedObservation<Profile, ProfileObserver> profile_observation_{this};
 +};
 +
-+// Cra (GitHub #203): {"id":N,"method":"Cra.installFromWebStore","params":
++// Drift (GitHub #203): {"id":N,"method":"Cra.installFromWebStore","params":
 +// {"id":extension id,"manifest":{...}}} installs a Chrome Web Store item in
 +// this page's profile the way the store's "Add to Chrome" does
 +// (webstorePrivate.completeInstall): WebstoreInstaller fetches the signed CRX
@@ -471,7 +471,7 @@ index c60f22d1a..254c8ee7d 100644
 +  return true;
 +}
 +
-+// Cra (GitHub #310): Arc's translate UI, which Cra draws itself. Every
++// Drift (GitHub #310): Arc's translate UI, which Drift draws itself. Every
 +// method replies with the page's state (ChromeTranslateClient::
 +// CraTranslateState); Cra.getTranslateState adds the languages Chrome can
 +// translate to. Cra.translatePage translates to params.target, or to the
@@ -575,7 +575,7 @@ index c60f22d1a..254c8ee7d 100644
 +    return true;
 +  }
 +  if (*method == "Cra.extensionSidePanel") {
-+    // Cra (GitHub #265): the page is an extension's side panel, which Cra
++    // Drift (GitHub #265): the page is an extension's side panel, which Cra
 +    // hosts in a tab of its own. Like Chrome's side panel it then has no tab:
 +    // no sender.tab on its messages and ports, tabs.getCurrent() gives
 +    // undefined, and runtime.getContexts() reports it as SIDE_PANEL. Sent

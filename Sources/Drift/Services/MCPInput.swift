@@ -338,8 +338,8 @@ final class MCPInput {
     /// The focused element, through open shadow roots, as a token that changes when focus moves.
     private static let focusProbe = """
     (() => { let a = document.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
-      if (!a) return ''; if (!a.__craFocusToken) Object.defineProperty(a, '__craFocusToken', {value: Math.random().toString(36).slice(2)});
-      return a.__craFocusToken; })()
+      if (!a) return ''; if (!a.__driftFocusToken) Object.defineProperty(a, '__driftFocusToken', {value: Math.random().toString(36).slice(2)});
+      return a.__driftFocusToken; })()
     """
     private var isolatedContext: Int?
     private func context() async throws -> Int {

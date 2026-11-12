@@ -17,7 +17,7 @@ import json
 import subprocess
 import sys
 
-REPO = "VictorKildahl/cra"
+REPO = "prasadshirvandkar/drift-desktop"
 CATEGORY = "ideas"
 DAYS = 60
 VOTES = 5

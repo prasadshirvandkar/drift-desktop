@@ -17,7 +17,7 @@ index e5363cc46..4af0a70c3 100644
  
 +namespace {
 +
-+// Cra (GitHub #203): the CRX a Web Store install downloads (WebstoreInstaller,
++// Drift (GitHub #203): the CRX a Web Store install downloads (WebstoreInstaller,
 +// from the store page's "Add to Chrome" or Cra.installFromWebStore) is Chrome's
 +// own: it goes to the path WebstoreInstaller set, under the profile's "Webstore
 +// Downloads", and CrxInstaller takes it from there. The client's download
@@ -30,7 +30,7 @@ index e5363cc46..4af0a70c3 100644
 +}
 +
 +
-+// Cra (GitHub #218): a download started where CEF made no browser, from
++// Drift (GitHub #218): a download started where CEF made no browser, from
 +// Chrome's own extension popup bubble, side panel or DevTools (a WebContents
 +// with no CefBrowser) or from an extension's service worker through
 +// chrome.downloads (no WebContents at all), was cancelled before the client's

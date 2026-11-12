@@ -8,13 +8,13 @@ struct PageHistoryTests {
                                     savedAt: Date(timeIntervalSince1970: 0))
 
     /// After a relaunch the tab's page opens with its history: Back goes to the page before.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/273"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/273"))
     func aTabStillOnItsPageOpensWithItsHistory() {
         #expect(saved.restores(into: .chromium, at: "https://example.com/b"))
     }
 
     /// History that ends elsewhere, or that the other engine wrote, isn't put back.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/273"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/273"))
     func aTabThatMovedOnOrChangedEngineStartsFresh() {
         #expect(!saved.restores(into: .chromium, at: "https://example.com/"))
         #expect(!saved.restores(into: .webKit, at: "https://example.com/b"))
@@ -38,7 +38,7 @@ struct PageHistoryTests {
     }
 
     /// Sidebar tabs keep theirs, and so do the 25 latest closed tabs, for ⇧⌘T.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/273"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/273"))
     func closedTabsKeepTheirsForReopening() {
         let open = UUID()
         let archive = (0..<30).map { _ in UUID() }

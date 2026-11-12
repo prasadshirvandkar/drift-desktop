@@ -16,7 +16,7 @@ struct LinkSummaryTests {
         #expect(LinkSummaryPolicy.autoSite(page: u("https://www.google.co.uk/search?q=london")) == .google)
         #expect(LinkSummaryPolicy.autoSite(page: u("https://google.fr/search?q=paris")) == .google)
         for s in ["https://mail.google.com/mail/u/0/", "https://google.evil.com/search?q=x", "https://duckduckgo.com/?q=x",
-                  "https://www.bing.com/search?q=x", "https://www.threads.net/", "https://github.com/VictorKildahl/cra",
+                  "https://www.bing.com/search?q=x", "https://www.threads.net/", "https://github.com/prasadshirvandkar/drift-desktop",
                   "file:///tmp/page.html"] {
             #expect(LinkSummaryPolicy.autoSite(page: u(s)) == nil, "\(s)")
         }

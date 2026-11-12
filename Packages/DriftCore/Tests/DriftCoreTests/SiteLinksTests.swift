@@ -20,7 +20,7 @@ struct SiteLinksTests {
             == "https://github.com/prasadshirvandkar/drift-desktop")
     }
 
-    @Test(arguments: ["https://github.com/VictorKildahl/cra/issues", "https://github.com/prasadshirvandkar/drift-desktop",
+    @Test(arguments: ["https://github.com/prasadshirvandkar/drift-desktop/issues", "https://github.com/prasadshirvandkar/drift-desktop",
                       "https://github.com/prasadshirvandkar/drift-desktop", "https://evilgithub.com/prasadshirvandkar/drift-desktop/", "not a url"])
     func leavesEverythingElseAlone(url: String) {
         #expect(SiteLinks.tagged(url, from: .helpMenu) == url)

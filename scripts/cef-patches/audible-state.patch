@@ -16,7 +16,7 @@ index 72dd7c5..12186c2 100644
      scoped_refptr<CefBrowserInfo> browser_info)
 -    : browser_info_(browser_info) {}
 +    : browser_info_(browser_info) {
-+  // Cra: Chrome's tab recording indicator. CEF's OnMediaAccessChange only
++  // Drift: Chrome's tab recording indicator. CEF's OnMediaAccessChange only
 +  // fires for streams CEF's own permission flow allowed; Chrome-style pages
 +  // that get the camera or microphone through Chrome's flow never report it.
 +  capture_observation_.Observe(MediaCaptureDevicesDispatcher::GetInstance()
@@ -30,7 +30,7 @@ index 72dd7c5..12186c2 100644
    OnLoadEnd(frame, validated_url, http_status_code);
  }
  
-+// Cra: Chromium's audible state (Chrome's tab speaker icon), which CEF has no
++// Drift: Chromium's audible state (Chrome's tab speaker icon), which CEF has no
 +// callback for. Delivered as a "Cra.audible" message from PID_BROWSER whose
 +// only argument is the new state.
 +void CefBrowserContentsDelegate::OnAudioStateChanged(bool audible) {
@@ -45,7 +45,7 @@ index 72dd7c5..12186c2 100644
 +  c->OnProcessMessageReceived(b, b->GetMainFrame(), PID_BROWSER, message);
 +}
 +
-+// Cra: whether the page uses the camera and the microphone, as Chrome's tab
++// Drift: whether the page uses the camera and the microphone, as Chrome's tab
 +// recording indicator (MediaStreamCaptureIndicator) counts them. Delivered as a
 +// "Cra.capture" message from PID_BROWSER with the camera and microphone states.
 +void CefBrowserContentsDelegate::OnIsCapturingVideoChanged(

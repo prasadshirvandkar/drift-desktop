@@ -4,7 +4,7 @@ import DriftCore
 /// Chromium 156's strings, from its locale packs (cef-156.0.26): IDS_CONTENT_CONTEXT_SEARCHLENSFORIMAGE
 /// and IDS_CONTENT_CONTEXT_SEARCHWEBFORIMAGE.
 @Suite struct PageMenuLabelsTests {
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/276"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/276"))
     func imageSearchReadsInChromiumsLanguage() {
         #expect(PageMenuLabels.imageSearch(lensLabel: "Найти через Google", lensTemplate: "Найти через $1",
                                            webTemplate: "&Найти картинку ($1)") == "&Найти картинку (Google)")
@@ -14,7 +14,7 @@ import DriftCore
                                            webTemplate: "$1 で画像を検索(&S)") == "Bing で画像を検索(&S)")
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/276"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/276"))
     func englishStillReadsLikeArc() {
         #expect(PageMenuLabels.imageSearch(lensLabel: "Search Image with Google", lensTemplate: "Search Image with $1",
                                            webTemplate: "&Search $1 for Image") == "&Search Google for Image")
@@ -22,7 +22,7 @@ import DriftCore
                                            webTemplate: "&Search $1 for Image") == "&Search Bing for Image")
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/276"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/276"))
     func aLabelThatIsNotTheTemplatesKeepsChromiumsItem() {
         #expect(PageMenuLabels.imageSearch(lensLabel: "Search image with Google", lensTemplate: "Найти через $1",
                                            webTemplate: "&Найти картинку ($1)") == nil)

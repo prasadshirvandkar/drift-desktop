@@ -69,10 +69,17 @@ Path(args[args.index('--output')+1]).write_bytes(data)
                 self.assertNotEqual(result.returncode,0)
                 self.assertEqual(data,b'existing archive')
 
-    def test_custom_url_never_falls_back_to_cra_release(self):
+    def test_custom_url_never_falls_back_to_github_release(self):
         url='https://example.com/custom-cef.tar.bz2'
         result,calls,data=self.run_download('fallback',url)
         self.assertNotEqual(result.returncode,0)
         self.assertEqual(calls,[url]); self.assertEqual(data,b'existing archive')
+
+    def test_drift_repo_url_also_uses_api_fallback(self):
+        url='https://github.com/prasadshirvandkar/drift-desktop/releases/download/cef-test/cef_binary_macosarm64_minimal.tar.bz2'
+        result,calls,data=self.run_download('fallback',url)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(data,PAYLOAD)
+        self.assertEqual(calls[-1],'https://api.github.com/repos/prasadshirvandkar/drift-desktop/releases/assets/123')
 
 if __name__ == '__main__': unittest.main()

@@ -269,7 +269,7 @@ A renamed test copy leaves files outside its own folder: a 300 MB–1 GB code si
 the per-user temp folder when it's killed instead of quit, plus caches, preferences and
 LaunchServices entries under its bundle id. Dozens of them filled a 460 GB disk. Give a
 copy a bundle id starting with `dev.drift.native.test.` (or another `dev.drift.native`,
-`dk.kildahl.test.`, `app.crabrowser.` or `dev.drift.` id), quit it through its menu rather
+legacy or `dev.drift.` id), quit it through its menu rather
 than killing it, and delete it when you're done.
 
 `scripts/clean-test-leftovers.sh` removes what's left: clones no process has open, the data

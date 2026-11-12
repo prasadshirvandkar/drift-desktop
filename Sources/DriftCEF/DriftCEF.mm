@@ -985,7 +985,7 @@ static void DriftDevToolsLog(NSString* fmt, ...) {
 // shell as console messages; the shell then lays the page window over the
 // placeholder exactly like Chrome's BrowserView does.
 static const char kDriftDevToolsHooks[] =
-    "(function(){var h=window.InspectorFrontendHost;if(!h||h.__cra)return;h.__cra=1;"
+    "(function(){var h=window.InspectorFrontendHost;if(!h||h.__drift)return;h.__drift=1;"
     "function find(root,sel){var r=root.querySelector(sel);if(r)return r;var all=root.querySelectorAll('*');"
     "for(var i=0;i<all.length;i++){if(all[i].shadowRoot){var f=find(all[i].shadowRoot,sel);if(f)return f;}}return null;}"
     "function make(){var b=document.createElement('button');b.id='drift-close';b.title='Close DevTools';b.setAttribute('aria-label','Close DevTools');"

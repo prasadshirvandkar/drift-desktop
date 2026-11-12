@@ -17,7 +17,7 @@ expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 drift://open?url=${WEBKIT}/page.html?n=webkit
 expect-log opens a page for localhost
 expect-log loaded localhost \(HTTP 200\)
-drift://debug?cdp=Runtime.evaluate&params={"expression":"[document.title,'userAgentData' in navigator,navigator.userAgent.includes('Safari/605.1.15'),typeof window.__cra].join()"}
+drift://debug?cdp=Runtime.evaluate&params={"expression":"[document.title,'userAgentData' in navigator,navigator.userAgent.includes('Safari/605.1.15'),typeof window.__drift].join()"}
 expect-log Drift cdp Runtime.evaluate .*"value":"Fixture webkit,false,true,undefined"
 # Drift's isolated world: PageScript's long-task counter answers there (the page probe uses it too).
 expect-log page localhost: .*painted
@@ -110,11 +110,11 @@ expect-log Drift cdp Runtime.evaluate .*"value":"Fixture little,false"
 # moves its site to WebKit in place, and back.
 drift://open?url=${PAGE}?n=drm
 expect-log loaded 127\.0\.0\.1
-drift://debug?isolatedJS=String(window.__cra.drm===true)
+drift://debug?isolatedJS=String(window.__drift.drm===true)
 expect-log Drift isolatedJS → .*"value":"false"
 drift://debug?cdp=Runtime.evaluate&params={"expression":"navigator.requestMediaKeySystemAccess('com.widevine.alpha',[{initDataTypes:['cenc'],videoCapabilities:[{contentType:'video/mp4'}]}]).then(()=>'widevine:asked',()=>'widevine:asked')","awaitPromise":true}
 expect-log Drift cdp Runtime.evaluate .*"value":"widevine:asked"
-drift://debug?isolatedJS=String(window.__cra.drm===true)
+drift://debug?isolatedJS=String(window.__drift.drm===true)
 expect-log Drift isolatedJS → .*"value":"true"
 drift://debug?safariEngine=on
 expect-log moves to WebKit for 127\.0\.0\.1, as chosen

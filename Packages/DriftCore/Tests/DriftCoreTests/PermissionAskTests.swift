@@ -6,7 +6,7 @@ struct PermissionAskTests {
     // #286: a page behind (a call reconnecting after the Mac woke) put its microphone sheet over
     // the tab in front. Chrome asks only in the tab in front; Drift waits the same way, one sheet
     // at a time.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/286")) func onlyTheTabInFrontAsks() {
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/286")) func onlyTheTabInFrontAsks() {
         #expect(!PermissionAsk.waits(tabShown: true, sheetUp: false))
         #expect(PermissionAsk.waits(tabShown: false, sheetUp: false))
         #expect(PermissionAsk.waits(tabShown: true, sheetUp: true))

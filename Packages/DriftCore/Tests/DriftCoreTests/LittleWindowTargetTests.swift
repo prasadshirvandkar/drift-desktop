@@ -20,7 +20,7 @@ struct LittleWindowTargetTests {
     /// (#316). It is that window's only: the next Little Window follows the window used last again,
     /// so a link from another app doesn't open in a space (and its sign-ins) picked earlier. A
     /// Little Window that names its space (drift://open, an Air Traffic Control route) keeps it.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/316"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/316"))
     func aPickedSpaceStaysInItsWindowOnly() {
         var first = LittleWindowTarget()
         first.pick(random)
@@ -31,7 +31,7 @@ struct LittleWindowTargetTests {
     }
 
     /// A picked space that was deleted: back to the window used last.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/316"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/316"))
     func aDeletedSpaceIsForgotten() {
         var t = LittleWindowTarget()
         t.pick(random)

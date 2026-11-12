@@ -189,7 +189,7 @@
   "session" : {
     "asleepSeconds" : 0,
     "chromiumVersion" : "156.0.7445.0",
-    "craVersion" : "0.1.27",
+    "driftVersion" : "0.1.27",
     "firstLaunchAt" : "2026-10-25T07:33:20Z",
     "id" : "0123abcd",
     "launch" : 2,

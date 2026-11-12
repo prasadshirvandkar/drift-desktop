@@ -13,7 +13,7 @@ diff --git a/chrome/browser/extensions/extension_service.cc b/chrome/browser/ext
    base::StringTokenizerT<base::CommandLine::StringType,
                           base::CommandLine::StringType::const_iterator>
        t(path_list, FILE_PATH_LITERAL(","));
-+  // Cra: --cra-load-extension-profiles names, for each --load-extension path in
++  // Drift: --cra-load-extension-profiles names, for each --load-extension path in
 +  // the same order, the profile folders that load it ("Default|Profile <id>"),
 +  // or "*" for every profile. A path a profile does not list is not loaded
 +  // there, so it is not installed in that profile at all.

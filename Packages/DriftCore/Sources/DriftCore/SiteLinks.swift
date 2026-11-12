@@ -27,7 +27,7 @@ public enum SiteLinks {
         case sharingCard = "sharing-card"
     }
 
-    /// `url` as it is. Cra tagged links to its website with the button that opened them for its
+    /// `url` as it is. Drift tagged links to its website with the button that opened them for its
     /// analytics; Drift's links go to its GitHub repository, and Drift tags nothing.
     public static func tagged(_ url: String, from origin: Origin) -> String { url }
 }

@@ -60,7 +60,7 @@ diff --git a/chrome/browser/devtools/protocol/extensions_handler.cc b/chrome/bro
    return result;
  }
  
-+// Cra: `image` as a PNG data: URL from its largest scale, empty when it has
++// Drift: `image` as a PNG data: URL from its largest scale, empty when it has
 +// none.
 +std::string PngDataUrl(const gfx::Image& image) {
 +  if (image.IsEmpty()) {
@@ -85,14 +85,14 @@ diff --git a/chrome/browser/devtools/protocol/extensions_handler.cc b/chrome/bro
 +
  }  // namespace
  
-+// Cra: the handlers with action updates on, which also take side panel
++// Drift: the handlers with action updates on, which also take side panel
 +// requests.
 +std::set<ExtensionsHandler*>& SidePanelHandlers() {
 +  static base::NoDestructor<std::set<ExtensionsHandler*>> handlers;
 +  return *handlers;
 +}
 +
-+// Cra: forwards one profile's action changes to the handler.
++// Drift: forwards one profile's action changes to the handler.
 +class ExtensionsHandler::ActionWatch
 +    : public extensions::ExtensionActionDispatcher::Observer {
 + public:
@@ -330,7 +330,7 @@ diff --git a/chrome/browser/devtools/protocol/extensions_handler.cc b/chrome/bro
      : target_id_(target_id),
        allow_loading_extensions_(allow_loading_extensions) {
    protocol::Extensions::Dispatcher::wire(dispatcher, this);
-+  // Cra: actionUpdated needs a frontend.
++  // Drift: actionUpdated needs a frontend.
 +  frontend_ =
 +      std::make_unique<protocol::Extensions::Frontend>(dispatcher->channel());
  }
@@ -383,7 +383,7 @@ diff --git a/chrome/browser/devtools/protocol/extensions_handler.h b/chrome/brow
    protocol::DispatchResponse TriggerAction(
        const protocol::String& extendsion_id,
        const protocol::String& target_id) override;
-+  // Cra: actionUpdated for chrome.action.setIcon and friends.
++  // Drift: actionUpdated for chrome.action.setIcon and friends.
 +  protocol::DispatchResponse SetActionUpdatesEnabled(bool enabled) override;
 +  // ProfileManagerObserver:
 +  void OnProfileAdded(Profile* profile) override;
@@ -392,7 +392,7 @@ diff --git a/chrome/browser/devtools/protocol/extensions_handler.h b/chrome/brow
 +  void ReportAction(const extensions::ExtensionAction& action,
 +                    content::WebContents* web_contents,
 +                    content::BrowserContext* context);
-+  // Cra: sidePanelRequested, for every handler with action updates on.
++  // Drift: sidePanelRequested, for every handler with action updates on.
 +  static bool ForwardSidePanelRequest(
 +      content::WebContents* web_contents,
 +      const extensions::ExtensionId& extension_id,
@@ -409,7 +409,7 @@ diff --git a/chrome/browser/devtools/protocol/extensions_handler.h b/chrome/brow
  
    std::unique_ptr<protocol::Extensions::Frontend> frontend_;
 +
-+  // Cra: one observer per profile's ExtensionActionDispatcher.
++  // Drift: one observer per profile's ExtensionActionDispatcher.
 +  class ActionWatch;
 +  std::vector<std::unique_ptr<ActionWatch>> action_watches_;
 +  base::ScopedObservation<ProfileManager, ProfileManagerObserver>

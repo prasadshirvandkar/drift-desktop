@@ -10,7 +10,7 @@ struct CloseSuccessorTests {
         CloseSuccessor.next(closing: closing, previous: previous, hasPage: loaded.contains, list: list ?? today)
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/105"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/105"))
     func backToTheTabShownBeforeWhileItHasAPage() {
         // A opened from S in the background, reached from D: back to D, not to S.
         #expect(next("A", previous: "D", loaded: ["S", "D", "A"]) == "D")
@@ -18,7 +18,7 @@ struct CloseSuccessorTests {
         #expect(next("S", previous: "P2", loaded: ["S", "P2"], list: []) == "P2")
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/105"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/105"))
     func aPreviousTabWithoutAPageDoesNotCount() {
         // Closed (a pinned tab's ⌘W) or not loaded since launch: the neighbour above instead.
         #expect(next("D", previous: "S", loaded: ["D"]) == "A")
@@ -28,7 +28,7 @@ struct CloseSuccessorTests {
         #expect(next("S", previous: nil, loaded: ["S"], list: []) == nil)
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/105"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/105"))
     func theNeighbourAboveThenBelow() {
         #expect(next("B", previous: nil, loaded: []) == "C")
         #expect(next("C", previous: "B", loaded: ["C"]) == "B")
@@ -38,14 +38,14 @@ struct CloseSuccessorTests {
         #expect(next("C", previous: nil, loaded: [], list: ["C"]) == nil)
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/105"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/105"))
     func aPinnedSplitHandsOverToNothing() {
         #expect(CloseSuccessor.afterPinned(closing: "PS", isSplit: true, previous: "D", hasPage: { _ in true }) == nil)
         #expect(CloseSuccessor.afterPinned(closing: "F1", isSplit: false, previous: "D", hasPage: { _ in true }) == "D")
         #expect(CloseSuccessor.afterPinned(closing: "F1", isSplit: false, previous: "D", hasPage: { _ in false }) == nil)
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/105"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/105"))
     func theClosingTabIsNeverItsOwnSuccessor() {
         #expect(next("A", previous: "A", loaded: ["A"]) == "B")
     }
