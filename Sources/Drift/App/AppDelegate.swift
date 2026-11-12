@@ -381,7 +381,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let hotkey = GlobalHotkey { [weak self] in self?.perform("newLittleWindow") }
         globalHotkey = hotkey
         let chord = { [store, bindings] in
-            GlobalShortcut.registrable(bindings.action("newLittleWindow")?.shortcuts ?? [], enabled: store.settings.littleWindowShortcutEverywhere)
+            // Drift has no Little Window to open from another app: nothing is registered.
+            GlobalShortcut.registrable([], enabled: false)
         }
         observeChanges(of: chord) { hotkey.set($0) }
         // The same chord on another layout can be another key.
@@ -555,7 +556,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     private func buildMenuBarItemMenu(_ menu: NSMenu) {
-        for id in ["newWindow", "newIncognitoWindow", "newLittleWindow"] { menu.addItem(item(id)) }
+        for id in ["newWindow", "newIncognitoWindow"] { menu.addItem(item(id)) }
         menu.addItem(.separator())
         menu.addItem(item("settings"))
         menu.addItem(.separator())
@@ -2388,14 +2389,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         view.addItem(.separator())
         view.addItem(item("resetZoom")); view.addItem(item("zoomIn")); view.addItem(item("zoomOut"))
         view.addItem(.separator())
-        view.addItem(item("pictureInPicture")); view.addItem(item("cast"))
+        view.addItem(item("pictureInPicture"))
         view.addItem(.separator())
         // Arc's order: Add, Close, Separate, Expand Current Split (Drift's Flip after them).
         for id in ["addSplitView", "closeSplitPane", "separateFromSplit", "expandSplitPane", "flipSplitOrientation"] { view.addItem(item(id)) }
         view.addItem(.separator())
         let dev = NSMenu(title: "Developer")
         for id in ["viewSource", "devTools", "inspectElement", "jsConsole"] { dev.addItem(item(id)) }
-        dev.addItem(item("allowAppleEventsJavaScript"))
         dev.addItem(.separator())
         dev.addItem(item("toggleDeveloperMode"))
         view.addItem(submenu: dev, title: "Developer")
@@ -2443,9 +2443,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         window.addItem(std("Minimize Window", #selector(NSWindow.performMiniaturize(_:)), "m"))
         window.addItem(std("Zoom", #selector(NSWindow.performZoom(_:))))
         window.addItem(.separator())
-        window.addItem(item("openLibrary")); window.addItem(item("viewDownloads")); window.addItem(item("viewEasels")); window.addItem(item("viewMedia")); window.addItem(item("viewBoosts"))
-        window.addItem(.separator())
-        window.addItem(item("littleWindowOpenInMenu")); window.addItem(item("closeLittleWindows"))
+        window.addItem(item("openLibrary")); window.addItem(item("viewDownloads"))
         window.addItem(.separator())
         window.addItem(std("Bring All to Front", #selector(NSApplication.arrangeInFront(_:))))
         menubar.addItem(submenu: window, title: "Window")

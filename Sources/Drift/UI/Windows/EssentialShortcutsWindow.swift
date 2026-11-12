@@ -20,7 +20,6 @@ final class EssentialShortcutsWindow {
         ("recentTab", "Switch to a Recent Tab", "Hold this to quickly switch between recent tabs"),
         ("copyURL", "Copy Page URL", "Copy the current tab's URL without trackers"),
         ("addSplitView", "Add Split View", "View multiple websites side-by-side"),
-        ("newLittleWindow", "Open Little Window", "Use a smaller browser window for quick searches"),
     ]
 
     func show(bindings: KeyBindingRegistry, viewAll: @escaping () -> Void) {

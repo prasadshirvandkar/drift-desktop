@@ -11,7 +11,6 @@ struct AdvancedPane: View {
 
     var body: some View {
         @Bindable var store = store
-        let newLittleWindow = KeyBindingRegistry.shared.action("newLittleWindow")?.primary?.display ?? "⌥⌘N"
         SettingsCardPane {
             SettingsHeader("Drift")
             SettingsFeatureCard {
@@ -78,12 +77,7 @@ struct AdvancedPane: View {
                 SettingsCardDivider()
                 SettingsToggleRow("Warn before quitting",
                                   detail: "⌘Q asks “Quit Drift?” first, so pressing it by mistake doesn’t close everything.",
-                                  isOn: $store.settings.warnBeforeQuitting, enabled: !store.settings.keepInMenuBar)
-                SettingsCardDivider()
-                // GitHub #231, not in Arc: ⌘Q puts Drift in the menu bar instead of quitting.
-                SettingsToggleRow("Keep Drift in the menu bar",
-                                  detail: "⌘Q closes Drift’s windows and pages but leaves it running in the menu bar, so \(newLittleWindow) opens a Little Window at once. Quit it from the menu bar.",
-                                  isOn: $store.settings.keepInMenuBar)
+                                  isOn: $store.settings.warnBeforeQuitting)
             }
 
             SettingsHeader("Your data").padding(.top, 20)

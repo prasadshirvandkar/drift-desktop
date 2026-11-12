@@ -8,18 +8,11 @@ import Testing
 /// PictureInPictureGestureTests (#134), ToolbarCompositionTests and ToolbarRoomTests (#178),
 /// ConnectionSecurityTests (#90).
 struct ShippedWindowsTests {
-    /// ⌥⌘N from any app is on unless turned off, as Arc's "Open Little Arc when I press ⌥⌘N" is
-    /// (#195): every settings.json written before the switch existed loads with it on, and Off
-    /// stays off through a save.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/195"),
-          arguments: ["settings.json", "settings-legacy.json", "settings-empty.json", "settings-bad-routes.json"])
-    func littleWindowShortcutWorksFromAnyAppUnlessTurnedOff(name: String) throws {
-        #expect(AppSettings().littleWindowShortcutEverywhere)
-        var settings = try ModelFixtureTests.loadSettings(name).loaded
-        #expect(settings.littleWindowShortcutEverywhere)
-        settings.littleWindowShortcutEverywhere = false
-        let saved = try ModelFixtureTests.decoder.decode(AppSettings.self, from: ModelFixtureTests.encoder.encode(settings))
-        #expect(!saved.littleWindowShortcutEverywhere)
+    /// Drift has no Little Window, so ⌥⌘N from any app stays off whatever a settings file says.
+    @Test(arguments: ["settings.json", "settings-legacy.json", "settings-empty.json", "settings-bad-routes.json"])
+    func noLittleWindowShortcutFromOtherApps(name: String) throws {
+        #expect(!AppSettings().littleWindowShortcutEverywhere)
+        #expect(try !ModelFixtureTests.loadSettings(name).loaded.littleWindowShortcutEverywhere)
     }
 
     /// The ring round the focused split pane is the space's shadedDark (#178). An Auto space's

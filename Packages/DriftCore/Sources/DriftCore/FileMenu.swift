@@ -19,11 +19,11 @@ import Foundation
 /// Drift leaves them out. Arc keeps New Space… in the Spaces menu and New Folder… in Tabs.
 public enum FileMenu {
     public static let sections: [[String]] = [
-        ["newTab", "newWindow", "newBlankWindow", "newIncognitoWindow", "newLittleWindow", "reopenClosedTab"],
+        ["newTab", "newWindow", "newBlankWindow", "newIncognitoWindow", "reopenClosedTab"],
         ["editURL"],
-        ["newProfile", "newEasel"],
+        ["newProfile"],
         ["closeWindow", "closeTab"],
-        ["share", "capturePage", "captureFullPage", "capturePortrait", "savePageAs", "print"],
+        ["share", "savePageAs", "print"],
     ]
 
     /// Whether a row shows. Arc hides Close Tab while no tab is selected (its window shows the

@@ -37,7 +37,7 @@ struct LinkRoutingTests {
         ]
         #expect(settings.destination(forExternalURL: "https://example.com/call") == .space(work))
         #expect(settings.destination(forExternalURL: "https://meet.google.com/abc") == .mostRecentSpace)
-        #expect(settings.destination(forExternalURL: "https://other.test/") == .littleWindowInUse, "no match: the default")
+        #expect(settings.destination(forExternalURL: "https://other.test/") == .mostRecentSpace, "no match: the default")
     }
 
     /// A Little Window route can name a space (#258): the route hands it on, the Little Window

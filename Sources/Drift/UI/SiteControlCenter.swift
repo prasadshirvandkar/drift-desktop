@@ -121,14 +121,13 @@ final class SiteControlCenterView: NSView {
         subviews.forEach { $0.removeFromSuperview() }
         let x = M.inset, w = M.width - 2 * M.inset
         var y: CGFloat = 9
-        // The four raised action buttons.
+        // The raised action buttons: Share and Copy URL, half the row each (Drift has no Capture).
         let share = actions.share
-        for (i, (symbol, help, run)) in [("square.and.arrow.up", "Share", {}), ("link", "Copy URL", actions.copyURL),
-                                         ("camera", "Capture this page", actions.capture),
-                                         ("text.viewfinder", "Capture the full page", actions.captureFullPage)].enumerated() {
+        let half = (w - M.gap) / 2
+        for (i, (symbol, help, run)) in [("square.and.arrow.up", "Share", {}), ("link", "Copy URL", actions.copyURL)].enumerated() {
             let b = SiteActionButton(symbol: symbol, help: help, colors: colors, action: run)
             if i == 0 { b.onClick = { [weak b] in if let b { share(b) } } }
-            b.frame = NSRect(x: x + CGFloat(i) * (M.tile.width + M.gap), y: y, width: M.tile.width, height: M.tile.height)
+            b.frame = NSRect(x: x + CGFloat(i) * (half + M.gap), y: y, width: half, height: M.tile.height)
             addSubview(b)
         }
         y += M.tile.height + 11

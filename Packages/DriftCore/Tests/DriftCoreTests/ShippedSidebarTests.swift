@@ -42,15 +42,11 @@ struct ShippedSidebarTests {
         #expect(try Self.reloaded(on).openLinksInForeground)
     }
 
-    /// Peek (#12): links to other sites peek from Favorites and Pinned tabs and Shift-click peeks
-    /// from any tab, both on by default as in Arc; "In every tab" is off unless turned on. Settings
-    /// saved before these existed get the same.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/12"))
-    func peekOptionsDefaultToArcs() throws {
-        for s in [AppSettings(), try ModelFixtureTests.decoder.decode(AppSettings.self, from: Data("{}".utf8))] {
-            #expect(s.peekLinksToOtherSites && s.peekOnShiftClick && !s.peekInEveryTab)
+    /// Drift has no Peek: it stays off, whatever a settings file saved before says.
+    @Test func peekStaysOff() throws {
+        for s in [AppSettings(), try ModelFixtureTests.decoder.decode(AppSettings.self, from: Data("{}".utf8)),
+                  try Self.reloaded(Self.settings("settings.json"))] {
+            #expect(!s.peekLinksToOtherSites && !s.peekOnShiftClick && !s.peekInEveryTab)
         }
-        let changed = try Self.reloaded(Self.settings("settings.json"))
-        #expect(!changed.peekLinksToOtherSites && !changed.peekOnShiftClick && changed.peekInEveryTab, "a choice is kept")
     }
 }

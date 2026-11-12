@@ -6,6 +6,9 @@ import UniformTypeIdentifiers
 enum LibraryPage: String, CaseIterable {
     case media, downloads, easels, spaces, boosts, archive
 
+    /// The pages on the rail: Drift has no Media, Easels or Boosts.
+    static let shown: [LibraryPage] = [.downloads, .spaces, .archive]
+
     var title: String {
         switch self {
         case .media: "Media"
@@ -177,7 +180,7 @@ private final class LibraryRailView: NSView {
         wash.endPoint = CGPoint(x: 1, y: 0.5)
         layer?.addSublayer(wash)
         layer?.addSublayer(hairline)
-        for p in LibraryPage.allCases {
+        for p in LibraryPage.shown {
             let b = LibraryRailButton(page: p)
             b.onPress = { [weak self] in self?.onPick(p) }
             b.menuProvider = { [weak self] in self?.pageMenu(p) }

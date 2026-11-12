@@ -6,10 +6,6 @@
 #4     Tests/BrowserManagerLifecycleTests.swift::embeddedPageHandoffCase  81c5bd4fc4f4
 #4     Tests/StoreTests.swift::windowsShareTheSidebar  9d351f248862
 #12    Packages/DriftCore/Tests/DriftCoreTests/FavoritesLayoutTests.swift::fourFavoritesMatchArc  5b32a86494ff
-#12    Packages/DriftCore/Tests/DriftCoreTests/PeekTriggerTests.swift::pinnedTabPeeksAtOtherHosts  78eb016aceed
-#12    Packages/DriftCore/Tests/DriftCoreTests/PeekTriggerTests.swift::shiftClickPeeksFromAnyTab  894f7cc98ad5
-#12    Packages/DriftCore/Tests/DriftCoreTests/PeekTriggerTests.swift::todayTabsLoadUnlessEveryTabIsOn  1da8b221f2dc
-#12    Packages/DriftCore/Tests/DriftCoreTests/ShippedSidebarTests.swift::peekOptionsDefaultToArcs  d9ae2dbf0f29
 #21    Tests/StoreTests.swift::reopenClosedTabs  1b97b17bcf25
 #22    Tests/PolicyTests.swift::extensionLaunch  8f21949f730d
 #24    Packages/DriftCore/Tests/DriftCoreTests/ShippedThemesTests.swift::edgeToEdgeIsOffUnlessChosen  96da512d440f
@@ -301,9 +297,7 @@
 #195   Packages/DriftCore/Tests/DriftCoreTests/HiddenFrameReleaseTests.swift::recentTabsWithinTheCapKeepTheirFrames  8b9ab7aa81af
 #195   Packages/DriftCore/Tests/DriftCoreTests/HiddenFrameReleaseTests.swift::tabsHiddenLongerThanTheCullAreDue  eda41aed2bc6
 #195   Packages/DriftCore/Tests/DriftCoreTests/HiddenFrameReleaseTests.swift::tabsPastTheCapAreDueOldestFirst  faab2afe4a8c
-#195   Packages/DriftCore/Tests/DriftCoreTests/ShippedWindowsTests.swift::littleWindowShortcutWorksFromAnyAppUnlessTurnedOff  d7c46d24f219
 #198   Tests/BrowserManagerLifecycleTests.swift::callPictureInPictureCase  1f8a1bae5ade
-#202   Packages/DriftCore/Tests/DriftCoreTests/PeekTriggerTests.swift::aNewTabLinkInsideThePeekLeavesIt  a739d944aad0
 #203   Packages/DriftCore/Tests/DriftCoreTests/WebStoreInstallsTests.swift::folderStopsLoadingWhereTheStoreHasIt  7dd24962094b
 #203   Packages/DriftCore/Tests/DriftCoreTests/WebStoreInstallsTests.swift::onlyStoreCopiesNamedAfterTheirID  d8e4376933ca
 #203   Packages/DriftCore/Tests/DriftCoreTests/WebStoreInstallsTests.swift::pendingWhereTheFolderLoadsAndTheStoreHasNotInstalledIt  d6dfbc04b676
@@ -465,7 +459,7 @@
 #278   Packages/DriftCore/Tests/DriftCoreTests/AutoArchiveSettingTests.swift::whatLoadedIsWhatIsSaved  db175813c67a
 #278   Tests/Scenarios/long-auto-archive.scenario  b7df5580f706
 #278   Tests/StoreTests.swift::longAutoArchive  34bbe172ee08
-#279   Packages/DriftCore/Tests/DriftCoreTests/FileMenuTests.swift::arcSections  656af4dd9bf7
+#279   Packages/DriftCore/Tests/DriftCoreTests/FileMenuTests.swift::arcSections  b4e04871cff5
 #279   Tests/Scenarios/arc-file-menu.scenario  8fe30b0609e4
 #286   Packages/DriftCore/Tests/DriftCoreTests/PermissionAskTests.swift::onlyTheTabInFrontAsks  fc757adafaca
 #286   Tests/BrowserManagerLifecycleTests.swift::permissionWaitsForItsTabCase  47983328a052
