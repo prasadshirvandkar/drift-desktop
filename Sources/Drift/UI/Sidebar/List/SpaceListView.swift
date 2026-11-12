@@ -919,7 +919,10 @@ final class SpaceListView: NSView, NSDraggingSource {
 
     /// Outside every Drift window a tab doesn't slide back to its row: let go, it opens there (#219).
     func draggingSession(_ session: NSDraggingSession, movedTo screenPoint: NSPoint) {
-        let back = Self.isOverAppWindow(screenPoint)
+        // Over a page, the split placeholder shows where the tab would go; let go there, it
+        // doesn't slide back to its row.
+        let splitting = ui.draggingID.map { actions.splitDragMoved($0, screenPoint) } ?? false
+        let back = Self.isOverAppWindow(screenPoint) && !splitting
         if session.animatesToStartingPositionsOnCancelOrFail != back { session.animatesToStartingPositionsOnCancelOrFail = back }
     }
 
@@ -936,6 +939,12 @@ final class SpaceListView: NSView, NSDraggingSource {
     /// A row's drag is over (`drift://debug?dragEnd` ends one the same way).
     func dragEnded(_ dragged: UUID?, at screenPoint: NSPoint, operation: NSDragOperation) {
         autoscroller.stop()
+        // Let go over half of a page: the tab joins it in a split there.
+        if let id = dragged, actions.splitDragEnded(id, screenPoint) {
+            ui.draggingID = nil
+            if ui.listDrop != nil { ui.listDrop = nil }
+            return
+        }
         // Let go outside every Drift window where nothing took it: Arc opens the tab in a Blank Window there.
         if let id = dragged, TabTearOff.tearsOff(isTab: store.item(id)?.isTab == true, incognito: store.isIncognito(item: id),
                                                        dropAccepted: !operation.isEmpty, overAppWindow: Self.isOverAppWindow(screenPoint)) {

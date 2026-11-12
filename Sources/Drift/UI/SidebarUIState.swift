@@ -201,6 +201,11 @@ final class SidebarActions {
     /// A tab dragged out of every Drift window and let go there (screen point): Arc opens it in a
     /// Blank Window where it was dropped (GitHub #219).
     var tearOffTab: (UUID, NSPoint) -> Void = { _, _ in }
+    /// A sidebar tab dragged over a page (screen point): the split placeholder follows it. True
+    /// while it is over a half of a page that would take the tab.
+    var splitDragMoved: (UUID, NSPoint) -> Bool = { _, _ in false }
+    /// The drag ended there: over a half, the tab joins that page in a split. True when it did.
+    var splitDragEnded: (UUID, NSPoint) -> Bool = { _, _ in false }
     /// A Blank Window's "Move to…" picked a space (Arc: its tabs go there, the window closes).
     var moveBlankWindow: (UUID) -> Void = { _ in }
     var goBack: () -> Void = {}

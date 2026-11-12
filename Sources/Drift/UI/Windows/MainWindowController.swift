@@ -317,6 +317,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             guard let self else { return }
             self.app.moveBlankWindow(self, toSpace: space)
         }
+        sidebarActions.splitDragMoved = { [weak self] id, point in self?.app.splitDragMoved(id, to: point) ?? false }
+        sidebarActions.splitDragEnded = { [weak self] id, point in self?.app.splitDragEnded(id, at: point) ?? false }
         sidebarActions.tearOffTab = { [weak self] id, point in
             guard let self else { return }
             self.app.tearOffTab(id, at: point, from: self)
@@ -1080,7 +1082,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// that window covers the card, and the card's ring with it (GitHub #178).
     private var ringPanel: NSPanel?
     /// Page area per visible tab, window coordinates (one entry per pane).
-    private var lastPaneFrames: [UUID: NSRect] = [:]
+    private(set) var lastPaneFrames: [UUID: NSRect] = [:]
+    /// The placeholder while a sidebar tab is dragged over the page (SplitDropPreview.swift).
+    let splitDropPreview = SplitDropPreview()
     /// While a divider is dragged the page windows follow every mouse move.
     private var pageWindowsFollowLive = false
 

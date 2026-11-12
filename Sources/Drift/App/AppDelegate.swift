@@ -771,6 +771,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// A tab dragged out of every Drift window and let go (GitHub #219): as in Arc, it moves into
     /// a new Blank Window placed where it was dropped, with its page as it was (no reload).
     /// `screenPoint` is where the pointer let go; the window takes the size of the one it came from.
+    /// The main window whose page is under a screen point: the window there, or the one a page
+    /// window or panel there belongs to.
+    private func mainWindow(under screenPoint: NSPoint) -> MainWindowController? {
+        var w = NSApp.window(withWindowNumber: NSWindow.windowNumber(at: screenPoint, belowWindowWithWindowNumber: 0))
+        while let parent = w?.parent { w = parent }
+        return mainWindows.first { $0.window === w && $0.window?.isVisible == true }
+    }
+
+    /// A sidebar tab dragged to a screen point: the window under it shows where it would split.
+    func splitDragMoved(_ id: UUID, to screenPoint: NSPoint) -> Bool {
+        let target = mainWindow(under: screenPoint)
+        for w in mainWindows where w !== target { w.splitDropPreview.hide() }
+        return target?.splitDragMoved(id, to: screenPoint) ?? false
+    }
+
+    /// The drag ended there: the window under it splits its page with the tab, if it showed where.
+    func splitDragEnded(_ id: UUID, at screenPoint: NSPoint) -> Bool {
+        let target = mainWindow(under: screenPoint)
+        for w in mainWindows where w !== target { w.splitDropPreview.hide() }
+        return target?.splitDragEnded(id, at: screenPoint) ?? false
+    }
+
     func tearOffTab(_ id: UUID, at screenPoint: NSPoint, from source: MainWindowController) {
         guard store.item(id)?.isTab == true, !store.isIncognito(item: id) else { return }
         let size = source.window?.frame.size ?? NSSize(width: 1200, height: 800)

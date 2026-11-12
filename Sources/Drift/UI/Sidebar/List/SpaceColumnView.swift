@@ -1552,7 +1552,14 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         }
     }
 
+    /// Over a page, the split placeholder shows where the favorite would go.
+    func draggingSession(_ session: NSDraggingSession, movedTo screenPoint: NSPoint) {
+        let splitting = grid?.actions.splitDragMoved(itemID, screenPoint) ?? false
+        if session.animatesToStartingPositionsOnCancelOrFail == splitting { session.animatesToStartingPositionsOnCancelOrFail = !splitting }
+    }
+
     func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        _ = grid?.actions.splitDragEnded(itemID, screenPoint)
         grid?.ui.draggingID = nil
         if grid?.ui.listDrop != nil { grid?.ui.listDrop = nil }
         grid?.favoriteDragEnded()
