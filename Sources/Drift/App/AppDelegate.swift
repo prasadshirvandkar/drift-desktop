@@ -56,7 +56,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         startContentBlocking()
         observeGlobalShortcut()
         observeMenuBarMode()
-        SoftwareUpdater.shared.start(app: self)
         buildMenus()
         store.hasPage = { [unowned self] in self.runtime(for: $0).map { !$0.discarded } ?? false }
         store.tabPinned = { [unowned self] in TidyTitlesService.shared.tabPinned($0, store: self.store) }
@@ -87,7 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // A link that starts Drift arrives before this (application(_:open:)), into pendingURLs.
         // NSApplicationLaunchIsDefaultLaunchKey isn't used: it is false for any start without
         // LaunchServices, a plain one too.
-        let launch = LaunchStart.launch(firstRun: needsOnboarding, automaticUpdate: SoftwareUpdater.shared.launchedByAutoUpdate,
+        let launch = LaunchStart.launch(firstRun: needsOnboarding, automaticUpdate: false,
                                         withLinks: !pendingURLs.isEmpty)
         let startOnNewTab = LaunchStart.startsOnNewTab(enabled: store.settings.startOnNewTab, launch: launch)
         DriftLog.note("launch: \(launch)\(startOnNewTab ? ", on a new tab" : "")")
@@ -105,7 +104,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         mainWindows = store.prefs.windows.map { MainWindowController(app: self, session: $0) }
         followKeyWindow()
         observeFlippingRows()
-        observeUpdateNotice()
         // First launch: the default browser step and the import are the onboarding and
         // the browser window appears once they are done (Dia does the same).
         if needsOnboarding {
@@ -124,7 +122,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         composition.startPeriodicWork { [weak self] in self?.sleepIdleTabs() }
         composition.sync.keybindingsChanged = { [weak self] in self?.bindings.reloadOverrides() }
         composition.sync.start()
-        SharingService.shared.start(store: store, clock: composition.clock)
         observeSystemWake()
         logSidebarProblems()
         LiveFolderManager.shared.start(store: store)
@@ -132,7 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if HitchMonitor.background {
             // Measured behind whatever is in front; still on screen, so pages keep drawing.
             for w in mainWindows { w.window?.orderBack(nil) }
-        } else if !SoftwareUpdater.shared.launchedByAutoUpdate {
+        } else {
             NSApp.activate(ignoringOtherApps: true)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.installURLEventHandler() }
@@ -401,24 +398,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     private func observeContentBlocking() {
         observeChanges(of: { [store] in store.settings.blockAdsAndTrackers }, apply: DriftCEFRuntime.setContentBlockingEnabled)
-    }
-
-    /// The last update notice toasted this launch (UpdateNotice.toast), and how many were.
-    private var toldUpdate: UpdateNotice?
-    private var updateToasts = 0
-
-    /// An update that turns up, or a sidebar hidden while one waits, toasts in the front window
-    /// when that window's sidebar is hidden: the banner can't be seen there.
-    private func observeUpdateNotice() {
-        observeChanges(of: { [unowned self] in
-            UpdateNotice.toast(SoftwareUpdater.shared.notice, told: toldUpdate, sidebarVisible: main?.sidebarVisible ?? true)
-        }) { [weak self] notice in
-            guard let self, let notice, let w = main, w.window?.isVisible == true else { return }
-            toldUpdate = notice
-            updateToasts += 1
-            w.showUpdateToast(notice)
-            DriftLog.note("update toast \(updateToasts): \(notice.title) [\(notice.button)] \(notice.version)")
-        }
     }
 
     private func installURLEventHandler() {
@@ -1504,22 +1483,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             // The sidebar as if Drift were in front (1) or behind (0), until the app's next activation change:
             // a background test copy is in either state depending on what it was sent.
             if let v = dict["appActive"] { main.sidebarUI.appActive = v == "1"; return }
-            // Settings ▸ Privacy sharing now, not in 30 s or tomorrow (only with DRIFT_SHARING_ENDPOINT
-            // in a test copy): stats sends the usage report, crash looks for new crash reports,
-            // on and off tick and untick onboarding's "Help improve Drift" row.
-            if let v = dict["sharing"] {
-                if v == "stats" { SharingService.shared.sendStatsIfDue(force: true) }
-                if v == "crash" { SharingService.shared.checkCrashReports() }
-                if v == "on" { store.settings.setSharesToImproveDrift(true) }
-                if v == "card-share" { SharingCard.answer(share: true) }
-                if v == "card-close" { SharingCard.answer(share: false) }
-                if v == "off" { store.settings.setSharesToImproveDrift(false) }
-                return
-            }
             // Settings ▸ Privacy ▸ Fingerprinting protection on or off, as its switch sets it.
             if let v = dict["fingerprinting"] { store.settings.fingerprintingProtection = v == "on"; return }
-            if let v = dict["banner"] { SoftwareUpdater.shared.debugUpdated(v == "none" ? nil : v); return }
-            if let v = dict["bannerReady"] { SoftwareUpdater.shared.debugReady(v == "none" ? nil : v); return }
             if dict["switcher"] != nil { main.debugTabSwitcher(); return }
             // The Site Control Center's Safari's Engine switch for the focused page, without the pointer.
             if let v = dict["safariEngine"] { main.debugChooseSafariEngine(v == "on"); return }
@@ -1873,7 +1838,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             }
             return little != nil
         case "littleWindowOpenInMenu": return keyLittleWindow?.hasPage ?? false
-        case "checkForUpdates": return SoftwareUpdater.shared.validateMenuItem(item)
         case "closeSplitPane", "separateFromSplit", "flipSplitOrientation", "expandSplitPane":
             return store.selectedTabID.flatMap { store.splitContaining($0) } != nil
         case "addSplitView": return store.selectedTabID != nil
@@ -2218,7 +2182,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "importData": main.showImport()
         case "rebuildArcProfiles": ArcProfileRebuilder.run(store: store) { [weak self] in self?.relaunch() }
         case "setDefaultBrowser": Task { await SystemIntegration.shared.makeDefaultBrowser() }
-        case "checkForUpdates": SoftwareUpdater.shared.checkForUpdates(nil)
         case "languageSettings":
             // Chromium's page edits the profile of the space it opens in.
             let normal = useNormalWindow()
@@ -2373,7 +2336,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         appMenu.addItem(item("clearBrowsingData"))
         appMenu.addItem(.separator())
         appMenu.addItem(item("importData"))
-        appMenu.addItem(item("checkForUpdates"))
         appMenu.addItem(.separator())
         appMenu.addItem(std("Hide Drift", #selector(NSApplication.hide(_:)), "h"))
         appMenu.addItem(std("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]))

@@ -11,21 +11,10 @@ struct AdvancedPane: View {
 
     var body: some View {
         @Bindable var store = store
-        @Bindable var updater = SoftwareUpdater.shared
         let newLittleWindow = KeyBindingRegistry.shared.action("newLittleWindow")?.primary?.display ?? "⌥⌘N"
         SettingsCardPane {
             SettingsHeader("Drift")
             SettingsFeatureCard {
-                SettingsToggleRow("Automatic updates",
-                                  detail: "Drift downloads new versions in the background and installs them the next time it opens.",
-                                  isOn: $updater.automaticallyUpdates, enabled: updater.isAvailable) {
-                    HStack(spacing: 8) {
-                        Button("Check for Updates…") { updater.checkForUpdates(nil) }
-                            .disabled(!updater.isAvailable)
-                        Text(updater.lastCheckSummary).foregroundStyle(.secondary)
-                    }
-                }
-                SettingsCardDivider()
                 SettingsToggleRow("Chrome engine for pages",
                                   detail: "Pages run on Chromium, with Chrome extensions and Chrome DevTools. Takes effect when Drift restarts.",
                                   isOn: $store.settings.chromeEngine)

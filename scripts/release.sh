@@ -53,8 +53,6 @@ for ARCH in $ARCHS; do
   else
     echo "Ad-hoc build: not notarized. Set DRIFT_SIGN_IDENTITY and notary credentials for a distributable build." >&2
   fi
-  # Installed copies update from the zip; the appcast must sign the final one.
-  scripts/appcast.sh "build/dist/Drift$SUFFIX.zip" "$APP" "${DRIFT_RELEASE_NOTES:-}"
 done
 (cd build/dist && shasum -a 256 Drift*.zip Drift*.dmg > SHA256SUMS.txt)
 echo "Release artifacts in build/dist:"

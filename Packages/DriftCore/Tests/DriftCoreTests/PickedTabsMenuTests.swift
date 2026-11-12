@@ -13,7 +13,7 @@ struct PickedTabsMenuTests {
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/356"))
     func todayTabsGetArcsRows() {
         #expect(rows(.init(count: 2)) == [
-            "Copy Links|Share 2 Items…",
+            "Copy Links",
             "Change Icon…|Mute",
             "Open in Split View|Duplicate|Move to|New Folder with 2 Items",
             "Archive Tabs|Archive Tabs Below",
@@ -26,7 +26,7 @@ struct PickedTabsMenuTests {
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/356"))
     func anEaselLeavesOutTheTabOnlyRows() {
         #expect(rows(.init(count: 3, anyEasel: true)) == [
-            "Copy Links|Share 3 Items…",
+            "Copy Links",
             "Open in Split View|Move to|New Folder with 3 Items",
             "Archive Items",
         ])
@@ -51,22 +51,5 @@ struct PickedTabsMenuTests {
         #expect(PickedTabsMenu.isEnabled("mute", for: .init(count: 2, anySound: true)))
         #expect(PickedTabsMenu.title("mute", for: .init(count: 2, allMuted: true)) == "Unmute")
         #expect(PickedTabsMenu.isEnabled("mute", for: .init(count: 2, allMuted: true)))
-    }
-
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/356"))
-    func shareLinksThePicksCurrentPages() throws {
-        let a = SidebarItem.tab("https://news.example/story?utm_source=x&id=4", title: "Story", parent: nil)
-        var b = SidebarItem.tab("https://docs.example/start", title: "Docs", parent: nil)
-        b.data = .tab({ var t = TabData(url: "https://docs.example/start", title: "Docs"); t.url = "https://docs.example/page-2"; t.savedTitle = "Page 2"; return t }())
-        let settings = SidebarItem.tab("drift://settings", title: "Settings", parent: nil)
-        let folder = FolderShareLink.picked([a, b, settings])
-        #expect(folder == FolderShareLink.Folder(title: "2 Items", items: [
-            .link(title: "Story", url: "https://news.example/story?id=4"),
-            .link(title: "Page 2", url: "https://docs.example/page-2"),
-        ]))
-        let link = try #require(FolderShareLink.url(for: folder))
-        #expect(link.hasPrefix("https://github.com/prasadshirvandkar/drift-desktop"))
-        #expect(FolderShareLink.folder(from: link) == folder)
-        #expect(FolderShareLink.url(for: FolderShareLink.picked([settings])) == nil)
     }
 }

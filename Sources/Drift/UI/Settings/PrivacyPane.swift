@@ -48,27 +48,6 @@ struct PrivacyPane: View {
                 SettingsPlainRow("Clear browsing data",
                                    detail: "Delete history, cookies and cached files for the current space’s profile. History you delete also leaves the command bar.",
                                    trailing: { Button("Clear…") { actions.openURL(BrowsingDataClear.pageURL) } })
-                SettingsCardDivider()
-                SettingsToggleRow("Share anonymous usage stats",
-                                  detail: "Once a day: your Drift and macOS versions, the kind of Mac, rough counts of spaces, tabs and extensions, and which settings you changed. Never the sites you visit, what you search or anything on a page. Each report has a new random ID, so reports can’t be tied together or to you.",
-                                  isOn: $store.settings.shareUsageStats) {
-                    HStack(spacing: 12) {
-                        Button("Show What’s Sent") { SharingService.shared.showStats() }
-                        Link("How Drift handles your data", destination: URL(string: SiteLinks.tagged("https://github.com/prasadshirvandkar/drift-desktop", from: .privacy))!)
-                    }
-                }
-                SettingsCardDivider()
-                SettingsPlainRow("Crash reports",
-                                   detail: "A report shows what Drift was doing when it crashed, without your name, file paths or anything that identifies this Mac.",
-                                   trailing: { EmptyView() }) {
-                    Picker("Crash reports", selection: $store.settings.crashReports) {
-                        Text("Ask each time").tag(CrashReportChoice.ask)
-                        Text("Send automatically").tag(CrashReportChoice.send)
-                        Text("Never send").tag(CrashReportChoice.never)
-                    }
-                    .labelsHidden()
-                    .fixedSize()
-                }
             }
         }
     }

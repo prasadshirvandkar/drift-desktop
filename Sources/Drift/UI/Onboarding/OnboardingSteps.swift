@@ -79,18 +79,6 @@ struct PrivacyStep: View {
                     RowTitle(title: "Block third-party ads and trackers",
                              caption: "You won't see them. And they won't see you.", c: c)
                 }
-                SelectableRow(c: c, checked: model.sharesToImproveDrift, toggle: { model.sharesToImproveDrift.toggle() }) {
-                    RowSymbol(name: "chart.bar.fill", c: c)
-                    RowTitle(title: "Help improve Drift by sharing usage stats",
-                             caption: "And crash reports. Never the sites you visit.", c: c)
-                }
-                Link(destination: URL(string: SiteLinks.tagged("https://github.com/prasadshirvandkar/drift-desktop", from: .privacy))!) {
-                    (Text("Learn more").underline() + Text(" about what Drift shares and what it never does."))
-                        .font(.system(size: 12))
-                        .foregroundStyle(c.body)
-                }
-                .padding(.top, 4)
-                .padding(.leading, 2)
             }
             .frame(width: ImportMetrics.columnWidth, alignment: .leading)
             .offset(y: ImportMetrics.listTop)

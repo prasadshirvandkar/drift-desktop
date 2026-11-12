@@ -18,14 +18,11 @@ import Foundation
 /// in Today; Archive Tabs archives the pinned picks too, without asking. With five or more picks
 /// Open in Split View stays, dimmed. Move to ▸ lists the spaces, the picks' own one checked, then
 /// New Space…. Mute is dimmed with nothing playing and acts once a pick plays sound; after it the
-/// row says Unmute (Arc, 12 Nov 2026, a tab playing a tone). Share 2 Items… copies a link anyone
-/// can open: Arc first asks ("Send this Folder to anyone, on any browser", Copy Link to Folder),
-/// keeps the folder on arc.net and says "Copied Folder URL"; Drift's link carries it after its #
-/// (FolderShareLink.picked). Copy Links copies what ⇧⌘C does with tabs picked, every link one per
+/// row says Unmute (Arc, 12 Nov 2026, a tab playing a tone). Copy Links copies what ⇧⌘C does with tabs picked, every link one per
 /// line (#322). Rows are identifiers; `title` names them.
 public enum PickedTabsMenu {
     public static let sections: [[String]] = [
-        ["copyLinks", "share"],
+        ["copyLinks"],
         ["changeIcon", "mute"],
         ["openInSplitView", "duplicate", "moveTo", "newFolder"],
         ["archive", "archiveBelow"],
@@ -83,7 +80,6 @@ public enum PickedTabsMenu {
         let n = picks.count
         return switch id {
         case "copyLinks": "Copy Links"
-        case "share": "Share \(n) Items…"
         case "changeIcon": "Change Icon…"
         case "mute": picks.allMuted ? "Unmute" : "Mute"
         case "openInSplitView": "Open in Split View"

@@ -196,16 +196,8 @@ final class ImportFlowModel {
         set { store.settings.blockAdsAndTrackers = newValue }
     }
 
-    /// Dia's disclosure step, its other checkbox ("Help improve Dia by sharing content data"):
-    /// usage stats and crash reports together, off until ticked (DriftCore Sharing).
-    var sharesToImproveDrift: Bool {
-        get { store.settings.sharesToImproveDrift }
-        set { store.settings.setSharesToImproveDrift(newValue) }
-    }
-
-    /// Ticked or not, the row was the question: the sidebar's sharing card doesn't ask again.
+    /// The privacy step's Continue.
     func continueFromPrivacy() {
-        store.settings.askedToShare = true
         go(.source)
     }
 
