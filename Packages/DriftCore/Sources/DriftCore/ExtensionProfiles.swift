@@ -3,7 +3,7 @@ import Foundation
 /// extension-profiles.json: the Chromium profile folders ("Default", "Profile <id>") each folder in
 /// Extensions/ loads in, by folder name. Chromium loads those folders with --load-extension, which
 /// installs them in every profile; Drift's CEF build skips a profile the list leaves out
-/// (--cra-load-extension-profiles), so such an extension is not installed there at all. A folder
+/// (the extension-profiles switch), so such an extension is not installed there at all. A folder
 /// with no list loads in every profile, as every one did before GitHub #131. The import fills it
 /// from the browser profiles that had the extension, as Arc keeps extensions per profile.
 public struct ExtensionProfiles: Codable, Equatable, Sendable {
@@ -28,7 +28,7 @@ public struct ExtensionProfiles: Codable, Equatable, Sendable {
 
     public mutating func remove(folder: String) { folders[folder] = nil }
 
-    /// --cra-load-extension-profiles for the --load-extension `folders` in that order: each one's
+    /// The extension-profiles switch for the --load-extension `folders` in that order: each one's
     /// profiles joined by "|", "*" for every profile. nil when every folder loads everywhere.
     public func commandLineValue(forFolders names: [String]) -> String? {
         let values = names.map { name in folders[name].map { $0.sorted().joined(separator: "|") } ?? "*" }
@@ -58,7 +58,7 @@ public struct ImportProfileMap: Equatable, Sendable {
         self.folders = folders
     }
 
-    public func craFolder(forSource source: String?) -> String { source.flatMap { folders[$0] } ?? "Default" }
+    public func driftFolder(forSource source: String?) -> String { source.flatMap { folders[$0] } ?? "Default" }
 
     /// True when the import put a space on a profile of its own.
     public var bindsProfiles: Bool { folders.values.contains { $0 != "Default" } }
@@ -69,7 +69,7 @@ public struct ImportProfileMap: Equatable, Sendable {
     /// the Drift profiles no source profile maps to, made in Drift and unknown to the source.
     public func extensionProfiles(sources: Set<String>, allFolders: Set<String>, keepUnmapped: Bool = false) -> Set<String>? {
         guard bindsProfiles else { return nil }
-        var targets = Set(sources.map { craFolder(forSource: $0) })
+        var targets = Set(sources.map { driftFolder(forSource: $0) })
         if targets.isEmpty { return nil }
         if keepUnmapped { targets.formUnion(allFolders.subtracting(folders.values).subtracting(["Default"])) }
         return allFolders.isSubset(of: targets) ? nil : targets

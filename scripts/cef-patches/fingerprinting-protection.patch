@@ -5,7 +5,7 @@ diff --git a/third_party/blink/public/common/web_preferences/web_preferences.h b
    bool allow_running_insecure_content = false;
    // If true, taints all <canvas> elements, regardless of origin.
    bool disable_reading_from_canvas = false;
-+  // Cra: fingerprinting protection. Zero when off; otherwise a seed for this
++  // Drift: fingerprinting protection. Zero when off; otherwise a seed for this
 +  // profile and launch that Blink mixes with the top-level site.
 +  uint64_t cra_fingerprinting_seed = 0;
    // Strict mixed content checking disables both displaying and running insecure
@@ -18,7 +18,7 @@ diff --git a/third_party/blink/public/mojom/webpreferences/web_preferences.mojom
    bool allow_running_insecure_content;
    // If true, taint32s all <canvas> elements, regardless of origin.
    bool disable_reading_from_canvas;
-+  // Cra: fingerprinting protection seed, 0 when off.
++  // Drift: fingerprinting protection seed, 0 when off.
 +  uint64 cra_fingerprinting_seed;
    // Strict mixed content checking disables both displaying and running insecure
    // mixed content, and disables embedder notifications that such content was
@@ -57,7 +57,7 @@ diff --git a/third_party/blink/renderer/core/frame/settings.json5 b/third_party/
        name: "disableReadingFromCanvas",
        initial: false,
 +    },
-+    // Cra: fingerprinting protection seed, 0 when off.
++    // Drift: fingerprinting protection seed, 0 when off.
 +    {
 +      name: "craFingerprintingSeed",
 +      type: "uint64_t",
@@ -84,7 +84,7 @@ diff --git a/third_party/blink/renderer/core/workers/worker_settings.h b/third_p
    static std::unique_ptr<WorkerSettings> Copy(WorkerSettings*);
  
    bool DisableReadingFromCanvas() const { return disable_reading_from_canvas_; }
-+  // Cra: fingerprinting protection seed, 0 when off. Shared and service
++  // Drift: fingerprinting protection seed, 0 when off. Shared and service
 +  // workers have no frame to copy it from and keep 0.
 +  uint64_t CraFingerprintingSeed() const { return cra_fingerprinting_seed_; }
    bool GetStrictMixedContentChecking() const {
@@ -226,7 +226,7 @@ diff --git a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_ba
      }
      ContextGL()->ReadPixels(x, y, width, height, format, type, data);
    }
-+  // Cra: RGBA bytes packed row after row (WebGL2's pack row length and skips
++  // Drift: RGBA bytes packed row after row (WebGL2's pack row length and skips
 +  // left at 0) get the same noise as a 2D canvas readback.
 +  if (buffer || width <= 0 || height <= 0 || format != GL_RGBA ||
 +      type != GL_UNSIGNED_BYTE || (width * 4) % pack_alignment_ != 0 ||
@@ -290,7 +290,7 @@ diff --git a/third_party/blink/renderer/core/execution_context/navigator_base.cc
  unsigned int NavigatorBase::hardwareConcurrency() const {
    unsigned int hardware_concurrency =
        NavigatorConcurrentHardware::hardwareConcurrency();
-+  // Cra: with fingerprinting protection on, every Mac says 8 (the most common
++  // Drift: with fingerprinting protection on, every Mac says 8 (the most common
 +  // count on Apple silicon).
 +  if (CraFingerprintingKey(GetExecutionContext())) {
 +    hardware_concurrency = 8;
@@ -322,7 +322,7 @@ diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/ch
      web_prefs->strict_mixed_content_checking = true;
    }
  
-+  // Cra: fingerprinting protection (Settings > Privacy), a pref Cra registers
++  // Drift: fingerprinting protection (Settings > Privacy), a pref Cra registers
 +  // on every profile. The seed is new each launch and differs per profile, so
 +  // a site can't match this profile's canvas, audio and so on to another
 +  // profile's or to an earlier launch; Blink mixes in the top-level site.
@@ -350,7 +350,7 @@ diff --git a/chrome/browser/ui/prefs/pref_watcher.cc b/chrome/browser/ui/prefs/p
  #endif
      prefs::kPageColorsBlockList,
      prefs::kXSLTDeprecationBannerSuppressed,
-+    // Cra: Settings > Privacy > Fingerprinting protection, live in open pages.
++    // Drift: Settings > Privacy > Fingerprinting protection, live in open pages.
 +    "cra.fingerprinting_protection",
  };
  
@@ -378,7 +378,7 @@ new file mode 100644
 +class ExecutionContext;
 +class StaticBitmapImage;
 +
-+// Cra's fingerprinting protection (Settings > Privacy). The browser gives every
++// Drift's fingerprinting protection (Settings > Privacy). The browser gives every
 +// page a seed for its profile and launch (WebPreferences::
 +// cra_fingerprinting_seed, 0 when off). The key mixes that seed with the
 +// top-level site, so one site gets the same answers all session, while two

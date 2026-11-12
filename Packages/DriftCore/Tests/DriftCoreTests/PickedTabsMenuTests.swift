@@ -10,7 +10,7 @@ struct PickedTabsMenuTests {
     }
 
     /// Arc 1.17x, read over AX on 11 Nov 2026 with two Today tabs picked.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/356"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/356"))
     func todayTabsGetArcsRows() {
         #expect(rows(.init(count: 2)) == [
             "Copy Links",
@@ -23,7 +23,7 @@ struct PickedTabsMenuTests {
     }
 
     /// The same Arc with an Easel among the picks: no tab-only rows, and Archive Items.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/356"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/356"))
     func anEaselLeavesOutTheTabOnlyRows() {
         #expect(rows(.init(count: 3, anyEasel: true)) == [
             "Copy Links",
@@ -33,13 +33,13 @@ struct PickedTabsMenuTests {
     }
 
     /// A pinned tab picked with a Today one, right-clicked: the tab menu without Archive Tabs Below.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/356"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/356"))
     func aPinnedRowHasNoArchiveTabsBelow() {
         #expect(rows(.init(count: 2, clickedInToday: false)).last == "Archive Tabs")
     }
 
     /// Five picks: Open in Split View stays, dimmed (a split takes four).
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/356"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/356"))
     func splitViewIsDimmedPastFourPicks() {
         #expect(PickedTabsMenu.shows("openInSplitView", for: .init(count: 5)))
         #expect(!PickedTabsMenu.isEnabled("openInSplitView", for: .init(count: 5)))

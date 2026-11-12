@@ -33,7 +33,7 @@ struct WebsiteAppearanceTests {
 
     /// Arc's Switch to Light Mode / Dark Mode turn Arc itself, not only its pages; Automatic hands
     /// the browser back to the Mac (#362).
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/362"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/362"))
     func lightAndDarkTurnTheBrowserToo() {
         #expect(WebsiteAppearance.allCases.map(\.forcesDark) == [nil, false, true])
     }

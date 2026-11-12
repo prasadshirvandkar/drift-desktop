@@ -254,12 +254,12 @@ enum CredentialImport {
         for var c in creds.cookies {
             let encrypted = ChromiumCrypto.encrypt(Data(c.value.utf8), key: key)
             c.value = ""
-            pending.cookies.append(.init(c: c, encrypted: encrypted, profile: profiles.craFolder(forSource: c.sourceProfile)))
+            pending.cookies.append(.init(c: c, encrypted: encrypted, profile: profiles.driftFolder(forSource: c.sourceProfile)))
         }
         for var l in creds.logins {
             let encrypted = ChromiumCrypto.encrypt(Data(l.password.utf8), key: key)
             l.password = ""
-            pending.logins.append(.init(l: l, encrypted: encrypted, profile: profiles.craFolder(forSource: l.sourceProfile)))
+            pending.logins.append(.init(l: l, encrypted: encrypted, profile: profiles.driftFolder(forSource: l.sourceProfile)))
         }
         return write(pending)
     }

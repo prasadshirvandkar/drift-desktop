@@ -5,7 +5,7 @@ diff --git a/cef/libcef/browser/chrome/browser_delegate.h b/cef/libcef/browser/c
    virtual void SetAsDelegate(content::WebContents* web_contents,
                               bool set_delegate) = 0;
  
-+  // Cra: chrome.tabs.create with this browser as the extension's current
++  // Drift: chrome.tabs.create with this browser as the extension's current
 +  // window. Returns the new tab's WebContents, hosted the way a popup from this
 +  // browser is, or nullptr to let Chrome open the tab its own way.
 +  virtual content::WebContents* OpenExtensionTab(const GURL& url,
@@ -39,7 +39,7 @@ diff --git a/cef/libcef/browser/chrome/chrome_browser_delegate.cc b/cef/libcef/b
    return browser;
 +}
 +
-+// Cra: Chrome opens an extension's chrome.tabs.create in a tabbed Browser of
++// Drift: Chrome opens an extension's chrome.tabs.create in a tabbed Browser of
 +// its own, which a client sees only as a browser with the default client. Cra
 +// replaced it with a page of its own, and the extension was left with the id of
 +// a tab that never loaded (GitHub #292). Here the new tab is offered to this
@@ -141,8 +141,8 @@ diff --git a/chrome/browser/extensions/api/tabs/tabs_api.cc b/chrome/browser/ext
 -      OpenTabHelper::OpenTab(validated_url_, browser, *this, options);
 +  base::expected<content::WebContents*, std::string> result = nullptr;
 +#if BUILDFLAG(ENABLE_CEF)
-+  // Cra: every page is a Views-hosted popup Browser that takes no more tabs,
-+  // so Chrome put this tab in a tabbed window of its own, which Cra replaced
++  // Drift: every page is a Views-hosted popup Browser that takes no more tabs,
++  // so Chrome put this tab in a tabbed window of its own, which Drift replaced
 +  // with a page of its own: the id given back never loaded (GitHub #292). The
 +  // client opens the tab instead, as one of its pages: the extension's current
 +  // window if it is one, else the page in use last on the same profile.

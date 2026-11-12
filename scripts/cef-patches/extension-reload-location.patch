@@ -6,7 +6,7 @@ index 7ff5fb3095..63b6de5564 100644
      unpacked_installer->set_completion_callback(base::BindOnce(
          &ChromeExtensionRegistrarDelegate::OnUnpackedReloadFailure,
          weak_factory_.GetWeakPtr()));
-+    // Cra: prefs keep no manifest for a --load-extension extension either, so
++    // Drift: prefs keep no manifest for a --load-extension extension either, so
 +    // it comes here too; it reloads as what it was, not as kUnpacked.
 +    if (installed_extension && installed_extension->extension_location ==
 +                                   mojom::ManifestLocation::kCommandLine) {
@@ -40,7 +40,7 @@ index c3626959e7..b2d1a88fa0 100644
    // Force file access and/or incognito state and set install param if
    // requested.
    ExtensionPrefs* prefs = ExtensionPrefs::Get(browser_context_);
-+  // Cra: developer mode never applies to a --load-extension extension. A
++  // Drift: developer mode never applies to a --load-extension extension. A
 +  // reload used to turn one into kUnpacked, which got it this reason, and the
 +  // reason stayed when the command line loaded it again: clear it.
 +  if (extension()->location() == mojom::ManifestLocation::kCommandLine &&
@@ -62,7 +62,7 @@ index 723fcd2407..56ad8fa4a6 100644
      installed_via_cdp_ = installed_via_cdp;
    }
  
-+  // Cra: the location Load() installs with. A --load-extension extension that
++  // Drift: the location Load() installs with. A --load-extension extension that
 +  // reloads (chrome.runtime.reload(), chrome://extensions) keeps kCommandLine;
 +  // as kUnpacked it would be turned off without developer mode.
 +  void set_location(mojom::ManifestLocation location) { location_ = location; }
@@ -74,7 +74,7 @@ index 723fcd2407..56ad8fa4a6 100644
  
    bool installed_via_cdp_ = false;
  
-+  // Cra: see set_location().
++  // Drift: see set_location().
 +  mojom::ManifestLocation location_ = mojom::ManifestLocation::kUnpacked;
 +
    // Subscription for a callback that runs when the BrowserContext* is

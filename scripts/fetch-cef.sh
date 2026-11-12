@@ -18,7 +18,10 @@ NAME="cef_binary_${CEF_VERSION}_${ARCH}_minimal"
 # Bump the suffix (codecs2, …) when the build changes but CEF_VERSION does not.
 CEF_RELEASE="${CEF_RELEASE:-cef-${CEF_VERSION%%+*}-codecs4}"
 DIR="${CEF_DIR:-vendor/cef}"
-URL="${CEF_URL:-https://github.com/VictorKildahl/cra/releases/download/${CEF_RELEASE}/cef_binary_${ARCH}_minimal.tar.bz2}"
+# CEF build assets (scripts/publish-cef.sh). Override with CEF_URL, or CEF_ASSET_BASE
+# once Drift hosts its own copies of the same archives.
+CEF_ASSET_BASE="${CEF_ASSET_BASE:-https://github.com/VictorKildahl/cra/releases/download}"
+URL="${CEF_URL:-${CEF_ASSET_BASE}/${CEF_RELEASE}/cef_binary_${ARCH}_minimal.tar.bz2}"
 
 mkdir -p "$(dirname "$DIR")"
 # A different pinned build replaces the folder.
@@ -55,7 +58,7 @@ fi
 # Keychain item "Chromium Safe Storage", which every Chromium-based app without its own
 # name shares. Drift's is "DriftSafeStorage" (SafeStorage.swift creates it before Chromium
 # starts). CEF builds made with scripts/cef-patches/keychain-service-name.patch name it in
-# source; the builds published on Cra's releases name it "Cra Safe Storage", which is
+# source; the builds published on Drift's releases name it "Cra Safe Storage", which is
 # swapped here for Drift's name, the same 16 bytes, so nothing else in the framework moves.
 # cef-156.0.14-codecs2 predates the patch: its framework is patched at the name in
 # os_crypt's constant pool and the length (21) the compiler folded into both places that

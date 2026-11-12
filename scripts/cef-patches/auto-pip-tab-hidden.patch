@@ -29,7 +29,7 @@ index 6510bdeb1b..fb9a719852 100644
    // any auto-pip window we have open, though there might also not be one.
    void OnTabBecameActive();
  
-+  // Cra: the embedder hid this tab (CEF has no tab strip for this helper to
++  // Drift: the embedder hid this tab (CEF has no tab strip for this helper to
 +  // observe). Does what a tab switch away from it does: if the tab is eligible,
 +  // opens the window in which the browser authorizes the page's Picture in
 +  // Picture and sends the page the enterpictureinpicture media session action.

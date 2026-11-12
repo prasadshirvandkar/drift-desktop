@@ -19,4 +19,4 @@ body:
   - type: markdown
     attributes:
       value: |
-        An idea Arc never had goes in [Ideas](https://github.com/VictorKildahl/cra/discussions/categories/ideas) instead, where others can upvote it. Drift has no built-in AI, account or telemetry, so requests in those directions will be closed. The [roadmap](https://github.com/prasadshirvandkar/drift-desktop) lists what's already planned.
+        An idea Arc never had goes in [Ideas](https://github.com/prasadshirvandkar/drift-desktop/discussions/categories/ideas) instead, where others can upvote it. Drift has no built-in AI, account or telemetry, so requests in those directions will be closed. The [roadmap](https://github.com/prasadshirvandkar/drift-desktop) lists what's already planned.

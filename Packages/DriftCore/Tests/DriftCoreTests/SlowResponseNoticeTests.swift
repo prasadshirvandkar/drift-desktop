@@ -7,7 +7,7 @@ struct SlowResponseNoticeTests {
     let t0 = Date(timeIntervalSinceReferenceDate: 1000)
     func at(_ s: TimeInterval) -> Date { t0.addingTimeInterval(s) }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/256")) func showsAfterTenSecondsWithoutAResponse() {
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/256")) func showsAfterTenSecondsWithoutAResponse() {
         var n = SlowResponseNotice()
         n.update(.waiting, navigation: 1, now: t0)
         #expect(!n.isShown(at: at(9.9)))
@@ -18,7 +18,7 @@ struct SlowResponseNoticeTests {
         #expect(n.isShown(at: at(16)))
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/256")) func goesWhenThePageAnswersFailsOrStops() {
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/256")) func goesWhenThePageAnswersFailsOrStops() {
         // Answered (committed: a slow image after that never brings it back), failed (Drift's error
         // page commits too) or stopped (no longer loading).
         for end in [LoadingIndicator.Phase.loading, .hidden] {
@@ -31,7 +31,7 @@ struct SlowResponseNoticeTests {
         }
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/256")) func aCommittedPageThatKeepsLoadingNeverShowsIt() {
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/256")) func aCommittedPageThatKeepsLoadingNeverShowsIt() {
         var n = SlowResponseNotice()
         n.update(.waiting, navigation: 1, now: t0)
         n.update(.loading, navigation: 1, now: at(1))
@@ -39,7 +39,7 @@ struct SlowResponseNoticeTests {
         #expect(!n.isShown(at: at(30)))
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/256")) func closedStaysClosedForThatWaitOnly() {
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/256")) func closedStaysClosedForThatWaitOnly() {
         var n = SlowResponseNotice()
         n.update(.waiting, navigation: 1, now: t0)
         n.close()
@@ -52,7 +52,7 @@ struct SlowResponseNoticeTests {
         #expect(n.isShown(at: at(40)))
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/256")) func aNewNavigationWhileWaitingStartsAgain() {
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/256")) func aNewNavigationWhileWaitingStartsAgain() {
         // Another address typed while the last one is still waiting: no phase change in between.
         var n = SlowResponseNotice()
         n.update(.waiting, navigation: 1, now: t0)
@@ -70,7 +70,7 @@ struct SlowResponseNoticeTests {
         #expect(n.isShown(at: at(10)))
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/256")) func namesTheSiteItWaitsFor() {
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/256")) func namesTheSiteItWaitsFor() {
         #expect(SlowResponseNotice.message(for: "http://127.0.0.1:8765/") == "Still waiting for 127.0.0.1 to respond")
         #expect(SlowResponseNotice.message(for: "https://www.Example.com/a?b") == "Still waiting for example.com to respond")
         #expect(SlowResponseNotice.message(for: "https://docs.example.com/") == "Still waiting for docs.example.com to respond")

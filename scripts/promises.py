@@ -3,7 +3,7 @@
 
 A test that pins a shipped issue's behaviour is marked with the issue:
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/155"), arguments: ...)   Swift Testing
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/155"), arguments: ...)   Swift Testing
     // promise: #155 #171                                     a harness func (Tests/*.swift), the
     private static func themePreview() { ... }               line right above it (or its attributes)
     # promise: #155                                           a scenario (Tests/Scenarios): the file
@@ -30,7 +30,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LOCK = ROOT / "Tests" / "promises.lock"
 SOURCES = ["Packages/DriftCore/Tests", "Tests"]
-ISSUE = re.compile(r"github\.com/VictorKildahl/cra/issues/(\d+)")
+ISSUE = re.compile(r"github\.com/(?:prasadshirvandkar/drift-desktop|VictorKildahl/cra)/issues/(\d+)")
 HEADER = """\
 # Tests that pin what a closed issue shipped (scripts/promises.py). Each line: issue, test, hash
 # of its code. Change a test here only when the promise changes on purpose: name the issue and why

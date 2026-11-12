@@ -7,7 +7,7 @@ struct PerfStateTests {
     static let start = Date(timeIntervalSince1970: 1_793_000_000)
 
     static func session(previous: PerfPreviousSession? = nil, uptime: Double = 600) -> PerfSessionInfo {
-        PerfSessionInfo(id: "0123abcd", launch: 2, startedAt: start, uptimeSeconds: uptime, craVersion: "0.1.27",
+        PerfSessionInfo(id: "0123abcd", launch: 2, startedAt: start, uptimeSeconds: uptime, driftVersion: "0.1.27",
                         chromiumVersion: "156.0.7445.0", onboarding: false, firstLaunchAt: start.addingTimeInterval(-86400),
                         previous: previous, writesFiles: true)
     }
@@ -59,7 +59,7 @@ struct PerfStateTests {
                              storage: .init(profileBytes: 500 << 20, cacheBytes: 200 << 20))
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/91"), .bug("https://github.com/VictorKildahl/cra/issues/135")) func stallsAreCountedByKindAndHeldMenusAreNotFreezes() {
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/91"), .bug("https://github.com/prasadshirvandkar/drift-desktop/issues/135")) func stallsAreCountedByKindAndHeldMenusAreNotFreezes() {
         let r = Self.sampleReport()
         let m = r.mainThread
         #expect(m.freezes == 2)
@@ -132,7 +132,7 @@ struct PerfStateTests {
 
     /// The schema as it ships: a change that moves or renames a field shows up here. Re-record with
     /// DRIFT_RECORD_GOLDEN=1 swift test --package-path Packages/DriftCore, then say why in the PR.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/91"), .bug("https://github.com/VictorKildahl/cra/issues/135")) func reportMatchesTheGoldenFile() throws {
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/91"), .bug("https://github.com/prasadshirvandkar/drift-desktop/issues/135")) func reportMatchesTheGoldenFile() throws {
         let json = String(decoding: try PerfReport.encoder().encode(Self.sampleReport()), as: UTF8.self) + "\n"
         if ProcessInfo.processInfo.environment["DRIFT_RECORD_GOLDEN"] == "1" {
             let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Perf/perf-golden.json")
@@ -160,7 +160,7 @@ struct PerfInsightTests {
 
     @Test func eachRuleFires() {
         let r = report {
-            $0.session.previous = PerfPreviousSession(id: "x", launch: 1, startedAt: PerfStateTests.start, craVersion: "0.1.26",
+            $0.session.previous = PerfPreviousSession(id: "x", launch: 1, startedAt: PerfStateTests.start, driftVersion: "0.1.26",
                                                       abnormal: true, endedAt: nil)
             $0.mainThread.longFreezes = 2
             $0.mainThread.hangs = 1
@@ -199,7 +199,7 @@ struct PerfInsightTests {
             .insights.map(\.id) == ["stalls"])
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/135")) func aShortIdleOrACheapRecorderSaysNothing() {
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/135")) func aShortIdleOrACheapRecorderSaysNothing() {
         #expect(report { $0.idle = PerfReport.Idle(samples: 11, cpuPct: 80); $0.selfCost.cpuPct = 0.1 }.insights.isEmpty)
         #expect(report { $0.idle = PerfReport.Idle(samples: 100, cpuPct: 9) }.insights.isEmpty)
     }
@@ -223,7 +223,7 @@ struct PerfInsightTests {
 
     @Test func theSummaryNeverNamesASite() {
         var r = PerfStateTests.sampleReport()
-        r.session.previous = PerfPreviousSession(id: "x", launch: 1, startedAt: PerfStateTests.start, craVersion: "0.1.26",
+        r.session.previous = PerfPreviousSession(id: "x", launch: 1, startedAt: PerfStateTests.start, driftVersion: "0.1.26",
                                                  abnormal: true, endedAt: nil)
         r.insights = PerfInsights.evaluate(r)
         let text = PerfSummary.text(r)

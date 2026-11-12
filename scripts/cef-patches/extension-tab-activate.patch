@@ -6,7 +6,7 @@ index e65325e..5b56d3a 100644
    // Returns true if this browser is Views-hosted.
    virtual bool IsViewsHosted() const { return false; }
  
-+  // Cra: an extension asked to bring this browser's tab to the front
++  // Drift: an extension asked to bring this browser's tab to the front
 +  // (chrome.tabs.update({active: true})). A Views-hosted browser has only that
 +  // tab, so Chrome's own activation changes nothing the client can see.
 +  virtual void TabActivationRequested() {}
@@ -22,7 +22,7 @@ index 3c4eead..8df4ecf 100644
           create_params_.popup_with_views_hosted_opener;
  }
  
-+// Cra: delivered as a "Cra.activate" message from PID_BROWSER (no arguments);
++// Drift: delivered as a "Cra.activate" message from PID_BROWSER (no arguments);
 +// the client selects the tab in its own UI.
 +void ChromeBrowserDelegate::TabActivationRequested() {
 +  auto browser = ChromeBrowserHostImpl::GetBrowserForBrowser(browser_);
@@ -75,7 +75,7 @@ index bd5ca46..1c96b36 100644
      DCHECK_EQ(tab_index, tab_list.GetActiveIndex());
    }
 +#if BUILDFLAG(ENABLE_CEF)
-+  // Cra: each page is a Views-hosted Browser with one, always active tab, so
++  // Drift: each page is a Views-hosted Browser with one, always active tab, so
 +  // the activation above never shows. Let the client select it (SwitchyOmega's
 +  // Options focuses its open settings tab this way).
 +  if (browser.cef_delegate() && browser.cef_delegate()->IsViewsHosted()) {

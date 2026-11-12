@@ -6,24 +6,24 @@ import Testing
 struct PerfSessionTests {
     let start = Date(timeIntervalSince1970: 1_793_000_000)
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/91"), arguments: [(true, [:], true), (false, [:], false), (true, ["DRIFT_PERF": "0"], false), (true, ["DRIFT_PERF": "1"], true)]
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/91"), arguments: [(true, [:], true), (false, [:], false), (true, ["DRIFT_PERF": "0"], false), (true, ["DRIFT_PERF": "1"], true)]
           as [(Bool, [String: String], Bool)])
     func recordingFollowsTheSettingUnlessTheEnvironmentTurnsItOff(setting: Bool, env: [String: String], on: Bool) {
         #expect(PerfSessionRules.recording(setting: setting, environment: env) == on)
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/91")) func onlyTheOwnerWritesAndOnlyWhileRecording() {
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/91")) func onlyTheOwnerWritesAndOnlyWhileRecording() {
         #expect(PerfSessionRules.writesFiles(owner: true, recording: true))
         #expect(!PerfSessionRules.writesFiles(owner: false, recording: true))
         #expect(!PerfSessionRules.writesFiles(owner: true, recording: false))
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/91")) func aMarkerLeftBehindIsAnAbnormalEnd() {
-        let marker = PerfSessionMarker(id: "abc", launch: 3, startedAt: start, pid: 42, craVersion: "0.1.26")
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/91")) func aMarkerLeftBehindIsAnAbnormalEnd() {
+        let marker = PerfSessionMarker(id: "abc", launch: 3, startedAt: start, pid: 42, driftVersion: "0.1.26")
         var history = PerfHistory()
-        history.lastSession = PerfPreviousSession(id: "old", launch: 2, startedAt: start, craVersion: "0.1.25", abnormal: false, endedAt: start)
+        history.lastSession = PerfPreviousSession(id: "old", launch: 2, startedAt: start, driftVersion: "0.1.25", abnormal: false, endedAt: start)
         let p = PerfSessionRules.previous(marker: marker, history: history)
-        #expect(p == PerfPreviousSession(id: "abc", launch: 3, startedAt: start, craVersion: "0.1.26", abnormal: true, endedAt: nil))
+        #expect(p == PerfPreviousSession(id: "abc", launch: 3, startedAt: start, driftVersion: "0.1.26", abnormal: true, endedAt: nil))
         #expect(PerfSessionRules.previous(marker: nil, history: history)?.abnormal == false)
         #expect(PerfSessionRules.previous(marker: nil, history: PerfHistory()) == nil)
     }

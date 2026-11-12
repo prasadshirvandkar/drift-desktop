@@ -26,7 +26,7 @@ drift://debug?answerDialog=Cancel
 expect-log dialog Send this Folder to anyone, on any browser\. answered Cancel: -$
 drift://debug?pickedMenu=2&label=share-again&run=Share 2 Items
 drift://debug?answerDialog=Copy Link to Folder
-expect-log dialog Send this Folder to anyone, on any browser\. answered Copy Link to Folder: https://crabrowser\.app/folder#[A-Za-z0-9_-]+$
+expect-log dialog Send this Folder to anyone, on any browser\. answered Copy Link to Folder: https://github.com/prasadshirvandkar/drift-desktop/folder#[A-Za-z0-9_-]+$
 # The newest tab pinned and right-clicked: the same menu without Archive Tabs Below.
 drift://action/pinTab
 wait 1

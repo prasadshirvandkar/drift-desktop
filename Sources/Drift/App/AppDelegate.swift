@@ -71,10 +71,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             return nil
         }
         // The Boost editor's All Boosts…: Library ▸ Boosts.
-        NotificationCenter.default.addObserver(forName: .craShowBoostsLibrary, object: nil, queue: .main) { [weak self] _ in
+        NotificationCenter.default.addObserver(forName: .driftShowBoostsLibrary, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.main.showLibrary(.boosts) }
         }
-        NotificationCenter.default.addObserver(forName: .craKeyBindingsChanged, object: nil, queue: .main) { [weak self] _ in
+        NotificationCenter.default.addObserver(forName: .driftKeyBindingsChanged, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.buildMenus() }
         }
         // Saved page histories of tabs that are gone, other than the latest closed (PageHistory, #273).

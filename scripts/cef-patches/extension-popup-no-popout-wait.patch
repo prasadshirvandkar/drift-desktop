@@ -26,7 +26,7 @@ index db2447a0db..f714ad282b 100644
    popped_out_action_ = action_id;
    UpdateIconVisibility(action_id);
 +#if BUILDFLAG(ENABLE_CEF)
-+  // Cra: the toolbar is hidden under Cra's own, so nobody sees the icon pop out
++  // Drift: the toolbar is hidden under Drift's own, so nobody sees the icon pop out
 +  // and waiting for its 250 ms animation only delays the popup. Snap to the new
 +  // layout and open the popup right away.
 +  if (browser_->cef_delegate() && browser_->cef_delegate()->IsViewsHosted()) {

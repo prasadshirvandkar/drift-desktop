@@ -28,14 +28,14 @@ struct FloatingSidebarGeometryTests {
 
     /// Arc 1.172.2, a 264 pt sidebar: out with the pointer 250 pt left of the window, not at 270,
     /// and a sidebar that is out leaves at 252–257.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/350"),
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/350"),
           arguments: [(15.9, 100.0, true), (16.0, 100.0, false), (-80.0, 100.0, true), (-236.0, 100.0, true),
                       (-236.1, 100.0, false), (-80.0, 9.9, false), (-80.0, 890.1, false), (300.0, 100.0, false)])
     func besideTheWindowIsOffTheEdge(x: Double, y: Double, off: Bool) {
         #expect(FloatingSidebarGeometry.isOffLeftEdge(CGPoint(x: x, y: y), in: bounds, sidebarWidth: 264) == off)
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/350"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/350"))
     func aSidebarThatIsOutStaysWhileThePointerIsBesideTheWindow() {
         func hides(_ x: CGFloat, _ y: CGFloat, buttons: Int = 0) -> Bool {
             FloatingSidebarGeometry.shouldHide(at: CGPoint(x: x, y: y), in: bounds, sidebarWidth: 264, pressedMouseButtons: buttons)
@@ -52,13 +52,13 @@ struct FloatingSidebarGeometryTests {
     /// window (x 5.5 to 269.5, its top at 5.5) and its reveal swings 4 pt past that (peak 274 for 270), so
     /// its left edge stops short of the page, which starts 10 pt in. Drift's rested 8 pt in and swung 2 % of
     /// a wider sidebar's way (6.4 pt): at the peak 2–3 pt of the page showed left of it for a few frames.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/350"), arguments: [200.0, 264.0, 328.0, 480.0, 700.0])
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/350"), arguments: [200.0, 264.0, 328.0, 480.0, 700.0])
     func theRevealsPeakNeverUncoversThePage(sidebarWidth: Double) {
         let pageEdge = 10.0
         #expect(FloatingSidebarGeometry.margin + FloatingSidebarGeometry.revealOvershoot(sidebarWidth: sidebarWidth) <= pageEdge - 0.5)
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/350"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/350"))
     func theRevealSwingsArcsFourPoints() {
         #expect(FloatingSidebarGeometry.margin == 5)
         #expect(abs(FloatingSidebarSpring.arc.overshoot - 0.0154) < 0.0003, "Arc: 274 for 270")
@@ -68,7 +68,7 @@ struct FloatingSidebarGeometryTests {
         #expect(FloatingSidebarGeometry.revealOvershoot(sidebarWidth: 150) < 2.5, "a narrow one swings its own 1.54 %")
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/350"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/350"))
     func theSpringIsArcsUpToArcsTravelAndDampedMorePastIt() {
         #expect(FloatingSidebarSpring.reveal(travel: 269) == .arc)
         #expect(FloatingSidebarSpring.reveal(travel: 120) == .arc)
@@ -100,14 +100,14 @@ struct FloatingSidebarGeometryTests {
     }
 
     /// Arc: ~150 ms after a pointer thrown 100 pt past the edge comes to rest.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/350"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/350"))
     func aThrowPastTheEdgeBringsItOutOnceThePointerRests() {
         let steps = run([(300, 400, 0), (-80, 400, 0.03), (-80, 400, 0.063), (-80, 400, 0.097), (-80, 400, 0.13)])
         #expect(steps == [.away, .waiting, .waiting, .waiting, .reveal], "three looks of the 30 Hz poll after the first")
     }
 
     /// Arc: ~222 ms after the pointer crossed the edge when it keeps moving, whatever its speed.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/350"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/350"))
     func aPointerThatKeepsMovingWaitsLonger() {
         let steps = run([(300, 400, 0), (22, 400, 0.03), (-30, 400, 0.06), (-60, 400, 0.093), (-90, 400, 0.127),
                          (-120, 400, 0.16), (-150, 400, 0.193), (-180, 400, 0.227)])
@@ -117,7 +117,7 @@ struct FloatingSidebarGeometryTests {
 
     /// Arc: a pointer that reaches the zone from above, from below or from further left brings
     /// nothing out, however long it stays and moves there.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/350"),
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/350"),
           arguments: [CGPoint(x: -80, y: 950), CGPoint(x: -80, y: -50), CGPoint(x: -330, y: 400)])
     func onlyAPointerThatLeftTheWindowCounts(from start: CGPoint) {
         let steps = run([(start.x, start.y, 0), (-80, 400, 0.1), (-81, 400, 0.5), (-82, 402, 1), (-82, 402, 2)])
@@ -125,7 +125,7 @@ struct FloatingSidebarGeometryTests {
     }
 
     /// Arc: out 40 pt and in again within 30 ms shows nothing, and going back out starts over.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/350"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/350"))
     func backOverThePageBeforeTheWaitEndsIsNothing() {
         let steps = run([(300, 400, 0), (-40, 400, 0.02), (60, 400, 0.05), (60, 400, 0.3), (-40, 400, 0.33), (-40, 400, 0.39)])
         #expect(steps == [.away, .waiting, .away, .away, .waiting, .waiting])
@@ -133,7 +133,7 @@ struct FloatingSidebarGeometryTests {
 
     /// Leaving the zone outside the window (above it, or further left) ends it: coming back beside
     /// the window doesn't bring the sidebar out (Arc: T1c then T1d of the 11 Nov run).
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/350"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/350"))
     func leavingTheZoneOutsideTheWindowEndsIt() {
         let steps = run([(300, 400, 0), (-80, 400, 0.03), (-80, 920, 0.06), (-80, 400, 0.1), (-80, 400, 0.4),
                          (-300, 400, 0.5), (-80, 400, 0.6), (-80, 400, 1)])
@@ -141,7 +141,7 @@ struct FloatingSidebarGeometryTests {
     }
 
     /// A slow exit goes through the strip (the window's own 4 pt outside it included) and on.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/350"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/350"))
     func theStripLeadsOutToo() {
         let steps = run([(-300, 400, 0), (18, 400, 0.1), (10, 400, 0.13), (10, 400, 0.3)])
         #expect(steps == [.away, .away, .waiting, .reveal])

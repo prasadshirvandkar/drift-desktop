@@ -166,7 +166,7 @@ public struct PerfSessionInfo: Codable, Equatable, Sendable {
     /// Since `startedAt`, and how much of it the Mac slept.
     public var uptimeSeconds: Double
     public var asleepSeconds: Double
-    public var craVersion: String
+    public var driftVersion: String
     public var chromiumVersion: String
     /// This launch ran the onboarding (a fresh install, or one that never finished it).
     public var onboarding: Bool
@@ -175,19 +175,55 @@ public struct PerfSessionInfo: Codable, Equatable, Sendable {
     /// Whether this Drift writes files under Perf/ (it owns the data folder and recording is on).
     public var writesFiles: Bool
 
-    public init(id: String, launch: Int, startedAt: Date, uptimeSeconds: Double, asleepSeconds: Double = 0, craVersion: String,
+    public init(id: String, launch: Int, startedAt: Date, uptimeSeconds: Double, asleepSeconds: Double = 0, driftVersion: String,
                 chromiumVersion: String, onboarding: Bool, firstLaunchAt: Date?, previous: PerfPreviousSession?, writesFiles: Bool) {
         self.id = id
         self.launch = launch
         self.startedAt = startedAt
         self.uptimeSeconds = uptimeSeconds
         self.asleepSeconds = asleepSeconds
-        self.craVersion = craVersion
+        self.driftVersion = driftVersion
         self.chromiumVersion = chromiumVersion
         self.onboarding = onboarding
         self.firstLaunchAt = firstLaunchAt
         self.previous = previous
         self.writesFiles = writesFiles
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, launch, startedAt, uptimeSeconds, asleepSeconds, driftVersion, craVersion
+        case chromiumVersion, onboarding, firstLaunchAt, previous, writesFiles
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        launch = try c.decode(Int.self, forKey: .launch)
+        startedAt = try c.decode(Date.self, forKey: .startedAt)
+        uptimeSeconds = try c.decode(Double.self, forKey: .uptimeSeconds)
+        asleepSeconds = try c.decodeIfPresent(Double.self, forKey: .asleepSeconds) ?? 0
+        driftVersion = try c.decodeIfPresent(String.self, forKey: .driftVersion)
+            ?? c.decode(String.self, forKey: .craVersion)
+        chromiumVersion = try c.decode(String.self, forKey: .chromiumVersion)
+        onboarding = try c.decode(Bool.self, forKey: .onboarding)
+        firstLaunchAt = try c.decodeIfPresent(Date.self, forKey: .firstLaunchAt)
+        previous = try c.decodeIfPresent(PerfPreviousSession.self, forKey: .previous)
+        writesFiles = try c.decode(Bool.self, forKey: .writesFiles)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(launch, forKey: .launch)
+        try c.encode(startedAt, forKey: .startedAt)
+        try c.encode(uptimeSeconds, forKey: .uptimeSeconds)
+        try c.encode(asleepSeconds, forKey: .asleepSeconds)
+        try c.encode(driftVersion, forKey: .driftVersion)
+        try c.encode(chromiumVersion, forKey: .chromiumVersion)
+        try c.encode(onboarding, forKey: .onboarding)
+        try c.encodeIfPresent(firstLaunchAt, forKey: .firstLaunchAt)
+        try c.encodeIfPresent(previous, forKey: .previous)
+        try c.encode(writesFiles, forKey: .writesFiles)
     }
 
     /// Awake time: what rates per hour and CPU shares are taken over.

@@ -85,7 +85,7 @@ final class BoostEditorController {
         a.toValue = NSValue(caTransform3D: CATransform3DIdentity)
         a.duration = BoostEditorMotion.openDuration
         a.timingFunction = Self.easeOut
-        layer.add(a, forKey: "craBoostGrow")
+        layer.add(a, forKey: "driftBoostGrow")
         CATransaction.commit()
     }
 
@@ -261,7 +261,7 @@ private struct BoostEditorView: View {
                 Button("Reset all Edits") { model.resetAll() }
                 Button("Delete this Boost") { delete() }
                 Divider()
-                Button("All Boosts…") { NotificationCenter.default.post(name: .craShowBoostsLibrary, object: nil) }
+                Button("All Boosts…") { NotificationCenter.default.post(name: .driftShowBoostsLibrary, object: nil) }
             } label: {
                 HStack(spacing: 4) {
                     Text(model.boost.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(BoostStyle.ink).lineLimit(1)
@@ -505,5 +505,5 @@ private final class FirstClickHostingView<Content: View>: NSHostingView<Content>
 }
 
 extension Notification.Name {
-    static let craShowBoostsLibrary = Notification.Name("craShowBoostsLibrary")
+    static let driftShowBoostsLibrary = Notification.Name("driftShowBoostsLibrary")
 }

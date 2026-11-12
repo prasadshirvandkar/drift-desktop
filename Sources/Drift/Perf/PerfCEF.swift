@@ -74,13 +74,13 @@ enum PerfCEF {
                              windows: app.mainWindows.filter { $0.window?.isVisible == true }.count)
     }
 
-    /// Reads and resets the counters PageScript keeps in `__cra.lt` (long tasks) and `__cra.lf`
+    /// Reads and resets the counters PageScript keeps in `__drift.lt` (long tasks) and `__drift.lf`
     /// (long animation frames), and the frames the page's videos played and dropped since the last
     /// read (`getVideoPlaybackQuality`, remembered per element). A page without them (Drift's own
     /// pages, one still loading) or with nothing to say answers null.
     private static let readPageParams: String = {
         let js = """
-            (() => { const c = window.__cra, l = c?.lt; if (!l) return null;
+            (() => { const c = window.__drift, l = c?.lt; if (!l) return null;
               const f = c.lf || { n: 0, max: 0 }, q = c.vq || (c.vq = new WeakMap()); let vt = 0, vd = 0;
               for (const v of document.getElementsByTagName('video')) {
                 if (!(v instanceof HTMLVideoElement)) continue;

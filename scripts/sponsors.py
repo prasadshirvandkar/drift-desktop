@@ -16,7 +16,7 @@ one-time), and a custom amount gets the highest tier at or below it, as GitHub d
   - "logo": companies whose logo belongs on github.com/prasadshirvandkar/drift-desktop/support.
 
 Private sponsors are never named; they're listed so they can be reached privately.
-Needs VictorKildahl's token with the `user` (or `read:user`) scope.
+Needs a `gh` login with the `user` (or `read:user`) scope for the Drift maintainer.
 """
 import datetime as dt
 import json
@@ -60,7 +60,7 @@ def since_from(arg):
 
 def fetch():
     env = dict(os.environ)
-    env.setdefault("GH_TOKEN", sh("gh", "auth", "token", "--user", "VictorKildahl").strip())
+    env.setdefault("GH_TOKEN", sh("gh", "auth", "token", "--user", "prasadshirvandkar").strip())
     pages = sh("gh", "api", "graphql", "--paginate", "--slurp", "-f", f"query={QUERY}", env=env)
     pages = [p["data"]["viewer"] for p in json.loads(pages)]
     tiers = [t for t in pages[0]["sponsorsListing"]["tiers"]["nodes"] if not t["isCustomAmount"]]

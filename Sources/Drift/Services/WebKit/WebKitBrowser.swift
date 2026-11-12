@@ -684,8 +684,8 @@ final class WebKitBrowser: DriftBrowser, WKNavigationDelegate, WKUIDelegate, WKD
     static let isolatedAddOn = """
 
     (() => {
-      if (window.__craWebKit) return;
-      window.__craWebKit = true;
+      if (window.__driftWebKit) return;
+      window.__driftWebKit = true;
       const post = m => { try { webkit.messageHandlers.drift.postMessage(m); } catch {} };
       const media = () => [...document.querySelectorAll('video,audio')];
       let was = false;
@@ -817,7 +817,7 @@ final class WebKitBrowser: DriftBrowser, WKNavigationDelegate, WKUIDelegate, WKD
                 // WebKit decides when a hidden page sleeps; tab sleeping closes the page instead.
                 reply(completion, "{}", nil)
             default:
-                // Cra.discard, Cra.getFreezingState, Target.*: Chromium only. Each caller has a path for this.
+                // discard and getFreezingState are Chromium only. Each caller has a path for this.
                 reply(completion, nil, "\(method) is not available in a WebKit page")
             }
         }

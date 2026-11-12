@@ -16,7 +16,7 @@ struct ScreenshotPickTests {
         return CGRect(x: page.minX + s.minX, y: page.maxY - s.maxY, width: s.width, height: s.height)
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/346")) func aPickOverThePageTakesTheMainWindow() {
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/346")) func aPickOverThePageTakesTheMainWindow() {
         // Front to back, as Drift orders its children: status panel, then the page's Chrome window.
         let windows = [
             ScreenshotPick.Window(number: 3, frame: Self.strip),

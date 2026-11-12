@@ -18,7 +18,7 @@ struct ArcThemeImportTests {
 
     /// A one-colour Arc theme (blendedSingleColor) stays that colour, flat, whatever its vibrancy
     /// and text appearance (0.1.22 imported it as a gradient of another colour, #30).
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/30"), arguments: [
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/30"), arguments: [
         ("solidRedDark", "#E63333", 1.0, "dark"),
         ("solidWhiteDark", "#FFFFFF", 1.0, "dark"),
         ("solidWhiteLight", "#FFFFFF", 1.0, "light"),
@@ -56,7 +56,7 @@ struct ArcThemeImportTests {
 
     /// Arc's `single` theme never follows macOS: one without `contentOverBackgroundAppearance` takes
     /// the side its colours suit instead of Auto, so it is never swapped for a derived half (#171).
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/171"), arguments: [("solidRedDark", "dark"), ("solidWhiteLight", "light"), ("gradientVibrantLight", "light")])
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/171"), arguments: [("solidRedDark", "dark"), ("solidWhiteLight", "light"), ("gradientVibrantLight", "light")])
     func singleWithoutAppearanceKeepsItsSide(name: String, appearance: String) throws {
         let theme = try #require(ArcThemeImport.theme(from: Self.withoutAppearanceKey(Self.spaces[name]!)))
         #expect(theme.appearance == appearance && !theme.followsSystem)
@@ -74,7 +74,7 @@ struct ArcThemeImportTests {
     }
 
     /// An appearance-based theme with one half shows that half whatever macOS shows.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/171"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/171"))
     func appearanceBasedWithOneHalfKeepsIt() throws {
         var space = Self.spaces["gradientAppearanceBasedDark"]!
         var info = space["customInfo"] as! [String: Any], wt = info["windowTheme"] as! [String: Any]
@@ -86,7 +86,7 @@ struct ArcThemeImportTests {
     }
 
     /// A style Drift can't read falls back to the mid tone of Arc's derived palette, which keeps the hue.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/30"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/30"))
     func unknownStyleFallsBackToThePalettesMidTone() throws {
         let theme = try #require(Self.theme("unknownStyleWithPalette"))
         #expect(theme.solid && theme.colors == ["#8389FF", "#8389FF"])
@@ -186,7 +186,7 @@ struct SpaceThemeAppearanceTests {
     static let light = SpaceTheme(colors: ["#CDCDFC", "#FFE5E5"], intensity: 0.5, noise: 0, appearance: "light", accent: "#C8CAFF")
     static let dark = SpaceTheme(colors: ["#2C273B", "#32263A"], intensity: 1, noise: 0, appearance: "dark", accent: "#010220")
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/155"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/155"))
     func autoShowsTheHalfMacOSAsksFor() {
         let theme = SpaceTheme(light: Self.light, dark: Self.dark)
         #expect(theme.followsSystem)
@@ -202,7 +202,7 @@ struct SpaceThemeAppearanceTests {
 
     /// An Auto theme with one set of colours (saved before 0.1.29, or an import that had no second
     /// half) stays on the side its colours suit while macOS changes: no derived half (#171).
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/171"), arguments: ["#F8D558", "#2861B3", "#F25E6B"])
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/171"), arguments: ["#F8D558", "#2861B3", "#F25E6B"])
     func autoThemeWithOneHalfKeepsItsLook(hex: String) {
         let theme = SpaceTheme(colors: [hex, hex], intensity: 0.8, noise: 0.1, appearance: "auto")
         var own = theme
@@ -215,7 +215,7 @@ struct SpaceThemeAppearanceTests {
     /// follows macOS: a light half while macOS is light, a dark half while it is dark, both kept
     /// through a save, and the editor reopens on Auto. 0.1.30–0.1.32 saved one colour on Auto (the
     /// editor's default) as a fixed light or dark theme, and the space stopped following macOS (#155).
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/155"), arguments: SpaceColorPresets.pages.flatMap(\.swatches), 1...3)
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/155"), arguments: SpaceColorPresets.pages.flatMap(\.swatches), 1...3)
     func everySwatchOnAutoFollowsMacOS(swatch: [String], colours: Int) throws {
         // The pad's + adds colours round the wheel from the first (SpaceColorWheel).
         let first = SpaceColorWheel.hsb(swatch[0])
@@ -234,7 +234,7 @@ struct SpaceThemeAppearanceTests {
     }
 
     /// Light and Dark keep one look whatever macOS shows, for every swatch (#155).
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/155"), arguments: SpaceColorPresets.pages.flatMap(\.swatches), ["light", "dark"])
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/155"), arguments: SpaceColorPresets.pages.flatMap(\.swatches), ["light", "dark"])
     func everySwatchOnLightOrDarkKeepsOneLook(swatch: [String], appearance: String) {
         let theme = SpaceThemeVariants.theme(key: swatch, intensity: 0.5, noise: 0.2, appearance: appearance)
         #expect(!theme.followsSystem && theme.dark == nil && theme.appearance == appearance)
@@ -295,7 +295,7 @@ struct SpaceThemeAppearanceTests {
     /// purple light half and the dark half Arc's own default space has, following macOS, as Drift
     /// imports them; Light or Dark keeps that one half. It is saved with an empty pad, so the editor
     /// reopens on "Tap to pick a color for this space". Before, it drew a flat grey (#300).
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/300"), arguments: ["auto", "light", "dark"])
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/300"), arguments: ["auto", "light", "dark"])
     func noColourIsArcsColourlessTheme(appearance: String) throws {
         let arc = try #require(ArcThemeImportTests.theme("gradientAppearanceBasedDark"))
         let theme = SpaceThemeVariants.theme(key: [], intensity: 0.5, noise: 0, appearance: appearance)

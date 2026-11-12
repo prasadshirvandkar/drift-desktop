@@ -49,14 +49,14 @@ struct CleanURLTests {
 struct CopiedLinksTests {
     let a = UUID(), b = UUID(), c = UUID(), d = UUID()
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/322"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/322"))
     func severalPicksCopyEveryPickInSidebarOrder() {
         #expect(CleanURL.tabsToCopy(picked: [c, a], listed: [a, b, c, d], open: b) == [a, c])
         #expect(CleanURL.links(["https://a.example/?utm_source=x", "https://c.example/"])
             == "https://a.example/\nhttps://c.example/")
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/322"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/322"))
     func noPicksCopyTheOpenTab() {
         #expect(CleanURL.tabsToCopy(picked: [], listed: [a, b], open: b) == [b])
         #expect(CleanURL.tabsToCopy(picked: [], listed: [a, b], open: nil) == [])
@@ -65,7 +65,7 @@ struct CopiedLinksTests {
 
     /// A pick hidden since (its folder closed) still counts, as ⌘W still closes it; it goes after
     /// the listed picks.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/322"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/322"))
     func picksNoLongerListedFollowTheListedOnes() {
         #expect(CleanURL.tabsToCopy(picked: [d, b], listed: [a, b, c], open: a) == [b, d])
     }

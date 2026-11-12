@@ -765,7 +765,7 @@ public:
         if (process_type.empty()) {
             // The app lists them from the same data root as AppPaths/ExtensionStore. The
             // command line installs them in every profile; Drift's CEF build skips a profile
-            // --cra-load-extension-profiles leaves out (extension-profiles.patch, #131).
+            // The extension-profiles switch leaves these out (extension-profiles.patch, #131).
             if (g_extensionPaths.count) {
                 command_line->AppendSwitchWithValue("load-extension", CefStringFromNS([g_extensionPaths componentsJoinedByString:@","]));
                 if (g_extensionProfiles) command_line->AppendSwitchWithValue("cra-load-extension-profiles", CefStringFromNS(g_extensionProfiles));
@@ -794,7 +794,7 @@ public:
         std::string enabled = command_line->GetSwitchValue("enable-features");
         command_line->AppendSwitchWithValue("enable-features",
             (enabled.empty() ? "" : enabled + ",") + "ForceWebRequestProxyForTest,"
-            // Tab sleeping discards a page in place (Cra.discard), as Arc's Chromium does: the tab
+            // Tab sleeping discards a page in place, as Arc's Chromium does: the tab
             // keeps its back/forward list and scroll position, and loads again when shown (#153).
             + "WebContentsDiscard,"
             // Chrome keeps its video PiP's origin strip (favicon, host, a dark top scrim) on screen
@@ -985,7 +985,7 @@ static void DriftDevToolsLog(NSString* fmt, ...) {
 // shell as console messages; the shell then lays the page window over the
 // placeholder exactly like Chrome's BrowserView does.
 static const char kDriftDevToolsHooks[] =
-    "(function(){var h=window.InspectorFrontendHost;if(!h||h.__cra)return;h.__cra=1;"
+    "(function(){var h=window.InspectorFrontendHost;if(!h||h.__drift)return;h.__drift=1;"
     "function find(root,sel){var r=root.querySelector(sel);if(r)return r;var all=root.querySelectorAll('*');"
     "for(var i=0;i<all.length;i++){if(all[i].shadowRoot){var f=find(all[i].shadowRoot,sel);if(f)return f;}}return null;}"
     "function make(){var b=document.createElement('button');b.id='drift-close';b.title='Close DevTools';b.setAttribute('aria-label','Close DevTools');"
@@ -1685,7 +1685,7 @@ public:
     }
 
     // Chromium's audible state, which CEF has no callback for: the engine sends it as a
-    // "Cra.audible" message (scripts/cef-patches/audible-state.patch). "Cra.activate": an
+    // Audible-state message (scripts/cef-patches/audible-state.patch). Activate: an
     // extension asked for this tab to be in front (scripts/cef-patches/extension-tab-activate.patch),
     // or with true the page did (scripts/cef-patches/page-activate.patch).
     bool OnProcessMessageReceived(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,

@@ -239,7 +239,7 @@ public enum PeekLayout {
           const px = \(x) * vv.width + vv.offsetLeft, py = \(y) * vv.height + vv.offsetTop;
           let a = isFinite(px) ? link(deep(r => r.elementFromPoint(px, py))) : null;
           if (!a) a = link(deep(r => r.activeElement));
-          window.__craPeekSource = a || null;
+          window.__driftPeekSource = a || null;
           return a ? \(sourceRectJS) : null;
         })()
         """
@@ -248,7 +248,7 @@ public enum PeekLayout {
     /// The same link's rect again as the Peek closes (it may have moved), or null when it's gone.
     public static let sourceAgainScript = """
         (() => {
-          const a = window.__craPeekSource, vv = visualViewport;
+          const a = window.__driftPeekSource, vv = visualViewport;
           return a && a.isConnected ? \(sourceRectJS) : null;
         })()
         """

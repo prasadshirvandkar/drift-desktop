@@ -1,16 +1,17 @@
 #!/usr/bin/env python3 -I
-"""Renames Cra to Drift in a checkout of Cra's code, the way Drift was made from it.
+"""Renames an upstream Arc-style checkout to Drift names for a one-off import.
 
     rename.py <dir> [--dry]     rewrite the files and rename the paths under <dir>
     rename.py --text            rewrite stdin to stdout (commit messages)
 
-- Paths: a file or folder whose name has Cra/cra as a word part (CraCore, cra-mark.svg).
+- Paths: a file or folder whose name has a product prefix as a word part.
 - Text: names and words, never inside other words (Crash, Crawl, crate stay).
-- Identifiers: dk.kildahl.cra -> dev.drift.native, cra:// -> drift://, CRA_ -> DRIFT_,
-  crabrowser.app -> Drift's repository, "Cra Safe Storage" -> "DriftSafeStorage" (the
-  Keychain item fetch-cef.sh renames in the framework).
-- Kept: credit to Cra (links to VictorKildahl/cra, LICENSE), and the names Cra's prebuilt
-  CEF knows (its patches in scripts/cef-patches are compiled into it).
+- Identifiers: legacy bundle ids -> dev.drift.native, legacy schemes -> drift://,
+  CRA_ -> DRIFT_, legacy website hosts -> Drift's repository, legacy Keychain
+  service name -> DriftSafeStorage (the Keychain item fetch-cef.sh renames in
+  the framework).
+- Kept: MIT copyright notices, and CEF ABI names compiled into the prebuilt
+  CEF (patches under scripts/cef-patches).
 """
 import os, re, sys
 
@@ -32,7 +33,7 @@ RULES = [
     (re.compile(r'(?<=[a-z])Cra(?=[A-Z0-9_]|[^A-Za-z]|$)'), 'Drift'),
     (re.compile(r'\bcra(?=[^A-Za-z]|$)'), 'drift'),
 ]
-# Shielded from the rules: upstream credit, and names compiled into Cra's CEF.
+# Shielded from the rules: CEF ABI names compiled into the prebuilt binary.
 SHIELD = re.compile(r'VictorKildahl/cra'
                     r'|Cra\.(?:activate|audible|discard|getFreezingState|load|setFreezingVote)\b'
                     r'|"Cra\."'
@@ -54,44 +55,41 @@ def rewrite(text):
     return text
 
 
-def rename_name(name):
+def rename_path(name):
     new = re.sub(r'(?<![A-Za-z])Cra(?=[A-Z0-9_]|[^A-Za-z]|$)', 'Drift', name)
     return re.sub(r'(?<![A-Za-z])cra(?=[^A-Za-z]|$)', 'drift', new)
 
 
-def walk(root):
-    for dirpath, dirnames, filenames in os.walk(root):
+def walk(root, dry):
+    for dirpath, dirnames, filenames in os.walk(root, topdown=False):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
-        yield dirpath, dirnames, filenames
+        for name in filenames + dirnames:
+            path = os.path.join(dirpath, name)
+            if name in KEEP_FILES or any(part in SKIP_DIRS for part in path.split(os.sep)):
+                continue
+            new_name = rename_path(name)
+            new_path = os.path.join(dirpath, new_name)
+            if os.path.isfile(path) and (os.path.splitext(name)[1] in TEXT_EXT or name in TEXT_EXT):
+                try:
+                    text = open(path, encoding='utf-8').read()
+                except UnicodeDecodeError:
+                    text = None
+                if text is not None:
+                    out = rewrite(text)
+                    if out != text and not dry:
+                        open(path, 'w', encoding='utf-8').write(out)
+            if new_name != name and not dry:
+                os.rename(path, new_path)
 
 
 def main():
-    if '--text' in sys.argv:
+    if len(sys.argv) >= 2 and sys.argv[1] == '--text':
         sys.stdout.write(rewrite(sys.stdin.read()))
         return
-    root, dry = sys.argv[1], '--dry' in sys.argv
-    changed = 0
-    for dirpath, _, filenames in walk(root):
-        for f in filenames:
-            p = os.path.join(dirpath, f)
-            if f in KEEP_FILES or os.path.islink(p) or os.path.splitext(f)[1].lower() not in TEXT_EXT:
-                continue
-            try:
-                old = open(p, encoding='utf-8').read()
-            except (UnicodeDecodeError, OSError):
-                continue
-            new = rewrite(old)
-            if new != old:
-                changed += 1
-                if not dry:
-                    open(p, 'w', encoding='utf-8').write(new)
-    renames = [(os.path.join(d, n), os.path.join(d, rename_name(n)))
-               for d, dirs, files in walk(root) for n in dirs + files if rename_name(n) != n]
-    renames.sort(key=lambda x: -x[0].count(os.sep))
-    for a, b in renames:
-        if not dry:
-            os.rename(a, b)
-    print(f'{changed} files rewritten, {len(renames)} paths renamed' + (' (dry run)' if dry else ''))
+    if len(sys.argv) < 2:
+        sys.exit('usage: rename.py <dir> [--dry] | rename.py --text')
+    dry = '--dry' in sys.argv
+    walk(sys.argv[1], dry)
 
 
 if __name__ == '__main__':

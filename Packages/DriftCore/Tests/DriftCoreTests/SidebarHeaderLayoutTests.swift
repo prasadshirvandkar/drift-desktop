@@ -6,7 +6,7 @@ import Testing
 struct SidebarHeaderLayoutTests {
     /// 220 pt: ← → ↻ at 114, 148, 182 (32 pt, 2 pt apart, 6 pt from the edge); the toggle
     /// keeps its place after the traffic lights.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/287"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/287"))
     func regularDownTo214() {
         #expect(!SidebarHeaderLayout.isNarrow(width: 220))
         #expect(SidebarHeaderLayout.navButtons(width: 220).map(\.x) == [114, 148, 182])
@@ -20,7 +20,7 @@ struct SidebarHeaderLayoutTests {
 
     /// The switch, each width opened on its own: 213 and 212 regular (toggle at 73 and 72),
     /// 211 narrow (← → ••• at 121/149/177). Developer Mode pages: toggle at 71 beside ← at 105.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/287"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/287"))
     func switchesBetween212And211() {
         #expect(!SidebarHeaderLayout.isNarrow(width: 212))
         #expect(SidebarHeaderLayout.isNarrow(width: 211))
@@ -34,7 +34,7 @@ struct SidebarHeaderLayoutTests {
     /// 208 pt and down to Arc's 164 pt minimum: ← → ••• as touching 28 pt boxes, 6 pt from
     /// the edge (Arc: 118/146/174 at 208, 74/102/130 at 164), where Drift's 32 pt row would have
     /// run over the traffic lights and the toggle.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/287"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/287"))
     func narrowAt208AndDown() {
         #expect(SidebarHeaderLayout.isNarrow(width: 208))
         #expect(SidebarHeaderLayout.navButtons(width: 208).map(\.x) == [118, 146, 174])
@@ -44,7 +44,7 @@ struct SidebarHeaderLayoutTests {
 
     /// The ••• popover's tones from Arc's "Lab" theme (shadedDark 0.437, 0.336, −0.080):
     /// fill (17, 13, 0) and hovered row (81, 70, 26), within a channel step.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/287"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/287"))
     func moreMenuTones() {
         let ink = RGB(0.437, 0.336, -0.080)
         func bytes(_ c: RGB) -> [Double] { [c.r, c.g, c.b].map { ($0 * 255).rounded() } }

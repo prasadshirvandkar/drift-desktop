@@ -28,7 +28,7 @@ index f391095fa2..62f2614e19 100644
  #endif  // BUILDFLAG(IS_ANDROID)
  
 +#if BUILDFLAG(ENABLE_CEF)
-+// Cra: the client draws Arc's translate UI itself, so the page's translate
++// Drift: the client draws Arc's translate UI itself, so the page's translate
 +// steps and state go to it ("Cra.translate") instead of Chrome's bubble.
 +cef::BrowserDelegate* CraTranslateDelegate(content::WebContents* contents) {
 +  BrowserWindowInterface* browser =
@@ -173,7 +173,7 @@ index 1cd5843f5c..a0f9f87444 100644
    // bubble.
    void UndoTranslate();
  
-+  // Cra: the page's translate state for the client's own translate UI
++  // Drift: the page's translate state for the client's own translate UI
 +  // (Arc's): languages, whether translation is offered or done, and whether
 +  // the site is on the never-translate list.
 +  base::DictValue CraTranslateState();
@@ -185,7 +185,7 @@ index 1cd5843f5c..a0f9f87444 100644
        language_detection_driver_;
    std::unique_ptr<translate::TranslateManager> translate_manager_;
  
-+  // Cra: tells the client when the translate state changes.
++  // Drift: tells the client when the translate state changes.
 +  std::unique_ptr<translate::ContentTranslateDriver::TranslationObserver>
 +      cra_translation_observer_;
 +
@@ -199,7 +199,7 @@ diff --git a/cef/libcef/browser/chrome/browser_delegate.h b/cef/libcef/browser/c
    // chrome/app/chrome_command_ids.h.
    virtual bool IsAppMenuItemEnabled(int command_id) { return true; }
  
-+  // Cra: the page's translate state changed, as JSON
++  // Drift: the page's translate state changed, as JSON
 +  // (ChromeTranslateClient::CraTranslateState plus the step shown, if any).
 +  // The client shows its own translate UI instead of Chrome's bubble.
 +  virtual void TranslateStateChanged(const std::string& state) {}
@@ -216,7 +216,7 @@ diff --git a/cef/libcef/browser/chrome/chrome_browser_delegate.cc b/cef/libcef/b
    return nullptr;
 +}
 +
-+// Cra: delivered as a "Cra.translate" message from PID_BROWSER whose one
++// Drift: delivered as a "Cra.translate" message from PID_BROWSER whose one
 +// argument is the state's JSON.
 +void ChromeBrowserDelegate::TranslateStateChanged(const std::string& state) {
 +  auto browser = ChromeBrowserHostImpl::GetBrowserForBrowser(browser_);

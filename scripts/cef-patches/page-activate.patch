@@ -5,7 +5,7 @@ diff --git a/cef/libcef/browser/chrome/browser_delegate.h b/cef/libcef/browser/c
      return std::nullopt;
    }
  
-+  // Cra: a page asked to come to the front (window.focus(), or a service
++  // Drift: a page asked to come to the front (window.focus(), or a service
 +  // worker's clients.focus() after a notification click).
 +  virtual void PageActivationRequested() {}
 +
@@ -19,7 +19,7 @@ diff --git a/cef/libcef/browser/chrome/chrome_browser_delegate.cc b/cef/libcef/b
    return opener_host_ && opener_host_->is_views_hosted();
  }
  
-+// Cra: "Cra.activate" with true: the client selects the tab and brings its
++// Drift: "Cra.activate" with true: the client selects the tab and brings its
 +// window and the app to the front, as Chrome does for its own tabs.
 +void ChromeBrowserDelegate::PageActivationRequested() {
 +  auto browser = ChromeBrowserHostImpl::GetBrowserForBrowser(browser_);
@@ -71,7 +71,7 @@ diff --git a/chrome/browser/ui/browser_web_contents_delegate/browser_web_content
    }
    browser_->GetTabStripModel()->ActivateTabAt(index);
 +#if BUILDFLAG(ENABLE_CEF)
-+  // Cra: each page is a Views-hosted Browser with one tab, shown inside the
++  // Drift: each page is a Views-hosted Browser with one tab, shown inside the
 +  // client's own window, so the client brings the page forward itself.
 +  if (browser_->cef_delegate() && browser_->cef_delegate()->IsViewsHosted()) {
 +    browser_->cef_delegate()->PageActivationRequested();

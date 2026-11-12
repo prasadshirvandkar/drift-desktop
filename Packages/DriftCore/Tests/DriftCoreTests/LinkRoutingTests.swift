@@ -42,7 +42,7 @@ struct LinkRoutingTests {
 
     /// A Little Window route can name a space (#258): the route hands it on, the Little Window
     /// switch leaves it alone while it stays on.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/258"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/258"))
     func littleWindowRouteNamesItsSpace() {
         let work = UUID()
         var settings = AppSettings()
@@ -60,7 +60,7 @@ struct LinkRoutingTests {
     /// settings.json: a Little Window without a space is saved as before #258, so files don't change
     /// on update, and one with a space still reads as a Little Window in Drift from before #258
     /// instead of failing and taking every route with it.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/258"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/258"))
     func littleWindowSpaceFormat() throws {
         let work = try #require(UUID(uuidString: "A0000000-0000-0000-0000-000000000002"))
         let encoder = JSONEncoder()

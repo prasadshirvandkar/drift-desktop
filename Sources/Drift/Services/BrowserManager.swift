@@ -35,7 +35,7 @@ final class TabRuntime {
     var audibleAt: Date?
     /// Immediate sound state for music notes; the speaker's audible state has a 2 s hold.
     var soundPlaying = false
-    /// Tab sleeping discarded the page in place (Cra.discard): Chromium keeps its history and
+    /// Tab sleeping discarded the page in place: Chromium keeps its history and
     /// scroll position and loads it again when the tab is shown.
     var discarded = false
     /// Invalidates a pending sleep probe even when navigation returns to the same URL.
@@ -586,7 +586,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     /// Where a finished pass's lines go: drift.log (a test reads them here).
     var sleepPassLogged: (TabSleepPolicy.PassLog) -> Void = { for line in $0.lines { DriftLog.note(line) } }
 
-    /// Chrome's in-place discard (Cra.discard, which needs WebContentsDiscard). A CEF without it
+    /// Chrome's in-place discard (needs WebContentsDiscard). A CEF without it
     /// answers an error: the page closes instead, and its tab loads the URL again when shown.
     private func discard(_ id: UUID, _ rt: TabRuntime, _ url: String, _ policy: TabSleepPolicy, _ pass: SleepPass) {
         rt.browser.sendDevToolsMethod("Cra.discard", params: "{}") { [weak self, weak rt] result, error in
@@ -624,7 +624,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         wake(id, rt)
     }
 
-    /// Shown again: Chromium loads a discarded page when it becomes visible; Cra.load starts it
+    /// Shown again: Chromium loads a discarded page when it becomes visible; load starts it
     /// now, as Chrome does on selecting the tab, so a covered window doesn't wait.
     private func wake(_ id: UUID, _ rt: TabRuntime) {
         guard rt.discarded else { return }
@@ -638,7 +638,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         s?.data(using: .utf8).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
     }
 
-    /// Cra.getFreezingState's reasons for the page and the pages connected to it.
+    /// getFreezingState's reasons for the page and the pages connected to it.
     private static func freezingReasons(_ result: String?) -> [String] {
         guard let json = jsonObject(result) else { return [] }
         return (json["reasons"] as? [String] ?? []) + (json["connectedReasons"] as? [String] ?? [])
@@ -675,7 +675,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     /// voting for it in Chromium's freezing policy (its freeze token). The policy freezes it only
     /// while nothing it knows forbids that: sound now or lately, capture, a Web Lock or IndexedDB
     /// lock, a device, a WebRTC connection, notification permission. Showing the tab drops the
-    /// vote. Needs the CEF patch behind "Cra.setFreezingVote" (cef-patches/freezing-vote.patch);
+    /// vote. Needs the CEF patch behind setFreezingVote (cef-patches/freezing-vote.patch);
     /// an older CEF answers that the method doesn't exist and nothing freezes (GitHub #136).
     func freezeIdleTabs(hiddenLongerThan seconds: TimeInterval) {
         let cutoff = clock.now.addingTimeInterval(-seconds)
@@ -738,8 +738,8 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
             : e.type === 'checkbox' || e.type === 'radio' ? e.checked !== e.defaultChecked
             : e.tagName === 'SELECT' ? [...e.options].some(o => o.selected !== o.defaultSelected)
             : (e.value ?? '') !== '';
-          for (const [e, href] of window.__cra?.typed ?? []) {
-            if (!e.isConnected || href !== location.href) { window.__cra.typed.delete(e); continue; }
+          for (const [e, href] of window.__drift?.typed ?? []) {
+            if (!e.isConnected || href !== location.href) { window.__drift.typed.delete(e); continue; }
             if (edited(e)) return 'typed';
           }
           return '';
@@ -812,12 +812,12 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         let js = """
         (() => {
           if (typeof chrome === 'undefined' || typeof chrome.send !== 'function') return null;
-          return window.__craClearBrowsingData ??= new Promise(resolve => {
+          return window.__driftClearBrowsingData ??= new Promise(resolve => {
             const send = chrome.send;
             chrome.send = function (name, args) {
               if (name === 'clearBrowsingData') {
                 chrome.send = send;
-                window.__craClearBrowsingData = null;
+                window.__driftClearBrowsingData = null;
                 resolve(JSON.stringify((args ?? []).slice(1)));
               }
               return send.apply(this, arguments);
@@ -1057,7 +1057,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
             return
         case .setVolume(let v):
             nowPlaying?.update(id) { $0.volume = v }
-            let js = "(v => { if (window.__cra) window.__cra.volume = v; document.querySelectorAll('video,audio').forEach(m => m.volume = v); })(\(max(0, min(1, v))))"
+            let js = "(v => { if (window.__drift) window.__drift.volume = v; document.querySelectorAll('video,audio').forEach(m => m.volume = v); })(\(max(0, min(1, v))))"
             runtimes[id]?.browser.evaluate(inIsolatedWorld: PageScript.world, params: Self.evaluateParams(js, userGesture: false)) { _, _ in }
             return
         case .toggleMute, .show: return
@@ -1110,7 +1110,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     private func performWebKitNowPlaying(_ id: UUID, _ rt: TabRuntime, _ op: String) {
         let js = """
         ((op) => {
-          const drift = window.__cra, has = drift ? drift.query() : [];
+          const drift = window.__drift, has = drift ? drift.query() : [];
           const media = [...document.querySelectorAll('video,audio')];
           const playing = media.some(m => !m.paused && !m.ended);
           if (op === 'toggle') op = playing ? 'pause' : 'play';
@@ -1188,7 +1188,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         guard let browser = runtimes[id]?.browser else { return }
         let webKit = browser is WebKitBrowser
         let js = """
-        (() => { const has = \(webKit ? "window.__cra?.query() ?? []" : "[]");
+        (() => { const has = \(webKit ? "window.__drift?.query() ?? []" : "[]");
           return (has.includes('previoustrack') ? 'p' : '') + (has.includes('nexttrack') ? 'n' : '') + (document.querySelector('video') ? 'v' : ''); })()
         """
         browser.evaluate(inIsolatedWorld: PageScript.world, params: Self.evaluateParams(js, userGesture: false)) { [weak self] result, _ in
@@ -1269,7 +1269,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         if committed {
             shareTheme(id, with: browser)
             applyBoost(to: browser, clearing: false)
-            if let css = store.cookieBannerCSS(item: id) { adopt(css, as: "__craCookieBanners", in: browser) }
+            if let css = store.cookieBannerCSS(item: id) { adopt(css, as: "__driftCookieBanners", in: browser) }
         }
         delegate?.browserManagerDidUpdate(id)
     }
@@ -1280,7 +1280,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     private func shareTheme(_ id: UUID, with browser: DriftBrowser) {
         let systemDark = NSApp?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         guard let css = store.themeDataCSS(item: id, systemDark: systemDark) else { return }
-        adopt(css, as: "__craArcTheme", in: browser)
+        adopt(css, as: "__driftArcTheme", in: browser)
     }
 
     /// Arc's Boosts: the site's boost for this page (set by the app; BoostStore), nil for none.
@@ -1292,7 +1292,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         let boost = Self.boostFor?(browser.currentURL)
         // A new document has nothing adopted: no call unless there is a boost to put on it.
         guard boost != nil || clearing else { return }
-        adopt(boost?.css ?? "", as: "__craBoost", in: browser)
+        adopt(boost?.css ?? "", as: "__driftBoost", in: browser)
         if let js = boost?.js, !js.isEmpty { browser.executeJavaScript(js) }
     }
 

@@ -15,7 +15,7 @@ index 8b077f0..ff7fc60 100644
      return true;
    }
  
-+  // Cra: a Chrome-style extension popup (ExtensionPopup's ExtensionViewHost) has
++  // Drift: a Chrome-style extension popup (ExtensionPopup's ExtensionViewHost) has
 +  // no CefBrowser, so its renderer otherwise waits out the 2 s new browser info
 +  // timeout before the popup page loads.
 +  if (extensions::GetViewType(web_contents) ==
