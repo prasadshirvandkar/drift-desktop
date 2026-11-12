@@ -20,7 +20,7 @@ index 6fc50b6960..2d7a54a5ca 100644
      Profile* profile) {
 -  constexpr char kKeychainAccessGroup[] =
 -      MAC_TEAM_IDENTIFIER_STRING "." MAC_BUNDLE_IDENTIFIER_STRING ".webauthn";
-+  // Cra: "<application-identifier>.webauthn" of the running app, so an embedder
++  // Drift: "<application-identifier>.webauthn" of the running app, so an embedder
 +  // signed with its own team can keep passkeys in the keychain. Chromium's
 +  // branding has no team ID; without the entitlement this falls back to it.
 +  static const base::NoDestructor<std::string> kKeychainAccessGroup([] {

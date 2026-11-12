@@ -3266,7 +3266,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         if b is WebKitBrowser { return show(true) }
         var shown = false
         let once = { (value: Bool?) in if !shown { shown = true; show(value) } }
-        b.evaluate(inIsolatedWorld: PageScript.world, params: #"{"expression":"window.__cra?.drm === true","returnByValue":true}"#) { result, _ in
+        b.evaluate(inIsolatedWorld: PageScript.world, params: #"{"expression":"window.__drift?.drm === true","returnByValue":true}"#) { result, _ in
             let drm = result.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
                 .flatMap { $0["result"] as? [String: Any] }?["value"] as? Bool == true
             DispatchQueue.main.async { once(drm ? false : nil) }
@@ -3503,7 +3503,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     private func setZapping(_ on: Bool) {
         guard let b = currentBrowser else { return }
         if on { b.executeJavaScript(Self.zapScript); return }
-        b.sendDevToolsMethod("Runtime.evaluate", params: #"{"expression":"(()=>{const z=window.__craZap;if(!z)return '[]';z.stop();return JSON.stringify(z.hidden)})()","returnByValue":true}"#) { result, _ in
+        b.sendDevToolsMethod("Runtime.evaluate", params: #"{"expression":"(()=>{const z=window.__driftZap;if(!z)return '[]';z.stop();return JSON.stringify(z.hidden)})()","returnByValue":true}"#) { result, _ in
             MainActor.assumeIsolated {
                 let o = result.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
                 let text = (o?["result"] as? [String: Any])?["value"] as? String ?? "[]"
@@ -3518,16 +3518,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     private var pickAnswer: BoostPicker.Action?
 
     static let zapScript = """
-    (()=>{if(window.__craZap)return;const hidden=[];let over=null;
+    (()=>{if(window.__driftZap)return;const hidden=[];let over=null;
     const sel=e=>{if(e.id)return '#'+CSS.escape(e.id);const p=[];for(let n=e;n&&n.nodeType===1&&n!==document.body&&p.length<5;n=n.parentElement){
     if(n.id){p.unshift('#'+CSS.escape(n.id));break}let i=1;for(let s=n.previousElementSibling;s;s=s.previousElementSibling)if(s.tagName===n.tagName)i++;
     p.unshift(n.tagName.toLowerCase()+':nth-of-type('+i+')')}return (p[0]&&p[0][0]==='#'?'':'body > ')+p.join(' > ')};
-    const mark=e=>{if(over)over.style.outline=over.__craOutline||'';over=e;if(e){e.__craOutline=e.style.outline;e.style.outline='2px solid #ff3b30'}};
+    const mark=e=>{if(over)over.style.outline=over.__driftOutline||'';over=e;if(e){e.__driftOutline=e.style.outline;e.style.outline='2px solid #ff3b30'}};
     const page=t=>t===document.body||t===document.documentElement;
     const move=ev=>mark(page(ev.target)?null:ev.target);
     const click=ev=>{ev.preventDefault();ev.stopPropagation();const t=ev.target;if(page(t))return;mark(null);hidden.push(sel(t));t.style.display='none'};
     document.addEventListener('mouseover',move,true);document.addEventListener('click',click,true);
-    window.__craZap={hidden,stop(){document.removeEventListener('mouseover',move,true);document.removeEventListener('click',click,true);mark(null);delete window.__craZap}}})()
+    window.__driftZap={hidden,stop(){document.removeEventListener('mouseover',move,true);document.removeEventListener('click',click,true);mark(null);delete window.__driftZap}}})()
     """
 
     // MARK: Arc parity (docs/arc-parity.md)

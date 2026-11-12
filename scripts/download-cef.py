@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Recover an unavailable Drift release download through its verified GitHub API asset."""
+"""Recover an unavailable CEF release download through its verified GitHub API asset."""
 import hashlib
 import json
 from pathlib import Path
@@ -9,7 +9,10 @@ import sys
 import tempfile
 from urllib.parse import quote
 
-API = "https://api.github.com/repos/VictorKildahl/cra"
+# Official Drift CEF archives may be published on either host while mirroring settles.
+RELEASE_URL = re.compile(
+    r"https://github\.com/(prasadshirvandkar/drift-desktop|VictorKildahl/cra)/releases/download/([^/?#]+)/([^/?#]+)"
+)
 
 
 def download(url, destination, accept=None):
@@ -28,13 +31,14 @@ def fetch(url, destination):
             download(url, archive)
         except subprocess.CalledProcessError:
             # A custom CEF_URL must never silently become a different Drift build.
-            release = re.fullmatch(r"https://github\.com/VictorKildahl/cra/releases/download/([^/?#]+)/([^/?#]+)", url)
+            release = RELEASE_URL.fullmatch(url)
             if release is None:
                 raise
-            tag, name = release.groups()
+            repo, tag, name = release.groups()
+            api = "https://api.github.com/repos/" + repo
             print("Release download failed; trying the same asset through GitHub's API.", file=sys.stderr)
             metadata = Path(folder) / "release.json"
-            download(API + "/releases/tags/" + quote(tag, safe=""), metadata, "application/vnd.github+json")
+            download(api + "/releases/tags/" + quote(tag, safe=""), metadata, "application/vnd.github+json")
             assets = json.loads(metadata.read_text())["assets"]
             asset = next((item for item in assets if item.get("name") == name), None)
             if asset is None:
@@ -45,7 +49,7 @@ def fetch(url, destination):
             identifier = asset.get("id")
             if type(identifier) is not int or identifier <= 0:
                 raise ValueError("The CEF asset ID is invalid.")
-            download(API + "/releases/assets/" + str(identifier), archive, "application/octet-stream")
+            download(api + "/releases/assets/" + str(identifier), archive, "application/octet-stream")
             checksum = hashlib.sha256()
             with archive.open("rb") as source:
                 for chunk in iter(lambda: source.read(1024 * 1024), b""):

@@ -8,7 +8,7 @@ struct SidebarAddressEditTests {
 
     /// Off is Arc's field (the command bar); on, a click edits in place. With no tab there is no
     /// address to edit, so the bar makes a new tab either way.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/344"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/344"))
     func clickEditsInPlaceOnlyWhenTurnedOnAndATabIsSelected() {
         #expect(SidebarAddressEdit.click(editInPlace: true, hasTab: true) == .editInPlace)
         #expect(SidebarAddressEdit.click(editInPlace: false, hasTab: true) == .commandBarEditURL)
@@ -17,7 +17,7 @@ struct SidebarAddressEditTests {
     }
 
     /// Return loads an address, or searches for anything else, in the tab; an empty field loads nothing.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/344"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/344"))
     func returnLoadsAnAddressOrASearchInTheTab() {
         let page = "https://example.org/a"
         #expect(SidebarAddressEdit.commit(typed: "example.org/b", currentURL: page, pinned: false, searchURL: search) == .load("https://example.org/b"))
@@ -28,7 +28,7 @@ struct SidebarAddressEditTests {
     }
 
     /// A pinned tab keeps to its host, as with ⌘L: another host opens in a new Today tab.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/344"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/344"))
     func aPinnedTabSendsAnotherHostToANewTab() {
         let page = "https://example.org/a"
         #expect(SidebarAddressEdit.commit(typed: "example.org/b", currentURL: page, pinned: true, searchURL: search) == .load("https://example.org/b"))
@@ -37,7 +37,7 @@ struct SidebarAddressEditTests {
     }
 
     /// Off in a settings.json written before #344, and it survives a save.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/344"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/344"))
     func settingDefaultsOffAndRoundTrips() throws {
         let decoder = JSONDecoder()
         let older = try decoder.decode(AppSettings.self, from: Data("{}".utf8))

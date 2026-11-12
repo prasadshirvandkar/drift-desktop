@@ -16,10 +16,10 @@ diff --git a/chrome/browser/ui/extensions/extension_side_panel_utils.cc b/chrome
    return GetTabRegistry(tabs::TabInterface::MaybeGetFromContents(web_contents));
  }
  
-+// Cra: see SetCraSidePanelHandler.
++// Drift: see SetCraSidePanelHandler.
 +CraSidePanelHandler g_cra_side_panel_handler = nullptr;
 +
-+// Cra: hands the request to Cra when `browser_window` is a page CEF hosts.
++// Drift: hands the request to Cra when `browser_window` is a page CEF hosts.
 +// `web_contents` defaults to the window's active page. True when Cra took it.
 +bool ForwardToCra(BrowserWindowInterface* browser_window,
 +                  content::WebContents* web_contents,
@@ -117,7 +117,7 @@ diff --git a/chrome/browser/ui/extensions/extension_side_panel_utils.h b/chrome/
  
  namespace extensions::side_panel_util {
  
-+// Cra: Cra shows extension side panels in its own windows. While a handler is
++// Drift: Cra shows extension side panels in its own windows. While a handler is
 +// set, a request for a browser that CEF hosts in a views window goes to it
 +// (with that browser's active page) instead of to Chrome's side panel, which
 +// CEF's hidden browser view never shows. The handler returns false to leave
@@ -146,7 +146,7 @@ diff --git a/chrome/browser/extensions/api/messaging/chrome_messaging_delegate.c
  
  std::optional<base::DictValue> ChromeMessagingDelegate::MaybeGetTabInfo(
      content::WebContents* web_contents) {
-+  // Cra: a side panel page that Cra hosts in a tab of its own (marked by
++  // Drift: a side panel page that Drift hosts in a tab of its own (marked by
 +  // Cra.extensionSidePanel) sends without a tab, as Chrome's side panel does.
 +  if (web_contents &&
 +      GetViewType(web_contents) == mojom::ViewType::kExtensionSidePanel) {
@@ -163,7 +163,7 @@ diff --git a/chrome/browser/extensions/api/tabs/tabs_api.cc b/chrome/browser/ext
  #include "extensions/common/manifest_handlers/incognito_info.h"
  #include "extensions/common/mojom/api_permission_id.mojom-shared.h"
 +#include "extensions/common/mojom/view_type.mojom.h"
-+// Cra: GetViewType, for side panels Cra hosts (Cra.extensionSidePanel).
++// Drift: GetViewType, for side panels Cra hosts (Cra.extensionSidePanel).
 +#include "extensions/browser/view_type_utils.h"
  #include "extensions/common/permissions/permissions_data.h"
  #include "services/metrics/public/cpp/ukm_builders.h"
@@ -172,7 +172,7 @@ diff --git a/chrome/browser/extensions/api/tabs/tabs_api.cc b/chrome/browser/ext
    // a tab, return nothing (making the returned value undefined to the
    // extension), rather than an error.
    content::WebContents* caller_contents = GetSenderWebContents();
-+  // Cra: a side panel page that Cra hosts in a tab of its own (marked by
++  // Drift: a side panel page that Drift hosts in a tab of its own (marked by
 +  // Cra.extensionSidePanel) is not a tab, as in Chrome.
 +  if (caller_contents && GetViewType(caller_contents) ==
 +                             mojom::ViewType::kExtensionSidePanel) {
@@ -189,7 +189,7 @@ diff --git a/extensions/browser/api/runtime/runtime_api.cc b/extensions/browser/
    mojom::ViewType view_type = extensions::GetViewType(&web_contents);
  
 -  if (view_type == extensions::mojom::ViewType::kDeveloperTools) {
-+  // Cra: also a side panel page that Cra hosts in a tab of its own (marked by
++  // Drift: also a side panel page that Drift hosts in a tab of its own (marked by
 +  // Cra.extensionSidePanel): Chrome's side panel has no tab.
 +  if (view_type == extensions::mojom::ViewType::kDeveloperTools ||
 +      view_type == extensions::mojom::ViewType::kExtensionSidePanel) {

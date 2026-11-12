@@ -7,7 +7,7 @@ struct TabTearOffTests {
     // Victor's built-in display: 1728 × 1117, the menu bar takes the top 33 pt.
     let visible = CGRect(x: 0, y: 0, width: 1728, height: 1084)
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/219"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/219"))
     func onlyATabLetGoOutsideEveryWindowTearsOff() {
         #expect(TabTearOff.tearsOff(isTab: true, incognito: false, dropAccepted: false, overAppWindow: false))
         // Dropped on a sidebar, or let go over a Drift window (its page, its toolbar): no new window.
@@ -18,7 +18,7 @@ struct TabTearOffTests {
         #expect(!TabTearOff.tearsOff(isTab: true, incognito: true, dropAccepted: false, overAppWindow: false))
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/219"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/219"))
     func nearTheTopLeftTheWindowStopsTwentyPointsInside() {
         // Arc: a 1000 × 760 window's tab let go at (350, 300) from the top left opened at
         // (20, 53) from the top left: 20 pt inside the visible frame on both sides.
@@ -26,7 +26,7 @@ struct TabTearOffTests {
         #expect(f == CGRect(x: 20, y: 1117 - 53 - 760, width: 1000, height: 760))
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/219"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/219"))
     func arcsDropsInTheOpenCentreOnThePointer() {
         // Arc 1.172: a 926 × 500 window's tab let go at (1100, 700) and (500, 820) from the top left
         // opened at (637, 450) and (37, 570) from the top left.
@@ -37,7 +37,7 @@ struct TabTearOffTests {
         }
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/219"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/219"))
     func inTheOpenTheWindowCentresOnThePointer() {
         let f = TabTearOff.frame(size: CGSize(width: 700, height: 500), droppedAt: CGPoint(x: 900, y: 500), visible: visible)
         #expect(f == CGRect(x: 550, y: 250, width: 700, height: 500))
@@ -46,7 +46,7 @@ struct TabTearOffTests {
         #expect(g == CGRect(x: 1728 - 20 - 700, y: 20, width: 700, height: 500))
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/219"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/219"))
     func aWindowLargerThanTheScreenShrinksToFit() {
         let f = TabTearOff.frame(size: CGSize(width: 2560, height: 1440), droppedAt: CGPoint(x: 900, y: 500), visible: visible)
         #expect(f == CGRect(x: 20, y: 20, width: 1688, height: 1044))

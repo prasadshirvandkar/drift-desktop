@@ -12,7 +12,7 @@ Everything is scripted; the only manual part is obtaining the certificate once.
 2. **Developer ID Application certificate.** In Xcode → Settings → Accounts → Manage
    Certificates, add "Developer ID Application". Export it from Keychain Access as a
    `.p12` with a password. Note the identity string, for example
-   `Developer ID Application: Victor Kildahl (ABCDE12345)`:
+   `Developer ID Application: Prasad Shirvandkar (TEAMID)`:
    `security find-identity -v -p codesigning`.
 3. **Notarization credentials.** Create an app-specific password at appleid.apple.com.
    Locally you can store it once: `xcrun notarytool store-credentials drift --apple-id
@@ -70,7 +70,7 @@ lists who the tiers promise a name in these notes (one-time $50 and up since the
 monthly $5 and up once a year), which Backers to ask first about the next big feature, and
 which companies need their logo on /support. Thank monthly sponsors with their `@login` in
 the sentence, so next year's run sees they were thanked. Private sponsors are counted, never
-named. It needs the VictorKildahl `gh` login with the `user` scope. Also list the public
+named. It needs the Drift maintainer `gh` login with the `user` scope. Also list the public
 sponsors you thank in the release's `sponsors` field (`login` and `name`), which puts their
 GitHub avatars under the summary on the release's page.
 
@@ -123,7 +123,7 @@ plus one `SHA256SUMS.txt` for all four archives. The names carry no version so
 
 ```sh
 DRIFT_VERSION=0.1.0 \
-DRIFT_SIGN_IDENTITY="Developer ID Application: Victor Kildahl (ABCDE12345)" \
+DRIFT_SIGN_IDENTITY="Developer ID Application: Prasad Shirvandkar (TEAMID)" \
 NOTARY_KEYCHAIN_PROFILE=drift \
 scripts/release.sh
 ```
@@ -375,6 +375,6 @@ Someone who installed from the DMG first gets "there is already an App at
 **Homebrew's own list.** `brew install --cask drift` needs the cask in
 [Homebrew/homebrew-cask](https://github.com/Homebrew/homebrew-cask). Its audit
 (`brew audit --cask --new --online`) wants the repository to be 30 days old, which
-VictorKildahl/cra is from 23 November 2026. It meets the star bar for a cask its own author
+Drift meets the star bar for a Homebrew cask its own author
 sends (225). Once that's merged, Homebrew's autobump follows the `livecheck` block, the
 tap's workflow can go, and the docs switch to `brew install --cask drift`.

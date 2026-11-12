@@ -3,7 +3,7 @@ import Testing
 
 /// GitHub #139: Arc 1.171's close buttons, as recorded in an offline Arc.
 struct SidebarCloseTests {
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/139"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/139"))
     func tabRows() {
         let open = SidebarClose.tab(pinned: true, current: true, navigatedAway: false, peeked: false)
         #expect(open.minus && open.help == "Close and Keep Pinned (⌘W)")
@@ -17,7 +17,7 @@ struct SidebarCloseTests {
         #expect(SidebarClose.tab(pinned: false, current: false, navigatedAway: true, peeked: true).help == "Archive this tab")
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/139"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/139"))
     func splitRows() {
         #expect(SidebarClose.split(pinned: true, current: true) == .row(.init(action: .keep, help: "Close this item (⌘W)")))
         #expect(SidebarClose.split(pinned: true, current: false) == .row(.init(action: .archive, help: "Archive this item")))
@@ -25,7 +25,7 @@ struct SidebarCloseTests {
         #expect(SidebarClose.split(pinned: false, current: true) == .perPane(.init(action: .archive, help: "Archive this item")))
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/139"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/139"))
     func commandW() {
         #expect(SidebarClose.commandW(anyToday: true) == .archive)
         #expect(SidebarClose.commandW(anyToday: false) == .keep)

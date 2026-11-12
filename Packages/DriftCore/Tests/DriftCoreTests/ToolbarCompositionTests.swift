@@ -12,7 +12,7 @@ struct ToolbarCompositionTests {
     }
 
     /// The full bar with the sidebar hidden: the toggle first, then ← → ↻ (#50).
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/50"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/50"))
     func theFullBar() {
         let full = bar(.normal, back: true, loading: true, pinned: ["a", "b"])
         // Toggle, ← → and ↻ (an ✕ while loading); pinned extensions, Extensions, Split View.
@@ -22,7 +22,7 @@ struct ToolbarCompositionTests {
 
     /// With no extension installed the sliders still open the Site Control Center (Share, Boost,
     /// Capture, the site's settings), as in Arc (#226).
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/226"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/226"))
     func theSlidersShowWithoutExtensions() {
         #expect(bar(.normal).right == [.extensions, .addSplit])
         #expect(bar(.normal, split: true).right == [.extensions, .splitOptions, .closePane])
@@ -30,7 +30,7 @@ struct ToolbarCompositionTests {
 
     /// The sidebar's URL field (toolbar hidden): pins while they fit, Copy Link, then the sliders,
     /// with or without extensions (#226).
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/226"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/226"))
     func theURLFieldHasTheSlidersWithoutExtensions() {
         #expect(T.urlFieldAccessories(pinnedExtensions: [], fieldWidth: 224) == [.copyURL, .extensions])
         #expect(T.urlFieldAccessories(pinnedExtensions: ["a", "b"], fieldWidth: 224)
@@ -40,7 +40,7 @@ struct ToolbarCompositionTests {
     }
 
     /// With the sidebar shown its header carries the toggle and the bar has none (#50).
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/50"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/50"))
     func theShownSidebarCarriesTheToggle() {
         // Arc 1.171, #50: the sidebar's header has the toggle, the bar none.
         #expect(bar(.normal, sidebar: true).left == [.back(enabled: false), .forward(enabled: false), .reload(loading: false, enabled: true)])
@@ -48,21 +48,21 @@ struct ToolbarCompositionTests {
         #expect(bar(.developer, sidebar: true).left.isEmpty)
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/178")) func theFocusedPaneHasEverythingButTheToggleAndSplitView() {
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/178")) func theFocusedPaneHasEverythingButTheToggleAndSplitView() {
         // Arc 1.171 (#178): ← → ↻ · address · pinned extensions · Extensions · options · close.
         let pane = bar(.normal, split: true, back: true, loading: true, pinned: ["a"])
         #expect(pane.left == [.back(enabled: true), .forward(enabled: false), .reload(loading: true, enabled: true)])
         #expect(pane.right == [.pinnedExtension("a"), .extensions, .splitOptions, .closePane])
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/178")) func anUnfocusedPaneShowsOnlyTheEssentials() {
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/178")) func anUnfocusedPaneShowsOnlyTheEssentials() {
         // Arc's onlyShowEssentialControls: ← →, the address and close.
         let pane = bar(.normal, split: true, focused: false, back: true, pinned: ["a"])
         #expect(pane.left == [.back(enabled: true), .forward(enabled: false)])
         #expect(pane.right == [.closePane])
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/178")) func hoveringAnUnfocusedPaneRevealsItsControls() {
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/178")) func hoveringAnUnfocusedPaneRevealsItsControls() {
         // Arc's onHover blueprint: the focused pane's set, so a click that focuses it moves nothing.
         let pane = bar(.normal, split: true, focused: false, hovered: true, pinned: ["a"])
         #expect(pane.left == [.back(enabled: false), .forward(enabled: false), .reload(loading: false, enabled: true)])
@@ -70,13 +70,13 @@ struct ToolbarCompositionTests {
         #expect(pane == bar(.normal, split: true, pinned: ["a"]))
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/178")) func hoverChangesNothingOutsideASplit() {
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/178")) func hoverChangesNothingOutsideASplit() {
         let a = bar(.normal, pinned: ["a"])
         #expect(bar(.normal, hovered: true, pinned: ["a"]) == a)
         #expect(bar(.normal, focused: false, pinned: ["a"]) == a)
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/178")) func anEmptyPaneHasGreyedNavigationAndClose() {
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/178")) func anEmptyPaneHasGreyedNavigationAndClose() {
         for focused in [true, false] {
             for hovered in [true, false] {
                 let pane = bar(.emptyPane, split: true, focused: focused, hovered: hovered, pinned: ["a"])
@@ -94,7 +94,7 @@ struct ToolbarCompositionTests {
 
     /// The developer bar: Copy, a divider, then Console, Network and Inspect (#88), then Arc's
     /// Extensions Menu before the pinned extensions and Split View (Arc 1.171, AX read 8 Nov 2026).
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/88"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/88"))
     func theDeveloperBar() {
         // Copy · divider · Console, Network, Inspect before the right end (Arc 1.170, #88).
         let dev = bar(.developer, pinned: ["a", "b"])
@@ -109,7 +109,7 @@ struct ToolbarCompositionTests {
 struct ToolbarTranslateTests {
     typealias T = ToolbarComposition
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/310"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/310"))
     func translatablePageHasTheButton() {
         let bar = T(kind: .normal, inSplit: false, sidebarVisible: true, focusedPane: true, canGoBack: false, canGoForward: false,
                     isLoading: false, pinnedExtensions: [], translatable: true)
@@ -131,7 +131,7 @@ struct ToolbarTranslateTests {
 struct ToolbarBlockedPopupsTests {
     typealias T = ToolbarComposition
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/357"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/357"))
     func blockedPopupsHaveTheButton() {
         let bar = T(kind: .normal, inSplit: false, sidebarVisible: true, focusedPane: true, canGoBack: false, canGoForward: false,
                     isLoading: false, pinnedExtensions: [], translatable: true, blockedPopups: true)

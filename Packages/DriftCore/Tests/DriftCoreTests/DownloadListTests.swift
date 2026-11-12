@@ -19,7 +19,7 @@ struct DownloadListTests {
 
     /// A download still running shows on Library ▸ Downloads, not only in the tray, with the ones
     /// that failed this session; newest first, next to the finished files still on disk.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/245"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/245"))
     func libraryListsRunningDownloads() {
         let old = entry("report.pdf", at: 0), gone = entry("deleted.zip", at: 10), done = entry("photo.jpg", at: 20)
         let rows = DownloadList.library(entries: [old, gone, done], live: [live(7, "big.dmg", at: 30), live(8, "broken.iso", at: 5, failed: true)],

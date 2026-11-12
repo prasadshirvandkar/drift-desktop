@@ -94,7 +94,7 @@ struct ModelFixtureTests {
     /// Auto spaces keep both halves through a load (#155). A dark half without its optional fields
     /// gets them off, and one that can't be read is dropped with its space kept: until 0.1.33 either
     /// set the whole sidebar.json aside as corrupt.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/155"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/155"))
     func autoSpacesKeepBothHalves() throws {
         let (loaded, _) = try Self.load("sidebar-auto-theme.json", as: SidebarDocument.self)
         #expect(loaded.spaces.map(\.title) == ["Editor Auto", "Short half", "Broken half"])
@@ -107,7 +107,7 @@ struct ModelFixtureTests {
 
     /// 0.1.31's Edit Space… → Save wrote 🌱 beside an imported space's symbol (#205): the symbol
     /// stays and the emoji goes, so the sidebar draws one icon again.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/205"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/205"))
     func stackedSpaceIconLoadsAsItsSymbol() throws {
         let (loaded, _) = try Self.load("sidebar-stacked-icon.json", as: SidebarDocument.self)
         #expect(loaded.spaces.map(\.emoji) == [""])
@@ -168,7 +168,7 @@ struct ModelFixtureTests {
         #expect(empty.choosing(.webKit, for: "https://www.viaplay.dk/").added == ["www.viaplay.dk"])
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/107"), arguments: ["pinned-extensions.json", "pinned-extensions-profiles.json"])
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/107"), arguments: ["pinned-extensions.json", "pinned-extensions-profiles.json"])
     func pinnedExtensionsLoadAsRecorded(name: String) throws {
         let (loaded, recorded) = try Self.load(name, as: PinnedExtensions.self)
         #expect(loaded == recorded)

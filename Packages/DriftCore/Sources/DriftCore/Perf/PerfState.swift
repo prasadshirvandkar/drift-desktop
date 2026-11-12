@@ -144,7 +144,7 @@ public struct PerfState: Sendable {
     }
 }
 
-/// What the visible page reports about its frames between two reads (PageScript's `__cra.lf`
+/// What the visible page reports about its frames between two reads (PageScript's `__drift.lf`
 /// and `getVideoPlaybackQuality()`), added up over the session.
 public struct PerfPageFrames: Equatable, Sendable {
     public var longFrames = 0

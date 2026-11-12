@@ -9,12 +9,14 @@
   Native Swift and AppKit, on Chromium (CEF), with Chrome extensions.
 </p>
 
-This is the native Drift: the same feature set as the Electron Drift
-([drift-desktop](https://github.com/prasadshirvandkar/drift-desktop)), rebuilt on
-[Cra](https://github.com/VictorKildahl/cra), a native Arc-style browser by Victor Kildahl
-(MIT). Features Cra has and Drift doesn't (Little Windows, Peek, Capture, live folders,
-the update banner, the now-playing player, Tidy Downloads, alternate app icons, the
-Performance pane) are left out.
+**Drift** is a native Arc-style browser for macOS: sidebar, Spaces, pinned tabs,
+folders, Command Bar and Chrome extensions, without an account or cloud sync.
+This tree is the native (Swift) app; the Electron Drift lives on the same
+repository’s other branches.
+
+Some Arc-era extras (Little Windows, Peek, Capture, live folders, the update
+banner, the now-playing player, Tidy Downloads, alternate app icons, the
+Performance pane) are intentionally out of scope here.
 
 ## Build from source
 
@@ -31,5 +33,5 @@ Electron Drift's while both are installed.
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE), which keeps Cra's copyright notice. Arc is a trademark of
-The Browser Company. Drift is an independent project and is not affiliated with it.
+MIT, see [LICENSE](LICENSE). Arc is a trademark of The Browser Company. Drift is an
+independent project and is not affiliated with it.

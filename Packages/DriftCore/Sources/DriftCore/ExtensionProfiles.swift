@@ -58,7 +58,7 @@ public struct ImportProfileMap: Equatable, Sendable {
         self.folders = folders
     }
 
-    public func craFolder(forSource source: String?) -> String { source.flatMap { folders[$0] } ?? "Default" }
+    public func driftFolder(forSource source: String?) -> String { source.flatMap { folders[$0] } ?? "Default" }
 
     /// True when the import put a space on a profile of its own.
     public var bindsProfiles: Bool { folders.values.contains { $0 != "Default" } }
@@ -69,7 +69,7 @@ public struct ImportProfileMap: Equatable, Sendable {
     /// the Drift profiles no source profile maps to, made in Drift and unknown to the source.
     public func extensionProfiles(sources: Set<String>, allFolders: Set<String>, keepUnmapped: Bool = false) -> Set<String>? {
         guard bindsProfiles else { return nil }
-        var targets = Set(sources.map { craFolder(forSource: $0) })
+        var targets = Set(sources.map { driftFolder(forSource: $0) })
         if targets.isEmpty { return nil }
         if keepUnmapped { targets.formUnion(allFolders.subtracting(folders.values).subtracting(["Default"])) }
         return allFolders.isSubset(of: targets) ? nil : targets

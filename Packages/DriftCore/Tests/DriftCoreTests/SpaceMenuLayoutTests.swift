@@ -5,7 +5,7 @@ import Testing
 struct SpaceMenuLayoutTests {
     /// Arc 1.172.2's menu on a dock icon is the header's, item for item: no Edit Space…, Move
     /// Left or Move Right.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/339"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/339"))
     func dockShowsArcsWholeSpaceMenu() {
         #expect(SpaceMenuLayout.sections(spaceCount: 3) == [
             [.changeIcon, .rename, .editTheme, .setProfile, .searchEngine],
@@ -20,7 +20,7 @@ struct SpaceMenuLayoutTests {
 
     /// From the dock on another space, Edit Theme Color…, Rename Space… and New Folder open that
     /// space first; Change Space Icon… points at the icon and the open space stays open.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/339"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/339"))
     func dockOpensTheSpaceForItsListAndHeader() {
         let switching: [SpaceMenuLayout.Item] = [.rename, .editTheme, .newFolder]
         for item in SpaceMenuLayout.sections(spaceCount: 1).flatMap({ $0 }) {

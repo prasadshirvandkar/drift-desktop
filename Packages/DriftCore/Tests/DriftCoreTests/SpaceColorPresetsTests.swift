@@ -5,7 +5,7 @@ import Testing
 struct SpaceColorPresetsTests {
     /// Arc's ColorPicker colours as Arc writes them (sRGB): Brand4 is the CloudDev red, Brand8 is
     /// the 0.4236, 0.7286, 0.8512 Arc saved for a picked swatch.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/170"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/170"))
     func catalogColours() {
         for group in [SpaceColorPresets.brand, SpaceColorPresets.drab, SpaceColorPresets.pastel, SpaceColorPresets.greyscale] {
             #expect(group.count == 9 && Set(group).count == 9)
@@ -17,7 +17,7 @@ struct SpaceColorPresetsTests {
     }
 
     /// Five pages of nine as in Arc: Brand, Brand pairs, Pastel, Drab, Greyscale.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/170"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/170"))
     func pages() {
         #expect(SpaceColorPresets.pages.map(\.group) == ["Brand", "Brand", "Pastel", "Drab", "Greyscale"])
         #expect(SpaceColorPresets.pages.map { $0.seconds != nil } == [false, true, false, false, false])
@@ -28,7 +28,7 @@ struct SpaceColorPresetsTests {
     }
 
     /// The editor opens on the page holding the space's colours.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/170"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/170"))
     func pageOfAKey() {
         for (i, page) in SpaceColorPresets.pages.enumerated() {
             for swatch in page.swatches { #expect(SpaceColorPresets.page(of: swatch) == i) }
@@ -40,7 +40,7 @@ struct SpaceColorPresetsTests {
     /// A new space starts on one colour (#170) on Auto, so it follows macOS like every Auto space
     /// (#155): the colour, flat, while macOS is light (a pastel of it when it reads dark) and the
     /// colour's hue, dark, while macOS is dark.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/155"), arguments: 0..<9)
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/155"), arguments: 0..<9)
     func newSpaceIsOneColourOnAuto(index: Int) {
         let hex = SpaceColorPresets.brand[index]
         let theme = SpaceColorPresets.newSpaceTheme(index: index)
@@ -52,7 +52,7 @@ struct SpaceColorPresetsTests {
 
     /// Arc's pairs: each Brand colour with the second colour Arc saved for it, which keeps roughly
     /// its brightness and lies 29–46° further round the hue wheel.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/170"), arguments: 0..<9)
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/170"), arguments: 0..<9)
     func brandPairs(index: Int) {
         let swatch = SpaceColorPresets.pages[1].swatches[index]
         #expect(swatch == [SpaceColorPresets.brand[index], SpaceColorPresets.brandPairs[index]])
@@ -68,7 +68,7 @@ struct SpaceColorPresetsTests {
     /// The pad's − takes colours off down to none, Arc's colourless theme; + adds a second and third
     /// to a colour on the pad (an empty pad gets its first from a tap or a swatch). Before, − stopped
     /// at one colour, so a space could never go back to no colour (#300).
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/300"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/300"))
     func padButtons() {
         #expect((0...3).map(SpaceColorWheel.canRemove) == [false, true, true, true])
         #expect((0...3).map(SpaceColorWheel.canAdd) == [false, true, true, false])

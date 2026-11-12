@@ -10,7 +10,7 @@ index b8207e0bc..14af54024 100644
 -        request_.url, origin_header_value,
 -        blink::ReferrerUtils::NetToMojoReferrerPolicy(
 -            request_.referrer_policy));
-+    // Cra: CORS requests send the initiator as is (CorsURLLoader does the same).
++    // Drift: CORS requests send the initiator as is (CorsURLLoader does the same).
 +    // Sanitizing it as a referrer turned chrome-extension:// origins into "null",
 +    // and servers that check the extension's origin (1Password) then refuse.
 +    if (!should_check_cors) {

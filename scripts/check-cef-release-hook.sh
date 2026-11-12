@@ -29,8 +29,10 @@ if ! grep -q 'DRIFT_ALLOW_OLD_CEF=1' <<<"$command"; then
 fi
 
 eval "$(grep -E '^(CEF_VERSION|CEF_RELEASE)=' scripts/fetch-cef.sh)"
+# Match scripts/fetch-cef.sh's default asset host (override with CEF_ASSET_BASE).
+CEF_ASSET_BASE="${CEF_ASSET_BASE:-https://github.com/VictorKildahl/cra/releases/download}"
 for arch in macosarm64 macosx64; do
-  url="https://github.com/VictorKildahl/cra/releases/download/${CEF_RELEASE}/cef_binary_${arch}_minimal.tar.bz2"
+  url="${CEF_ASSET_BASE}/${CEF_RELEASE}/cef_binary_${arch}_minimal.tar.bz2"
   code="$(curl -s -o /dev/null -w '%{http_code}' -I -L --max-time 15 "$url" || true)"
   if [ "$code" = 404 ]; then
     echo "Release blocked: $CEF_RELEASE has no $arch archive ($url). Publish it with scripts/publish-cef.sh." >&2

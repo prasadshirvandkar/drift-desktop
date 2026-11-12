@@ -60,7 +60,7 @@ public enum BoostPicker {
 
     /// Turns the picker on (once per page).
     public static let script = """
-    (()=>{if(window.__craPick)return;
+    (()=>{if(window.__driftPick)return;
     const esc=CSS.escape,ok=c=>/^[A-Za-z_-][\\w-]*$/.test(c)&&c.length<=32&&(c.match(/\\d/g)||[]).length<=2;
     const count=s=>{try{return document.querySelectorAll(s).length}catch(e){return 0}};
     const page=e=>!e||e===document.body||e===document.documentElement;
@@ -88,16 +88,16 @@ public enum BoostPicker {
     const redraw=()=>{if(over)draw()};
     for(const t of ['pointerdown','mousedown','pointerup','mouseup'])document.addEventListener(t,stop,true);
     document.addEventListener('mouseover',move,true);document.addEventListener('click',click,true);addEventListener('scroll',redraw,true);
-    window.__craPick={take(){if(!held||shown===held)return '';shown=held;return JSON.stringify(held)},
+    window.__driftPick={take(){if(!held||shown===held)return '';shown=held;return JSON.stringify(held)},
     resume(){held=null;shown=null},
     stop(){for(const t of ['pointerdown','mousedown','pointerup','mouseup'])document.removeEventListener(t,stop,true);
     document.removeEventListener('mouseover',move,true);document.removeEventListener('click',click,true);removeEventListener('scroll',redraw,true);
-    box.remove();delete window.__craPick}}})()
+    box.remove();delete window.__driftPick}}})()
     """
 
     /// The held click as JSON, once; "" when there's none.
-    public static let takeExpression = "window.__craPick?window.__craPick.take():''"
+    public static let takeExpression = "window.__driftPick?window.__driftPick.take():''"
     /// After the menu: outline and click again.
-    public static let resumeExpression = "window.__craPick&&window.__craPick.resume()"
-    public static let stopExpression = "window.__craPick&&window.__craPick.stop()"
+    public static let resumeExpression = "window.__driftPick&&window.__driftPick.resume()"
+    public static let stopExpression = "window.__driftPick&&window.__driftPick.stop()"
 }

@@ -72,10 +72,10 @@ final class PerfRecorder: @unchecked Sendable {
     // MARK: Lifecycle (main.swift, the settings observer)
 
     /// After Chromium started: `owner` is DriftLog's answer, `recording` the setting and DRIFT_PERF.
-    static func configure(owner: Bool, recording: Bool, config: Config, craVersion: String, chromiumVersion: String, onboarding: Bool) {
+    static func configure(owner: Bool, recording: Bool, config: Config, driftVersion: String, chromiumVersion: String, onboarding: Bool) {
         Self.owner = owner
         Self.config = config
-        appInfo = (craVersion, chromiumVersion, onboarding)
+        appInfo = (driftVersion, chromiumVersion, onboarding)
         setRecording(recording)
     }
 
@@ -111,7 +111,7 @@ final class PerfRecorder: @unchecked Sendable {
         self.writesFiles = writesFiles
         files = PerfFiles(folder: config.folder)
         state.policy = config.policy
-        session = PerfSessionInfo(id: sessionID, launch: 0, startedAt: startedAt, uptimeSeconds: 0, craVersion: Self.appInfo.drift,
+        session = PerfSessionInfo(id: sessionID, launch: 0, startedAt: startedAt, uptimeSeconds: 0, driftVersion: Self.appInfo.drift,
                                   chromiumVersion: Self.appInfo.chromium, onboarding: Self.appInfo.onboarding, firstLaunchAt: nil,
                                   previous: nil, writesFiles: writesFiles)
     }
@@ -126,7 +126,7 @@ final class PerfRecorder: @unchecked Sendable {
             files.rotate(keepingHangsOf: session.previous?.id)
             history.launches += 1
             if history.firstLaunchAt == nil { history.firstLaunchAt = startedAt }
-            write(PerfSessionMarker(id: sessionID, launch: history.launches, startedAt: startedAt, pid: getpid(), craVersion: session.craVersion),
+            write(PerfSessionMarker(id: sessionID, launch: history.launches, startedAt: startedAt, pid: getpid(), driftVersion: session.driftVersion),
                   to: files.marker)
         }
         session.launch = history.launches
@@ -159,7 +159,7 @@ final class PerfRecorder: @unchecked Sendable {
                 pullObserver()
                 history.record(lock.withLock { state.historySample() }, at: Date())
                 history.lastSession = PerfPreviousSession(id: sessionID, launch: session.launch, startedAt: startedAt,
-                                                          craVersion: session.craVersion, abnormal: false, endedAt: Date())
+                                                          driftVersion: session.driftVersion, abnormal: false, endedAt: Date())
                 write(history, to: files.history, pretty: false)
                 write(buildReport(), to: files.blackBox)
             }

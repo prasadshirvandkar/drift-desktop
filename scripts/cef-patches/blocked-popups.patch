@@ -79,7 +79,7 @@ index 132714620b..a2273e5206 100644
  
    blocked_content::UrlListManager* manager() { return &manager_; }
  
-+  // Cra: run with the tab's WebContents whenever its blocked list changes (a
++  // Drift: run with the tab's WebContents whenever its blocked list changes (a
 +  // popup blocked or shown, or the list cleared by a navigation), so the
 +  // embedder can show the list without Chrome's location bar.
 +  static void SetCraListChangedCallback(
@@ -92,7 +92,7 @@ index 132714620b..a2273e5206 100644
    // Called when the blocked popup notification is hidden.
    void HidePopupNotification();
  
-+  // Cra: runs the callback SetCraListChangedCallback set, if any.
++  // Drift: runs the callback SetCraListChangedCallback set, if any.
 +  void NotifyCraListChanged();
 +
    blocked_content::UrlListManager manager_;
@@ -127,7 +127,7 @@ index 7c96eb632..92fa87033 100644
  
 +namespace {
 +
-+// Cra: the popups Chrome's popup blocker holds back for a page, which Chrome
++// Drift: the popups Chrome's popup blocker holds back for a page, which Chrome
 +// lists from its location bar and CEF has no callback for. Delivered as a
 +// "Cra.popups" message from PID_BROWSER whenever the list changes, with the
 +// popup ids (argument 0) and their URLs (argument 1), both in Chrome's order.
@@ -166,7 +166,7 @@ index 7c96eb632..92fa87033 100644
    // allows ProcessSingleton to begin processing messages.
    startup_browser_creator::RegisterProcessCommandLineCallback();
  
-+  // Cra: blocked popups reach the client (SendCraBlockedPopups).
++  // Drift: blocked popups reach the client (SendCraBlockedPopups).
 +  blocked_content::PopupBlockerTabHelper::SetCraListChangedCallback(
 +      base::BindRepeating(&SendCraBlockedPopups));
 +

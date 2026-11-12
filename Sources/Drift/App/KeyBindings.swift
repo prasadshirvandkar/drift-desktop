@@ -78,7 +78,7 @@ final class KeyBindingRegistry {
         pluginActions = values
         actions = defaultActions
         apply()
-        NotificationCenter.default.post(name: .craKeyBindingsChanged, object: nil)
+        NotificationCenter.default.post(name: .driftKeyBindingsChanged, object: nil)
     }
 
     init() {
@@ -99,7 +99,7 @@ final class KeyBindingRegistry {
         overrides[id] = shortcuts
         overridesFile.save(overrides)
         apply()
-        NotificationCenter.default.post(name: .craKeyBindingsChanged, object: nil)
+        NotificationCenter.default.post(name: .driftKeyBindingsChanged, object: nil)
     }
 
     func isOverridden(_ id: String) -> Bool { overrides[id] != nil }
@@ -110,7 +110,7 @@ final class KeyBindingRegistry {
         if let d = defaultActions.first(where: { $0.id == id }), let i = actions.firstIndex(where: { $0.id == id }) {
             actions[i].shortcuts = d.shortcuts
         }
-        NotificationCenter.default.post(name: .craKeyBindingsChanged, object: nil)
+        NotificationCenter.default.post(name: .driftKeyBindingsChanged, object: nil)
     }
 
     /// keybindings.json was written by another Mac's bundle (SettingsSyncService): read it again.
@@ -119,14 +119,14 @@ final class KeyBindingRegistry {
         // With the plugins' commands: the built-in list alone would drop New GitHub Live Folder and the rest.
         actions = defaultActions
         apply()
-        NotificationCenter.default.post(name: .craKeyBindingsChanged, object: nil)
+        NotificationCenter.default.post(name: .driftKeyBindingsChanged, object: nil)
     }
 
     func resetOverrides() {
         overrides = [:]
         overridesFile.saveNow(overrides)
         actions = defaultActions
-        NotificationCenter.default.post(name: .craKeyBindingsChanged, object: nil)
+        NotificationCenter.default.post(name: .driftKeyBindingsChanged, object: nil)
     }
 
     /// The action a key press runs: the first one whose shortcut it types, else the first one
@@ -332,5 +332,5 @@ extension NSMenuItem {
 
 extension Notification.Name {
     /// Posted when the user edits shortcuts; the app rebuilds its menus.
-    static let craKeyBindingsChanged = Notification.Name("craKeyBindingsChanged")
+    static let driftKeyBindingsChanged = Notification.Name("driftKeyBindingsChanged")
 }

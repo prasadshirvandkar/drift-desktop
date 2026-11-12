@@ -473,14 +473,14 @@ enum BrowserManagerLifecycleTests {
         // Arc's "Block Cookie Banners", off by default: on, a committed page gets the banner rules.
         store.settings.blockCookieBanners = true
         manager.browser(rt.browser, didChangeCommittedLoad: true)
-        expect(themed() == before + 2 && rt.browser.lastIsolatedParams.contains("__craCookieBanners")
+        expect(themed() == before + 2 && rt.browser.lastIsolatedParams.contains("__driftCookieBanners")
                && rt.browser.lastIsolatedParams.contains("#onetrust-banner-sdk"), "blocking cookie banners hides them on every committed page")
         // Arc's Boosts: a committed page on a boosted site gets the boost's stylesheet and script.
         BrowserManager.boostFor = { url in url.contains("example.test") ? (css: "h1 { color: red }", js: "window.boosted = 1") : nil }
         store.settings.blockCookieBanners = false
         rt.browser.navigate(to: "https://example.test/themed")
         manager.browser(rt.browser, didChangeCommittedLoad: true)
-        expect(rt.browser.replies.contains { $0.method == isolatedProbe } && rt.browser.lastIsolatedParams.contains("__craBoost")
+        expect(rt.browser.replies.contains { $0.method == isolatedProbe } && rt.browser.lastIsolatedParams.contains("__driftBoost")
                && rt.browser.lastIsolatedParams.contains("h1 { color: red }") && rt.browser.scripts.last == "window.boosted = 1",
                "a boosted site's page gets the boost's CSS and runs its script")
         BrowserManager.boostFor = nil
@@ -659,7 +659,7 @@ enum BrowserManagerLifecycleTests {
     /// Sleeping discards the page in place (#153): the runtime stays with Chromium's history and
     /// scroll position, showing the tab loads it now, and it holds none of the 10 recent places.
     /// A call with camera and microphone off, or a device, keeps the page awake; a CEF without
-    /// Cra.discard closes the page as before.
+    /// Discard closes the page as before.
     @MainActor
     private static func discardCase() async {
         let store = SidebarStore()
@@ -694,7 +694,7 @@ enum BrowserManagerLifecycleTests {
         expect(!popupRT.discarded && manager.runtime(for: popup) === popupRT && popupRT.sleepRefusal == "device",
                "a page whose connected page uses a device stays awake")
         let (old, _) = await sleepOne(error: "'Cra.discard' wasn't found")
-        expect(manager.runtime(for: old) == nil && manager.sleptTabs.contains(old), "a CEF without Cra.discard closes the page as before")
+        expect(manager.runtime(for: old) == nil && manager.sleptTabs.contains(old), "a CEF without discard closes the page as before")
         let (busy, busyRT) = await sleepOne(discard: #"{"discarded":false}"#)
         expect(!busyRT.discarded && manager.runtime(for: busy) === busyRT && busyRT.sleepRefusal == "navigating",
                "a page Chromium wouldn't discard is asked again later")

@@ -7,21 +7,21 @@ struct BackToReferrerTests {
     private let tab = UUID(), source = UUID()
 
     /// The reporter's case: a link opened a tab, Back on it closes it and shows the tab it came from.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/273"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/273"))
     func backOnTheFirstPageReturnsToTheTabTheLinkCameFrom() {
         #expect(BackToReferrer.step(canGoBack: false, tab: tab, referrer: source, inSplit: false, pinned: false) == .close(returnTo: source))
         #expect(BackToReferrer.canNavigateBack(canGoBack: false, tab: tab, referrer: source, inSplit: false, pinned: false))
     }
 
     /// Pages the tab went on to come first: Back walks them, as before.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/273"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/273"))
     func theTabsOwnHistoryComesFirst() {
         #expect(BackToReferrer.step(canGoBack: true, tab: tab, referrer: source, inSplit: false, pinned: false) == .history)
         #expect(BackToReferrer.step(canGoBack: true, tab: tab, referrer: nil, inSplit: true, pinned: true) == .history)
     }
 
     /// Nowhere to return to, or a tab Back shouldn't close: a split's pane, a pinned tab.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/273"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/273"))
     func backStaysOffWithNothingToReturnTo() {
         #expect(BackToReferrer.step(canGoBack: false, tab: tab, referrer: nil, inSplit: false, pinned: false) == .none)
         #expect(BackToReferrer.step(canGoBack: false, tab: tab, referrer: tab, inSplit: false, pinned: false) == .none)
@@ -39,7 +39,7 @@ struct SwipeBackTests {
     private let tab = UUID(), source = UUID()
 
     /// The reporter's case: a link opened a tab; swiping back closes it and shows the tab it came from.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/370"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/370"))
     func swipingBackOnALinksTabClosesItLikeBack() {
         #expect(BackToReferrer.swipeBack(pageCanGoBack: false, tab: tab, referrer: source, inSplit: false, pinned: false) == .close(returnTo: source))
         // Pages the tab went on to come first, as for Back.

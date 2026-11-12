@@ -1,5 +1,5 @@
-Cra: show Chrome's own page context menu when the page's view sits in a window
-that is no views widget (Cra's embedded pages), instead of showing nothing.
+Drift: show Chrome's own page context menu when the page's view sits in a window
+that is no views widget (Drift's embedded pages), instead of showing nothing.
 Gives Cra the same menu as Chrome and Arc: extension icons, Look Up, Speech,
 Services, Writing Tools and AutoFill.
 
@@ -14,7 +14,7 @@ Services, Writing Tools and AutoFill.
      return;
    }
  
-+  // Cra: the embedder can move the page's view into a window of its own,
++  // Drift: the embedder can move the page's view into a window of its own,
 +  // which is no views widget. Show the menu there all the same (Chrome's
 +  // native menu, with extension icons and the system's items), with fixed
 +  // badge colours, instead of not at all.

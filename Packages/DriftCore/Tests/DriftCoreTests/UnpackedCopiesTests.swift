@@ -15,7 +15,7 @@ struct UnpackedCopiesTests {
                                        copyName: name, settings: settings) { manifests[$0] }
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/299"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/299"))
     func addUnpackedCopyOfAFolderLoadedInPlace() {
         let unpacked: [String: Any] = [originalID: ["location": 4, "path": "/Users/me/code/my-extension"]]
         #expect(loadedInPlace(unpacked), "chrome://extensions loads the folder Add Unpacked Extension… copied")
@@ -28,19 +28,19 @@ struct UnpackedCopiesTests {
                 "same folder name, another extension")
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/299"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/299"))
     func importedCopyIsNamedAfterTheOriginalsID() {
         let settings: [String: Any] = [originalID: ["location": 4, "path": "/Users/me/code/renamed"]]
         #expect(loadedInPlace(folder: originalID, name: "Whatever", settings), "the import names the copy after the source's ID")
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/299"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/299"))
     func aManifestKeyGivesBothTheSameID() {
         let settings: [String: Any] = [copyID: ["location": 4, "path": "/Users/me/code/dist/chrome"]]
         #expect(loadedInPlace(name: "Lumno", settings))
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/299"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/299"))
     func onlyAnUnpackedInstallFromElsewhereCounts() {
         #expect(!loadedInPlace([copyID: ["location": 8, "path": copyPath]]), "the copy's own --load-extension install")
         #expect(!loadedInPlace([copyID: ["location": 4, "path": copyPath + "/"]]), "the copy itself loaded unpacked")
@@ -50,7 +50,7 @@ struct UnpackedCopiesTests {
         #expect(!loadedInPlace([:]))
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/299"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/299"))
     func theCopyStopsLoadingInThatProfileOnly() {
         var scopes = ExtensionProfiles()
         let all: Set<String> = ["Default", "Profile 1"]

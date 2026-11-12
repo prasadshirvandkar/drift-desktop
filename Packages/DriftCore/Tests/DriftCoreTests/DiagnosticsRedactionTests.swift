@@ -40,7 +40,7 @@ struct DiagnosticsRedactionTests {
         ("DriftClip-2026-11-01-120000.ips", false),
         ("Safari-2026-11-01-120000.ips", false),
     ])
-    func onlyCrasOwnCrashReports(name: String, isDrift: Bool) {
+    func onlyDriftsOwnCrashReports(name: String, isDrift: Bool) {
         #expect(DiagnosticsRedaction.isDriftCrashReport(name) == isDrift)
     }
 }

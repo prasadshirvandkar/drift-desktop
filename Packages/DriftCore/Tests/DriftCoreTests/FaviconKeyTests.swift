@@ -27,7 +27,7 @@ struct FaviconKeyTests {
         #expect(FaviconKey.key(for: url) == key)
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/211"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/211"))
     func tabsOnOneHostKeepTheirOwnIcons() throws {
         let rds = try #require(FaviconKey.key(for: "https://console.aws.amazon.com/rds/home", iconURL: "https://a.b/rds.ico"))
         let eks = try #require(FaviconKey.key(for: "https://console.aws.amazon.com/eks/home", iconURL: "https://a.b/eks.ico"))

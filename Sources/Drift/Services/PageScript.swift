@@ -2,7 +2,7 @@ import Foundation
 
 /// Scripts that run in every page before its own (DriftCEFRuntime.setDocumentStartScript), so Drift
 /// can read what the page itself doesn't expose. Almost all of it runs in an isolated world the
-/// page can't see (Chrome extensions' content scripts work the same way); `window.__cra` exists
+/// page can't see (Chrome extensions' content scripts work the same way); `window.__drift` exists
 /// only there:
 ///
 /// - `typed`: fields the user typed into (trusted input events only, so values a framework sets
@@ -60,8 +60,8 @@ enum PageScript {
     /// Drift's isolated world.
     static let isolatedWorld = """
     (() => {
-      if (window.__cra) return;
-      const drift = window.__cra = { typed: new Map(), volume: 1, handlers: [] };
+      if (window.__drift) return;
+      const drift = window.__drift = { typed: new Map(), volume: 1, handlers: [] };
       addEventListener('play', e => { if (drift.volume < 1 && e.target instanceof HTMLMediaElement) e.target.volume = drift.volume; }, true);
       addEventListener('input', e => {
         const t = e.isTrusted && e.composedPath()[0];

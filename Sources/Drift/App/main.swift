@@ -81,7 +81,7 @@ MainActor.assumeIsolated {
                            recording: PerfSessionRules.recording(setting: delegate.store.settings.perfRecording,
                                                                  environment: ProcessInfo.processInfo.environment),
                            config: .init(folder: AppPaths.file("Perf"), chromiumFolder: AppPaths.chromiumCache),
-                           craVersion: "\(info?["CFBundleShortVersionString"] as? String ?? "dev") (\(info?["CFBundleVersion"] as? String ?? "?"))",
+                           driftVersion: "\(info?["CFBundleShortVersionString"] as? String ?? "dev") (\(info?["CFBundleVersion"] as? String ?? "?"))",
                            chromiumVersion: DriftCEFRuntime.chromiumVersion(), onboarding: delegate.needsOnboarding)
 
     // Belt and braces: Chromium's run loop drives NSApplication and should call

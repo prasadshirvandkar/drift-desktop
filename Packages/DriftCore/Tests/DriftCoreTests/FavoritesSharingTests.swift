@@ -10,7 +10,7 @@ struct FavoritesSharingTests {
 
     static func ids(_ n: Int) -> [UUID] { (0..<n).map { _ in UUID() } }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/154"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/154"))
     func eachProfileGetsOneListOfItsSpacesFavorites() {
         let sp = Self.ids(4), c = Self.ids(4), f = Self.ids(5), made = Self.ids(2), work = UUID()
         var next = made.makeIterator()
@@ -31,7 +31,7 @@ struct FavoritesSharingTests {
     }
 
     /// Arc keeps a profile's list while no space uses it; turning sharing on again starts from it.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/154"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/154"))
     func aProfilesListIsReused() {
         let sp = UUID(), c = UUID(), list = UUID(), f = Self.ids(3)
         let plan = FavoritesSharing.share(
@@ -42,7 +42,7 @@ struct FavoritesSharingTests {
         #expect(plan.moves == [.init(item: f[2], container: list)] && plan.duplicates == [f[1]: f[0]])
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/154"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/154"))
     func twoOfAPageInOneSpaceBothStay() {
         let sp = UUID(), c = UUID(), f = Self.ids(2)
         let plan = FavoritesSharing.share([S(spaceID: sp, profileID: nil, containerID: c,
@@ -52,7 +52,7 @@ struct FavoritesSharingTests {
 
     /// Off gives each space its own list again; on folds the copies back, so the list comes back
     /// as it was, not doubled.
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/154"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/154"))
     func offAndOnAgainChangesNothing() {
         let sp = Self.ids(3), list = UUID(), c = Self.ids(2), f = Self.ids(4)
         let shared = [E(id: f[0], key: "tab https://a.example"), E(id: f[1], key: "split https://b.example https://c.example")]
@@ -68,7 +68,7 @@ struct FavoritesSharingTests {
         #expect(on.duplicates == [f[2]: f[0], f[3]: f[1]])
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/154"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/154"))
     func sharedListsStayPut() {
         let sp = Self.ids(2), list = UUID(), work = UUID(), f = UUID()
         let lists = [L(ProfileFavorites(profileID: work, containerID: list), items: [E(id: f, key: "tab https://a.example")])]
@@ -79,7 +79,7 @@ struct FavoritesSharingTests {
                 "a space with its own list keeps it")
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/154"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/154"))
     func keys() {
         let tab = SidebarItem.tab("https://mail.example/inbox", parent: nil)
         #expect(FavoritesSharing.key(of: tab, children: []) == "tab https://mail.example/inbox")
@@ -92,7 +92,7 @@ struct FavoritesSharingTests {
         #expect(FavoritesSharing.key(of: SidebarItem.folder("F", parent: nil), children: []) == nil)
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/154"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/154"))
     func settingIsOffUntilTurnedOn() throws {
         let empty = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
         #expect(!empty.sharedFavorites)
@@ -100,7 +100,7 @@ struct FavoritesSharingTests {
         #expect(on.sharedFavorites)
     }
 
-    @Test(.bug("https://github.com/VictorKildahl/cra/issues/154"))
+    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/154"))
     func listsRoundTrip() throws {
         var doc = SidebarDocument.fresh()
         doc.profileFavorites = [ProfileFavorites(profileID: nil, containerID: UUID()), ProfileFavorites(profileID: UUID(), containerID: UUID())]
