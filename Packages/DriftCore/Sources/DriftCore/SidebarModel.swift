@@ -661,6 +661,9 @@ public struct AppSettings: Codable, Equatable {
     /// Drift's own: with the sidebar hidden, a narrow strip of the space's tab icons stays at the
     /// window's left edge (TabIconRailView) instead of nothing. Off hides the sidebar completely.
     public var sidebarIconRail: Bool = false
+    /// Drift's own: the space's tabs in a strip across the top of the window (TabStripView) in
+    /// place of the sidebar, the address in the toolbar above the page.
+    public var horizontalTabs: Bool = false
     /// Arc's showSpaceHeaderOnSingleUnnamedSpaces: with only one space, its header (and the
     /// dock's lone space icon) can be hidden, for people who don't use spaces.
     public var showSpaceHeaderOnSingleSpace: Bool = true
@@ -730,8 +733,11 @@ public struct AppSettings: Codable, Equatable {
     /// Arc's developer bar on a Developer Mode site even with the toolbar hidden (#185). A
     /// split's panes always carry bars (#178); the shell adds that rule.
     public func showsBar(above url: String?) -> Bool {
-        showToolbar || url.map(isDeveloperMode) == true
+        toolbarShown || url.map(isDeveloperMode) == true
     }
+    /// The toolbar over the page: asked for, or there because horizontal tabs leave the address
+    /// no place in a sidebar.
+    public var toolbarShown: Bool { showToolbar || horizontalTabs }
     public mutating func toggleDeveloperMode(url: String) {
         guard let k = AppSettings.siteKey(for: url) else { return }
         let on = isDeveloperMode(url: url)
@@ -931,6 +937,7 @@ extension AppSettings {
         editAddressInPlace = try c.decodeIfPresent(Bool.self, forKey: .editAddressInPlace) ?? false
         liquidGlassSidebar = try c.decodeIfPresent(Bool.self, forKey: .liquidGlassSidebar) ?? false
         sidebarIconRail = try c.decodeIfPresent(Bool.self, forKey: .sidebarIconRail) ?? false
+        horizontalTabs = try c.decodeIfPresent(Bool.self, forKey: .horizontalTabs) ?? false
         showSpaceHeaderOnSingleSpace = try c.decodeIfPresent(Bool.self, forKey: .showSpaceHeaderOnSingleSpace) ?? true
         sharedFavorites = try c.decodeIfPresent(Bool.self, forKey: .sharedFavorites) ?? false
         edgeToEdgeContent = try c.decodeIfPresent(Bool.self, forKey: .edgeToEdgeContent) ?? false

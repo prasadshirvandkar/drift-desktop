@@ -43,6 +43,10 @@ struct TabsPane: View {
                                   isOn: $store.settings.liquidGlassSidebar,
                                   enabled: Self.glassAvailable)
                 SettingsCardDivider()
+                SettingsToggleRow("Horizontal tabs",
+                                  detail: "Your tabs run in a strip across the top of the window instead of down the sidebar, and the address goes in the toolbar above the page.",
+                                  isOn: $store.settings.horizontalTabs)
+                SettingsCardDivider()
                 SettingsToggleRow("Show tab icons when the sidebar is hidden",
                                   detail: "Hiding the sidebar leaves a narrow strip of your tabs’ icons at the window’s edge. Click one to open it, or the button at the top to bring the sidebar back.",
                                   isOn: $store.settings.sidebarIconRail)

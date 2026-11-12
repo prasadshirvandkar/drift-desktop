@@ -63,6 +63,13 @@ final class TabIconRailView: NSView {
 
     required init?(coder: NSCoder) { fatalError() }
 
+    /// The window sets the frame (ShellView.layout): lay out again at the new size.
+    override func setFrameSize(_ newSize: NSSize) {
+        let changed = newSize != frame.size
+        super.setFrameSize(newSize)
+        if changed { needsLayout = true }
+    }
+
     override var isFlipped: Bool { true }
     /// The strip's empty space moves the window, as the sidebar's does.
     override var mouseDownCanMoveWindow: Bool { true }

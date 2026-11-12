@@ -33,6 +33,11 @@ final class ShellView: NSView {
     /// AppKit's materials, and Arc's sidebar, go opaque. The backdrop layer path follows (GitHub #156).
     private var reduceTransparency = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
     var usesBackdropLayer: Bool { (solidBackdrop || vibrantLight && !vibrantDark) && backdropLayer != nil }
+    /// Horizontal tabs: the strip across the top of the window (TabStripView).
+    let tabStrip = TabStripView()
+    /// Its height while it shows; 0 when the setting is off.
+    var tabStripHeight: CGFloat = 0 { didSet { if tabStripHeight != oldValue { needsLayout = true } } }
+
     /// The strip of tab icons left of the page while the sidebar is hidden (TabIconRailView).
     let iconRail = TabIconRailView()
     /// Its width while it shows; 0 when the sidebar is out or the setting is off.
@@ -372,6 +377,8 @@ final class ShellView: NSView {
         contentContainer.layer?.backgroundColor = NSColor.clear.cgColor
         iconRail.isHidden = true
         addSubview(iconRail)
+        tabStrip.isHidden = true
+        addSubview(tabStrip)
         addSubview(contentContainer)
         addSubview(loadingIndicator)
         parkingView.isHidden = true
@@ -660,7 +667,7 @@ final class ShellView: NSView {
         let p = convert(event.locationInWindow, from: nil)
         guard FloatingSidebarGeometry.mayReveal(sidebarShown: sidebarVisible, pageFullscreen: contentFullscreen) else { return }
         // The icon strip is at the edge: the pointer goes there for the icons, not for the sidebar.
-        if iconRailWidth > 0, !contentFullscreen, !floatingSidebar { return }
+        if iconRailWidth > 0 || tabStripHeight > 0, !contentFullscreen, !floatingSidebar { return }
         if !floatingSidebar, FloatingSidebarGeometry.shouldReveal(at: p, in: bounds, edgeToEdge: fillsWindow) {
             onEdgeHover?(true)
         } else if floatingSidebar, FloatingSidebarGeometry.shouldHide(at: p, in: bounds, sidebarWidth: sidebarWidth,
@@ -718,10 +725,13 @@ final class ShellView: NSView {
             return Frames(sidebar: NSRect(x: m, y: m, width: width, height: b.height - 2 * m),
                           handle: .zero, content: b.insetBy(dx: inset, dy: inset), cornerRadius: radius, sidebarCorner: 12)
         }
+        // Horizontal tabs: the card starts under the tab strip.
+        let top = tabStripHeight > 0 ? tabStripHeight : inset
         // Sidebar hidden with the icon strip: the card starts right of the strip.
-        if iconRailWidth > 0 {
-            let content = NSRect(x: iconRailWidth, y: inset, width: max(0, b.width - iconRailWidth - inset),
-                                 height: max(0, b.height - 2 * inset))
+        if iconRailWidth > 0 || tabStripHeight > 0 {
+            let content = NSRect(x: iconRailWidth > 0 ? iconRailWidth : inset, y: inset,
+                                 width: max(0, b.width - (iconRailWidth > 0 ? iconRailWidth : inset) - inset),
+                                 height: max(0, b.height - inset - top))
             return Frames(sidebar: NSRect(x: -width - 20, y: 0, width: width, height: b.height),
                           handle: .zero, content: content, cornerRadius: radius, sidebarCorner: 0)
         }
@@ -748,6 +758,10 @@ final class ShellView: NSView {
         backgroundHost.frame = bounds
         iconRail.frame = NSRect(x: 0, y: 0, width: max(iconRailWidth, 1), height: bounds.height)
         iconRail.isHidden = iconRailWidth == 0 || sidebarVisible || contentFullscreen
+        tabStrip.frame = NSRect(x: 0, y: bounds.height - max(tabStripHeight, 1), width: bounds.width, height: max(tabStripHeight, 1))
+        tabStrip.isHidden = tabStripHeight == 0 || contentFullscreen
+        // In full screen the window's buttons are gone from the corner.
+        tabStrip.leading = windowFullscreen ? 12 : 78
         if animatingFrames { layoutContentChildren(); return }
         let f = frames(sidebarVisible: sidebarVisible, floating: floatingSidebar, fullscreen: contentFullscreen, width: sidebarWidth)
         apply(f)

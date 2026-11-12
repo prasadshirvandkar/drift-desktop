@@ -87,7 +87,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     var selectedTabID: UUID? { store.selectedTabID(window: windowID) }
     var selectedTab: SidebarItem? { store.selectedTab(window: windowID) }
     var sidebarVisible: Bool {
-        get { store.window(windowID).sidebarVisible }
+        // Horizontal tabs take the sidebar's place: it stays hidden while they're on.
+        get { store.window(windowID).sidebarVisible && !store.settings.horizontalTabs }
         set { store.updateWindow(windowID) { $0.sidebarVisible = newValue } }
     }
 
@@ -135,7 +136,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         shell.showToolbar = store.settings.showsBar(above: selectedTabID.flatMap { store.item($0)?.tab?.url })
         shell.edgeToEdge = store.settings.edgeToEdgeContent
         lastSidebarVisible = sidebarVisible
-        window.trafficLightsHidden = !sidebarVisible
+        window.trafficLightsHidden = !sidebarVisible && !store.settings.horizontalTabs
         lastSidebarWidth = CGFloat(store.prefs.sidebarWidth)
         window.contentView = shell
         window.backgroundColor = NSColor(palette.gradientColors.first ?? .gray)
@@ -414,7 +415,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             let inBar = button.map { self.isInPaneBar($0) } ?? false
             self.runExtensionAction(id, buttonRightX: button?.maxX ?? NSEvent.mouseLocation.x + 17,
                                     buttonBottomY: inBar ? self.toolbarBottomOnScreen()?.y
-                                        : self.store.settings.showToolbar == false ? button?.minY : nil)
+                                        : self.store.settings.toolbarShown == false ? button?.minY : nil)
         }
         sidebarActions.showExtensionsMenu = { [weak self] in self?.showToolbarExtensionsMenu() }
         sidebarActions.showTranslate = { [weak self] id, anchor in self?.showTranslate(id, from: anchor) }
@@ -591,10 +592,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         window?.title = selectedTab?.displayTitle ?? space.title
 
         syncIconRail(space: space)
+        syncTabStrip(space: space)
         floatingSidebar?.refreshPolling()
         if sidebarVisible != lastSidebarVisible {
             lastSidebarVisible = sidebarVisible
-            (window as? DriftWindow)?.trafficLightsHidden = !lastSidebarVisible
+            (window as? DriftWindow)?.trafficLightsHidden = !lastSidebarVisible && !store.settings.horizontalTabs
             // Anchoring while the sidebar floats: bring it home first so it slides from there.
             if lastSidebarVisible { floatingSidebar?.prepareForAnchoring() }
             shell.animateSidebar(visible: lastSidebarVisible, floating: false, fullscreen: shell.contentFullscreen, width: shell.sidebarWidth)
@@ -608,7 +610,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// Settings ▸ Tabs & Spaces ▸ "Show tab icons when the sidebar is hidden": the strip's width
     /// and the space's tabs in it.
     private func syncIconRail(space: Space) {
-        let on = store.settings.sidebarIconRail && !sidebarVisible && !isBlank
+        let on = store.settings.sidebarIconRail && !store.settings.horizontalTabs && !sidebarVisible && !isBlank
         shell.iconRailWidth = on ? TabIconRailView.width : 0
         guard on else { return }
         let rail = shell.iconRail
@@ -630,6 +632,40 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         let favorites = store.children(of: space.favoritesContainerID).filter { $0.isTab || $0.isSplit }.compactMap(entry)
         let tabs = store.listedTabIDs(in: space.id).compactMap { store.item($0) }.compactMap(entry)
         rail.update(favorites: favorites, tabs: tabs, dark: space.theme.palette.isDark)
+    }
+
+    /// Settings ▸ Tabs & Spaces ▸ "Horizontal tabs": the strip across the top, its tabs, and the
+    /// window's buttons, which stay out while the sidebar they normally sit in is gone.
+    private func syncTabStrip(space: Space) {
+        let on = store.settings.horizontalTabs && !isBlank
+        shell.tabStripHeight = on ? TabStripView.height : 0
+        (window as? DriftWindow)?.trafficLightsHidden = !sidebarVisible && !on
+        guard on else { return }
+        let strip = shell.tabStrip
+        strip.icon = { [favicons = app.favicons] key in favicons.image(forKey: key) }
+        strip.onSelect = { [weak self] id in
+            guard let self else { return }
+            self.store.selectTab(id, window: self.windowID)
+        }
+        strip.onClose = { [weak self] id in self?.closeTab(id) }
+        strip.onNewTab = { [weak self] in self?.openCommandBar(.newTab) }
+        strip.onSpace = { [weak self] id in
+            guard let self else { return }
+            self.store.focusSpace(id, window: self.windowID)
+        }
+        func entry(_ item: SidebarItem) -> TabStripView.Item? {
+            // A split shows as its first pane.
+            let tab = item.isSplit ? store.children(of: item.id).first(where: \.isTab) : item
+            guard let tab, let data = tab.tab else { return nil }
+            let selected = store.isSelected(tab.id, window: windowID)
+                || (item.isSplit && store.children(of: item.id).contains { store.isSelected($0.id, window: windowID) })
+            return TabStripView.Item(id: tab.id, iconKey: data.iconKey, title: tab.displayTitle, selected: selected)
+        }
+        let favorites = store.children(of: space.favoritesContainerID).filter { $0.isTab || $0.isSplit }.compactMap(entry)
+        let tabs = store.listedTabIDs(in: space.id).compactMap { store.item($0) }.compactMap(entry)
+        let spaces = store.orderedSpaces.filter { !store.isIncognito(space: $0.id) || $0.id == space.id }
+            .map { TabStripView.SpaceEntry(id: $0.id, title: $0.title.isEmpty ? "Space" : $0.title, current: $0.id == space.id) }
+        strip.update(favorites: favorites, tabs: tabs, spaces: spaces, dark: space.theme.palette.isDark)
     }
 
     /// The browser window the user is in (AppDelegate follows the key window).
@@ -2506,7 +2542,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         f.sidebarHidden = { [weak self] in
             // Not while the icon strip shows at the edge: the pointer goes there for the icons.
             self.map { FloatingSidebarGeometry.mayReveal(sidebarShown: $0.sidebarVisible, pageFullscreen: $0.shell.contentFullscreen)
-                && ($0.shell.iconRailWidth == 0 || $0.shell.contentFullscreen) } ?? false
+                && ($0.shell.iconRailWidth == 0 && $0.shell.tabStripHeight == 0 || $0.shell.contentFullscreen) } ?? false
         }
         f.staysShown = { FolderPreviewController.shared.isOpen }
         f.didAttachPanel = { [weak self] in
@@ -3033,7 +3069,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// Where a popup from a URL-bar button hangs: under the toolbar, or, with the toolbar
     /// hidden, under the sidebar's URL pill (also while the sidebar floats in its panel).
     private func urlBarBottomOnScreen() -> CGFloat? {
-        guard !store.settings.showToolbar else { return toolbarBottomOnScreen()?.y }
+        guard !store.settings.toolbarShown else { return toolbarBottomOnScreen()?.y }
         let host = shell.sidebarHost
         guard let w = host.window else { return nil }
         let rect = w.convertToScreen(host.convert(host.bounds, to: nil))
