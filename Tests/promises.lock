@@ -655,3 +655,6 @@
 #363   Packages/DriftCore/Tests/DriftCoreTests/PageTopDragTests.swift::underABarTheBandIsWhatIsLeftOf60Points  5f3b649778c7
 #363   Tests/Scenarios/page-top-click.scenario  d738a8dda303
 #363   Tests/WindowContentGrabberTests.swift::checkClicksAndDrag  4ed1aa99b31d
+#370   Packages/DriftCore/Tests/DriftCoreTests/BackToReferrerTests.swift::swipingBackOnALinksTabClosesItLikeBack  5fa484b1a95a
+#370   Tests/BrowserManagerLifecycleTests.swift::pageViewTabCase  d94484a1b50b
+#370   Tests/Scenarios/swipe-back.scenario  076db0cb3472

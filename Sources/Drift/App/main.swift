@@ -72,6 +72,7 @@ MainActor.assumeIsolated {
     }
 
     ChromiumBluetoothCache.install()
+    ChromiumHistorySwipe.install()
 
     // Only now: the "another Drift is running" and failed-start exits above leave no session marker.
     Perf.phase("chromiumStarted")
