@@ -817,7 +817,7 @@ final class WebKitBrowser: DriftBrowser, WKNavigationDelegate, WKUIDelegate, WKD
                 // WebKit decides when a hidden page sleeps; tab sleeping closes the page instead.
                 reply(completion, "{}", nil)
             default:
-                // Cra.discard, Cra.getFreezingState, Target.*: Chromium only. Each caller has a path for this.
+                // discard and getFreezingState are Chromium only. Each caller has a path for this.
                 reply(completion, nil, "\(method) is not available in a WebKit page")
             }
         }

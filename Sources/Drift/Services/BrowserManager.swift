@@ -35,7 +35,7 @@ final class TabRuntime {
     var audibleAt: Date?
     /// Immediate sound state for music notes; the speaker's audible state has a 2 s hold.
     var soundPlaying = false
-    /// Tab sleeping discarded the page in place (Cra.discard): Chromium keeps its history and
+    /// Tab sleeping discarded the page in place: Chromium keeps its history and
     /// scroll position and loads it again when the tab is shown.
     var discarded = false
     /// Invalidates a pending sleep probe even when navigation returns to the same URL.
@@ -586,7 +586,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     /// Where a finished pass's lines go: drift.log (a test reads them here).
     var sleepPassLogged: (TabSleepPolicy.PassLog) -> Void = { for line in $0.lines { DriftLog.note(line) } }
 
-    /// Chrome's in-place discard (Cra.discard, which needs WebContentsDiscard). A CEF without it
+    /// Chrome's in-place discard (needs WebContentsDiscard). A CEF without it
     /// answers an error: the page closes instead, and its tab loads the URL again when shown.
     private func discard(_ id: UUID, _ rt: TabRuntime, _ url: String, _ policy: TabSleepPolicy, _ pass: SleepPass) {
         rt.browser.sendDevToolsMethod("Cra.discard", params: "{}") { [weak self, weak rt] result, error in
@@ -675,7 +675,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     /// voting for it in Chromium's freezing policy (its freeze token). The policy freezes it only
     /// while nothing it knows forbids that: sound now or lately, capture, a Web Lock or IndexedDB
     /// lock, a device, a WebRTC connection, notification permission. Showing the tab drops the
-    /// vote. Needs the CEF patch behind "Cra.setFreezingVote" (cef-patches/freezing-vote.patch);
+    /// vote. Needs the CEF patch behind setFreezingVote (cef-patches/freezing-vote.patch);
     /// an older CEF answers that the method doesn't exist and nothing freezes (GitHub #136).
     func freezeIdleTabs(hiddenLongerThan seconds: TimeInterval) {
         let cutoff = clock.now.addingTimeInterval(-seconds)

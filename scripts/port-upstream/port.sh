@@ -1,6 +1,6 @@
 #!/bin/bash
-# Brings Cra commits into Drift with Drift's names.
-#   scripts/port-upstream/port.sh <cra-commit>...
+# Brings upstream commits into Drift with Drift's names.
+#   scripts/port-upstream/port.sh <commit>...
 # For each commit: Drift's tree before and after it is renamed the way Drift was made
 # (rename.py), and that pair is cherry-picked onto the current branch, so git merges three
 # ways and only stops where Drift changed the same lines. Needs the upstream remote
@@ -20,7 +20,7 @@ renamed_tree() {
 }
 for c in "$@"; do
   echo "== $(git log -1 --format='%h %s' "$c")"
-  base=$(git commit-tree "$(renamed_tree "$c^")" -m "Cra $c^, renamed")
+  base=$(git commit-tree "$(renamed_tree "$c^")" -m "Upstream $c^, renamed")
   msg="$(git log -1 --format=%B "$c" | python3 -I "$REPO/scripts/port-upstream/rename.py" --text)
 
 Ported from upstream $c (github.com/VictorKildahl/cra)."
