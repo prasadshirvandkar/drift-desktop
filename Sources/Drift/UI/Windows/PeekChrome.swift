@@ -64,11 +64,10 @@ final class PeekBarView: NSView {
                           tint: fgDim, hover: hover)
         reload.configure(symbol: state.isLoading ? "xmark" : "arrow.clockwise", image: nil, help: "Refresh (⌘R)", enabled: true, width: 37,
                          iconSize: 15, tint: fgDim, hover: hover, animated: true)
-        let human = SuggestionEngine.humanURL(state.url)
-        let host = AppSettings.siteKey(for: state.url) ?? human
-        // Arc's Peek shows the path too ("example.com/peek"), dimmed after the host.
+        // Peek keeps a short human URL (host + path); hover tip is the real URL.
+        let shown = ContextualAddress.display(url: state.url, title: "", showFullURL: true)
         url.isHidden = state.url.isEmpty
-        url.show(host: host, path: human.hasPrefix(host) ? String(human.dropFirst(host.count)) : "", url: state.url, developer: false,
+        url.show(host: shown.primary, path: shown.secondary, url: state.url, developer: false,
                  fg: fg, fgDim: fgDim, hover: NSColor.white.withAlphaComponent(0.08), copyHover: hover)
         needsLayout = true
     }

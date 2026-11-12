@@ -2207,8 +2207,8 @@ final class LittleToolbarView: NSView {
     override var isFlipped: Bool { true }
 
     private func observe() {
-        let (url, hover, popupOpen, space, spaces, profile, waiting) = withObservationTracking {
-            (state.url, state.hover, state.popupOpen, store.space(state.targetSpaceID) ?? store.focusedSpace, store.spaceOrder.count,
+        let (url, title, hover, popupOpen, space, spaces, profile, waiting) = withObservationTracking {
+            (state.url, state.title, state.hover, state.popupOpen, store.space(state.targetSpaceID) ?? store.focusedSpace, store.spaceOrder.count,
              // Arc's shouldShowProfileIndicators: only once there is a profile besides Default.
              store.profiles.isEmpty ? nil : store.profile(state.profileID)?.name ?? "Default", state.awaitsFirstResponse)
         } onChange: { [weak self] in
@@ -2218,8 +2218,23 @@ final class LittleToolbarView: NSView {
         if state.showsChevron != chevronShown { state.showsChevron = chevronShown }
         divider.isHidden = !chevronShown
         chevronPart.isHidden = !chevronShown
-        // Arc shows the host alone; a page without one (an internal page, a file) keeps its address.
-        urlLabel.stringValue = url.isEmpty ? "" : LittleAddress.host(of: url) ?? SuggestionEngine.humanURL(url)
+        // Host + contextual page title at rest; the real URL stays on the tooltip.
+        if url.isEmpty {
+            urlLabel.stringValue = ""
+        } else {
+            let shown = ContextualAddress.display(url: url, title: title)
+            let ink = NSColor(LittlePalette.label)
+            let dim = ink.withAlphaComponent(0.55)
+            let s = NSMutableAttributedString(string: shown.primary, attributes: [
+                .font: NSFont.systemFont(ofSize: 13), .foregroundColor: ink,
+            ])
+            if !shown.secondary.isEmpty {
+                s.append(NSAttributedString(string: shown.secondary, attributes: [
+                    .font: NSFont.systemFont(ofSize: 13), .foregroundColor: dim,
+                ]))
+            }
+            urlLabel.attributedStringValue = s
+        }
         // Arc keeps the magnifier while a first response is awaited.
         showSecurity(insecure: !waiting && LittleAddress.isInsecure(url))
         pill.toolTip = url

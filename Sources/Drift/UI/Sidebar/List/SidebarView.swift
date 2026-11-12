@@ -472,8 +472,9 @@ final class SidebarTopBarView: NSView {
         if !compact { pill.endEditing(commit: false) }
         if compact {
             let url = tab?.tab?.url ?? ""
-            let host = URL(string: url)?.host ?? ""
-            let text = tab == nil ? "Search or Enter URL…" : (host.isEmpty ? SuggestionEngine.humanURL(url) : host.replacingOccurrences(of: "www.", with: ""))
+            // Host + contextual page title at rest; tip shows the real URL on hover.
+            let shown = tab.map { ContextualAddress.display(url: url, title: $0.displayTitle) }
+            let text = tab == nil ? "Search or Enter URL…" : (shown?.label ?? ContextualAddress.hostLabel(for: url))
             let ext = ExtensionStore.shared
             let profile = tab.map { store.profileDirectoryName(item: $0.id) }
                 ?? store.profileDirectoryName(space: store.focusedSpaceID(window: ui.windowID))
@@ -489,7 +490,8 @@ final class SidebarTopBarView: NSView {
             let popups = tab.map { ui.navState(for: $0.id).blockedPopups } ?? 0
             // Drift has no Translate: the line only ever shows blocked pop-ups.
             let line = popups > 0 ? BlockedPopups.buttonTitle(count: popups) : nil
-            pill.show(text: text, url: url, hasTab: tab != nil, colors: colors, active: active,
+            pill.show(primary: shown?.primary ?? text, secondary: shown?.secondary ?? "",
+                      url: url, hasTab: tab != nil, colors: colors, active: active,
                       pinned: pinned, protectedMedia: tab.flatMap { ui.navState(for: $0.id).protectedMedia },
                       translate: line,
                       tabID: tab?.id,
@@ -693,7 +695,7 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
     /// 36 pt, or 42 with the translate line.
     var height: CGFloat { translateLine.isHidden ? 36 : 42 }
 
-    func show(text: String, url: String, hasTab: Bool, colors: SidebarColors, active: Bool,
+    func show(primary: String, secondary: String = "", url: String, hasTab: Bool, colors: SidebarColors, active: Bool,
               pinned: [(String, String, NSImage?)], protectedMedia: String? = nil, translate: String? = nil,
               tabID: UUID? = nil, editInPlace: Bool = false) {
         // Another tab, or the option turned off, ends the edit; the same tab loading keeps it.
@@ -711,12 +713,29 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
         self.colors = colors
         self.hasTab = hasTab
         tip.text = url
-        label.stringValue = text
-        label.textColor = hasTab ? colors.textPrimary : colors.textTertiary
+        let ink = hasTab ? colors.textPrimary : colors.textTertiary
+        let dim = hasTab ? colors.textTertiary : colors.textTertiary
+        let s = NSMutableAttributedString(string: primary, attributes: [
+            .font: NSFont.systemFont(ofSize: 13), .foregroundColor: ink,
+        ])
+        if !secondary.isEmpty {
+            s.append(NSAttributedString(string: secondary, attributes: [
+                .font: NSFont.systemFont(ofSize: 13), .foregroundColor: dim,
+            ]))
+        }
+        label.attributedStringValue = s
         model = (pinned, active)
         refreshAccessories(animated: false)
         refreshFill()
         needsLayout = true
+    }
+
+    /// Older call sites that only have a single label string.
+    func show(text: String, url: String, hasTab: Bool, colors: SidebarColors, active: Bool,
+              pinned: [(String, String, NSImage?)], protectedMedia: String? = nil, translate: String? = nil,
+              tabID: UUID? = nil, editInPlace: Bool = false) {
+        show(primary: text, secondary: "", url: url, hasTab: hasTab, colors: colors, active: active,
+             pinned: pinned, protectedMedia: protectedMedia, translate: translate, tabID: tabID, editInPlace: editInPlace)
     }
 
     private func refreshFill() {
