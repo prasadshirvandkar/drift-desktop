@@ -4,8 +4,8 @@
 // octets). La clé vient du secret « Dia Safe Storage » du trousseau, comme pour Chromium
 // (PBKDF2-SHA1, « saltysalt », 1003 tours, 16 octets), puis :
 //   HKDF-SHA256(ikm: clé Chromium, sel: HMAC-SHA256(SEL_DIA, étiquette), info: étiquette, 32)
-// avec l'étiquette « profile/<dossier du profil>/tabs ». Relevé par Cra
-// (github.com/VictorKildahl/cra, docs/arc-reverse-engineering.md, DiaSidebar.swift, MIT).
+// avec l'étiquette « profile/<dossier du profil>/tabs ». Schéma relevé pour
+// l'import Dia (docs/arc-reverse-engineering.md / DiaSidebar, MIT).
 // La base est déchiffrée en mémoire, avec les trames validées de son journal (-wal : Dia la
 // garde ouverte, les derniers changements n'y sont souvent que là), écrite le temps de la
 // lecture dans un fichier lisible par l'utilisateur seul, lue par node:sqlite, puis effacée.
