@@ -12,10 +12,9 @@ struct SettingsActions {
     var newProfile: () -> Void = {}
 }
 
-/// The panes in Dia's Settings sidebar (Dia 1.54.2: Account, Tabs, Privacy, Profiles, Skills,
-/// Apps, Shortcuts, Advanced). Drift has no account or AI skills/apps; General
-/// (system integration) and Extensions take rows instead. Max is Arc's Max pane, for the
-/// features Drift runs on the Mac's own Apple Intelligence model; Links is Arc's Links pane.
+/// The panes, in the groups the sidebar shows them. Raw values stay stable: a
+/// drift://debug?settingsPane= link names them. "Apple Intelligence" is Arc's Max pane, for the
+/// features Drift runs on the Mac's own model.
 enum SettingsPane: String, CaseIterable, Identifiable {
     case general, tabs, links, max, privacy, profiles, extensions, shortcuts, advanced
     var id: String { rawValue }
@@ -23,13 +22,13 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .general: return "General"
-        case .tabs: return "Tabs"
+        case .tabs: return "Tabs & Spaces"
         case .links: return "Links"
-        case .max: return "Max"
-        case .privacy: return "Privacy"
+        case .max: return "Apple Intelligence"
+        case .privacy: return "Privacy & Security"
         case .profiles: return "Profiles"
         case .extensions: return "Extensions"
-        case .shortcuts: return "Shortcuts"
+        case .shortcuts: return "Keyboard Shortcuts"
         case .advanced: return "Advanced"
         }
     }
@@ -46,8 +45,40 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .profiles: return "person"
         case .extensions: return "puzzlepiece.extension"
         case .shortcuts: return "keyboard"
-        case .advanced: return "gearshape.2"
+        case .advanced: return "slider.horizontal.3"
         }
+    }
+
+    /// The sidebar's groups.
+    static let groups: [(title: String, panes: [SettingsPane])] = [
+        ("Browser", [.general, .tabs, .links]),
+        ("Privacy", [.privacy, .max]),
+        ("Personal", [.profiles, .extensions, .shortcuts]),
+        ("More", [.advanced]),
+    ]
+
+    /// What each pane holds, for the sidebar's search.
+    var keywords: [String] {
+        switch self {
+        case .general: return ["default browser", "dock", "login", "startup", "sync", "icloud", "folder"]
+        case .tabs: return ["address bar", "toolbar", "sidebar", "new tab", "spaces", "favorites", "folder previews", "gmail",
+                            "edge to edge", "margin", "picture in picture", "pip", "video", "haptic", "archive", "cleanup", "sleep", "memory"]
+        case .links: return ["background tabs", "new tabs", "air traffic control", "routes", "other apps", "open links"]
+        case .privacy: return ["ads", "trackers", "blocking", "cookie banners", "fingerprinting", "https", "secure connections",
+                               "dns", "clear browsing data", "cookies", "history"]
+        case .max: return ["ai", "tidy tabs", "tab titles", "apple intelligence"]
+        case .profiles: return ["profile", "accounts", "downloads", "languages", "passwords"]
+        case .extensions: return ["extension", "chrome web store", "add-ons", "ublock"]
+        case .shortcuts: return ["keyboard", "shortcut", "keys", "hotkey"]
+        case .advanced: return ["engine", "chrome", "search engine", "suggestions", "websites", "theme", "dark mode", "appearance",
+                                "drag", "restore windows", "startup", "quit", "warn", "import", "export", "arc", "dia",
+                                "safari", "bookmarks", "agents", "mcp", "about", "version"]
+        }
+    }
+
+    func matches(_ query: String) -> Bool {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        return q.isEmpty || title.lowercased().contains(q) || keywords.contains { $0.contains(q) }
     }
 }
 
@@ -205,19 +236,63 @@ struct SettingsToolbarRow: View {
 /// corner, the 20 pt glyph 10 pt into it (20 in) and the label 49 in (Dia 1.55.1, AX + 2x capture,
 /// 9 Nov 2026). The selected row is accent-filled with white text while the window is key,
 /// otherwise a grey fill with accent-coloured text.
+///
+/// Drift adds a search field over the list and groups the panes: typing narrows the list to the
+/// panes holding a matching setting, and Return opens the first.
 struct SettingsSidebar: View {
     let nav: SettingsNavigation
     @Environment(\.controlActiveState) private var activeState
+    @State private var query = ""
 
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach(SettingsPane.allCases) { row($0) }
-            Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(.secondary)
+                TextField("Search settings", text: $query)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13))
+                    .onSubmit { if let first = matches.first { nav.show(first) } }
+                if !query.isEmpty {
+                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Clear search")
+                }
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 28)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(0.07)))
+            .padding(.bottom, 6)
+
+            ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: 0) {
+                    if query.isEmpty {
+                        ForEach(SettingsPane.groups, id: \.title) { group in
+                            Text(group.title.uppercased())
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                                .padding(.leading, 10)
+                                .padding(.top, 10)
+                                .padding(.bottom, 3)
+                            ForEach(group.panes) { row($0) }
+                        }
+                    } else if matches.isEmpty {
+                        Text("No settings match “\(query)”.")
+                            .font(.system(size: 12)).foregroundStyle(.secondary)
+                            .padding(.horizontal, 10).padding(.top, 8)
+                    } else {
+                        ForEach(matches) { row($0) }
+                    }
+                }
+                .padding(.bottom, 12)
+            }
+            .scrollIndicators(.never)
         }
         .padding(.horizontal, 10)
         .padding(.top, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
+
+    private var matches: [SettingsPane] { SettingsPane.allCases.filter { $0.matches(query) } }
 
     private func row(_ p: SettingsPane) -> some View {
         let selected = nav.pane == p

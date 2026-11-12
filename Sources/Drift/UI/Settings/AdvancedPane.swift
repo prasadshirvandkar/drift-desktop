@@ -2,7 +2,7 @@ import DriftCEF
 import SwiftUI
 
 /// Settings ▸ Advanced: Dia's Advanced pane (Automatically update, Address Bar routing, When
-/// quitting) plus Arc's Advanced switches (sound effects, theme data, window dragging, Boosts)
+/// quitting) plus Arc's Advanced switches (theme data, window dragging)
 /// and Drift's own (page engine, import and export, local agents). None of them changes how Drift
 /// looks, so each is a plain row (name, what it does, control); About closes the pane.
 struct AdvancedPane: View {
@@ -51,16 +51,6 @@ struct AdvancedPane: View {
                 SettingsToggleRow("Drag the window by the page’s top",
                                   detail: "Drag the top edge of a page to move the window.",
                                   isOn: $store.settings.pageTopWindowDrag)
-                SettingsCardDivider()
-                // Arc: "Enable Boosts on websites you visit".
-                SettingsToggleRow("Boosts",
-                                  detail: "Your Boosts restyle and change the sites they’re made for.",
-                                  isOn: $store.settings.boostsEnabled)
-                SettingsCardDivider()
-                // Arc: Settings ▸ Advanced "Play Arc sound effects".
-                SettingsToggleRow("Sound effects",
-                                  detail: "A camera shutter sounds when you capture a screenshot of a page.",
-                                  isOn: $store.settings.soundEffects)
             }
 
             SettingsHeader("Opening and quitting").padding(.top, 20)
