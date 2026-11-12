@@ -63,8 +63,6 @@ sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" resources/Info.
 [ -n "${DRIFT_GOOGLE_API_KEY:-}" ] && /usr/libexec/PlistBuddy -c "Add :DriftGoogleAPIKey string $DRIFT_GOOGLE_API_KEY" "$APP/Contents/Info.plist"
 echo -n "APPL????" > "$APP/Contents/PkgInfo"
 [ -f resources/AppIcon.icns ] && cp resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
-# The AppleScript dictionary (Arc's, same terms and codes: Info.plist OSAScriptingDefinition).
-cp resources/Drift.sdef "$APP/Contents/Resources/Drift.sdef"
 [ -d resources/web ] && cp -R resources/web "$APP/Contents/Resources/web"
 [ -d resources/brand ] && cp -R resources/brand "$APP/Contents/Resources/brand"
 [ -d resources/blocklist ] && cp -R resources/blocklist "$APP/Contents/Resources/blocklist"

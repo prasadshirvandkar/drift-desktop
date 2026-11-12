@@ -274,11 +274,11 @@ struct LinkSummaryTests {
 
     // MARK: - Settings
 
-    @Test func fiveSecondPreviewsIsOffByDefaultAndRoundTrips() throws {
+    @Test func fiveSecondPreviewsStaysOff() throws {
         #expect(AppSettings().fiveSecondPreviews == false)
         #expect(try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8)).fiveSecondPreviews == false)
         var on = AppSettings()
         on.fiveSecondPreviews = true
-        #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(on)).fiveSecondPreviews)
+        #expect(try !JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(on)).fiveSecondPreviews, "not a Drift feature: it stays off")
     }
 }

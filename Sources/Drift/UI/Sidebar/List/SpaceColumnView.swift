@@ -728,6 +728,8 @@ final class FavoritesGridView: NSView {
 
     /// Keep an overlay only while its favorite plays; `placeTiles` positions it over the playing pane.
     private func showNotes(_ playing: [UUID: Playing]) {
+        // Drift draws no music notes over a playing favorite.
+        let playing: [UUID: Playing] = [:]
         self.playing = playing
         for (id, v) in notes where playing[id] == nil {
             v.removeFromSuperview()

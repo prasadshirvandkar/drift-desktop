@@ -52,10 +52,6 @@ struct TabsPane: View {
                                   detail: "Hover over Gmail in your Favorites to see your unread mail.",
                                   isOn: $store.settings.favoritePreviews) { SettingsArt.gmailPreviews }
                 SettingsCardDivider()
-                SettingsSwitchRow("Colorful favorite outline",
-                                  detail: "The open favorite gets a rim in its logo’s colors instead of a plain one.",
-                                  isOn: $store.settings.favoriteLogoOutline) { SettingsArt.favoriteLogoOutline }
-                SettingsCardDivider()
                 // Arc's single-space mode ("Hide Space Header" on the space's menu), for people who
                 // don't use spaces.
                 SettingsSwitchRow("Space header with one space",

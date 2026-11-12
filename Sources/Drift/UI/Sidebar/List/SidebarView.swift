@@ -495,8 +495,8 @@ final class SidebarTopBarView: NSView {
             // Blocked pop-ups (#357) take the translate line while they wait: they go with the
             // page's next navigation.
             let popups = tab.map { ui.navState(for: $0.id).blockedPopups } ?? 0
-            let line = popups > 0 ? BlockedPopups.buttonTitle(count: popups)
-                : translation?.offersTranslation == true ? (narrowWidth ? "Translate" : "Translation Available") : nil
+            // Drift has no Translate: the line only ever shows blocked pop-ups.
+            let line = popups > 0 ? BlockedPopups.buttonTitle(count: popups) : nil
             pill.show(text: text, url: url, hasTab: tab != nil, colors: colors, active: active,
                       pinned: pinned, protectedMedia: tab.flatMap { ui.navState(for: $0.id).protectedMedia },
                       translate: line,

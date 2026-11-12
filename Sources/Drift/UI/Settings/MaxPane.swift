@@ -25,18 +25,6 @@ struct MaxPane: View {
                                   isOn: $store.settings.tidyTabTitles, enabled: available) {
                     TidyTabTitlesPicture()
                 }
-                SettingsCardDivider()
-                SettingsSwitchRow("Tidy Downloads",
-                                  detail: "Keep your many files more organized with smartly renamed downloads — and make them a little easier to find later.",
-                                  isOn: $store.settings.tidyDownloads, enabled: available) {
-                    TidyDownloadsPicture()
-                }
-                SettingsCardDivider()
-                SettingsSwitchRow("5-Second Previews",
-                                  detail: "Instant summaries appear when you hover over links on certain websites (Google results, X and Hacker News). Or hold Shift while hovering to preview any link.",
-                                  isOn: $store.settings.fiveSecondPreviews, enabled: available) {
-                    FiveSecondPreviewsPicture()
-                }
             }
             MaxFooter(status: service.status) { service.openSystemSettings() }
                 .padding(.top, 14)

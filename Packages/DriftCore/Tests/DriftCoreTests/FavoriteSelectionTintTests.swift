@@ -69,7 +69,7 @@ struct FavoriteSelectionTintTests {
 }
 
 /// PR #267: the logo-coloured outline is opt-in; a fresh install and settings saved before it
-/// existed keep Arc's neutral rim, and turning it on survives a save.
+/// existed keep Arc's neutral rim. Drift has no switch for it, so a saved on comes back off.
 struct FavoriteLogoOutlineSettingTests {
     @Test func offUnlessTurnedOn() throws {
         let decoder = ModelFixtureTests.decoder
@@ -78,6 +78,6 @@ struct FavoriteLogoOutlineSettingTests {
         }
         var on = AppSettings()
         on.favoriteLogoOutline = true
-        #expect(try decoder.decode(AppSettings.self, from: JSONEncoder().encode(on)).favoriteLogoOutline)
+        #expect(try !decoder.decode(AppSettings.self, from: JSONEncoder().encode(on)).favoriteLogoOutline, "not a Drift feature: it stays off")
     }
 }
