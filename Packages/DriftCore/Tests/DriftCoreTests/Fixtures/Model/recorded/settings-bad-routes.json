@@ -38,7 +38,7 @@
   "showStatusBar" : true,
   "showToolbar" : false,
   "tabSleepAfter" : "fourHours",
-  "tabSleepOnMemoryPressure" : false,
+  "tabSleepOnMemoryPressure" : true,
   "tabSleepTimerEnabled" : true,
   "toolbarDefaultMigrated" : true,
   "toolbarShowsFullURL" : false,

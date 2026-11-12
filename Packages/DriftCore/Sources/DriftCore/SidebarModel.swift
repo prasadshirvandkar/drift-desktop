@@ -595,8 +595,10 @@ public struct AppSettings: Codable, Equatable {
     /// saved (tabSleepEnabled, tabSleep) must not turn this off on update.
     public var tabSleepTimerEnabled: Bool = true
     public var tabSleepAfter: TabSleepThreshold = .fourHours
-    /// Tabs ▸ "Force tabs out of memory when the Mac is short of memory" (GitHub #153), off like Arc.
-    public var tabSleepOnMemoryPressure: Bool = false
+    /// Tabs ▸ "Force tabs out of memory when the Mac is short of memory" (GitHub #153). Off in Arc;
+    /// on in Drift, which puts memory first: it only acts while macOS is short of memory, and only
+    /// on pages hidden for 5 minutes or more (TabSleepPolicy.memoryPressure).
+    public var tabSleepOnMemoryPressure: Bool = true
     /// Privacy ▸ "Always use secure connections": Chrome's HTTPS-Only Mode.
     public var httpsOnly: Bool = false
     /// Privacy ▸ "Fingerprinting protection" (not in Arc, off by default): Drift's Chromium adds
@@ -902,7 +904,7 @@ extension AppSettings {
         autoArchiveEnabled = try c.decodeIfPresent(Bool.self, forKey: .autoArchiveEnabled) ?? true
         tabSleepTimerEnabled = try c.decodeIfPresent(Bool.self, forKey: .tabSleepTimerEnabled) ?? true
         tabSleepAfter = (try? c.decodeIfPresent(TabSleepThreshold.self, forKey: .tabSleepAfter)) ?? .fourHours
-        tabSleepOnMemoryPressure = try c.decodeIfPresent(Bool.self, forKey: .tabSleepOnMemoryPressure) ?? false
+        tabSleepOnMemoryPressure = try c.decodeIfPresent(Bool.self, forKey: .tabSleepOnMemoryPressure) ?? true
         httpsOnly = try c.decodeIfPresent(Bool.self, forKey: .httpsOnly) ?? false
         fingerprintingProtection = try c.decodeIfPresent(Bool.self, forKey: .fingerprintingProtection) ?? false
         websiteAppearance = (try? c.decodeIfPresent(WebsiteAppearance.self, forKey: .websiteAppearance)) ?? .automatic

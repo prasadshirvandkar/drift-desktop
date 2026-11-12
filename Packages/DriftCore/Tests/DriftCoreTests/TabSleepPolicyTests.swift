@@ -13,14 +13,14 @@ struct TabSleepPolicyTests {
             + minutes.map { TabSleepPolicy.Page(id: UUID(), hiddenAt: now.addingTimeInterval(-$0 * 60)) }
     }
 
-    /// A settings file without the keys is 0.1.28: 4 hours, the 10 tabs used last kept, no
-    /// sweep for memory pressure.
+    /// A settings file without the keys: 4 hours, the 10 tabs used last kept, and (Drift's
+    /// default, not Arc's) the sweep while the Mac is short of memory.
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/153"), .bug("https://github.com/VictorKildahl/cra/issues/136")) func defaultsAreArcs() throws {
         let s = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
-        #expect(s.tabSleepTimerEnabled && s.tabSleepAfter == .fourHours && !s.tabSleepOnMemoryPressure)
+        #expect(s.tabSleepTimerEnabled && s.tabSleepAfter == .fourHours && s.tabSleepOnMemoryPressure)
         let policy = TabSleepPolicy.timer(s.tabSleepAfter)
         #expect(policy == TabSleepPolicy(hiddenFor: 4 * 3600, keepsRecentTabs: true))
-        #expect(!TabSleepPolicy.sweepsForPressure(.critical, enabled: s.tabSleepOnMemoryPressure, lastSweep: nil, now: now))
+        #expect(TabSleepPolicy.sweepsForPressure(.critical, enabled: s.tabSleepOnMemoryPressure, lastSweep: nil, now: now))
     }
 
     /// 0.1.22–0.1.27 saved their own switch; it neither turns the clock off nor sets its time.

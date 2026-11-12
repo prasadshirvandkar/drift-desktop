@@ -191,7 +191,7 @@
 #135   Packages/DriftCore/Tests/DriftCoreTests/PerfStateTests.swift::stallsAreCountedByKindAndHeldMenusAreNotFreezes  128d23a62afd
 #135   Tests/PerfTests.swift::theFirstSlowPassGetsAStack  ebe2a46b43da
 #135   Tests/PerfTests.swift::workAcrossATimerBoundaryIsOnePass  f398d95a67d4
-#136   Packages/DriftCore/Tests/DriftCoreTests/TabSleepPolicyTests.swift::defaultsAreArcs  2eed7b4fce3e
+#136   Packages/DriftCore/Tests/DriftCoreTests/TabSleepPolicyTests.swift::defaultsAreArcs  b7dc8df9f923
 #136   Packages/DriftCore/Tests/DriftCoreTests/TabSleepPolicyTests.swift::fourHoursKeepsTheTenUsedLast  727fd73ab07f
 #136   Tests/BrowserManagerLifecycleTests.swift::freezingVoteCase  edf0a4d06cf6
 #136   Tests/BrowserManagerLifecycleTests.swift::loadingTabCase  49ae346fce0b
@@ -213,7 +213,7 @@
 #152   Packages/DriftCore/Tests/DriftCoreTests/ThemeTonesTests.swift::shadedDarkKeepsTheHueAtTenPercentLuminance  5f3b98ef816d
 #152   Packages/DriftCore/Tests/DriftCoreTests/ThemeTonesTests.swift::tonesAreArcsPaletteSlots  53cd2a932167
 #152   Packages/DriftCore/Tests/DriftCoreTests/ThemeTonesTests.swift::victorsThemeRebuildsArcsShade  2d1eddcfe6e1
-#153   Packages/DriftCore/Tests/DriftCoreTests/TabSleepPolicyTests.swift::defaultsAreArcs  2eed7b4fce3e
+#153   Packages/DriftCore/Tests/DriftCoreTests/TabSleepPolicyTests.swift::defaultsAreArcs  b7dc8df9f923
 #153   Packages/DriftCore/Tests/DriftCoreTests/TabSleepPolicyTests.swift::earlierSwitchIsIgnored  e76746fb1993
 #153   Packages/DriftCore/Tests/DriftCoreTests/TabSleepPolicyTests.swift::eightHoursKeepsThemToo  b3da3d8b8221
 #153   Packages/DriftCore/Tests/DriftCoreTests/TabSleepPolicyTests.swift::fourHoursKeepsTheTenUsedLast  727fd73ab07f
