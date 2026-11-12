@@ -43,6 +43,10 @@ struct TabsPane: View {
                                   isOn: $store.settings.liquidGlassSidebar,
                                   enabled: Self.glassAvailable)
                 SettingsCardDivider()
+                SettingsToggleRow("Show tab icons when the sidebar is hidden",
+                                  detail: "Hiding the sidebar leaves a narrow strip of your tabs’ icons at the window’s edge. Click one to open it, or the button at the top to bring the sidebar back.",
+                                  isOn: $store.settings.sidebarIconRail)
+                SettingsCardDivider()
                 SettingsSwitchRow("New tabs at the top",
                                   detail: "A new tab goes above your other tabs instead of below them.",
                                   isOn: $store.settings.newTabsAtTop) { SettingsArt.newTabsAtTop }

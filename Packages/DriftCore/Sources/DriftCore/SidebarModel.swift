@@ -656,6 +656,9 @@ public struct AppSettings: Codable, Equatable {
     /// Drift's own: the sidebar and the margin round the page are Liquid Glass tinted with the
     /// space's colour, the desktop showing through (macOS 26 and later). Off is the space's gradient.
     public var liquidGlassSidebar: Bool = false
+    /// Drift's own: with the sidebar hidden, a narrow strip of the space's tab icons stays at the
+    /// window's left edge (TabIconRailView) instead of nothing. Off hides the sidebar completely.
+    public var sidebarIconRail: Bool = false
     /// Arc's showSpaceHeaderOnSingleUnnamedSpaces: with only one space, its header (and the
     /// dock's lone space icon) can be hidden, for people who don't use spaces.
     public var showSpaceHeaderOnSingleSpace: Bool = true
@@ -925,6 +928,7 @@ extension AppSettings {
         commandBarCurrentSpaceOnly = try c.decodeIfPresent(Bool.self, forKey: .commandBarCurrentSpaceOnly) ?? false
         editAddressInPlace = try c.decodeIfPresent(Bool.self, forKey: .editAddressInPlace) ?? false
         liquidGlassSidebar = try c.decodeIfPresent(Bool.self, forKey: .liquidGlassSidebar) ?? false
+        sidebarIconRail = try c.decodeIfPresent(Bool.self, forKey: .sidebarIconRail) ?? false
         showSpaceHeaderOnSingleSpace = try c.decodeIfPresent(Bool.self, forKey: .showSpaceHeaderOnSingleSpace) ?? true
         sharedFavorites = try c.decodeIfPresent(Bool.self, forKey: .sharedFavorites) ?? false
         edgeToEdgeContent = try c.decodeIfPresent(Bool.self, forKey: .edgeToEdgeContent) ?? false

@@ -590,6 +590,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         syncSidebarUI()
         window?.title = selectedTab?.displayTitle ?? space.title
 
+        syncIconRail(space: space)
         if sidebarVisible != lastSidebarVisible {
             lastSidebarVisible = sidebarVisible
             (window as? DriftWindow)?.trafficLightsHidden = !lastSidebarVisible
@@ -601,6 +602,33 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             lastSidebarWidth = CGFloat(store.prefs.sidebarWidth)
             shell.sidebarWidth = sidebarUI.libraryPage.map { libraryWidth($0) } ?? lastSidebarWidth
         }
+    }
+
+    /// Settings ▸ Tabs & Spaces ▸ "Show tab icons when the sidebar is hidden": the strip's width
+    /// and the space's tabs in it.
+    private func syncIconRail(space: Space) {
+        let on = store.settings.sidebarIconRail && !sidebarVisible && !isBlank
+        shell.iconRailWidth = on ? TabIconRailView.width : 0
+        guard on else { return }
+        let rail = shell.iconRail
+        rail.icon = { [favicons = app.favicons] key in favicons.image(forKey: key) }
+        rail.onSelect = { [weak self] id in
+            guard let self else { return }
+            self.store.selectTab(id, window: self.windowID)
+        }
+        rail.onShowSidebar = { [weak self] in self?.toggleSidebar() }
+        rail.onNewTab = { [weak self] in self?.openCommandBar(.newTab) }
+        func entry(_ item: SidebarItem) -> TabIconRailView.Item? {
+            // A split shows as its first pane.
+            let tab = item.isSplit ? store.children(of: item.id).first(where: \.isTab) : item
+            guard let tab, let data = tab.tab else { return nil }
+            let selected = store.isSelected(tab.id, window: windowID)
+                || (item.isSplit && store.children(of: item.id).contains { store.isSelected($0.id, window: windowID) })
+            return TabIconRailView.Item(id: tab.id, iconKey: data.iconKey, title: tab.displayTitle, selected: selected)
+        }
+        let favorites = store.children(of: space.favoritesContainerID).filter { $0.isTab || $0.isSplit }.compactMap(entry)
+        let tabs = store.listedTabIDs(in: space.id).compactMap { store.item($0) }.compactMap(entry)
+        rail.update(favorites: favorites, tabs: tabs, dark: space.theme.palette.isDark)
     }
 
     /// The browser window the user is in (AppDelegate follows the key window).
@@ -2474,7 +2502,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         })
         // Also over a page in full screen, where the sidebar is out of sight (#315).
         f.sidebarHidden = { [weak self] in
-            self.map { FloatingSidebarGeometry.mayReveal(sidebarShown: $0.sidebarVisible, pageFullscreen: $0.shell.contentFullscreen) } ?? false
+            // Not while the icon strip shows at the edge: the pointer goes there for the icons.
+            self.map { FloatingSidebarGeometry.mayReveal(sidebarShown: $0.sidebarVisible, pageFullscreen: $0.shell.contentFullscreen)
+                && ($0.shell.iconRailWidth == 0 || $0.shell.contentFullscreen) } ?? false
         }
         f.staysShown = { FolderPreviewController.shared.isOpen }
         f.didAttachPanel = { [weak self] in

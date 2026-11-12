@@ -33,6 +33,11 @@ final class ShellView: NSView {
     /// AppKit's materials, and Arc's sidebar, go opaque. The backdrop layer path follows (GitHub #156).
     private var reduceTransparency = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
     var usesBackdropLayer: Bool { (solidBackdrop || vibrantLight && !vibrantDark) && backdropLayer != nil }
+    /// The strip of tab icons left of the page while the sidebar is hidden (TabIconRailView).
+    let iconRail = TabIconRailView()
+    /// Its width while it shows; 0 when the sidebar is out or the setting is off.
+    var iconRailWidth: CGFloat = 0 { didSet { if iconRailWidth != oldValue { needsLayout = true } } }
+
     /// Settings ▸ Tabs & Spaces ▸ Liquid Glass sidebar: Liquid Glass under the sidebar and the
     /// margin round the page, in place of the blur and the space's gradient (macOS 26 and later).
     private var glass: NSView?
@@ -365,6 +370,8 @@ final class ShellView: NSView {
         addSubview(backgroundHost)
         contentContainer.wantsLayer = true
         contentContainer.layer?.backgroundColor = NSColor.clear.cgColor
+        iconRail.isHidden = true
+        addSubview(iconRail)
         addSubview(contentContainer)
         addSubview(loadingIndicator)
         parkingView.isHidden = true
@@ -652,6 +659,8 @@ final class ShellView: NSView {
         super.mouseMoved(with: event)
         let p = convert(event.locationInWindow, from: nil)
         guard FloatingSidebarGeometry.mayReveal(sidebarShown: sidebarVisible, pageFullscreen: contentFullscreen) else { return }
+        // The icon strip is at the edge: the pointer goes there for the icons, not for the sidebar.
+        if iconRailWidth > 0, !contentFullscreen, !floatingSidebar { return }
         if !floatingSidebar, FloatingSidebarGeometry.shouldReveal(at: p, in: bounds, edgeToEdge: fillsWindow) {
             onEdgeHover?(true)
         } else if floatingSidebar, FloatingSidebarGeometry.shouldHide(at: p, in: bounds, sidebarWidth: sidebarWidth,
@@ -709,6 +718,13 @@ final class ShellView: NSView {
             return Frames(sidebar: NSRect(x: m, y: m, width: width, height: b.height - 2 * m),
                           handle: .zero, content: b.insetBy(dx: inset, dy: inset), cornerRadius: radius, sidebarCorner: 12)
         }
+        // Sidebar hidden with the icon strip: the card starts right of the strip.
+        if iconRailWidth > 0 {
+            let content = NSRect(x: iconRailWidth, y: inset, width: max(0, b.width - iconRailWidth - inset),
+                                 height: max(0, b.height - 2 * inset))
+            return Frames(sidebar: NSRect(x: -width - 20, y: 0, width: width, height: b.height),
+                          handle: .zero, content: content, cornerRadius: radius, sidebarCorner: 0)
+        }
         // Sidebar hidden: the rounded card floats in its inset, contentInset from every window
         // edge, with a sidebar toggle in the bar.
         return Frames(sidebar: NSRect(x: -width - 20, y: 0, width: width, height: b.height),
@@ -730,6 +746,8 @@ final class ShellView: NSView {
         CATransaction.commit()
         vibrancyLift.frame = bounds
         backgroundHost.frame = bounds
+        iconRail.frame = NSRect(x: 0, y: 0, width: max(iconRailWidth, 1), height: bounds.height)
+        iconRail.isHidden = iconRailWidth == 0 || sidebarVisible || contentFullscreen
         if animatingFrames { layoutContentChildren(); return }
         let f = frames(sidebarVisible: sidebarVisible, floating: floatingSidebar, fullscreen: contentFullscreen, width: sidebarWidth)
         apply(f)
