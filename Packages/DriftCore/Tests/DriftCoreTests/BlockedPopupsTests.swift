@@ -83,7 +83,7 @@ struct BlockedPopupsTests {
 
     /// Chrome's setting is per site, for web pages only.
     @Test func allowsWebSitesOnly() {
-        #expect(BlockedPopups.allowTitle(pageURL: "https://www.github.com/prasadshirvandkar/drift-desktop/folder#abc") == "Always Allow Pop-ups from github.com/prasadshirvandkar/drift-desktop")
+        #expect(BlockedPopups.allowTitle(pageURL: "https://www.example.com/folder#abc") == "Always Allow Pop-ups from example.com")
         #expect(BlockedPopups.allowTitle(pageURL: "http://localhost:3000/") == "Always Allow Pop-ups from localhost")
         #expect(BlockedPopups.allowTitle(pageURL: "file:///Users/me/page.html") == nil)
         #expect(BlockedPopups.allowTitle(pageURL: "drift://settings") == nil)

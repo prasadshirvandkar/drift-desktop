@@ -27,15 +27,7 @@ public enum SiteLinks {
         case sharingCard = "sharing-card"
     }
 
-    /// `url` with Drift's tag when it points at github.com/prasadshirvandkar/drift-desktop; any other URL (GitHub, a typo)
-    /// comes back unchanged. A tag already on the URL is replaced, other parameters and the
-    /// fragment are kept.
-    public static func tagged(_ url: String, from origin: Origin) -> String {
-        guard var parts = URLComponents(string: url), parts.scheme == "https",
-              let host = parts.host?.lowercased(), host == "github.com/prasadshirvandkar/drift-desktop" || host == "www.github.com/prasadshirvandkar/drift-desktop"
-        else { return url }
-        let kept = (parts.queryItems ?? []).filter { $0.name != "utm_source" && $0.name != "utm_campaign" }
-        parts.queryItems = kept + [URLQueryItem(name: "utm_source", value: source), URLQueryItem(name: "utm_campaign", value: origin.rawValue)]
-        return parts.string ?? url
-    }
+    /// `url` as it is. Cra tagged links to its website with the button that opened them for its
+    /// analytics; Drift's links go to its GitHub repository, and Drift tags nothing.
+    public static func tagged(_ url: String, from origin: Origin) -> String { url }
 }

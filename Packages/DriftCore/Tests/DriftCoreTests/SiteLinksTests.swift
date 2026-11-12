@@ -1,13 +1,13 @@
 import DriftCore
 import Testing
 
-/// Visits from the app's buttons showed up as "Direct / None" on the site's analytics.
+/// Drift tags no link: what the app opens is the address it shows.
 struct SiteLinksTests {
-    @Test func tagsSiteLinksWithTheButton() {
+    @Test func linksStayAsTheyAre() {
         #expect(SiteLinks.tagged("https://github.com/prasadshirvandkar/drift-desktop", from: .whatsNew)
             == "https://github.com/prasadshirvandkar/drift-desktop")
-        #expect(SiteLinks.tagged("https://www.github.com/prasadshirvandkar/drift-desktop/help", from: .helpMenu)
-            == "https://www.github.com/prasadshirvandkar/drift-desktop/help?utm_source=drift-app&utm_campaign=help-menu")
+        #expect(SiteLinks.tagged("https://github.com/prasadshirvandkar/drift-desktop/issues?q=1#top", from: .helpMenu)
+            == "https://github.com/prasadshirvandkar/drift-desktop/issues?q=1#top")
     }
 
     @Test func keepsOtherParametersAndTheFragment() {
