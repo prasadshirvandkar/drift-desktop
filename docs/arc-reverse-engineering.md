@@ -3970,8 +3970,9 @@ Read from the arm64 slice's Swift field metadata (`__swift5_fieldmd`, case and f
   navigates once the fingers lift past its back x-axis threshold.
 - Drift (#370): `ChromiumHistorySwipe` replaces the same two methods; when Chromium's answer is no for Back it
   asks `BackToReferrer.swipeBack` for the tab whose page view it is, and at the end closes the tab to its
-  referrer. Forward stays Chromium's. Readout `drift://debug?swipeBack=<label>[&go=1]` calls the page's real
-  delegate (scenario `swipe-back`).
+  referrer. Forward stays Chromium's. On a back commit Drift also ticks `.alignment` once
+  (`HistorySwipeHaptic`), like a space-page detent. Readout `drift://debug?swipeBack=<label>[&go=1]` calls
+  the page's real delegate (scenario `swipe-back`).
 
 ## Sidebar width and the narrow header (Arc 1.17x, 9 Nov 2026, GitHub #287)
 - [O disasm] `WindowLayoutController.handleSidebarResizePanGestureRecognizer:` (arm64, 0x100221030): the new

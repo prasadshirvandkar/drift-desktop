@@ -9,7 +9,8 @@ import ObjectiveC
 /// (GitHub #370). Arc's Chromium asks the app when the page can't go back
 /// (WebContentsUIDelegate::CanExternallyNavigate, then WillExternallyNavigate); here the same two
 /// methods ask the tab's window then, and BackToReferrer.swipeBack decides. Forward stays
-/// Chromium's. Chromium only commits once the fingers lift past its back x-axis threshold.
+/// Chromium's. Chromium only commits once the fingers lift past its back x-axis threshold; Drift
+/// then ticks `.alignment` once (`HistorySwipeHaptic`), like a space-page detent.
 @MainActor
 enum ChromiumHistorySwipe {
     private typealias CanIMP = @convention(c) (AnyObject, Selector, Int32, NSWindow?) -> Bool
@@ -39,7 +40,12 @@ enum ChromiumHistorySwipe {
             return MainActor.assumeIsolated { closeToReferrer(delegate) != nil }
         }
         let goBlock: @convention(block) (AnyObject, Int32, NSWindow?) -> Void = { delegate, direction, window in
-            guard direction == backwards, !originalCan(delegate, canSel, direction, window),
+            guard direction == backwards else {
+                return originalGo(delegate, goSel, direction, window)
+            }
+            // Fingers up past the back threshold: one detent tick, then history or referrer close.
+            MainActor.assumeIsolated { tickBackCommit() }
+            guard !originalCan(delegate, canSel, direction, window),
                   let close = MainActor.assumeIsolated({ closeToReferrer(delegate) }) else {
                 return originalGo(delegate, goSel, direction, window)
             }
@@ -48,6 +54,12 @@ enum ChromiumHistorySwipe {
         }
         method_setImplementation(can, imp_implementationWithBlock(canBlock))
         method_setImplementation(go, imp_implementationWithBlock(goBlock))
+    }
+
+    /// One `.alignment` tick at a back commit (`HistorySwipeHaptic`), matching space-page detents.
+    private static func tickBackCommit() {
+        guard HistorySwipeHaptic.shouldTickOnCommit(backwards: true) else { return }
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
     }
 
     /// The swipe back's close on the tab whose page `delegate` serves, when that page has nothing
