@@ -116,6 +116,8 @@ final class FloatingSidebarController {
     /// With the sidebar in place, as most of the time, the 30 Hz timer was 30 wake-ups a second
     /// for nothing. The window calls this when the sidebar is shown or hidden.
     func refreshPolling(active: Bool? = nil) {
+        // Before install() nothing watches the app's activation, so nothing samples either.
+        guard !activation.isEmpty else { return }
         setPolling((active ?? NSApp.isActive) && (isShown || sidebarHidden()))
     }
 
