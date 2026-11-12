@@ -28,7 +28,7 @@ final class TabIconRailView: NSView {
     private var favorites: [Item] = []
     private var tabs: [Item] = []
     private var dark = true
-    private let scroll = NSScrollView()
+    private let scroll = SidebarListScrollView()
     private let list = FlippedView()
     private let rule = NSView()
     private let showSidebar = NSButton()
