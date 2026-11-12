@@ -177,7 +177,7 @@ final class CommandBarView: NSView {
         // A site's brand colour; the tabs scope and Chromium's other keywords take the space's, the
         // colour of its rows (Arc's rows take theirs from the theme's palette, CommandBar.SuggestionsView).
         let highlight: NSColor
-        if case .site(let site) = scope, let hex = site.color { highlight = NSColor(hex: hex) } else { highlight = Self.ink(tones.selection.rgb, tones.selection.alpha) }
+        if case .site(let site) = scope, let hex = site.color { highlight = NSColor(hex: hex) } else { highlight = Self.selectionFill(tones.selection) }
         divider.isHidden = items.isEmpty && !c.showsNoticeBanner
         pill.isHidden = scope == nil
         if let scope {
@@ -258,8 +258,9 @@ final class CommandBarView: NSView {
         if let splash, let window { splash.setFrame(window.frame.insetBy(dx: -Self.splashMargin, dy: -Self.splashMargin), display: false) }
         material.frame = b
         tint.frame = b
-        let top: CGFloat = card?.top ?? (attached ? 10 : 12)
-        let path = Self.path(b, top: top, bottom: card?.bottom ?? 12)
+        // Drift rounds the bar more than Arc's 12 pt (10 at the top under the toolbar).
+        let top: CGFloat = card?.top ?? (attached ? 14 : Self.corner)
+        let path = Self.path(b, top: top, bottom: card?.bottom ?? Self.corner)
         shape.frame = b
         shape.path = path
         border.frame = b
@@ -394,6 +395,17 @@ final class CommandBarView: NSView {
         }
     }
 
+    /// The bar's corner radius, and its rows' (CommandResultRow).
+    static let corner: CGFloat = 20
+    static let rowCorner: CGFloat = 10
+
+    /// The selected row's fill from the space's focus colour: darker than Arc's and opaque, so the
+    /// white text on it reads clearly whatever the space's colour.
+    static func selectionFill(_ tone: ArcThemeData.Color) -> NSColor {
+        let base = ink(tone.rgb, 1)
+        return base.blended(withFraction: 0.32, of: .black) ?? base
+    }
+
     /// Room around the bar for the glow's blur.
     private static let splashMargin: CGFloat = 420
 
@@ -479,7 +491,7 @@ final class CommandBarRowView: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.cornerRadius = 6
+        layer?.cornerRadius = CommandBarView.rowCorner
         layer?.cornerCurve = .continuous
         iconBox.wantsLayer = true
         iconBox.layer?.cornerRadius = 4
