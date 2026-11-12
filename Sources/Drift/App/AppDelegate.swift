@@ -54,7 +54,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         DriftCEFRuntime.setChromeHosting(store.settings.chromeEngine)
         DriftCEFRuntime.setDocumentStartScript(PageScript.mainWorld, isolatedScript: PageScript.isolatedWorld, world: PageScript.world)
         startContentBlocking()
-        observeGlobalShortcut()
         observeMenuBarMode()
         buildMenus()
         store.hasPage = { [unowned self] in self.runtime(for: $0).map { !$0.discarded } ?? false }
@@ -379,7 +378,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         guard !HitchMonitor.background else { return }
         let hotkey = GlobalHotkey { [weak self] in self?.perform("newLittleWindow") }
         globalHotkey = hotkey
-        let chord = { [store, bindings] in
+        let chord = {
             // Drift has no Little Window to open from another app: nothing is registered.
             GlobalShortcut.registrable([], enabled: false)
         }
