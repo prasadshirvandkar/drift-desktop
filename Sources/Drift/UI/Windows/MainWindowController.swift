@@ -380,14 +380,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
                                              searchURL: self.commandBar.engine.searchURL) {
             case .none: break
             case .load(let url): self.loadInSelectedTab(url)
-            case .newTab(let url): self.store.createTab(url: url, window: self.windowID)
+            case .newTab(let url): self.store.autoGroup(self.store.createTab(url: url, window: self.windowID).id)
             }
         }
         sidebarActions.openTyped = { [weak self] typed in
             guard let self else { return }
             let t = typed.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !t.isEmpty else { return }
-            self.store.createTab(url: SuggestionEngine.looksLikeURL(t) ? SuggestionEngine.urlFromInput(t) : self.commandBar.engine.searchURL(t), window: self.windowID)
+            self.store.autoGroup(self.store.createTab(url: SuggestionEngine.looksLikeURL(t) ? SuggestionEngine.urlFromInput(t) : self.commandBar.engine.searchURL(t), window: self.windowID).id)
         }
         sidebarActions.focusPane = { [weak self] id in
             guard let self, self.selectedTabID != id else { return }
@@ -3721,9 +3721,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             let leavesPinned = !fillsEmptyPane && selectedTabID.map(store.isPinned) == true
                 && PinnedNavigation.typedURLOpensNewTab(url, from: selectedTab?.tab?.url ?? "")
             if mode == .editURL || fillsEmptyPane, selectedTabID != nil, !leavesPinned {
+                // A new tab's first page groups it; typing a new address in a tab doesn't move it.
+                if fillsEmptyPane, let id = selectedTabID { store.autoGroup(id, url: url) }
                 loadInSelectedTab(url)
             } else {
-                store.createTab(url: url, window: windowID)
+                store.autoGroup(store.createTab(url: url, window: windowID).id)
             }
         }
         guard let s else {
@@ -3761,6 +3763,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         guard let url = pageURL(s, typed: typed) else { return false }
         store.recordQuerySelection(query: commandBar.query, url: url)
         let tab = store.createTab(url: url, select: false, window: windowID)
+        store.autoGroup(tab.id)
         store.markUnread(tab.id, false)  // Arc saves these read, unlike a link opened in the background
         // Creating the page takes key from the bar; it takes key back and stays open, as while
         // opening (windowDidResignKey).

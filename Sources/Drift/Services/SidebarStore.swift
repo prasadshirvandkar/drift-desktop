@@ -1526,6 +1526,41 @@ final class SidebarStore {
         return group
     }
 
+    /// Settings ▸ Tabs ▸ "Group new tabs" (TabAutoGroup): `id`, a tab just opened from a link or
+    /// the command bar, joins the Today group named for its topic or site, or makes one with the
+    /// loose Today tabs that share it, where the first of them was. A tab already in a group, a
+    /// pinned one, a split's, or one in an incognito or Blank Window stays where it is.
+    /// `url` is the page it is about to load, for an empty tab the address hasn't reached yet.
+    func autoGroup(_ id: UUID, url: String? = nil) {
+        let mode = settings.autoGroupTabs
+        guard mode != .off, let tab = items[id], tab.isTab, let url = url ?? tab.tab?.url,
+              let sid = spaceID(ofItem: id), !isStandalone(space: sid), let space = spaces[sid],
+              tab.parentID == space.todayContainerID else { return }
+        let today = children(of: space.todayContainerID)
+        let groups = today.filter(\.isTabGroup).map { TabAutoGroup.Group(id: $0.id, name: $0.title ?? "") }
+        let loose = today.compactMap { t in t.isTab ? t.tab.map { TabAutoGroup.Tab(id: t.id, url: $0.url) } : nil }
+        switch TabAutoGroup.placement(of: .init(id: id, url: url), groups: groups, loose: loose, mode: mode) {
+        case .join(let group)?:
+            moveItem(id, to: group, index: nil)
+        case .create(let name, let mates)?:
+            // Made as Tidy makes its groups: filled before the store is touched, which drops an
+            // empty group (pruneEmptyGroups).
+            let tabs = mates + [id]
+            let hosts = tabs.compactMap { items[$0]?.tab?.url }.compactMap { LittleAddress.host(of: $0) }
+            var group = SidebarItem.tabGroup(name, parent: space.todayContainerID, color: GroupTone.color(name: name, hosts: hosts))
+            group.createdAt = clock.now
+            items[group.id] = group
+            guard var t = items[space.todayContainerID] else { return }
+            let at = t.children.firstIndex { $0 == mates.first } ?? t.children.count
+            t.children.insert(group.id, at: at)
+            items[space.todayContainerID] = t
+            moveItems(tabs, to: group.id, index: nil)
+            touch()
+        case nil:
+            break
+        }
+    }
+
     /// Drop a tab onto another: both go into a new folder at the target's
     /// place. Folders only live in pinned sections, so a Today target puts
     /// the folder at the end of its space's pinned list.

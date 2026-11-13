@@ -1,0 +1,22 @@
+# Settings ▸ Tabs ▸ "Group new tabs": tabs opened from links join a Today group by topic once two
+# share one, where the first of them was; a lone tab stays loose and a third of the topic joins
+# the group. (Links open right below the tab they came from, so the newest is highest.)
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+arg --host-resolver-rules=MAP * ~NOTFOUND
+drift://open?url=${PAGE}?n=start
+wait 1
+drift://debug?openLink=https://www.theverge.com/a
+drift://debug?openLink=https://www.etsy.com/listing/1
+drift://debug?todayTree=one
+expect-log today one: 127\.0\.0\.1 www\.etsy\.com www\.theverge\.com$
+drift://debug?openLink=https://techcrunch.com/b
+drift://debug?todayTree=two
+expect-log today two: 127\.0\.0\.1 www\.etsy\.com Tech\[www\.theverge\.com,techcrunch\.com\]$
+drift://debug?openLink=https://arstechnica.com/c
+drift://debug?todayTree=three
+expect-log today three: 127\.0\.0\.1 www\.etsy\.com Tech\[www\.theverge\.com,techcrunch\.com,arstechnica\.com\]$
+# By site: two pages of one site group under its name.
+drift://debug?autoGroupTabs=site
+drift://debug?openLink=https://www.etsy.com/listing/2
+drift://debug?todayTree=site
+expect-log today site: .*Etsy\[www\.etsy\.com,www\.etsy\.com\]

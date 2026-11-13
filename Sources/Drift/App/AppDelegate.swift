@@ -1113,6 +1113,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             }
             // Scenario hooks (scripts/scenario.sh): what a journey needs without a pointer.
             if dict["checkStore"] != nil { logSidebarProblems(); return }
+            // openLink: a link in the open tab opened in a new background tab (⌘-click, Open Link
+            // in New Tab). todayTree: the focused space's Today, groups with their tabs' hosts.
+            if let mode = dict["autoGroupTabs"].flatMap(TabAutoGroup.Mode.init(rawValue:)) { store.settings.autoGroupTabs = mode; return }
+            if let url = dict["openLink"] { main.browsers.openLinkTab(url, from: main.selectedTabID, inBackground: true); return }
+            if let label = dict["todayTree"] {
+                let today = store.children(of: store.focusedSpace.todayContainerID).map { item -> String in
+                    let host = { (t: SidebarItem) in t.tab.flatMap { URL(string: $0.url)?.host } ?? "?" }
+                    guard item.isTabGroup else { return host(item) }
+                    return (item.title ?? "") + "[" + store.children(of: item.id).map(host).joined(separator: ",") + "]"
+                }
+                DriftLog.note("today \(label): " + today.joined(separator: " "))
+                return
+            }
             // releaseFrames: hidden tabs' page windows release Chromium's evicted frames now (#195).
             if dict["releaseFrames"] != nil { for w in mainWindows { w.releaseHiddenFrames(now: composition.clock.now) }; return }
             // A main-thread stall of this many milliseconds, for the performance recorder's tests.

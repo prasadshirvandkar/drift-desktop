@@ -1,3 +1,4 @@
+import DriftCore
 import SwiftUI
 
 /// Settings ▸ Tabs. Dia draws this pane as a two-column form of checkboxes, whose titles didn't
@@ -42,6 +43,19 @@ struct TabsPane: View {
                                       : "The sidebar and the frame round the page turn to translucent glass tinted with the space’s colour. Needs macOS 26 or later.",
                                   isOn: $store.settings.liquidGlassSidebar,
                                   enabled: Self.glassAvailable)
+                SettingsCardDivider()
+                SettingsPlainRow("Group new tabs",
+                                 detail: "A tab you open from a link or the command bar joins a group with tabs like it in Today, once two share a topic (Shopping, Tech, Finance…) or a site. Click a group to fold it.",
+                                 trailing: {
+                    Picker("Group new tabs", selection: $store.settings.autoGroupTabs) {
+                        Text("By topic").tag(TabAutoGroup.Mode.topic)
+                        Text("By site").tag(TabAutoGroup.Mode.site)
+                        Divider()
+                        Text("Off").tag(TabAutoGroup.Mode.off)
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                })
                 SettingsCardDivider()
                 SettingsToggleRow("Pinned tabs as icons",
                                   detail: "Pinned tabs show only their icons, in a grid like Favorites, so more of them fit. Hover over one for its name.",
