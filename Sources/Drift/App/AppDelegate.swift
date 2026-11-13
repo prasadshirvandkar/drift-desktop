@@ -1157,6 +1157,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             // clickRow=<View[,n]>: a click in the middle of that sidebar row, as the pointer's would be.
             // sidebarRows=<label>: the rows the sidebar shows: "v Name"/"> Name" for a group header,
             // open or folded, a tab's title, "(Folder)" for a folder.
+            // toggleGroup=<name>: folds or opens the focused space's Today group of that name.
+            if let name = dict["toggleGroup"] {
+                if let g = store.tabGroups(in: store.focusedSpace(window: main.windowID).id).first(where: { $0.title == name }) {
+                    store.setExpanded(g.id, !store.isExpanded(g.id))
+                }
+                return
+            }
+            if let path = dict["windowShot"] { ViewSnapshot.writeWindow(main.window, to: path); return }
             if let spec = dict["clickRow"] {
                 guard let row = ViewSnapshot.find(spec, in: main.window) as? SidebarRowView,
                       let event = NSEvent.mouseEvent(with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: 0,

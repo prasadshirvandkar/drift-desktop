@@ -68,4 +68,25 @@ enum ViewSnapshot {
         guard let image = ctx.makeImage() else { return nil }
         return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
     }
+
+    /// The whole window as the screen shows it (its page and child windows too), for a scenario to
+    /// look at (drift://debug?windowShot=<path>). A test copy runs behind other apps and can't be
+    /// captured from outside; an app may capture its own windows. CGWindowListCreateImage is gone
+    /// from the SDK but still in CoreGraphics, so it is looked up by name.
+    static func writeWindow(_ window: NSWindow?, to path: String) {
+        typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        guard let window, let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else {
+            DriftLog.note("windowShot: unavailable")
+            return
+        }
+        let capture = unsafeBitCast(symbol, to: Capture.self)
+        // .optionIncludingWindow (8), [.boundsIgnoreFraming (1), .bestResolution (8)]
+        guard let image = capture(.null, 8, UInt32(window.windowNumber), 1 | 8)?.takeRetainedValue(),
+              let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
+            DriftLog.note("windowShot: no image")
+            return
+        }
+        do { try png.write(to: URL(fileURLWithPath: path)) } catch { DriftLog.note("windowShot: \(error.localizedDescription)") }
+        DriftLog.note("windowShot: \(image.width)x\(image.height)")
+    }
 }
