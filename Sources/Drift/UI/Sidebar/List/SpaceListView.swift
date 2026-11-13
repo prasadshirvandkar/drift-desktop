@@ -248,12 +248,22 @@ final class SpaceListView: NSView, NSDraggingSource {
         func add(_ item: SidebarItem, depth: Int, pinned: Bool, parent: UUID, index: Int, peeked: Bool = false) {
             var row = Row(key: .item(item.id), content: .newTab(active: false), decor: decor(item.id), itemID: item.id, parent: parent, index: index, depth: depth)
             if item.isTabGroup {
-                // Arc lists a group's tabs under its header without an indent.
-                row.content = .groupHeader(GroupHeaderRowModel(id: item.id, title: item.title ?? "Untitled"))
+                let expanded = store.isExpanded(item.id)
+                let name = item.title ?? "Untitled"
+                row.content = .groupHeader(GroupHeaderRowModel(
+                    id: item.id, title: name,
+                    color: item.groupColor ?? GroupTone.color(name: name), collapsed: !expanded))
                 out.append(row)
                 let kids = item.children
-                for c in store.children(of: item.id) {
-                    add(c, depth: depth, pinned: pinned, parent: item.id, index: kids.firstIndex(of: c.id) ?? 0)
+                if expanded {
+                    for c in store.children(of: item.id) {
+                        add(c, depth: depth, pinned: pinned, parent: item.id, index: kids.firstIndex(of: c.id) ?? 0)
+                    }
+                } else {
+                    for t in store.peekedTabs(in: item.id) {
+                        let index = kids.firstIndex(of: t.id) ?? 0
+                        add(t, depth: depth, pinned: pinned, parent: item.id, index: index, peeked: true)
+                    }
                 }
             } else if item.isFolder {
                 let expanded = store.isExpanded(item.id)

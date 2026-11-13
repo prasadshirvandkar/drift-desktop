@@ -2686,6 +2686,8 @@ enum BroomGlyph {
 struct GroupHeaderRowModel: Equatable {
     var id: UUID
     var title: String
+    var color: String
+    var collapsed: Bool
 }
 
 /// Arc's TabGroupHeaderCellView: a group's name over its tabs in Today (13 pt semibold in the space
@@ -2694,13 +2696,20 @@ struct GroupHeaderRowModel: Equatable {
 final class GroupHeaderRowView: SidebarRowView {
     private(set) var model: GroupHeaderRowModel?
     private let titleLabel = NSTextField.sidebarLabel(size: 13, weight: .semibold)
+    private let chevron = NSImageView()
+    private let chip = CALayer()
     private var buttons: [SidebarGlyphButton] = []
 
     override init(key: SpaceListView.RowKey, list: SpaceListView, colors: SidebarColors) {
         super.init(key: key, list: list, colors: colors)
+        wantsLayer = true
+        chip.cornerRadius = 5
+        layer?.addSublayer(chip)
+        chevron.imageScaling = .scaleProportionallyDown
+        addSubview(chevron)
         addSubview(titleLabel)
         setAccessibilityElement(true)
-        setAccessibilityRole(.staticText)
+        setAccessibilityRole(.button)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -2710,7 +2719,10 @@ final class GroupHeaderRowView: SidebarRowView {
         model = m
         titleLabel.stringValue = m.title
         titleLabel.textColor = colors.sectionTitle
-        setAccessibilityLabel(m.title)
+        chevron.image = NSImage(systemSymbolName: m.collapsed ? "chevron.right" : "chevron.down", accessibilityDescription: nil)
+        chevron.contentTintColor = colors.sectionTitle
+        chip.backgroundColor = NSColor(hex: m.color).withAlphaComponent(0.85).cgColor
+        setAccessibilityLabel(m.collapsed ? "\(m.title), collapsed" : m.title)
         needsLayout = true
     }
 
@@ -2754,8 +2766,18 @@ final class GroupHeaderRowView: SidebarRowView {
             right = b.frame.minX
         }
         let x = DriftMetrics.rowLeading
+        chip.frame = NSRect(x: x, y: (h - 14) / 2, width: 14, height: 14)
+        chevron.frame = NSRect(x: x + 18, y: (h - 10) / 2, width: 10, height: 10)
         let th = titleLabel.intrinsicContentSize.height
-        titleLabel.frame = NSRect(x: x - SidebarText.inset, y: (h - th) / 2, width: max(0, right - 8 - x) + 2 * SidebarText.inset, height: th)
+        let textX = x + 32
+        titleLabel.frame = NSRect(x: textX - SidebarText.inset, y: (h - th) / 2, width: max(0, right - 8 - textX) + 2 * SidebarText.inset, height: th)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let p = convert(event.locationInWindow, from: nil)
+        if buttons.contains(where: { $0.frame.contains(p) }) { return }
+        guard let id = model?.id else { return }
+        list?.store.toggleTabGroup(id)
     }
 
     override func contextMenu(at point: NSPoint) -> NSMenu? {
