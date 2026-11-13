@@ -1514,6 +1514,18 @@ final class SidebarStore {
         return folder
     }
 
+    /// A Today header from an import. It starts open.
+    func createTabGroup(named name: String, color: String?, in parent: UUID) -> SidebarItem {
+        var group = SidebarItem.tabGroup(name, parent: parent, color: color)
+        group.parentID = parent
+        items[group.id] = group
+        var p = items[parent]!
+        p.children.append(group.id)
+        items[parent] = p
+        touch()
+        return group
+    }
+
     /// Drop a tab onto another: both go into a new folder at the target's
     /// place. Folders only live in pinned sections, so a Today target puts
     /// the folder at the end of its space's pinned list.

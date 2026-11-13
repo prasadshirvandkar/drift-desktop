@@ -113,32 +113,39 @@ enum DiaSidebar {
         func byID(_ sql: String) -> [String: [String: Any]] {
             Dictionary(db.rows(sql).compactMap { r in (r["id"] as? String).map { ($0, r) } }) { a, _ in a }
         }
-        let groups = byID("SELECT id, title FROM tab_groups")
+        var groups = byID("SELECT id, title, theme FROM tab_groups")
+        if groups.isEmpty { groups = byID("SELECT id, title FROM tab_groups") }
         let tabs = byID("SELECT id, creation_date FROM tabs")
         let panes = byID("SELECT p.id, p.custom_title, w.url, w.title FROM content_panes p JOIN web_contents w ON w.content_pane_id = p.id")
 
-        func items(_ node: [String: Any], created: Date) -> [ImportedItem] {
+        func items(_ node: [String: Any], created: Date, asGroup: Bool) -> [ImportedItem] {
             let id = node["entity_id"] as? String ?? ""
             let kids = (node["id"] as? Int64).flatMap { children[$0] } ?? []
             switch node["kind"] as? String {
             case "tab":
                 let created = date(tabs[id]?["creation_date"]) ?? created
-                return kids.flatMap { items($0, created: created) }
+                return kids.flatMap { items($0, created: created, asGroup: asGroup) }
             case "content_pane":
                 guard let p = panes[id], let url = p["url"] as? String, !url.isEmpty else { return [] }
                 let custom = (p["custom_title"] as? String).flatMap { $0.isEmpty ? nil : $0 }
                 return [ImportedItem(customTitle: custom, pageTitle: p["title"] as? String ?? "", url: url, createdAt: created)]
             case "group":
                 let title = groups[id]?["title"] as? String ?? "Folder"
+                let color = Self.groupColor(theme: groups[id]?["theme"] as? String, name: title)
+                let nested = kids.flatMap { items($0, created: created, asGroup: asGroup) }
+                if asGroup {
+                    return [ImportedItem(customTitle: title, pageTitle: title, url: nil, isTabGroup: true,
+                                         groupColor: color, children: nested, createdAt: created)]
+                }
                 return [ImportedItem(customTitle: title, pageTitle: title, url: nil, isFolder: true,
-                                     children: kids.flatMap { items($0, created: created) }, createdAt: created)]
+                                     children: nested, createdAt: created)]
             default:
                 return []
             }
         }
-        func contents(of kind: String, in space: String) -> [ImportedItem] {
+        func contents(of kind: String, in space: String, asGroup: Bool = false) -> [ImportedItem] {
             nodes.filter { $0["kind"] as? String == kind && $0["space_id"] as? String == space }.flatMap { container in
-                ((container["id"] as? Int64).flatMap { children[$0] } ?? []).flatMap { items($0, created: Date()) }
+                ((container["id"] as? Int64).flatMap { children[$0] } ?? []).flatMap { items($0, created: Date(), asGroup: asGroup) }
             }
         }
 
@@ -147,7 +154,7 @@ enum DiaSidebar {
             var space = ImportedSpace(title: row["title"] as? String ?? "Space", emoji: "🗂️", theme: theme(row["theme"] as? String))
             space.favorites = contents(of: "favorites", in: id)
             space.pinned = contents(of: "pinned_container", in: id)
-            space.today = contents(of: "window", in: id)
+            space.today = contents(of: "window", in: id, asGroup: true)
             return space
         }
     }
@@ -163,6 +170,20 @@ enum DiaSidebar {
             if let d = f.date(from: s) { return d }
         }
         return nil
+    }
+
+    /// Dia names a tab group's colour. Neutral, or a database without the column, uses the name.
+    static func groupColor(theme: String?, name: String) -> String {
+        switch theme?.lowercased() {
+        case "red": return "#F8D4D4"
+        case "orange": return "#F8E0C4"
+        case "yellow": return "#F5E6C0"
+        case "green": return "#D4F0E0"
+        case "blue": return "#D4E4F8"
+        case "pink": return "#F6D4E4"
+        case "purple": return "#E4D4F5"
+        default: return GroupTone.color(name: name)
+        }
     }
 
     /// Dia's space colours are names (neutral, red, orange, yellow, green, blue, pink, purple);
