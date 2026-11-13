@@ -57,6 +57,25 @@ public enum TabAutoGroup {
         return mates.isEmpty ? nil : .create(name: name, with: mates)
     }
 
+    /// Tidy without Apple Intelligence, or when it has no answer: the loose tabs (`urls`, in
+    /// prompt order) by topic or site, as Tidy's proposals. A name shared by two tabs, or already
+    /// a group's, makes a proposal (TidyTabs.plan joins those to the group); lone tabs stay loose.
+    public static func tidyProposals(urls: [String], existingGroups: [String], mode: Mode) -> [TidyTabs.Proposal] {
+        let mode: Mode = mode == .off ? .topic : mode
+        let existing = Set(existingGroups.map { $0.lowercased() })
+        var order: [String] = []
+        var members: [String: [Int]] = [:]
+        for (i, url) in urls.enumerated() {
+            guard let name = groupName(for: url, mode: mode) else { continue }
+            if members[name] == nil { order.append(name) }
+            members[name, default: []].append(i)
+        }
+        return order.compactMap { name in
+            let tabs = members[name] ?? []
+            return tabs.count >= 2 || existing.contains(name.lowercased()) ? TidyTabs.Proposal(name: name, tabs: tabs) : nil
+        }
+    }
+
     // MARK: Sites
 
     /// The site part of the host: "www.theverge.com" → "theverge.com", "news.bbc.co.uk" → "bbc.co.uk".

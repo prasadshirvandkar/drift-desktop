@@ -1,6 +1,8 @@
 # Settings ▸ Tabs ▸ "Group new tabs": tabs opened from links join a Today group by topic once two
 # share one, where the first of them was; a lone tab stays loose and a third of the topic joins
 # the group. (Links open right below the tab they came from, so the newest is highest.)
+# Eleven background tabs each cost a ~95 ms page creation, past the default ten stalls.
+budget stalls50=20
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
 arg --host-resolver-rules=MAP * ~NOTFOUND
 drift://open?url=${PAGE}?n=start
@@ -20,3 +22,20 @@ drift://debug?autoGroupTabs=site
 drift://debug?openLink=https://www.etsy.com/listing/2
 drift://debug?todayTree=site
 expect-log today site: .*Etsy\[www\.etsy\.com,www\.etsy\.com\]
+
+# Tidy groups the loose tabs by the same rules (here without Apple Intelligence's model): tabs
+# that share a topic make a group, one that matches a group joins it, a lone tab stays loose,
+# and the model (where it runs) is asked only about tabs the rules can't place: here two lone ones.
+drift://debug?autoGroupTabs=off
+drift://debug?openLink=https://www.nytimes.com/a
+drift://debug?openLink=https://www.reuters.com/b
+drift://debug?openLink=https://www.wired.com/c
+drift://debug?openLink=https://www.walmart.com/d
+drift://debug?autoGroupTabs=topic
+drift://debug?tidy=1
+wait 3
+drift://debug?todayTree=tidy
+expect-log today tidy: .*Tech\[www\.theverge\.com,techcrunch\.com,arstechnica\.com,www\.wired\.com\]
+expect-log today tidy: .*News\[www\.reuters\.com,www\.nytimes\.com\]
+expect-log today tidy: 127\.0\.0\.1 www\.walmart\.com
+expect-log Tidy Tabs: 5 tabs, 2 groups by rules, 0 by the model

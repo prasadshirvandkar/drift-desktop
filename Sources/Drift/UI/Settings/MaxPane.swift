@@ -14,9 +14,10 @@ struct MaxPane: View {
         let available = service.status == .available
         SettingsCardPane {
             SettingsFeatureCard {
+                // Without Apple Intelligence Tidy groups by topic or site (TabAutoGroup), so it stays on.
                 SettingsSwitchRow("Tidy Tabs",
-                                  detail: Text("Press the \(Image(nsImage: BroomGlyph.image).renderingMode(.template)) icon to let your Sidebar organize itself whenever you have six or more Today Tabs."),
-                                  isOn: $store.settings.tidyTabs, enabled: available) {
+                                  detail: Text("Press the \(Image(nsImage: BroomGlyph.image).renderingMode(.template)) icon to let your Sidebar organize itself into groups whenever you have six or more Today Tabs. Without Apple Intelligence it groups them by topic or site."),
+                                  isOn: $store.settings.tidyTabs) {
                     TidyTabsPicture()
                 }
                 SettingsCardDivider()

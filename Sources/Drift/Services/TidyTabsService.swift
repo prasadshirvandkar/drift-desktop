@@ -93,38 +93,50 @@ final class TidyTabsService {
     }
 
     /// Whether the divider may show Tidy for this space now.
+    /// Without Apple Intelligence Tidy still offers, grouping by topic or site (TabAutoGroup).
     func offers(_ sid: UUID, store: SidebarStore) -> Bool {
-        modelAvailable && store.settings.tidyTabs && store.canTidy(sid)
+        store.settings.tidyTabs && store.canTidy(sid)
     }
 
-    /// The Tidy button: ask the model about the space's loose Today tabs and apply its answer.
+    /// The Tidy button: the space's loose Today tabs into groups by Drift's topic and site rules
+    /// (TabAutoGroup, as new tabs are grouped), so a tab goes where a new one like it would. Apple
+    /// Intelligence, where it runs, is asked only when the rules find no group at all: asked about
+    /// the leftovers, it put a lone shop's tab in "Tech" and a local page in a site's group.
     func tidy(_ sid: UUID, store: SidebarStore) {
-        guard modelAvailable, !store.tidyingSpaces.contains(sid) else { return }
+        guard !store.tidyingSpaces.contains(sid) else { return }
         let loose = Array(store.looseTodayTabs(sid).prefix(TidyTabs.maximumTabs))
         guard !loose.isEmpty else { return }
-        let tabs = loose.map { item in
-            TidyTabs.Tab(title: item.displayTitle, host: item.tab.flatMap { URL(string: $0.url)?.host() } ?? "")
-        }
         let groups = store.tabGroups(in: sid).map { $0.title ?? "" }
         let ids = loose.map(\.id)
-        let prompt = TidyTabs.prompt(tabs: tabs, existingGroups: groups)
+        let rules = TabAutoGroup.tidyProposals(urls: loose.map { $0.tab?.url ?? "" }, existingGroups: groups,
+                                               mode: store.settings.autoGroupTabs)
+        let placed = Set(rules.flatMap(\.tabs))
+        let rest = loose.indices.filter { !placed.contains($0) }
+        let tabs = rest.map { i in
+            TidyTabs.Tab(title: loose[i].displayTitle, host: loose[i].tab.flatMap { URL(string: $0.url)?.host() } ?? "")
+        }
+        let ask = modelAvailable && rules.isEmpty && tabs.count >= 2
+        let prompt = TidyTabs.prompt(tabs: tabs, existingGroups: groups + rules.map(\.name))
         store.setTidying(sid, true)
         let started = Date()
         Task { @MainActor in
-            let proposals = await Self.ask(prompt)
+            // The model numbers the leftover tabs from 0; they go back to their place in `loose`.
+            let answer = ask ? await Self.ask(prompt) : nil
+            let asked = (answer ?? []).map { p in TidyTabs.Proposal(name: p.name, tabs: p.tabs.compactMap { rest.indices.contains($0) ? rest[$0] : nil }) }
+            let proposals = rules + asked
             // Counts and time only: tab titles stay out of the log (it goes into diagnostics).
-            DriftLog.note(String(format: "Tidy Tabs: %d tabs, %d groups proposed in %.1f s", tabs.count, proposals?.count ?? -1,
-                               Date().timeIntervalSince(started)))
+            DriftLog.note(String(format: "Tidy Tabs: %d tabs, %d groups by rules, %d by the model in %.1f s", loose.count, rules.count,
+                               ask ? (answer?.count ?? -1) : 0, Date().timeIntervalSince(started)))
             // The squiggle runs at least one full swing of the broom, so a quick answer doesn't flash.
-            let rest = SidebarTidyMetrics.minimumRun - Date().timeIntervalSince(started)
-            if rest > 0 { try? await Task.sleep(for: .seconds(rest)) }
+            let wait = SidebarTidyMetrics.minimumRun - Date().timeIntervalSince(started)
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
             store.setTidying(sid, false)
-            guard let proposals else {
+            guard !proposals.isEmpty else {
                 store.markTidied(sid)
                 return
             }
             // The list slides the tabs under their new headers (SpaceListView.placeViews).
-            store.applyTidy(TidyTabs.plan(proposals, tabCount: tabs.count, existingGroups: groups), tabIDs: ids, in: sid)
+            store.applyTidy(TidyTabs.plan(proposals, tabCount: loose.count, existingGroups: groups), tabIDs: ids, in: sid)
         }
     }
 

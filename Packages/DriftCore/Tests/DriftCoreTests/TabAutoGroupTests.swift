@@ -45,4 +45,13 @@ struct TabAutoGroupTests {
                 == .create(name: "Tech", with: [verge.id]))
         #expect(TabAutoGroup.placement(of: tab, groups: [], loose: [shop, tab], mode: .topic) == nil)
     }
+
+    @Test func tidyGroupsTabsThatShareATopicAndJoinsExistingGroups() {
+        let urls = ["https://www.theverge.com/a", "https://www.etsy.com/1", "https://techcrunch.com/b",
+                    "https://nytimes.com/c", "https://example.com/"]
+        let proposals = TabAutoGroup.tidyProposals(urls: urls, existingGroups: ["news"], mode: .topic)
+        #expect(proposals == [.init(name: "Tech", tabs: [0, 2]), .init(name: "News", tabs: [3])])
+        let plan = TidyTabs.plan(proposals, tabCount: urls.count, existingGroups: ["news"])
+        #expect(plan.newGroups.map(\.name) == ["Tech"] && plan.joins == [0: [3]])
+    }
 }
