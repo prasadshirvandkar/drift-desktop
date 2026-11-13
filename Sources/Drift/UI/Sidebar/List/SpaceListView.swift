@@ -20,6 +20,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         case placeholder
         case divider
         case newTab
+        case pinnedGrid
     }
 
     enum Content: Equatable {
@@ -31,6 +32,8 @@ final class SpaceListView: NSView, NSDraggingSource {
         case divider(hasToday: Bool, tidy: DividerTidy)
         case groupHeader(GroupHeaderRowModel)
         case newTab(active: Bool)
+        /// "Pinned tabs as icons": the pinned tabs' models in one grid row.
+        case pinnedGrid([TabRowModel])
     }
 
     struct Row {
@@ -345,8 +348,26 @@ final class SpaceListView: NSView, NSDraggingSource {
         let blank = store.isBlank(space: spaceID)
         let pinnedKids = blank ? [] : store.item(space.pinnedContainerID)?.children ?? []
         let pinnedItems = blank ? [] : store.listedPinnedItems(in: space, window: window)
-        for item in pinnedItems {
-            add(item, depth: 0, pinned: true, parent: space.pinnedContainerID, index: pinnedKids.firstIndex(of: item.id) ?? 0)
+        if store.settings.pinnedTabsAsIcons {
+            // The pinned tabs' rows are built as usual, then gathered into one grid row; folders and
+            // splits follow it as rows.
+            let start = out.count
+            for item in pinnedItems where item.isTab {
+                add(item, depth: 0, pinned: true, parent: space.pinnedContainerID, index: pinnedKids.firstIndex(of: item.id) ?? 0)
+            }
+            let models = out[start...].compactMap { row -> TabRowModel? in
+                if case .tab(let m) = row.content { return m }
+                return nil
+            }
+            out.removeSubrange(start...)
+            if !models.isEmpty { out.append(Row(key: .pinnedGrid, content: .pinnedGrid(models))) }
+            for item in pinnedItems where !item.isTab {
+                add(item, depth: 0, pinned: true, parent: space.pinnedContainerID, index: pinnedKids.firstIndex(of: item.id) ?? 0)
+            }
+        } else {
+            for item in pinnedItems {
+                add(item, depth: 0, pinned: true, parent: space.pinnedContainerID, index: pinnedKids.firstIndex(of: item.id) ?? 0)
+            }
         }
         let section = dropSection(drop)
         // With nothing pinned the list takes no room; a drag opens a real target. Not when
@@ -466,6 +487,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         case .divider: return v is DividerRowView
         case .groupHeader: return v is GroupHeaderRowView
         case .newTab: return v is NewTabRowView
+        case .pinnedGrid: return v is PinnedGridRowView
         }
     }
 
@@ -479,6 +501,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         case .divider: return DividerRowView(key: row.key, list: self, colors: colors)
         case .groupHeader: return GroupHeaderRowView(key: row.key, list: self, colors: colors)
         case .newTab: return NewTabRowView(key: row.key, list: self, colors: colors)
+        case .pinnedGrid: return PinnedGridRowView(key: row.key, list: self, colors: colors)
         }
     }
 
@@ -492,6 +515,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         case .divider(let hasToday, let tidy): (v as? DividerRowView)?.apply(hasToday: hasToday, tidy: tidy)
         case .groupHeader(let m): (v as? GroupHeaderRowView)?.apply(m)
         case .newTab(let active): (v as? NewTabRowView)?.apply(active: active)
+        case .pinnedGrid(let models): (v as? PinnedGridRowView)?.apply(models)
         }
     }
 
@@ -563,7 +587,9 @@ final class SpaceListView: NSView, NSDraggingSource {
             }
             if !(afterLine && i == pinnedCount + 1) { y += DriftMetrics.rowSpacing }
             let h: CGFloat
-            if case .liveStatus(let m) = rows[i].content { h = LiveStatusRowView.height(m, width: inner) } else { h = DriftMetrics.rowHeight }
+            if case .liveStatus(let m) = rows[i].content { h = LiveStatusRowView.height(m, width: inner) }
+            else if case .pinnedGrid(let ms) = rows[i].content { h = PinnedGridRowView.height(count: ms.count, width: inner) }
+            else { h = DriftMetrics.rowHeight }
             rows[i].frame = NSRect(x: DriftMetrics.rowInset, y: y, width: inner, height: h)
             y += h
         }

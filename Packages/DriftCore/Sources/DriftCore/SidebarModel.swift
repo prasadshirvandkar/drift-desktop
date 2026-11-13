@@ -670,6 +670,9 @@ public struct AppSettings: Codable, Equatable {
     /// Drift's own: the space's tabs in a strip across the top of the window (TabStripView) in
     /// place of the sidebar, the address in the toolbar above the page.
     public var horizontalTabs: Bool = false
+    /// Drift's own: the sidebar's pinned tabs as a grid of icon tiles (PinnedGridRowView), like
+    /// Favorites, instead of rows with titles. Folders and splits keep their rows.
+    public var pinnedTabsAsIcons: Bool = false
     /// Arc's showSpaceHeaderOnSingleUnnamedSpaces: with only one space, its header (and the
     /// dock's lone space icon) can be hidden, for people who don't use spaces.
     public var showSpaceHeaderOnSingleSpace: Bool = true
@@ -948,6 +951,7 @@ extension AppSettings {
         liquidGlassSidebar = try c.decodeIfPresent(Bool.self, forKey: .liquidGlassSidebar) ?? false
         sidebarIconRail = try c.decodeIfPresent(Bool.self, forKey: .sidebarIconRail) ?? false
         horizontalTabs = try c.decodeIfPresent(Bool.self, forKey: .horizontalTabs) ?? false
+        pinnedTabsAsIcons = try c.decodeIfPresent(Bool.self, forKey: .pinnedTabsAsIcons) ?? false
         showSpaceHeaderOnSingleSpace = try c.decodeIfPresent(Bool.self, forKey: .showSpaceHeaderOnSingleSpace) ?? true
         sharedFavorites = try c.decodeIfPresent(Bool.self, forKey: .sharedFavorites) ?? false
         edgeToEdgeContent = try c.decodeIfPresent(Bool.self, forKey: .edgeToEdgeContent) ?? false

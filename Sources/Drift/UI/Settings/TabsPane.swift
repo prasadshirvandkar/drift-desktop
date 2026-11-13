@@ -43,6 +43,10 @@ struct TabsPane: View {
                                   isOn: $store.settings.liquidGlassSidebar,
                                   enabled: Self.glassAvailable)
                 SettingsCardDivider()
+                SettingsToggleRow("Pinned tabs as icons",
+                                  detail: "Pinned tabs show only their icons, in a grid like Favorites, so more of them fit. Hover over one for its name.",
+                                  isOn: $store.settings.pinnedTabsAsIcons)
+                SettingsCardDivider()
                 SettingsToggleRow("Horizontal tabs",
                                   detail: "Your tabs run in a strip across the top of the window instead of down the sidebar, and the address goes in the toolbar above the page.",
                                   isOn: $store.settings.horizontalTabs)

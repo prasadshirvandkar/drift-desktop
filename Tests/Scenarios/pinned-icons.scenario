@@ -1,0 +1,14 @@
+# "Pinned tabs as icons": three pinned pages show as a grid of icon tiles, one Today tab as a row.
+seed settings.json {"pinnedTabsAsIcons": true, "hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+drift://open?url=${PAGE}?n=one
+wait 1
+drift://action/pinTab
+drift://open?url=${PAGE}?n=two
+wait 1
+drift://action/pinTab
+drift://open?url=${PAGE}?n=three
+wait 1
+drift://action/pinTab
+drift://open?url=${PAGE}?n=today
+wait 1.5
+snapshot SpaceListView pinned-icons
