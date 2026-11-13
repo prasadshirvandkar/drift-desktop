@@ -744,13 +744,15 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     /// lock, a device, a WebRTC connection, notification permission. Showing the tab drops the
     /// vote. Needs the CEF patch behind setFreezingVote (cef-patches/freezing-vote.patch);
     /// an older CEF answers that the method doesn't exist and nothing freezes (GitHub #136).
-    func freezeIdleTabs(hiddenLongerThan seconds: TimeInterval) {
+    /// On battery (TabFreezePolicy) pages rest sooner and fewer recent tabs are kept, and chat, mail
+    /// and calendar pages never get a vote, so they stay connected.
+    func freezeIdleTabs(hiddenLongerThan seconds: TimeInterval, keepingRecent: Int = TabSleepPolicy.protectedRecentTabs) {
         let cutoff = clock.now.addingTimeInterval(-seconds)
-        let recent = recentlyShown
+        let recent = TabSleepPolicy.recentlyShown(sleepPages, visible: visibleTabIDs, count: keepingRecent)
         for (id, rt) in runtimes {
             let b = rt.browser
             let vote = !recent.contains(id) && !rt.discarded && rt.hiddenAt.map { $0 < cutoff } == true && b.isCreated && !b.isClosed
-                && !(nowPlaying?.entries.contains { $0.id == id } ?? false)
+                && !(nowPlaying?.entries.contains { $0.id == id } ?? false) && !TabFreezePolicy.staysConnected(b.currentURL)
             if vote != rt.freezeVoted { setFreezingVote(rt, vote) }
         }
     }

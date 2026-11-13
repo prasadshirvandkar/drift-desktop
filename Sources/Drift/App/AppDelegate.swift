@@ -267,8 +267,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if problems.count > 20 { DriftLog.fault("sidebar: \(problems.count - 20) more problems") }
     }
 
-    /// AppComposition.tabFreezeAfter; `drift://debug?freezeTabs=` shortens it for a test.
-    private var freezeAfter = AppComposition.tabFreezeAfter
+    /// A threshold drift://debug?freezeTabs set; nil goes by the power source (TabFreezePolicy).
+    private var freezeAfterOverride: TimeInterval?
+    /// drift://debug?power=battery|ac|lowpower for scenarios; nil reads the Mac.
+    private var powerOverride: TabFreezePolicy.Power?
+    private var lastFreezePower: TabFreezePolicy.Power?
+
+    private var power: TabFreezePolicy.Power { powerOverride ?? PowerSource.current }
+
+    /// Votes to freeze the pages out of sight long enough for the power source now.
+    private func freezeIdleTabs() {
+        let p = power
+        if p != lastFreezePower {
+            DriftLog.note(p.saving ? "tab freezing: \(p.onBattery ? "on battery" : "Low Power Mode"), pages out of sight rest after 5 minutes"
+                                   : "tab freezing: plugged in, pages out of sight rest after 30 minutes")
+            lastFreezePower = p
+        }
+        for w in mainWindows {
+            w.browsers.freezeIdleTabs(hiddenLongerThan: freezeAfterOverride ?? TabFreezePolicy.delay(p),
+                                      keepingRecent: TabFreezePolicy.protectedRecentTabs(p))
+        }
+    }
 
     /// The last memory-pressure sweep (TabSleepPolicy.sweepsForPressure).
     private var lastPressureSweep: Date?
@@ -312,8 +331,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         guard TabSleepPolicy.passDue(lastPass: lastSleepPass, now: now) else { return }
         lastSleepPass = now
         let settings = store.settings
+        freezeIdleTabs()
         for w in mainWindows {
-            w.browsers.freezeIdleTabs(hiddenLongerThan: freezeAfter)
             w.releaseHiddenFrames(now: composition.clock.now)
             if settings.tabSleepTimerEnabled { w.browsers.sleepIdleTabs(.timer(settings.tabSleepAfter)) }
         }
@@ -1566,8 +1585,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             // Tab freezing with a short threshold (seconds) from now on, so it can be tried without
             // waiting: the minute's pass would otherwise take the votes back.
             if let s = dict["freezeTabs"].flatMap(Double.init) {
-                freezeAfter = s
-                for w in mainWindows { w.browsers.freezeIdleTabs(hiddenLongerThan: s) }
+                freezeAfterOverride = s
+                freezeIdleTabs()
+                return
+            }
+            if let p = dict["power"] {
+                powerOverride = .init(onBattery: p == "battery", lowPowerMode: p == "lowpower")
+                freezeIdleTabs()
                 return
             }
             // One tab-sleeping pass with a short threshold (seconds), so it can be tried without waiting

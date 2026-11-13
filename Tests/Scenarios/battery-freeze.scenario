@@ -1,0 +1,22 @@
+# On battery, pages out of sight rest sooner and only the 5 tabs used last are kept awake
+# (plugged in it's Arc's 10). Chat, mail and calendar sites never rest (TabFreezePolicy).
+budget stalls50=30
+drift://open?url=${PAGE}?n=0
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+pace 0.4
+repeat 7 drift://open?url=${PAGE}?n=${i}
+wait 2
+# Plugged in: the 8 tabs are all among the 10 kept.
+drift://debug?power=ac
+drift://debug?freezeTabs=1
+wait 1
+expect-log tab freezing: plugged in
+reject-log votes to freeze its page
+# On battery: the visible tab and the 4 hidden most recently stay; the 3 hidden longest rest.
+drift://debug?power=battery
+wait 1
+expect-log tab freezing: on battery, pages out of sight rest after 5 minutes
+expect-log votes to freeze its page
+drift://debug?power=ac
+wait 1
+expect-log drops its freezing vote
