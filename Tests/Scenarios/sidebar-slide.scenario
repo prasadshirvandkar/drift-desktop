@@ -1,4 +1,5 @@
-# ⌘S: the page stays where it ends up in the window while its card slides over it.
+# ⌘S: the page reflows with its card through the slide, as in Dia (it no longer jumps to its final
+# size behind a mask, as in Arc); its drawn picture never shifts out from under the card.
 # promise: #317
 budget rss=700 stalls50=10
 pace 0.5

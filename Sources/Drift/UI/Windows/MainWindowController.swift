@@ -167,6 +167,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             return PaneToolbarView(paneTabID: id, store: self.store, ui: self.sidebarUI, actions: self.sidebarActions)
         }
         shell.onPaneResizeBegan = { [weak self] in self?.pageWindowsFollowLive = true }
+        // The sidebar's slide moves the pages on every frame, as a divider drag does.
+        shell.onSlideLive = { [weak self] live in self?.pageWindowsFollowLive = live }
         shell.onPaneResizeEnded = { [weak self] factors in
             guard let self else { return }
             self.pageWindowsFollowLive = false

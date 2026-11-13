@@ -930,8 +930,36 @@ final class ShellView: NSView {
         layoutSubtreeIfNeeded()
     }
 
+    /// Pages reflow with their cards through the slide, as Dia's do, rather than taking their final
+    /// size at once behind a mask (Arc's, #317). The window moves the page windows on every frame
+    /// while `onSlideLive` says the slide is on, the way a split divider's drag moves them.
+    static let reflowsDuringSlide = true
+    var onSlideLive: ((Bool) -> Void)?
+
     func animateSidebar(visible: Bool, floating: Bool, fullscreen: Bool, width: CGFloat, duration: TimeInterval = SidebarMotion.duration) {
         let target = frames(sidebarVisible: visible, floating: floating, fullscreen: fullscreen, width: width)
+        if Self.reflowsDuringSlide {
+            for c in paneCards { c.frozenWebBounds = nil }
+            cardCornerRadius = target.cornerRadius
+            if paneCards.count == 1, let c = paneCards.first { c.cornerRadius = target.cornerRadius }
+            onSlideLive?(true)
+            animatingFrames = true
+            startSlideReadout()
+            sidebarSlide = SidebarSlide(fromSidebar: sidebarHost.frame, toSidebar: target.sidebar, fromContent: contentContainer.frame,
+                                        toContent: target.content, start: CACurrentMediaTime(), duration: duration,
+                                        visible: visible, floating: floating, fullscreen: fullscreen)
+            guard duration > 0, window != nil else { return finishSidebarSlide() }
+            if sidebarSlideLink == nil {
+                let link = displayLink(target: self, selector: #selector(stepSidebarSlide))
+                link.add(to: .main, forMode: .common)
+                sidebarSlideLink = link
+            }
+            let id = sidebarSlide!.start
+            DispatchQueue.main.asyncAfter(deadline: .now() + duration + 0.25) { [weak self] in
+                if self?.sidebarSlide?.start == id { self?.finishSidebarSlide() }
+            }
+            return
+        }
         // Size the pages for their destination once, up front; the cards then just slide over them.
         let targetLayout = paneLayout(in: NSRect(origin: .zero, size: target.content.size))
         var webTargets: [UUID: NSRect] = [:]
@@ -1005,6 +1033,7 @@ final class ShellView: NSView {
         contentFullscreen = s.fullscreen
         needsLayout = true
         layoutSubtreeIfNeeded()
+        onSlideLive?(false)
         endSlideReadout()
     }
 
