@@ -1738,6 +1738,7 @@ private final class Observer: BrowserManagerDelegate {
     func browserManagerPageClosedTab(_ tabID: UUID) { closedTabs.append(tabID) }
     var translationToasts: [String] = []
     func browserManagerTranslationToast(_ tabID: UUID, text: String) { translationToasts.append(text) }
+    func browserManagerReloadedSleptTab(_ tabID: UUID, reason: TabSleepPolicy.Reason) {}
     func browserManagerActivationRequested(_ tabID: UUID, byPage: Bool) {
         activatedTabs.append(tabID)
         activatedByPage.append(byPage)

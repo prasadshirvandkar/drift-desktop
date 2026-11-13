@@ -5,7 +5,18 @@ import Foundation
 /// change the time, turn the clock off, or close pages while macOS reports memory pressure
 /// (GitHub #153). The probes in BrowserManager still decide whether a candidate may close.
 public struct TabSleepPolicy: Equatable, Sendable {
-    public enum Reason: String, Sendable { case timer, memoryPressure, splitCopy }
+    public enum Reason: String, Sendable {
+        case timer, memoryPressure, splitCopy
+
+        /// Shown when a slept tab loads again.
+        public var reloadExplanation: String {
+            switch self {
+            case .timer: return "This tab reloaded because it had been asleep to save memory."
+            case .memoryPressure: return "This tab reloaded because the Mac was short of memory."
+            case .splitCopy: return "This tab reloaded because its page moved into a split."
+            }
+        }
+    }
 
     /// A page this long out of sight, and silent as long, is a candidate.
     public var hiddenFor: TimeInterval

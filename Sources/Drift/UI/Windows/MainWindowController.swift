@@ -1920,6 +1920,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// Arc's translation toasts (#310), for a page this window shows.
     func browserManagerTranslationToast(_ tabID: UUID, text: String) {}
 
+    func browserManagerReloadedSleptTab(_ tabID: UUID, reason: TabSleepPolicy.Reason) {
+        showToast(reason.reloadExplanation)
+    }
+
     /// An extension brought one of this window's tabs to the front (SwitchyOmega's Options with
     /// its settings tab already open): selected, as in Arc (GitHub #38). A page that asked
     /// (Chromium allows that after a click on its notification, or from its opener) also
