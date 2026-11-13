@@ -269,7 +269,7 @@ final class KeyBindingRegistry {
             // Window
             KeyAction(id: "openLibrary", name: "Open Library…", section: .window, shortcuts: [Shortcut("l", cmdShift)], triggers: ["library"]),
             KeyAction(id: "viewDownloads", name: "View Downloads…", section: .window, shortcuts: [Shortcut("j", cmdShift)], triggers: ["downloads"]),
-            // Drift's own: one plain-text page kept in Drift (NotesWindowController).
+            // Drift's own: one plain-text page kept in Drift (NotesPage), opened in a tab.
             KeyAction(id: "openNotes", name: "Notes", section: .window, shortcuts: [Shortcut("n", cmdOpt)],
                       triggers: ["notes", "note", "scratchpad", "textarea", "jot", "text"], symbol: "note.text"),
             // Arc: Window ▸ View Boosts….

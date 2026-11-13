@@ -228,6 +228,8 @@ final class SidebarActions {
     /// The Library in the sidebar: open it on a page, leave it, restore an archived tab from it.
     var showLibrary: (LibraryPage) -> Void = { _ in }
     var closeLibrary: () -> Void = {}
+    /// Opens the Notes page in a tab (the Library's Notes button), leaving the Library.
+    var openNotes: () -> Void = {}
     var restoreArchived: (UUID) -> Void = { _ in }
     var resetPinnedTab: (UUID) -> Void = { _ in }
     var separatePinnedTab: (UUID) -> Void = { _ in }

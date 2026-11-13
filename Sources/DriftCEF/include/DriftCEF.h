@@ -352,6 +352,11 @@ typedef NS_ENUM(NSInteger, DriftChromiumString) {
 /// document already loaded): `script` in the page's world, `isolatedScript` in the isolated
 /// world named `world` (invisible to the page). Set before browsers are created.
 + (void)setDocumentStartScript:(NSString *)script isolatedScript:(NSString *)isolatedScript world:(NSString *)world;
+/// Notes (https://notes.drift/): Drift serves `html` there itself, nothing goes to the network.
+/// In it "{{TEXT}}" becomes the saved text (escaped) and "{{TOKEN}}" the token its requests send
+/// as X-Drift-Notes; GET /text reads `path`, POST /save writes it. Set before browsers are created.
++ (void)setNotesPage:(NSString *)html file:(NSString *)path;
+@property (class, nonatomic, readonly) NSString *notesURL;
 /// Third-party ad and tracker blocking: subresource and subframe requests whose host
 /// (or a parent domain) is on the blocked list are cancelled when they are third-party
 /// to the tab's top-level page. Main-frame navigations always load. Takes effect for

@@ -355,6 +355,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         sidebarActions.toggleLibrary = { [weak self] in self?.toggleLibrary() }
         sidebarActions.showLibrary = { [weak self] page in self?.showLibrary(page) }
         sidebarActions.closeLibrary = { [weak self] in self?.closeLibrary() }
+        sidebarActions.openNotes = { [weak self] in self?.openNotes() }
         sidebarActions.restoreArchived = { [weak self] id in
             guard let self else { return }
             _ = self.store.restoreArchived(id)
@@ -3373,6 +3374,21 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         case .extensions: return "siteControls"
         default: return String(describing: item)
         }
+    }
+
+    /// Notes (⌥⌘N, the Library's Notes button): the Notes page's tab, the one in this space first,
+    /// else one in any space; a new tab when there is none. The Library closes over it.
+    func openNotes() {
+        let url = DriftCEFRuntime.notesURL
+        let here = store.focusedSpaceID(window: windowID)
+        let tabs = store.allTabs().filter { $0.tab?.url.hasPrefix(url) == true && !store.isIncognito(item: $0.id) }
+        if sidebarUI.libraryPage != nil { closeLibrary() }
+        if let tab = tabs.first(where: { store.spaceID(ofItem: $0.id) == here }) ?? (isStandalone ? nil : tabs.first) {
+            store.selectTab(tab.id, window: windowID)
+        } else {
+            store.createTab(url: url, title: "Notes", select: true, window: windowID)
+        }
+        showWindow(nil)
     }
 
     private func openTab(_ url: String) {

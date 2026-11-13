@@ -55,6 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         PerfCEF.install(app: self)
         DriftCEFRuntime.setChromeHosting(store.settings.chromeEngine)
         DriftCEFRuntime.setDocumentStartScript(PageScript.mainWorld, isolatedScript: PageScript.isolatedWorld, world: PageScript.world)
+        DriftCEFRuntime.setNotesPage(NotesPage.html, file: NotesPage.fileURL.path)
         startContentBlocking()
         observeMenuBarMode()
         buildMenus()
@@ -2049,8 +2050,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if let settings = settingsWindow, settings.attachedSheet == nil { settings.performClose(nil) }
             return
         }
-        // Notes in front takes ⌘W and the find keys for itself, not the browser window behind it.
-        if NotesWindowController.shared.handle(action: id) { return }
         // A key Little Window takes the page/window actions first (⌘W, ⌘L, ⌘R…).
         if let little = keyLittleWindow, little.handle(action: id) { return }
         if let entry = LiveFolderPluginStore.shared.entry(forCommand: id) {
@@ -2169,7 +2168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "openLibrary": main.toggleLibrary()
         case "viewArchive": main.showLibrary(.archive)
         case "viewDownloads": main.showLibrary(.downloads)
-        case "openNotes": NotesWindowController.shared.toggle()
+        case "openNotes": main.openNotes()
         case "viewMedia": main.showLibrary(.media)
         case "viewEasels": break
         case "viewBoosts": main.showLibrary(.boosts)

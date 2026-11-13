@@ -4,10 +4,11 @@ import UniformTypeIdentifiers
 
 /// The Library's pages Drift has, in the order of Arc's rail (which also lists Easels and Boosts).
 enum LibraryPage: String, CaseIterable {
-    case media, downloads, easels, spaces, boosts, archive
+    case media, downloads, easels, spaces, boosts, archive, notes
 
-    /// The pages on the rail: Drift has no Media, Easels or Boosts.
-    static let shown: [LibraryPage] = [.downloads, .spaces, .archive]
+    /// The pages on the rail: Drift has no Media, Easels or Boosts. Notes isn't a page of the
+    /// Library: its button opens the Notes page (https://notes.drift/) in a tab.
+    static let shown: [LibraryPage] = [.downloads, .spaces, .archive, .notes]
 
     var title: String {
         switch self {
@@ -17,6 +18,7 @@ enum LibraryPage: String, CaseIterable {
         case .spaces: "Spaces"
         case .boosts: "Boosts"
         case .archive: "Archived Tabs"
+        case .notes: "Notes"
         }
     }
     var symbol: String {
@@ -27,12 +29,13 @@ enum LibraryPage: String, CaseIterable {
         case .spaces: "square.on.square"
         case .boosts: "paintbrush.pointed"
         case .archive: "archivebox"
+        case .notes: "note.text"
         }
     }
     var selectedSymbol: String {
         switch self {
         case .media: "photo.fill.on.rectangle.fill"
-        case .easels: symbol
+        case .easels, .notes: symbol
         case .boosts: "paintbrush.pointed.fill"
         default: symbol + ".fill"
         }
@@ -91,7 +94,7 @@ final class LibraryView: NSView {
         self.favicons = favicons
         list = LibraryListView(page: page, store: store, actions: actions, favicons: favicons)
         super.init(frame: .zero)
-        rail.onPick = { actions.showLibrary($0) }
+        rail.onPick = { $0 == .notes ? actions.openNotes() : actions.showLibrary($0) }
         rail.onBack = { actions.closeLibrary() }
         rail.pageMenu = { [store, weak self] p in LibraryListView.pageMenu(p, store: store, profile: (self?.window?.windowController as? MainWindowController)?.profileDirectoryName) }
         list.onEscape = { actions.closeLibrary() }
@@ -490,7 +493,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
             // Arc's empty Boosts page.
             empty.show(symbol: "paintbrush.pointed", title: all.isEmpty ? "Nothing Boosted Yet!" : "No matches",
                        detail: all.isEmpty ? "Type “New Boost” in the command bar on any site to make your own." : nil)
-        case .spaces:
+        case .spaces, .notes:
             break
         case .archive:
             let filter = archiveFilter

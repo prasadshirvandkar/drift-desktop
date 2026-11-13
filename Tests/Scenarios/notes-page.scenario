@@ -1,0 +1,23 @@
+# Notes: ⌥⌘N opens https://notes.drift/ in a tab, served by Drift with notes.txt's text in it.
+# Typing saves to notes.txt; another site can't overwrite it.
+seed notes.txt hello from the file
+drift://action/openNotes
+wait 2
+expect-log loaded notes\.drift
+drift://debug?cdp=Runtime.evaluate&params={"expression":"document.getElementById('notes').value"}
+expect-log Drift cdp Runtime\.evaluate .*hello from the file
+drift://debug?pageJS=(a=>{a.value=a.value.concat(' and typed');a.dispatchEvent(new Event('input'))})(document.getElementById('notes'))
+wait 1.5
+# Another site posting to the save address gets nothing written (it has no token).
+drift://open?url=${PAGE}?n=other
+wait 1.5
+drift://debug?pageJS=fetch('https://notes.drift/save',{method:'POST',body:'overwritten',mode:'no-cors'})
+wait 1
+# ⌥⌘N again finds the Notes tab rather than opening another; a reload reads notes.txt again.
+drift://action/openNotes
+wait 0.5
+drift://action/reload
+wait 2
+drift://debug?cdp=Runtime.evaluate&params={"expression":"location.href.concat(' | ',document.getElementById('notes').value)"}
+expect-log Drift cdp Runtime\.evaluate .*https://notes\.drift/ \| hello from the file(\\n)? and typed
+reject-log overwritten

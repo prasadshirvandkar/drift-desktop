@@ -6,8 +6,10 @@
 #include "include/views/cef_window.h"
 #include "include/views/cef_window_delegate.h"
 #include <crt_externs.h>
+#include <algorithm>
 #include <atomic>
 #include <map>
+#include <mutex>
 #include <set>
 #include <string>
 #include <vector>
@@ -1278,6 +1280,121 @@ private:
     IMPLEMENT_REFCOUNTING(DriftContentBlockingHandler);
 };
 
+// MARK: - Notes (https://notes.drift/)
+
+// Drift's Notes page, served by Drift itself: nothing goes to the network. GET / is the page with
+// the saved text in it, GET /text the text alone, POST /save writes it to notes.txt. Reading and
+// saving need the page's token (made at launch, only in the page), so another site can't read the
+// notes or overwrite them: a cross-site request with that header needs a CORS answer it never gets.
+static NSString* g_notesPage = nil;
+static NSString* g_notesPath = nil;
+static NSString* g_notesToken = nil;
+static std::mutex g_notesLock;
+
+static bool IsNotesURL(const std::string& url) {
+    static const std::string base = "https://notes.drift/";
+    return g_notesPage && (url == "https://notes.drift" || url.compare(0, base.size(), base) == 0);
+}
+
+static NSString* NotesText() {
+    std::lock_guard<std::mutex> lock(g_notesLock);
+    return [NSString stringWithContentsOfFile:g_notesPath encoding:NSUTF8StringEncoding error:nil] ?: @"";
+}
+
+class DriftNotesResourceHandler : public CefResourceHandler {
+public:
+    bool Open(CefRefPtr<CefRequest> request, bool& handle_request, CefRefPtr<CefCallback> callback) override {
+        handle_request = true;
+        CefURLParts parts;
+        std::string path = "/";
+        if (CefParseURL(request->GetURL(), parts)) path = CefString(&parts.path).ToString();
+        std::string method = request->GetMethod().ToString();
+        bool trusted = g_notesToken && request->GetHeaderByName("X-Drift-Notes").ToString() == g_notesToken.UTF8String;
+        if (method == "GET" && (path == "/" || path.empty())) {
+            NSString* text = NotesText();
+            text = [[[text stringByReplacingOccurrencesOfString:@"&" withString:@"&amp;"]
+                     stringByReplacingOccurrencesOfString:@"<" withString:@"&lt;"]
+                    stringByReplacingOccurrencesOfString:@">" withString:@"&gt;"];
+            NSString* html = [[g_notesPage stringByReplacingOccurrencesOfString:@"{{TOKEN}}" withString:g_notesToken]
+                              stringByReplacingOccurrencesOfString:@"{{TEXT}}" withString:text];
+            Respond(200, "text/html; charset=utf-8", html.UTF8String);
+        } else if (method == "GET" && path == "/text" && trusted) {
+            Respond(200, "text/plain; charset=utf-8", NotesText().UTF8String);
+        } else if (method == "POST" && path == "/save" && trusted) {
+            std::string body;
+            if (CefRefPtr<CefPostData> post = request->GetPostData()) {
+                CefPostData::ElementVector elements;
+                post->GetElements(elements);
+                for (auto& e : elements) {
+                    if (e->GetType() != PDE_TYPE_BYTES) continue;
+                    std::vector<char> bytes(e->GetBytesCount());
+                    if (!bytes.empty()) e->GetBytes(bytes.size(), bytes.data());
+                    body.append(bytes.begin(), bytes.end());
+                }
+            }
+            NSString* text = [[NSString alloc] initWithBytes:body.data() length:body.size() encoding:NSUTF8StringEncoding];
+            BOOL saved = NO;
+            if (text) {
+                std::lock_guard<std::mutex> lock(g_notesLock);
+                [NSFileManager.defaultManager createDirectoryAtPath:g_notesPath.stringByDeletingLastPathComponent
+                                        withIntermediateDirectories:YES attributes:nil error:nil];
+                saved = [text writeToFile:g_notesPath atomically:YES encoding:NSUTF8StringEncoding error:nil];
+            }
+            Respond(saved ? 200 : 500, "text/plain", saved ? "saved" : "not saved");
+        } else {
+            Respond(404, "text/plain", "");
+        }
+        return true;
+    }
+
+    void GetResponseHeaders(CefRefPtr<CefResponse> response, int64_t& response_length, CefString& redirectUrl) override {
+        response->SetStatus(status_);
+        response->SetStatusText(status_ == 200 ? "OK" : status_ == 404 ? "Not Found" : "Error");
+        response->SetMimeType(mime_.substr(0, mime_.find(';')));
+        if (mime_.find("utf-8") != std::string::npos) response->SetCharset("utf-8");
+        CefResponse::HeaderMap headers;
+        headers.insert({"Cache-Control", "no-store"});
+        headers.insert({"X-Frame-Options", "DENY"});
+        headers.insert({"Content-Security-Policy",
+                        "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
+                        "connect-src 'self'; img-src data:; frame-ancestors 'none'"});
+        response->SetHeaderMap(headers);
+        response_length = (int64_t)body_.size();
+    }
+
+    bool Read(void* data_out, int bytes_to_read, int& bytes_read, CefRefPtr<CefResourceReadCallback> callback) override {
+        size_t n = std::min(body_.size() - offset_, (size_t)bytes_to_read);
+        memcpy(data_out, body_.data() + offset_, n);
+        offset_ += n;
+        bytes_read = (int)n;
+        return n > 0;
+    }
+
+    void Cancel() override {}
+
+private:
+    void Respond(int status, const char* mime, const char* body) {
+        status_ = status;
+        mime_ = mime;
+        body_ = body ?: "";
+    }
+    int status_ = 200;
+    std::string mime_ = "text/plain";
+    std::string body_;
+    size_t offset_ = 0;
+    IMPLEMENT_REFCOUNTING(DriftNotesResourceHandler);
+};
+
+class DriftNotesRequestHandler : public CefResourceRequestHandler {
+public:
+    CefRefPtr<CefResourceHandler> GetResourceHandler(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>,
+                                                     CefRefPtr<CefRequest>) override {
+        return new DriftNotesResourceHandler();
+    }
+private:
+    IMPLEMENT_REFCOUNTING(DriftNotesRequestHandler);
+};
+
 // MARK: - Browser client
 
 // Chrome's permission request types as DriftCEF's `kinds` bits (DriftCEF.h), so the sheet can say
@@ -1790,6 +1907,10 @@ public:
     CefRefPtr<CefResourceRequestHandler> GetResourceRequestHandler(
         CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, CefRefPtr<CefRequest> request, bool is_navigation,
         bool is_download, const CefString& request_initiator, bool& disable_default_handling) override {
+        if (IsNotesURL(request->GetURL().ToString())) {
+            static CefRefPtr<CefResourceRequestHandler> notes = new DriftNotesRequestHandler();
+            return notes;
+        }
         if (is_download) return nullptr;
         if (!is_navigation && !drift_blocker::Enabled().load(std::memory_order_relaxed)) return nullptr;
         return blocker_;
@@ -3308,6 +3429,12 @@ static void MarkProfileExitedCleanly(NSString* profileDir) {
     }
     g_documentStartParams = all;
 }
++ (void)setNotesPage:(NSString*)html file:(NSString*)path {
+    g_notesToken = NSUUID.UUID.UUIDString;
+    g_notesPath = [path copy];
+    g_notesPage = [html copy];
+}
++ (NSString*)notesURL { return @"https://notes.drift/"; }
 + (BOOL)chromeHosting { return g_chromeHosting; }
 
 + (void)setContentBlockingEnabled:(BOOL)enabled { drift_blocker::Enabled().store(enabled); }
