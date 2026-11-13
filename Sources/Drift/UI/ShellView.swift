@@ -350,6 +350,8 @@ final class ShellView: NSView {
     }
     var statusVisible = false
     var findVisible = false
+    /// The find bar's size, taller and wider while Ask on Page's answer is under it.
+    var findSize = DriftMetrics.findBarSize
     private var trackingArea: NSTrackingArea?
 
     init(frame: NSRect, background: NSView, sidebar: NSView, toolbar: NSView, status: NSView, find: NSView) {
@@ -922,7 +924,7 @@ final class ShellView: NSView {
         // In the overlay panel this fills it: the panel is just this strip of the page (#346).
         statusHost.frame = StatusBubbleStrip.frame(inPage: wb)
         if findHost.superview === overlayParent {
-            let size = DriftMetrics.findBarSize, inset = DriftMetrics.findBarInset
+            let size = findSize, inset = DriftMetrics.findBarInset
             findHost.isHidden = !findVisible
             findHost.frame = NSRect(x: wb.maxX - size.width - inset, y: wb.maxY - size.height - inset, width: size.width, height: size.height)
         }

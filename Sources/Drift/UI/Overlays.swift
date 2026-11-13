@@ -12,6 +12,10 @@ final class OverlayState {
     /// Find in page results ("2/7" in the bar); nil until the page answers.
     var findMatchCount: Int?
     var findActiveMatch = 0
+    /// Ask on Page's answer under the find bar; nil when no question was asked.
+    var ask: AskCardState?
+    /// Return asks rather than finds (the Mac's model is there and the text reads as a question).
+    var askAvailable = false
 }
 
 /// The link under the pointer, bottom left over the page. AppKit: it changes on every link the
@@ -67,11 +71,19 @@ final class StatusBubbleView: NSView {
     }
 }
 
-/// Find in page, top trailing over the page: glyph, field, "2/7", previous, next, close.
+/// Find in page, top trailing over the page: glyph, field, "2/7", previous, next, close. With the
+/// Mac's model, a question asks it (Ask on Page), and the answer card opens under the bar.
 final class FindBarView: NSView, NSTextFieldDelegate {
     private let overlay: OverlayState
     private let onFind: (String, Bool) -> Void   // query, forward
     private let onClose: () -> Void
+    var onAsk: (String) -> Void = { _ in }
+    var onCloseAsk: () -> Void = {}
+    /// The size the bar and its answer card need, for the panel around them.
+    var onSize: (NSSize) -> Void = { _ in }
+    private let askCard = AskCardView()
+    private var lastSize = DriftMetrics.findBarSize
+    private var asksOnReturn = false
     private let card = MaterialCardView(radius: 10)
     private let glyph = NSImageView()
     private let field = NSTextField()
@@ -96,6 +108,11 @@ final class FindBarView: NSView, NSTextFieldDelegate {
         field.focusRingType = .none
         field.font = .systemFont(ofSize: 13)
         field.placeholderString = "Find in page"
+        askCard.isHidden = true
+        askCard.onAsk = { [weak self] q in self?.onAsk(q) }
+        askCard.onClose = { [weak self] in self?.onCloseAsk() }
+        askCard.onFindQuote = { [weak self] q in self?.overlay.findQuery = AskOnPage.findText(for: q) }
+        addSubview(askCard)
         field.usesSingleLineMode = true
         field.cell?.isScrollable = true
         field.delegate = self
@@ -116,12 +133,25 @@ final class FindBarView: NSView, NSTextFieldDelegate {
     required init?(coder: NSCoder) { fatalError() }
 
     private func observe() {
-        let (visible, query, matches, active, token) = withObservationTracking {
-            (overlay.findVisible, overlay.findQuery, overlay.findMatchCount, overlay.findActiveMatch, overlay.findFocusToken)
+        let (visible, query, matches, active, token, ask, canAsk) = withObservationTracking {
+            (overlay.findVisible, overlay.findQuery, overlay.findMatchCount, overlay.findActiveMatch, overlay.findFocusToken,
+             overlay.ask, overlay.askAvailable)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observe() }
         }
-        for v in subviews { v.isHidden = !visible }
+        for v in subviews where v !== askCard { v.isHidden = !visible }
+        field.placeholderString = canAsk ? "Find, or ask about this page" : "Find in page"
+        // The glyph turns into sparkles when Return will ask.
+        let asks = canAsk && AskOnPage.looksLikeQuestion(query)
+        if asks != asksOnReturn {
+            asksOnReturn = asks
+            glyph.image = SidebarSymbols.image(asks ? "sparkles" : "magnifyingglass", size: 13)
+            glyph.contentTintColor = asks ? .controlAccentColor : .secondaryLabelColor
+            glyph.toolTip = asks ? "Return asks about this page" : nil
+        }
+        askCard.isHidden = !visible || ask == nil
+        if let ask { askCard.update(ask) }
+        reportSize()
         if field.stringValue != query { field.stringValue = query }
         // Like SwiftUI's .onChange on the query: every change, typed or set, searches.
         if visible, query != lastQuery { onFind(query, true) }
@@ -151,7 +181,14 @@ final class FindBarView: NSView, NSTextFieldDelegate {
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         switch selector {
         case #selector(NSResponder.insertNewline(_:)):
-            onFind(overlay.findQuery, !(NSApp.currentEvent?.modifierFlags.contains(.shift) ?? false))
+            let flags = NSApp.currentEvent?.modifierFlags ?? []
+            // ⌘Return always asks; Return asks what reads as a question.
+            if overlay.askAvailable, flags.contains(.command) || asksOnReturn,
+               !overlay.findQuery.trimmingCharacters(in: .whitespaces).isEmpty {
+                onAsk(overlay.findQuery)
+                return true
+            }
+            onFind(overlay.findQuery, !flags.contains(.shift))
             return true
         case #selector(NSResponder.cancelOperation(_:)):
             onClose()
@@ -161,27 +198,45 @@ final class FindBarView: NSView, NSTextFieldDelegate {
         }
     }
 
+    /// The bar alone, or the bar with its answer card under it, wider.
+    private func wantedSize() -> NSSize {
+        let bar = DriftMetrics.findBarSize
+        guard !askCard.isHidden else { return bar }
+        return NSSize(width: AskCardView.width, height: bar.height + 6 + askCard.fittingHeight())
+    }
+
+    private func reportSize() {
+        let size = wantedSize()
+        guard size != lastSize else { return }
+        lastSize = size
+        onSize(size)
+    }
+
+    func focusAskField() { askCard.focusField() }
+
     override func layout() {
         super.layout()
-        card.frame = bounds
-        let h = bounds.height
+        let h = DriftMetrics.findBarSize.height
+        let top = bounds.height - h
+        card.frame = NSRect(x: 0, y: top, width: bounds.width, height: h)
+        askCard.frame = NSRect(x: 0, y: 0, width: bounds.width, height: max(0, top - 6))
         // padding 10, glyph, 6, field (flexible), 6, count, 6, ▲, 6, ▼, 6, ✕, padding 10.
         var x = bounds.width - 10
         for b in buttons.reversed() {
             let s = b.image?.size ?? .zero
-            b.frame = NSRect(x: x - s.width, y: (h - s.height) / 2, width: s.width, height: s.height)
+            b.frame = NSRect(x: x - s.width, y: top + (h - s.height) / 2, width: s.width, height: s.height)
             x -= s.width + 6
         }
         if !count.isHidden {
             let w = ceil(count.attributedStringValue.size().width)
-            count.frame = NSRect(x: x - w - SidebarText.inset, y: (h - 14) / 2, width: w + 2 * SidebarText.inset, height: 14)
+            count.frame = NSRect(x: x - w - SidebarText.inset, y: top + (h - 14) / 2, width: w + 2 * SidebarText.inset, height: 14)
             x -= w + 6
         }
         let gw = glyph.image?.size.width ?? 14
-        glyph.frame = NSRect(x: 10, y: 0, width: gw, height: h)
+        glyph.frame = NSRect(x: 10, y: top, width: gw, height: h)
         let fx = 10 + gw + 6
         let fh = ceil(field.intrinsicContentSize.height)
-        field.frame = NSRect(x: fx - SidebarText.inset, y: (h - fh) / 2, width: max(0, x - fx + 2 * SidebarText.inset), height: fh)
+        field.frame = NSRect(x: fx - SidebarText.inset, y: top + (h - fh) / 2, width: max(0, x - fx + 2 * SidebarText.inset), height: fh)
     }
 }
 

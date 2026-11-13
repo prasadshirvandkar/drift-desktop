@@ -1203,6 +1203,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 return
             }
             if let v = dict["pinnedIcons"] { store.settings.pinnedTabsAsIcons = v == "1"; return }
+            // Ask on Page: ask=<question>, askQuote=<n> (Find on Page on the nth quote), askState=<label>.
+            if let q = dict["ask"] { main.askOnPage(q); return }
+            if let n = dict["askQuote"].flatMap(Int.init) { main.findAskQuote(n); return }
+            if let label = dict["askState"] { DriftLog.note("ask \(label): " + main.askStateDescription()); return }
             // pinnedTree=<label>: the focused space's pinned tabs' addresses.
             if let label = dict["pinnedTree"] {
                 let pinned = store.children(of: store.focusedSpace(window: main.windowID).pinnedContainerID).compactMap { $0.tab?.url }

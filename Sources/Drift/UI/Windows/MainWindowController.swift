@@ -134,6 +134,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
                           status: StatusBubbleView(overlay: overlay),
                           find: FindBarView(overlay: overlay, onFind: { [weak self] q, fwd in self?.find(q, forward: fwd) },
                                             onClose: { [weak self] in self?.hideFindBar() }))
+        if let findBar = shell.findHost as? FindBarView {
+            findBar.onAsk = { [weak self] q in self?.askOnPage(q) }
+            findBar.onCloseAsk = { [weak self] in self?.closeAsk() }
+            findBar.onSize = { [weak self] size in self?.findBarResized(size) }
+        }
         shell.sidebarWidth = CGFloat(store.prefs.sidebarWidth)
         shell.sidebarVisible = sidebarVisible
         shell.showToolbar = store.settings.showsBar(above: selectedTabID.flatMap { store.item($0)?.tab?.url })
@@ -1349,7 +1354,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// The find bar's screen frame: the top trailing corner of the focused page, of the part the
     /// window shows when the page goes past its edge beside the Library (#340).
     private func findPanelFrame(page: NSRect) -> NSRect {
-        let size = DriftMetrics.findBarSize, inset = DriftMetrics.findBarInset
+        let size = shell.findSize, inset = DriftMetrics.findBarInset
         var page = page
         if let window, page.maxX > window.frame.maxX { page.size.width = max(0, window.frame.maxX - page.minX) }
         return NSRect(x: page.maxX - size.width - inset, y: page.maxY - size.height - inset, width: size.width, height: size.height)
@@ -1358,6 +1363,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// Attaches the visible tabs' Chrome windows over their pane areas, hides the others.
     func browserManagerPageWindowsChanged(focus: Bool) {
         guard let window else { return }
+        // The answer was about the page that was showing.
+        if overlay.ask != nil, browsers.visibleTabID != askTab { closeAsk() }
         // A focus still waiting for its page to embed is stale once pages change without one.
         if !focus { embedFocusTab = nil }
         ensureOverlayPanel()
@@ -3949,6 +3956,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     // MARK: Find
 
     func showFindBar() {
+        overlay.askAvailable = AskOnPageService.isAvailable
         overlay.findVisible = true
         overlay.findFocusToken += 1
         shell.findVisible = true
@@ -3960,6 +3968,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     }
 
     func hideFindBar() {
+        closeAsk()
         overlay.findVisible = false
         overlay.findMatchCount = nil
         shell.findVisible = false
@@ -4008,6 +4017,102 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         guard let b = currentBrowser else { return }
         if q.isEmpty { overlay.findMatchCount = nil; b.stopFinding(true); return }
         b.findText(q, forward: forward, matchCase: false, findNext: true)
+    }
+
+    // MARK: Ask on Page
+
+    private var askTask: Task<Void, Never>?
+    /// The page the questions so far were about, its text fetched once for follow-ups.
+    private var askPage: (tab: UUID, url: String, title: String?, text: String)?
+    private var askHistory: [AskOnPage.Turn] = []
+    private var askTab: UUID?
+
+    /// The find bar's question goes to the Mac's model with the page's text; the answer card
+    /// under the bar fills in as it answers.
+    func askOnPage(_ question: String) {
+        let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty, AskOnPageService.isAvailable, let b = currentBrowser, let tab = browsers.visibleTabID else { return }
+        if !overlay.findVisible { showFindBar() }
+        askTask?.cancel()
+        let url = store.item(tab)?.tab?.url ?? ""
+        if askPage?.tab != tab || askPage?.url != url { askPage = nil; askHistory = [] }
+        overlay.ask = AskCardState(question: q)
+        askTab = tab
+        let started = Date()
+        askTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            if self.askPage == nil {
+                guard let page = await Self.pageText(b), !Task.isCancelled else {
+                    if !Task.isCancelled { self.overlay.ask?.reading = false; self.overlay.ask?.failed = true }
+                    return
+                }
+                self.askPage = (tab, url, page.title, page.text)
+            }
+            guard let page = self.askPage else { return }
+            let excerpt = AskOnPage.excerpt(page: page.text, question: q)
+            self.overlay.ask?.reading = false
+            self.overlay.ask?.note = AskOnPage.note(excerpt)
+            let answer = await AskOnPageService.ask(question: q, title: page.title, url: url, excerpt: excerpt, history: self.askHistory) { partial in
+                self.overlay.ask?.quotes = AskOnPage.verifiedQuotes(partial.quotes, page: page.text)
+                self.overlay.ask?.answer = partial.answer
+            }
+            guard !Task.isCancelled, self.overlay.ask?.question == q else { return }
+            if let answer {
+                self.overlay.ask?.quotes = AskOnPage.verifiedQuotes(answer.quotes, page: page.text)
+                self.overlay.ask?.answer = answer.answer
+                self.askHistory.append(.init(question: q, answer: answer.answer))
+            } else {
+                self.overlay.ask?.failed = true
+            }
+            self.overlay.ask?.finished = true
+            // Counts and time only: the page and the question stay out of the log.
+            DriftLog.note(String(format: "Ask on Page: %d quotes, %@ in %.1f s (read %.0f%%)", self.overlay.ask?.quotes.count ?? 0,
+                                 answer == nil ? "no answer" : "answered", Date().timeIntervalSince(started), excerpt.fraction * 100))
+            (self.shell.findHost as? FindBarView)?.focusAskField()
+        }
+    }
+
+    /// Find on Page on the answer's nth quote, as its button does.
+    func findAskQuote(_ n: Int) {
+        guard let quotes = overlay.ask?.quotes, quotes.indices.contains(n) else { return }
+        overlay.findQuery = AskOnPage.findText(for: quotes[n])
+    }
+
+    func askStateDescription() -> String {
+        guard let a = overlay.ask else { return "none" }
+        return "reading=\(a.reading) finished=\(a.finished) failed=\(a.failed) note=\(a.note ?? "-") quotes=\(a.quotes.count) \(a.quotes.map { "[\($0)]" }.joined()) answer=\(a.answer) find=\(overlay.findQuery)|\(overlay.findMatchCount ?? -1) size=\(Int(shell.findSize.width))x\(Int(shell.findSize.height))"
+    }
+
+    func closeAsk() {
+        askTask?.cancel()
+        askTask = nil
+        overlay.ask = nil
+        askHistory = []
+        askPage = nil
+    }
+
+    private func findBarResized(_ size: NSSize) {
+        shell.findSize = size
+        shell.needsLayout = true
+        if let find = findPanel, let window, let tab = browsers.visibleTabID, let body = lastPaneFrames[tab] {
+            find.setFrame(findPanelFrame(page: window.convertToScreen(pageRect(forBody: body, tab: tab))), display: true)
+        }
+    }
+
+    /// The page's title and visible text (at most 300,000 characters), nil when the page didn't answer.
+    private static func pageText(_ b: DriftBrowser) async -> (title: String?, text: String)? {
+        let expression = "JSON.stringify({t:document.title,b:(document.body?document.body.innerText:'').slice(0,300000)})"
+        let params = (try? JSONSerialization.data(withJSONObject: ["expression": expression, "returnByValue": true]))
+            .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+        return await withCheckedContinuation { c in
+            b.sendDevToolsMethod("Runtime.evaluate", params: params) { result, _ in
+                let o = result.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
+                let value = (o?["result"] as? [String: Any])?["value"] as? String
+                let page = value.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: String] }
+                guard let text = page?["b"], !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { c.resume(returning: nil); return }
+                c.resume(returning: (page?["t"], text))
+            }
+        }
     }
 
     // MARK: Sheets

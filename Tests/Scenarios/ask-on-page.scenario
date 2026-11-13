@@ -1,0 +1,28 @@
+# Ask on Page: ⌘F asks the Mac's model about the page (a stand-in model here). A long page is
+# read in part, the parts closest to the question; the answer quotes the page, and Find on Page
+# finds the quote. A follow-up keeps the card; closing the find bar clears it.
+env DRIFT_TIDY_FAKE_MODEL=1
+budget rss=700 stalls50=10
+drift://open?url=${PAGE}/../ask.html
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+drift://action/find
+drift://debug?ask=What is kerning?
+expect-log Ask on Page: 1 quotes, answered
+drift://debug?askState=first
+expect-log ask first: reading=false finished=true failed=false note=This page was long, so I read \d+% of it.* quotes=1 \[Kerning is the process of adjusting the space between two specific characters in a font\] answer=Kerning is the process.* size=380x\d{3}
+snapshot FindBarView ask-card
+drift://debug?askQuote=0
+wait 1
+drift://debug?askState=found
+expect-log ask found: .*find=Kerning is the process of adjusting the space between two\|1
+drift://debug?ask=what about tracking?
+wait 1.5
+drift://debug?askState=followup
+expect-log ask followup: .*quotes=1 \[It is not to be confused with tracking
+drift://debug?ask=what does the page say about zebras?
+expect-log Ask on Page: 0 quotes
+drift://debug?askState=nothing
+expect-log ask nothing: .*answer=The page doesn't say\.
+drift://dismiss
+drift://debug?askState=closed
+expect-log ask closed: none
