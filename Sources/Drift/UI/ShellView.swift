@@ -1041,7 +1041,12 @@ final class ShellView: NSView {
     private var slidingPage: SidebarSlidePage?
     private var slideSampler: Timer?
 
+    /// The readout is for the scenarios (DRIFT_COMMAND_FILE): a 240 Hz timer through every slide
+    /// cost the slide main-thread time for no one outside them.
+    private static let readsSlides = ProcessInfo.processInfo.environment["DRIFT_COMMAND_FILE"] != nil
+
     private func startSlideReadout() {
+        guard Self.readsSlides else { return }
         slideSampler?.invalidate()
         slidingPage = SidebarSlidePage()
         let timer = Timer(timeInterval: 1.0 / 240, repeats: true) { [weak self] _ in
