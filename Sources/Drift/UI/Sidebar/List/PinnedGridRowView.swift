@@ -88,20 +88,30 @@ final class PinnedGridRowView: SidebarRowView, ArcTooltipTarget {
                       width: w, height: Self.tileHeight)
     }
 
+    /// The tile under `point`. Each tile reaches halfway into the gaps around it, so the hover
+    /// doesn't drop out between two tiles as the pointer crosses the grid.
     private func index(at point: NSPoint) -> Int? {
-        tiles.indices.first { frame(ofTile: $0).contains(point) }
+        let half = Self.gap / 2
+        return tiles.indices.first { frame(ofTile: $0).insetBy(dx: -half, dy: -half).contains(point) }
     }
 
-    /// Tiles rest on a faint fill, as Favorites do; the open tab and the hovered one take the
-    /// sidebar's selection and hover fills.
+    /// Tiles rest on a faint fill, as Favorites do, a clearer one under the pointer, and the open
+    /// tab's is the brightest. The sidebar's own hover fill (white 7 % on a dark space) is what a
+    /// tile rests on, so the grid has its own three steps.
     private func refreshTiles() {
-        let rest = colors.isDark ? NSColor.white.withAlphaComponent(0.07) : NSColor.black.withAlphaComponent(0.05)
+        let dark = colors.isDark
+        let rest = dark ? NSColor.white.withAlphaComponent(0.035) : NSColor.black.withAlphaComponent(0.03)
+        let hover = dark ? NSColor.white.withAlphaComponent(0.10) : NSColor.black.withAlphaComponent(0.08)
+        let open = dark ? NSColor.white.withAlphaComponent(0.16) : colors.selectedFill
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(0.12)
         for (i, tile) in tiles.enumerated() where i < models.count {
             let m = models[i]
-            let fill = m.highlighted || m.selected ? colors.selectedFill : hoveredIndex == i ? colors.hoverFill : rest
+            let fill = m.highlighted || m.selected ? open : hoveredIndex == i ? hover : rest
             tile.backgroundColor = fill.cgColor
             tile.opacity = m.navigatedAway ? 0.85 : 1
         }
+        CATransaction.commit()
     }
 
     // MARK: Pointer: each tile acts as its tab's row

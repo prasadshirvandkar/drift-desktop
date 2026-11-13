@@ -1,4 +1,4 @@
-# "Pinned tabs as icons": three pinned pages show as a grid of icon tiles, one Today tab as a row.
+# "Pinned tabs as icons": four pinned pages show as a grid of icon tiles, one Today tab as a row.
 seed settings.json {"pinnedTabsAsIcons": true, "hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
 drift://open?url=${PAGE}?n=one
 wait 1
@@ -9,6 +9,13 @@ drift://action/pinTab
 drift://open?url=${PAGE}?n=three
 wait 1
 drift://action/pinTab
+drift://open?url=${PAGE}?n=four
+wait 1
+drift://action/pinTab
 drift://open?url=${PAGE}?n=today
 wait 1.5
 snapshot SpaceListView pinned-icons
+# A hovered tile takes a clearer fill than its neighbours (the fourth, under the grid's middle).
+drift://debug?hover=PinnedGridRowView
+wait 0.5
+snapshot PinnedGridRowView pinned-icons-hover
