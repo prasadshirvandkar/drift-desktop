@@ -1,0 +1,26 @@
+# Hiding and showing horizontal tabs (⌘S) resizes the page with its card: the page's own
+# viewport follows, so its top stays at the card's top and nothing hides under the toolbar.
+# Showing the strip shrinks the page, and Chromium used to keep a height from partway through.
+budget stalls50=20
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "horizontalTabs": true}
+drift://open?url=${PAGE}?n=size
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1
+drift://debug?cdp=Runtime.evaluate&params={"expression":"'vp0-'+innerHeight"}
+expect-log "value":"vp0-800"
+drift://debug?toggleTabs=1
+wait 1.5
+drift://debug?cdp=Runtime.evaluate&params={"expression":"'vp1-'+innerHeight"}
+expect-log "value":"vp1-836"
+drift://debug?toggleTabs=1
+wait 1.5
+drift://debug?cdp=Runtime.evaluate&params={"expression":"'vp2-'+innerHeight"}
+expect-log "value":"vp2-800"
+drift://debug?toggleTabs=1
+wait 1.5
+drift://debug?toggleTabs=1
+wait 1.5
+drift://debug?cdp=Runtime.evaluate&params={"expression":"'vp3-'+innerHeight"}
+expect-log "value":"vp3-800"
+drift://debug?stripTabs=end
+expect-log strip end page: pane=74,800 window=74,800 view=74,800 input=74,800 render=74,800

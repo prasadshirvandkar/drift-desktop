@@ -179,7 +179,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         }
         shell.onPaneResizeBegan = { [weak self] in self?.pageWindowsFollowLive = true }
         // The sidebar's slide moves the pages on every frame, as a divider drag does.
-        shell.onSlideLive = { [weak self] live in self?.pageWindowsFollowLive = live }
+        shell.onSlideLive = { [weak self] live in
+            self?.pageWindowsFollowLive = live
+            if !live { self?.resendPageSizes() }
+        }
         shell.onPaneResizeEnded = { [weak self] factors in
             guard let self else { return }
             self.pageWindowsFollowLive = false
@@ -1825,6 +1828,20 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     /// Chromium lays its frameless window's content view out below a 22 pt title bar
     /// that Drift hides, leaving a blank band over the page; make it fill the window.
+    /// After a slide that shrank a page (horizontal tabs shown again), Chromium could keep a size
+    /// from partway through: its window and views ended right, but the page still laid out taller,
+    /// its top under the toolbar until the window was resized. Each visible page's window is sized
+    /// a point off and back, which makes Chromium lay the page out at its final size.
+    private func resendPageSizes() {
+        for id in browsers.visibleTabIDs {
+            guard let w = browsers.runtime(for: id)?.hostWindow else { continue }
+            let f = w.frame
+            w.setFrame(NSRect(x: f.minX, y: f.minY + 1, width: f.width, height: f.height - 1), display: false)
+            w.setFrame(f, display: true)
+            fillContentView(w)
+        }
+    }
+
     private func fillContentView(_ w: NSWindow) {
         guard let cv = w.contentView else { return }
         let full = NSRect(origin: .zero, size: w.frame.size)
@@ -4076,6 +4093,24 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     func findAskQuote(_ n: Int) {
         guard let quotes = overlay.ask?.quotes, quotes.indices.contains(n) else { return }
         overlay.findQuery = AskOnPage.findText(for: quotes[n])
+    }
+
+    /// The focused page against its pane (scenarios): "pane=<top,height> page=<top,height> view=<…>",
+    /// tops in window points from the window's top.
+    func pagePlacementDescription() -> String {
+        guard let window, let tab = browsers.visibleTabID, let body = lastPaneFrames[tab], let rt = browsers.visibleRuntime else { return "none" }
+        let h = window.contentView?.bounds.height ?? 0
+        func d(_ r: NSRect) -> String { "\(Int((h - r.maxY).rounded())),\(Int(r.height.rounded()))" }
+        let page = pageRect(forBody: body, tab: tab)
+        var out = "pane=\(d(page))"
+        if let host = rt.hostWindow { out += " window=\(d(window.convertFromScreen(host.frame)))" }
+        if let views = rt.hostWindow.flatMap({ EmbeddedPages.pageViews(of: $0) }), let v = views.first, v.window === window {
+            out += " view=\(d(v.convert(v.bounds, to: nil)))"
+            if let input = views.last, let render = EmbeddedPages.renderView(in: input) {
+                out += " input=\(d(input.convert(input.bounds, to: nil))) render=\(d(render.convert(render.bounds, to: nil)))"
+            }
+        }
+        return out
     }
 
     func askStateDescription() -> String {

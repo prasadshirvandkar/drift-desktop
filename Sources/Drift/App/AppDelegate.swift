@@ -1176,6 +1176,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 let gap = Int((shell.bounds.height - shell.contentContainer.frame.maxY).rounded())
                 let shown = !shell.tabStrip.isHidden && shell.tabStrip.alphaValue > 0
                 DriftLog.note("strip \(label): h=\(Int(shell.tabStripHeight)) top=\(gap) shown=\(shown ? 1 : 0) | " + shell.tabStrip.testTabs().joined(separator: " | "))
+                DriftLog.note("strip \(label) page: " + main.pagePlacementDescription())
                 return
             }
             if let spec = dict["stripDrag"] {
