@@ -291,7 +291,8 @@ final class PaneToolbarView: NSView {
         func view(_ item: ToolbarComposition.Item) -> NSView {
             switch item {
             case .toggleSidebar:
-                return glyph("toggle", "sidebar.left", help: m.sidebarVisible ? "Hide Sidebar (⌘S)" : "Show Sidebar (⌘S)",
+                return glyph("toggle", "sidebar.left", help: store.settings.horizontalTabs ? (m.sidebarVisible ? "Hide Tabs (⌘S)" : "Show Tabs (⌘S)")
+                                : (m.sidebarVisible ? "Hide Sidebar (⌘S)" : "Show Sidebar (⌘S)"),
                              width: 37, iconSize: 15.5) { $0.actions.toggleSidebar() }
             case .back(let enabled):
                 return glyph("back", "arrow.left", help: wide ? "" : "Go Back (⌘[)", enabled: enabled, width: 37, iconSize: 15) { if !wide { $0.navigate("goBack") } }

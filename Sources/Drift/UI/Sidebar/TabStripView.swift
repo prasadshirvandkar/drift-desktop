@@ -13,6 +13,9 @@ import AppKit
 ///   header does, the open tab staying in sight.
 /// - + after the last tab. Tabs share the width between `minTab` and `maxTab` and scroll sideways
 ///   when even the narrowest don't fit.
+/// - With Settings ▸ "Pinned tabs as icons", pinned tabs are icon-only, as in the sidebar.
+/// - A tab dragged sideways follows the pointer while the others slide apart for it; let go, it
+///   moves next to its new neighbour (into a group when dropped inside the group's capsule).
 /// Views are kept by id between updates, so a tab opening, closing or moving slides into place.
 @MainActor
 final class TabStripView: NSView {
@@ -23,12 +26,16 @@ final class TabStripView: NSView {
     private static let minTab: CGFloat = 96
     private static let maxTab: CGFloat = 196
     private static let gap: CGFloat = 2
+    /// An icon-only (pinned) tab's width.
+    private static let iconTab: CGFloat = 40
 
     struct Item: Equatable {
         let id: UUID
         let iconKey: String?
         let title: String
         let selected: Bool
+        /// Shown as its icon only (a pinned tab under "Pinned tabs as icons").
+        var iconOnly = false
     }
 
     struct Group: Equatable {
@@ -54,6 +61,8 @@ final class TabStripView: NSView {
     var onNewTab: () -> Void = {}
     var onSpace: (UUID) -> Void = { _ in }
     var onToggleGroup: (UUID) -> Void = { _ in }
+    /// A tab dropped next to another: (tab, neighbour, after the neighbour rather than before).
+    var onMove: (UUID, UUID, Bool) -> Void = { _, _, _ in }
     /// The tab's icon for a favicon key; nil draws a globe.
     var icon: (String?) -> NSImage? = { _ in nil }
     /// Room left of the tabs for the window's buttons (0 in full screen, where they hide).
@@ -72,6 +81,13 @@ final class TabStripView: NSView {
     private var chips: [UUID: StripGroupChip] = [:]
     private var frames: [UUID: CALayer] = [:]
     private var laidOut = false
+    /// The tab being dragged, its width, where its view's left edge is in the row, where the
+    /// pointer holds it, and the slot it would drop into among the other tabs.
+    private var dragID: UUID?
+    private var dragW: CGFloat = 0
+    private var dragX: CGFloat = 0
+    private var grab: CGFloat = 0
+    private var slot = 0
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -153,6 +169,7 @@ final class TabStripView: NSView {
             }()
             v.onPress = { [weak self] in self?.onSelect(item.id) }
             v.onClose = { [weak self] in self?.onClose(item.id) }
+            v.onDrag = { [weak self] phase, event in self?.drag(item.id, phase, event) }
             v.apply(item, image: icon(item.iconKey), dark: dark, openFill: openFill)
         }
         for e in entries {
@@ -210,16 +227,16 @@ final class TabStripView: NSView {
         let left = spacePill.frame.maxX + 8
         let available = max(0, b.width - 10 - left)
 
-        // Tab width: shared out of what is left after group names and the + button.
-        let shown = entries.reduce(0) { n, e in
-            if case .group(let g) = e { return n + g.tabs.count }
-            return n + 1
-        }
+        // Tab width: shared out of what is left after icon tabs, group names and the + button.
+        let all = allItems
+        let icons = all.filter(\.iconOnly).count
+        let shown = all.count - icons
         let chipRoom = entries.reduce(CGFloat(0)) { w, e in
             if case .group(let g) = e { return w + (chips[g.id]?.fittingWidth ?? 0) + 10 }
             return w
         }
-        let room = available - chipRoom - Self.pill - 8 - CGFloat(max(0, shown - 1)) * Self.gap
+        let room = available - chipRoom - Self.pill - 8 - CGFloat(icons) * (Self.iconTab + Self.gap)
+            - CGFloat(max(0, shown - 1)) * Self.gap
         let tabW = shown == 0 ? 0 : min(Self.maxTab, max(Self.minTab, floor(room / CGFloat(shown))))
 
         var x: CGFloat = 0
@@ -231,27 +248,36 @@ final class TabStripView: NSView {
         }
         CATransaction.begin()
         CATransaction.setDisableActions(!animated)
+        // While a tab is dragged it is left out, and a gap its width opens at the slot it would
+        // drop into.
+        var k = 0
+        func placeTab(_ item: Item) {
+            guard let v = tabViews[item.id], item.id != dragID else { return }
+            if dragID != nil, k == slot { x += dragW + Self.gap }
+            k += 1
+            let w = item.iconOnly ? Self.iconTab : tabW
+            place(v, NSRect(x: x, y: tabTop, width: w, height: tabH))
+            x += w + Self.gap
+        }
         for e in entries {
             switch e {
             case .tab(let item):
-                guard let v = tabViews[item.id] else { continue }
-                place(v, NSRect(x: x, y: tabTop, width: tabW, height: tabH))
-                x += tabW + Self.gap
+                placeTab(item)
             case .group(let g):
                 let start = x
                 if let chip = chips[g.id] {
                     place(chip, NSRect(x: x, y: top, width: chip.fittingWidth, height: Self.pill))
                     x += chip.fittingWidth
                 }
-                for t in g.tabs {
-                    guard let v = tabViews[t.id] else { continue }
-                    place(v, NSRect(x: x, y: tabTop, width: tabW, height: tabH))
-                    x += tabW + Self.gap
-                }
+                for t in g.tabs { placeTab(t) }
                 let end = g.tabs.isEmpty ? x : x - Self.gap
                 frames[g.id]?.frame = NSRect(x: start, y: top, width: end - start, height: Self.pill)
                 x = end + 10
             }
+        }
+        if dragID != nil, k == slot { x += dragW + Self.gap }
+        if let id = dragID, let v = tabViews[id] {
+            v.frame = NSRect(x: dragX, y: tabTop, width: dragW, height: tabH)
         }
         CATransaction.commit()
         // + follows the last tab; when the tabs overflow it stays at the strip's end, in sight, and
@@ -260,9 +286,135 @@ final class TabStripView: NSView {
         scroll.frame = NSRect(x: left, y: 0, width: overflow ? available - Self.pill - 6 : available, height: b.height)
         place(newTab, NSRect(x: overflow ? scroll.frame.maxX + 6 : left + x, y: top, width: Self.pill, height: Self.pill))
         row.frame = NSRect(x: 0, y: 0, width: max(x, scroll.contentSize.width), height: b.height)
-        // Keep the open tab in view when the tabs scroll.
-        if let open = tabViews.values.first(where: \.isOpen) { row.scrollToVisible(open.frame) }
+        // Keep the open tab in view when the tabs scroll (the dragged one while dragging).
+        if let id = dragID, let v = tabViews[id] {
+            row.scrollToVisible(v.frame)
+        } else if let open = tabViews.values.first(where: \.isOpen) {
+            row.scrollToVisible(open.frame)
+        }
         laidOut = true
+    }
+
+    // MARK: Dragging
+
+    /// The tabs in strip order, groups' tabs in place.
+    private var allItems: [Item] {
+        entries.flatMap { e -> [Item] in
+            switch e {
+            case .tab(let t): return [t]
+            case .group(let g): return g.tabs
+            }
+        }
+    }
+
+    fileprivate enum DragPhase { case began, moved, ended }
+
+    private func drag(_ id: UUID, _ phase: DragPhase, _ event: NSEvent) {
+        let px = row.convert(event.locationInWindow, from: nil).x
+        let others = allItems.map(\.id).filter { $0 != id }
+        func animate(_ duration: TimeInterval) {
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = duration
+                ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.9, 0.3, 1)
+                ctx.allowsImplicitAnimation = true
+                layoutRow(animated: true)
+            }
+        }
+        switch phase {
+        case .began:
+            guard let v = tabViews[id] else { return }
+            dragID = id
+            dragW = v.frame.width
+            grab = px - v.frame.minX
+            dragX = v.frame.minX
+            slot = others.filter { tabViews[$0].map { $0.frame.midX < v.frame.midX } ?? false }.count
+            row.addSubview(v, positioned: .above, relativeTo: nil)
+            v.setDragging(true)
+        case .moved:
+            guard dragID == id else { return }
+            dragX = min(max(0, px - grab), max(0, row.frame.width - dragW))
+            // The slot: how many of the other tabs sit left of the dragged one's middle. A tab the
+            // drag passes slides the other way, so its middle stays on the same side: no flicker.
+            let mid = dragX + dragW / 2
+            let next = others.filter { tabViews[$0].map { $0.frame.midX < mid } ?? false }.count
+            if next != slot {
+                slot = next
+                animate(0.18)
+            } else {
+                layoutRow(animated: false)
+            }
+        case .ended:
+            guard dragID == id else { return }
+            dragID = nil
+            tabViews[id]?.setDragging(false)
+            let target: (UUID, Bool)? = slot < others.count ? (others[slot], false) : others.last.map { ($0, true) }
+            // Move it here at once, so it doesn't slide back before the store's update arrives.
+            if let (t, after) = target { reorder(id, next: t, after: after) }
+            if let open = tabViews.values.first(where: \.isOpen) { row.addSubview(open, positioned: .above, relativeTo: nil) }
+            animate(0.2)
+            if let (t, after) = target { onMove(id, t, after) }
+        }
+    }
+
+    /// Moves tab `id` next to `next` in the shown entries, into `next`'s group if it's in one.
+    private func reorder(_ id: UUID, next: UUID, after: Bool) {
+        var moved: Item?
+        var list: [Entry] = entries.compactMap { e in
+            switch e {
+            case .tab(let t):
+                if t.id == id { moved = t; return nil }
+                return e
+            case .group(let g):
+                if let t = g.tabs.first(where: { $0.id == id }) { moved = t }
+                return .group(Group(id: g.id, title: g.title, collapsed: g.collapsed, tabs: g.tabs.filter { $0.id != id }))
+            }
+        }
+        guard let moved else { return }
+        for (i, e) in list.enumerated() {
+            switch e {
+            case .tab(let t) where t.id == next:
+                list.insert(.tab(moved), at: after ? i + 1 : i)
+                entries = list
+                return
+            case .group(let g):
+                if let j = g.tabs.firstIndex(where: { $0.id == next }) {
+                    var tabs = g.tabs
+                    tabs.insert(moved, at: after ? j + 1 : j)
+                    list[i] = .group(Group(id: g.id, title: g.title, collapsed: g.collapsed, tabs: tabs))
+                    entries = list
+                    return
+                }
+            default: continue
+            }
+        }
+    }
+
+    // MARK: Test hooks
+
+    private var shownTabs: [StripTabView] { tabViews.values.filter { $0.superview != nil }.sorted { $0.frame.minX < $1.frame.minX } }
+
+    /// The tabs left to right, as their titles ("◻ " before an icon-only one).
+    func testTabs() -> [String] { shownTabs.map { ($0.isIconOnly ? "◻ " : "") + $0.title } }
+
+    /// The tab at index `from` pressed, dragged in steps till its middle passes the middle of the
+    /// tab at `to`, and let go: what a pointer does.
+    func testDrag(from: Int, to: Int) {
+        let tabs = shownTabs
+        guard tabs.indices.contains(from), tabs.indices.contains(to), let window else { return }
+        let v = tabs[from]
+        let y = v.convert(NSPoint(x: 0, y: 16), to: nil).y
+        let startX = row.convert(NSPoint(x: v.frame.midX, y: 0), to: nil).x
+        let target = tabs[to].frame
+        let endX = row.convert(NSPoint(x: to > from ? target.maxX - 4 : target.minX + 4, y: 0), to: nil).x
+        func event(_ type: NSEvent.EventType, _ x: CGFloat) -> NSEvent? {
+            NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: y), modifierFlags: [], timestamp: 0,
+                               windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+        }
+        if let e = event(.leftMouseDown, startX) { v.mouseDown(with: e) }
+        for i in 1...12 {
+            if let e = event(.leftMouseDragged, startX + (endX - startX) * CGFloat(i) / 12) { v.mouseDragged(with: e) }
+        }
+        if let e = event(.leftMouseUp, endX) { v.mouseUp(with: e) }
     }
 
     fileprivate final class FlippedView: NSView {
@@ -308,6 +460,12 @@ private final class StripTabView: NSView {
     static let foot: CGFloat = 8
     var onPress: () -> Void = {}
     var onClose: () -> Void = {}
+    fileprivate var onDrag: (TabStripView.DragPhase, NSEvent) -> Void = { _, _ in }
+    private var downAt: NSPoint?
+    private var dragging = false
+    private var iconOnly = false
+    var isIconOnly: Bool { iconOnly }
+    var title: String { label.stringValue }
     private(set) var isOpen = false
     private var dark = true
     private var openFill = NSColor.white
@@ -345,7 +503,9 @@ private final class StripTabView: NSView {
 
     func apply(_ item: TabStripView.Item, image: NSImage?, dark: Bool, openFill: NSColor) {
         let changed = !styled || item.selected != isOpen || dark != self.dark || openFill != self.openFill
+            || item.iconOnly != iconOnly
         styled = true
+        iconOnly = item.iconOnly
         isOpen = item.selected
         self.dark = dark
         self.openFill = openFill
@@ -366,13 +526,13 @@ private final class StripTabView: NSView {
     override func layout() {
         super.layout()
         let band = self.band, s: CGFloat = 16
-        imageView.frame = NSRect(x: 11, y: band.midY - s / 2, width: s, height: s)
+        imageView.frame = NSRect(x: iconOnly ? floor((bounds.width - s) / 2) : 11, y: band.midY - s / 2, width: s, height: s)
         close.frame = NSRect(x: bounds.width - 7 - close.size, y: band.midY - close.size / 2, width: close.size, height: close.size)
         let right = close.isHidden ? bounds.width - 10 : close.frame.minX - 2
         let x = imageView.frame.maxX + 8
         let lw = max(0, right - x)
         label.frame = NSRect(x: x, y: band.midY - 8, width: lw, height: 16)
-        label.isHidden = lw < 14
+        label.isHidden = iconOnly || lw < 14
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         fade.frame = label.bounds
@@ -432,7 +592,7 @@ private final class StripTabView: NSView {
         label.textColor = stripInk(onFill, isOpen ? 0.95 : 0.78)
         imageView.contentTintColor = stripInk(onFill, 0.8)
         close.dark = onFill
-        close.isHidden = !(hovered || isOpen)
+        close.isHidden = iconOnly || !(hovered || isOpen)
         refreshShape()
         needsLayout = true
     }
@@ -452,9 +612,34 @@ private final class StripTabView: NSView {
         guard band.insetBy(dx: 0, dy: -4).contains(p) else { return nil }
         return super.hitTest(point)
     }
-    override func mouseDown(with event: NSEvent) {}
+    /// A press on a tab picks it or drags it, never the window.
+    override var mouseDownCanMoveWindow: Bool { false }
+    override func mouseDown(with event: NSEvent) {
+        downAt = event.locationInWindow
+        dragging = false
+    }
+    override func mouseDragged(with event: NSEvent) {
+        guard let start = downAt else { return }
+        if !dragging {
+            guard abs(event.locationInWindow.x - start.x) > 4 else { return }
+            dragging = true
+            onDrag(.began, event)
+        }
+        onDrag(.moved, event)
+    }
     override func mouseUp(with event: NSEvent) {
+        defer { downAt = nil; dragging = false }
+        if dragging { onDrag(.ended, event); return }
         if bounds.contains(convert(event.locationInWindow, from: nil)) { onPress() }
+    }
+
+    /// Lifted while dragged: a soft shadow, and its pill shown.
+    func setDragging(_ on: Bool) {
+        layer?.shadowColor = NSColor.black.cgColor
+        layer?.shadowOpacity = on ? 0.22 : 0
+        layer?.shadowRadius = 6
+        layer?.shadowOffset = CGSize(width: 0, height: -2)
+        if on, !isOpen { hovered = true }
     }
     /// A middle click closes the tab, as in other browsers.
     override func otherMouseUp(with event: NSEvent) {

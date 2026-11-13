@@ -1165,6 +1165,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 return
             }
             if let path = dict["windowShot"] { ViewSnapshot.writeWindow(main.window, to: path); return }
+            // Horizontal tabs. stripTabs=<label>: the strip's height and its tabs left to right ("◻ " before
+            // an icon-only one). stripDrag=<from>,<to>: the tab at index from dragged onto the one at
+            // index to, as a pointer would. toggleTabs: ⌘S. pinFirst: the first Today tab pinned.
+            // pinnedIcons=0|1: Settings ▸ "Pinned tabs as icons".
+            if let label = dict["stripTabs"] {
+                DriftLog.note("strip \(label): h=\(Int(main.shell.tabStripHeight)) | " + main.shell.tabStrip.testTabs().joined(separator: " | "))
+                return
+            }
+            if let spec = dict["stripDrag"] {
+                let n = spec.split(separator: ",").compactMap { Int($0) }
+                if n.count == 2 { main.shell.tabStrip.testDrag(from: n[0], to: n[1]) }
+                return
+            }
+            if dict["toggleTabs"] != nil { main.toggleSidebar(); return }
+            if dict["pinFirst"] != nil {
+                let space = store.focusedSpace(window: main.windowID)
+                if let first = store.children(of: space.todayContainerID).first(where: \.isTab) {
+                    store.moveItem(first.id, to: space.pinnedContainerID, index: nil)
+                }
+                return
+            }
+            if let v = dict["pinnedIcons"] { store.settings.pinnedTabsAsIcons = v == "1"; return }
             if let spec = dict["clickRow"] {
                 guard let row = ViewSnapshot.find(spec, in: main.window) as? SidebarRowView,
                       let event = NSEvent.mouseEvent(with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: 0,
@@ -1840,7 +1862,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private func flippingTitle(_ id: String) -> String? {
         guard let main = self.main else { return nil }
         switch id {
-        case "toggleSidebar": return main.sidebarVisible ? "Hide Sidebar" : "Show Sidebar"
+        case "toggleSidebar":
+            if store.settings.horizontalTabs, !main.isBlank { return main.tabStripVisible ? "Hide Tabs" : "Show Tabs" }
+            return main.sidebarVisible ? "Hide Sidebar" : "Show Sidebar"
         case "toggleToolbar": return store.settings.showToolbar ? "Hide Toolbar" : "Show Toolbar"
         case "collapsePinned": return store.isPinnedCollapsed(main.focusedSpaceID) ? "Expand Pinned Tabs" : "Collapse Pinned Tabs"
         default: return nil

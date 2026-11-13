@@ -91,6 +91,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         get { store.window(windowID).sidebarVisible && !store.settings.horizontalTabs }
         set { store.updateWindow(windowID) { $0.sidebarVisible = newValue } }
     }
+    /// With horizontal tabs, whether the strip shows: the window's sidebar flag, which ⌘S flips in
+    /// that layout, so hiding carries over when the layout changes.
+    var tabStripVisible: Bool { store.window(windowID).sidebarVisible }
 
     init(app: AppDelegate, session: WindowSession) {
         self.app = app
@@ -643,7 +646,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// Settings ▸ Tabs & Spaces ▸ "Horizontal tabs": the strip across the top, its tabs, and the
     /// window's buttons, which stay out while the sidebar they normally sit in is gone.
     private func syncTabStrip(space: Space) {
-        let on = store.settings.horizontalTabs && !isBlank
+        let on = store.settings.horizontalTabs && !isBlank && tabStripVisible
         shell.tabStripHeight = on ? TabStripView.height : 0
         (window as? DriftWindow)?.trafficLightsHidden = !sidebarVisible && !on
         guard on else { return }
@@ -663,6 +666,19 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             guard let self else { return }
             self.store.setExpanded(id, !self.store.isExpanded(id))
         }
+        strip.onMove = { [weak self] id, next, after in
+            guard let self else { return }
+            // A split shows as its first pane: it's the split that moves, or is moved next to.
+            @MainActor func row(_ id: UUID) -> SidebarItem? {
+                guard let it = self.store.item(id) else { return nil }
+                if let p = it.parentID, let parent = self.store.item(p), parent.isSplit { return parent }
+                return it
+            }
+            guard let moving = row(id), let target = row(next), moving.id != target.id,
+                  let parent = target.parentID,
+                  let i = self.store.children(of: parent).firstIndex(where: { $0.id == target.id }) else { return }
+            self.store.moveItem(moving.id, to: parent, index: after ? i + 1 : i)
+        }
         func entry(_ item: SidebarItem) -> TabStripView.Item? {
             // A split shows as its first pane.
             let tab = item.isSplit ? store.children(of: item.id).first(where: \.isTab) : item
@@ -675,12 +691,19 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         // Pinned tabs, with an open folder's tabs in their place (a closed one's open tab only), then
         // Today, whose groups keep their tabs together under their name, as the sidebar does.
         var entries: [TabStripView.Entry] = []
+        // "Pinned tabs as icons": pinned tabs show their icons only, as in the sidebar.
+        let pinnedIcons = store.settings.pinnedTabsAsIcons
+        func pinned(_ item: SidebarItem) -> TabStripView.Entry? {
+            guard var e = entry(item) else { return nil }
+            e.iconOnly = pinnedIcons
+            return .tab(e)
+        }
         func walkPinned(_ id: UUID) {
             for c in store.children(of: id) {
                 if c.isFolder {
-                    if store.isExpanded(c.id) { walkPinned(c.id) } else { entries += store.peekedTabs(in: c.id).compactMap(entry).map { .tab($0) } }
-                } else if let e = entry(c) {
-                    entries.append(.tab(e))
+                    if store.isExpanded(c.id) { walkPinned(c.id) } else { entries += store.peekedTabs(in: c.id).compactMap(pinned) }
+                } else if let e = pinned(c) {
+                    entries.append(e)
                 }
             }
         }
@@ -2496,6 +2519,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             closeLibrary()
             if showed { return }
         }
+        if store.settings.horizontalTabs, !isBlank {
+            // Horizontal tabs: ⌘S hides and shows the strip.
+            store.updateWindow(windowID) { $0.sidebarVisible.toggle() }
+            return
+        }
         sidebarVisible.toggle()
         if !sidebarVisible { setFloatingSidebar(false) }
     }
@@ -2591,7 +2619,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         // Also over a page in full screen, where the sidebar is out of sight (#315).
         f.sidebarHidden = { [weak self] in
             // Not while the icon strip shows at the edge: the pointer goes there for the icons.
-            self.map { FloatingSidebarGeometry.mayReveal(sidebarShown: $0.sidebarVisible, pageFullscreen: $0.shell.contentFullscreen)
+            // Nor with horizontal tabs, hidden or not: their place is the strip.
+            self.map { !$0.store.settings.horizontalTabs && FloatingSidebarGeometry.mayReveal(sidebarShown: $0.sidebarVisible, pageFullscreen: $0.shell.contentFullscreen)
                 && ($0.shell.iconRailWidth == 0 && $0.shell.tabStripHeight == 0 || $0.shell.contentFullscreen) } ?? false
         }
         f.staysShown = { FolderPreviewController.shared.isOpen }
