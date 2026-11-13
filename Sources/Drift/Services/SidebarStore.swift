@@ -1704,20 +1704,13 @@ final class SidebarStore {
     }
     func setExpanded(_ id: UUID, _ expanded: Bool) {
         var p = prefs
-        if expanded { p.expandedFolders.insert(id) } else { p.expandedFolders.remove(id) }
+        // A tab group keeps its state apart (it starts open), the rest is a folder's.
+        if items[id]?.isTabGroup == true {
+            if expanded { p.collapsedTabGroups.remove(id) } else { p.collapsedTabGroups.insert(id) }
+        } else if expanded { p.expandedFolders.insert(id) } else { p.expandedFolders.remove(id) }
         // Open, it shows everything; closed again, only the open tab stays in sight (Arc).
         let open = selectedTabID.flatMap { folderChain(of: $0).contains(id) ? $0 : nil }
         p.peekedFolders = FolderPeek.expanding(id, expanded, openTabInside: open, peeks: p.peekedFolders)
-        if p != prefs { prefs = p }
-    }
-
-    /// Folds or opens a Today tab group. The selected tab stays visible while it is folded.
-    func toggleTabGroup(_ id: UUID) {
-        guard items[id]?.isTabGroup == true else { return }
-        var p = prefs
-        if p.collapsedTabGroups.contains(id) { p.collapsedTabGroups.remove(id) } else { p.collapsedTabGroups.insert(id) }
-        let open = selectedTabID.flatMap { folderChain(of: $0).contains(id) ? $0 : nil }
-        p.peekedFolders = FolderPeek.expanding(id, !p.collapsedTabGroups.contains(id), openTabInside: open, peeks: p.peekedFolders)
         if p != prefs { prefs = p }
     }
 

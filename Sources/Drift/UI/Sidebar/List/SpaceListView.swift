@@ -258,14 +258,15 @@ final class SpaceListView: NSView, NSDraggingSource {
                     color: item.groupColor ?? GroupTone.color(name: name), collapsed: !expanded))
                 out.append(row)
                 let kids = item.children
+                // Its tabs one level in, as a folder's; closed, only the open tab stays in sight.
                 if expanded {
                     for c in store.children(of: item.id) {
-                        add(c, depth: depth, pinned: pinned, parent: item.id, index: kids.firstIndex(of: c.id) ?? 0)
+                        add(c, depth: depth + 1, pinned: pinned, parent: item.id, index: kids.firstIndex(of: c.id) ?? 0)
                     }
                 } else {
                     for t in store.peekedTabs(in: item.id) {
                         let index = kids.firstIndex(of: t.id) ?? 0
-                        add(t, depth: depth, pinned: pinned, parent: item.id, index: index, peeked: true)
+                        add(t, depth: depth + 1, pinned: pinned, parent: item.id, index: index, peeked: true)
                     }
                 }
             } else if item.isFolder {
@@ -1157,7 +1158,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         // An empty pinned list shows its own placeholder instead of a line.
         guard let y else { return drop }
         // A group's tabs sit at its header's depth (Arc doesn't indent them).
-        let depth = items.first { $0.itemID == parent }.map { $0.depth + (store.item(parent)?.isTabGroup == true ? 0 : 1) } ?? 0
+        let depth = items.first { $0.itemID == parent }.map { $0.depth + 1 } ?? 0
         drop.line = .init(y: y, minX: todayFrame.minX + DriftMetrics.rowLeading + CGFloat(depth) * DriftMetrics.indent, maxX: todayFrame.maxX - 6)
         drop.rowAbove = items.last { $0.frame.maxY <= y + 1 }?.itemID
         drop.rowBelow = items.first { $0.frame.minY >= y - 1 }?.itemID

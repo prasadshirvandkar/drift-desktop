@@ -2697,14 +2697,11 @@ final class GroupHeaderRowView: SidebarRowView {
     private(set) var model: GroupHeaderRowModel?
     private let titleLabel = NSTextField.sidebarLabel(size: 13, weight: .semibold)
     private let chevron = NSImageView()
-    private let chip = CALayer()
     private var buttons: [SidebarGlyphButton] = []
 
     override init(key: SpaceListView.RowKey, list: SpaceListView, colors: SidebarColors) {
         super.init(key: key, list: list, colors: colors)
         wantsLayer = true
-        chip.cornerRadius = 5
-        layer?.addSublayer(chip)
         chevron.imageScaling = .scaleProportionallyDown
         addSubview(chevron)
         addSubview(titleLabel)
@@ -2721,7 +2718,6 @@ final class GroupHeaderRowView: SidebarRowView {
         titleLabel.textColor = colors.sectionTitle
         chevron.image = NSImage(systemSymbolName: m.collapsed ? "chevron.right" : "chevron.down", accessibilityDescription: nil)
         chevron.contentTintColor = colors.sectionTitle
-        chip.backgroundColor = NSColor(hex: m.color).withAlphaComponent(0.85).cgColor
         setAccessibilityLabel(m.collapsed ? "\(m.title), collapsed" : m.title)
         needsLayout = true
     }
@@ -2765,19 +2761,20 @@ final class GroupHeaderRowView: SidebarRowView {
             b.frame = NSRect(x: right - b.size.width, y: (h - b.size.height) / 2, width: b.size.width, height: b.size.height)
             right = b.frame.minX
         }
+        // No icon: the chevron where a folder's glyph goes, the name after it.
         let x = DriftMetrics.rowLeading
-        chip.frame = NSRect(x: x, y: (h - 14) / 2, width: 14, height: 14)
-        chevron.frame = NSRect(x: x + 18, y: (h - 10) / 2, width: 10, height: 10)
+        chevron.frame = NSRect(x: x + 3, y: (h - 10) / 2, width: 10, height: 10)
         let th = titleLabel.intrinsicContentSize.height
-        let textX = x + 32
+        let textX = x + 20
         titleLabel.frame = NSRect(x: textX - SidebarText.inset, y: (h - th) / 2, width: max(0, right - 8 - textX) + 2 * SidebarText.inset, height: th)
     }
 
-    override func mouseDown(with event: NSEvent) {
-        let p = convert(event.locationInWindow, from: nil)
-        if buttons.contains(where: { $0.frame.contains(p) }) { return }
-        guard let id = model?.id else { return }
-        list?.store.toggleTabGroup(id)
+    // As a folder's row (FolderRowView.click): a click opens or closes it, a drag or a press
+    // on its buttons doesn't, and a closed group keeps its open tab in sight.
+    override func click(_ event: NSEvent, at point: NSPoint) {
+        if buttons.contains(where: { $0.frame.contains(point) }) { return }
+        guard let m = model, let list else { return }
+        list.store.setExpanded(m.id, FolderPeek.clickOpens(expanded: !m.collapsed))
     }
 
     override func contextMenu(at point: NSPoint) -> NSMenu? {
