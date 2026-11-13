@@ -1016,6 +1016,11 @@ final class SpaceDockView: NSView {
     private var hovered: UUID? { didSet { if hovered != oldValue { hoverChanged() } } }
     private var reorder: (id: UUID, from: Int, to: Int, start: NSPoint, moved: Bool)?
     private var syncQueued = false
+    /// Drift: the open space's name beside the space icons, where the sidebar's header used to
+    /// show it (the header now names the pinned tabs). Left out when the dock has no room for it.
+    private let nameLabel = NSTextField(labelWithString: "")
+    private static let nameGap: CGFloat = 6
+    private static let maxNameWidth: CGFloat = 120
 
     init(store: SidebarStore, ui: SidebarUIState, actions: SidebarActions) {
         self.store = store
@@ -1029,6 +1034,10 @@ final class SpaceDockView: NSView {
         plus.action = { [weak self] in self?.toggleCreationMenu() }
         addSubview(library)
         addSubview(plus)
+        nameLabel.font = .systemFont(ofSize: 12, weight: .semibold)
+        nameLabel.lineBreakMode = .byTruncatingTail
+        nameLabel.cell?.truncatesLastVisibleLine = true
+        addSubview(nameLabel)
         sync()
     }
 
@@ -1087,6 +1096,8 @@ final class SpaceDockView: NSView {
         library.colors = colors
         plus.colors = colors
         plus.isHidden = incognito
+        nameLabel.stringValue = spaces.first { $0.id == focused }?.title ?? ""
+        nameLabel.textColor = colors.sectionTitle
         let ids = spaces.map(\.id)
         for (id, c) in cells where !ids.contains(id) {
             c.removeFromSuperview()
@@ -1156,10 +1167,21 @@ final class SpaceDockView: NSView {
         SpaceDock.widths(count: order.count, open: wide.flatMap { order.firstIndex(of: $0) }, room: room)
     }
 
-    /// Left edges of the cells, in order.
+    /// The name's width beside the cells, 0 when there is none or no room for it.
+    private var nameWidth: CGFloat {
+        guard !order.isEmpty, !nameLabel.stringValue.isEmpty else { return 0 }
+        // A label needs a few points past its text, or the text field truncates it.
+        let w = min(Self.maxNameWidth, ceil(nameLabel.attributedStringValue.size().width) + 6)
+        let used = cellWidths.reduce(0, +) + Self.nameGap
+        guard room - used >= min(w, 48) else { return 0 }
+        return min(w, room - used)
+    }
+
+    /// Left edges of the cells, in order: the cells and the name centred together.
     private var cellXs: [CGFloat] {
         let ws = cellWidths
-        var x = (bounds.width - ws.reduce(0, +)) / 2
+        let name = nameWidth
+        var x = (bounds.width - ws.reduce(0, +) - (name > 0 ? Self.nameGap + name : 0)) / 2
         return ws.map { w in defer { x += w }; return x }
     }
 
@@ -1175,6 +1197,12 @@ final class SpaceDockView: NSView {
         // A narrower sidebar can squeeze the dock into dots.
         refreshCells()
         placeCells(animated: false)
+        let name = nameWidth
+        nameLabel.isHidden = name == 0
+        if name > 0, let lastX = cellXs.last, let lastW = cellWidths.last {
+            let lh = nameLabel.intrinsicContentSize.height
+            nameLabel.frame = NSRect(x: lastX + lastW + Self.nameGap, y: (h - lh) / 2, width: name, height: lh)
+        }
     }
 
     /// The dragged space follows the pointer; the ones it passes slide a cell the other way, like
