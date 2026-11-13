@@ -48,3 +48,23 @@ wait 1
 drift://debug?stripTabs=titles
 expect-log strip titles: h=42 \| [^◻|]+ \| [^◻|]+ \|
 
+# A search typed into a pinned tab (⌘L) opens in a new Today tab and leaves the pinned page be,
+# also when the pinned page is the search engine's own.
+drift://debug?pinnedTree=before
+expect-log pinned before: http://127\.0\.0\.1:\d+/.*n=start$
+drift://commandbar?mode=edit&query=drift%20pinned%20search&commit=1
+wait 1
+drift://debug?pinnedTree=after
+expect-log pinned after: http://127\.0\.0\.1:\d+/.*n=start$
+drift://debug?todayTree=search
+expect-log today search: www\.google\.com charlie\.example bravo\.example alpha\.example$
+# The search's tab (open, first in Today) pinned: a second search, on the engine's own host,
+# still opens a new tab.
+drift://debug?pinFirst=1
+wait 1
+drift://commandbar?mode=edit&query=second%20search&commit=1
+wait 1
+drift://debug?pinnedTree=engine
+expect-log pinned engine: .*google\.com/search\?q=drift(\+|%20)pinned(\+|%20)search\S*$
+drift://debug?todayTree=engine
+expect-log today engine: www\.google\.com charlie\.example bravo\.example alpha\.example$

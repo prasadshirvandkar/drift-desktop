@@ -3774,12 +3774,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     private func handleCommit(_ s: Suggestion?, typed: String, mode: CommandBarMode) {
         let query = commandBar.query
-        func open(_ url: String) {
+        func open(_ url: String, search: Bool = false) {
             store.recordQuerySelection(query: query, url: url)
             let fillsEmptyPane = selectedTab?.isEmptyTab == true
-            // A pinned tab keeps to its host: another host's address opens a Today tab (Arc).
+            // A pinned tab keeps to its host: another host's address opens a Today tab (Arc). A
+            // search never replaces it, even on the search engine's own pinned page.
             let leavesPinned = !fillsEmptyPane && selectedTabID.map(store.isPinned) == true
-                && PinnedNavigation.typedURLOpensNewTab(url, from: selectedTab?.tab?.url ?? "")
+                && (search || PinnedNavigation.typedURLOpensNewTab(url, from: selectedTab?.tab?.url ?? ""))
             if mode == .editURL || fillsEmptyPane, selectedTabID != nil, !leavesPinned {
                 // A new tab's first page groups it; typing a new address in a tab doesn't move it.
                 if fillsEmptyPane, let id = selectedTabID { store.autoGroup(id, url: url) }
@@ -3790,7 +3791,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         }
         guard let s else {
             if typed.isEmpty { return }
-            open(SuggestionEngine.looksLikeURL(typed) ? SuggestionEngine.urlFromInput(typed) : commandBar.engine.searchURL(typed))
+            let isURL = SuggestionEngine.looksLikeURL(typed)
+            open(isURL ? SuggestionEngine.urlFromInput(typed) : commandBar.engine.searchURL(typed), search: !isURL)
             return
         }
         switch s.kind {
@@ -3803,7 +3805,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             let url = typed == commandBar.query ? (s.url ?? SuggestionEngine.urlFromInput(typed)) : SuggestionEngine.urlFromInput(typed)
             open(url)
         case .search:
-            open(s.url ?? commandBar.engine.searchURL(typed))
+            open(s.url ?? commandBar.engine.searchURL(typed), search: true)
         case .history, .topDomain:
             open(s.url ?? "")
         case .command(let id):

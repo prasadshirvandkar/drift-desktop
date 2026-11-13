@@ -944,7 +944,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
     }
 
-    /// drift://commandbar?query=…&mode=edit, drift://action/<id>,
+    /// drift://commandbar?query=…&mode=edit[&commit=1], drift://action/<id>,
     /// drift://open?url=…[&space=<space id>][&background=1|&little=1], drift://dismiss.
     func handleInternalURL(_ u: URL) {
         let comps = URLComponents(url: u, resolvingAgainstBaseURL: false)
@@ -963,6 +963,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             // With the bar already open a new query is the next keystroke, not a new session.
             if !(main.commandBar.isOpen && q("query") != nil) { main.openCommandBar(q("mode") == "edit" ? .editURL : .newTab) }
             if let text = q("query") { main.commandBar.setQuery(text) }
+            // commit=1: Return, taking the selected row (or the typed text when there's none).
+            if q("commit") == "1" { main.commandBar.commit() }
         case "action":
             perform(String(u.path.dropFirst()))
         case "navigate":
@@ -1187,6 +1189,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 return
             }
             if let v = dict["pinnedIcons"] { store.settings.pinnedTabsAsIcons = v == "1"; return }
+            // pinnedTree=<label>: the focused space's pinned tabs' addresses.
+            if let label = dict["pinnedTree"] {
+                let pinned = store.children(of: store.focusedSpace(window: main.windowID).pinnedContainerID).compactMap { $0.tab?.url }
+                DriftLog.note("pinned \(label): " + pinned.joined(separator: " "))
+                return
+            }
             if let spec = dict["clickRow"] {
                 guard let row = ViewSnapshot.find(spec, in: main.window) as? SidebarRowView,
                       let event = NSEvent.mouseEvent(with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: 0,
