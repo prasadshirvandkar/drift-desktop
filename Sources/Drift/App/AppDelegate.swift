@@ -2049,6 +2049,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if let settings = settingsWindow, settings.attachedSheet == nil { settings.performClose(nil) }
             return
         }
+        // Notes in front takes ⌘W and the find keys for itself, not the browser window behind it.
+        if NotesWindowController.shared.handle(action: id) { return }
         // A key Little Window takes the page/window actions first (⌘W, ⌘L, ⌘R…).
         if let little = keyLittleWindow, little.handle(action: id) { return }
         if let entry = LiveFolderPluginStore.shared.entry(forCommand: id) {
@@ -2167,6 +2169,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "openLibrary": main.toggleLibrary()
         case "viewArchive": main.showLibrary(.archive)
         case "viewDownloads": main.showLibrary(.downloads)
+        case "openNotes": NotesWindowController.shared.toggle()
         case "viewMedia": main.showLibrary(.media)
         case "viewEasels": break
         case "viewBoosts": main.showLibrary(.boosts)
@@ -2465,7 +2468,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         window.addItem(std("Minimize Window", #selector(NSWindow.performMiniaturize(_:)), "m"))
         window.addItem(std("Zoom", #selector(NSWindow.performZoom(_:))))
         window.addItem(.separator())
-        window.addItem(item("openLibrary")); window.addItem(item("viewDownloads"))
+        window.addItem(item("openLibrary")); window.addItem(item("viewDownloads")); window.addItem(item("openNotes"))
         window.addItem(.separator())
         window.addItem(std("Bring All to Front", #selector(NSApplication.arrangeInFront(_:))))
         menubar.addItem(submenu: window, title: "Window")
