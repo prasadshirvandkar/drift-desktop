@@ -185,9 +185,12 @@ public struct SidebarItem: Identifiable, Codable, Equatable {
     /// A Today folder shown as a group header, as Tidy Tabs makes them (Arc: SidebarItemData.tabGroup,
     /// its title in `title`). Kept on a folder so a Drift that predates groups still reads the file.
     public var tabGroup: Bool? = nil
+    /// Pastel for a Today group header. Missing on groups saved before colors, which pick one from the name.
+    public var groupColor: String? = nil
 
     public init(id: UUID, parentID: UUID?, title: String?, children: [UUID], isUnread: Bool, createdAt: Date, data: ItemData,
-                folderIcon: FolderIconStyle? = nil, folderSymbol: FolderSymbol? = nil, liveFolder: LiveFolderData? = nil, tabGroup: Bool? = nil) {
+                folderIcon: FolderIconStyle? = nil, folderSymbol: FolderSymbol? = nil, liveFolder: LiveFolderData? = nil,
+                tabGroup: Bool? = nil, groupColor: String? = nil) {
         self.id = id
         self.parentID = parentID
         self.title = title
@@ -199,10 +202,11 @@ public struct SidebarItem: Identifiable, Codable, Equatable {
         self.folderSymbol = folderSymbol
         self.liveFolder = liveFolder
         self.tabGroup = tabGroup
+        self.groupColor = groupColor
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, parentID, title, children, isUnread, createdAt, data, folderIcon, folderSymbol, liveFolder, pluginFolder, tabGroup
+        case id, parentID, title, children, isUnread, createdAt, data, folderIcon, folderSymbol, liveFolder, pluginFolder, tabGroup, groupColor
     }
 
     public init(from decoder: Decoder) throws {
@@ -219,6 +223,7 @@ public struct SidebarItem: Identifiable, Codable, Equatable {
         liveFolder = try c.decodeIfPresent(LiveFolderData.self, forKey: .pluginFolder)
             ?? c.decodeIfPresent(LiveFolderData.self, forKey: .liveFolder)
         tabGroup = try c.decodeIfPresent(Bool.self, forKey: .tabGroup)
+        groupColor = try c.decodeIfPresent(String.self, forKey: .groupColor)
     }
 
     /// A folder from a plugin with no GitHub or GitLab source of its own (Jira, an installed plugin)
@@ -237,6 +242,7 @@ public struct SidebarItem: Identifiable, Codable, Equatable {
         try c.encodeIfPresent(folderSymbol, forKey: .folderSymbol)
         try c.encodeIfPresent(liveFolder, forKey: liveFolder?.source == .plugin ? .pluginFolder : .liveFolder)
         try c.encodeIfPresent(tabGroup, forKey: .tabGroup)
+        try c.encodeIfPresent(groupColor, forKey: .groupColor)
     }
 
     public var tab: TabData? {
@@ -288,9 +294,9 @@ public struct SidebarItem: Identifiable, Codable, Equatable {
                     createdAt: Date(), data: .folder)
     }
 
-    public static func tabGroup(_ name: String, parent: UUID?) -> SidebarItem {
+    public static func tabGroup(_ name: String, parent: UUID?, color: String? = nil) -> SidebarItem {
         SidebarItem(id: UUID(), parentID: parent, title: name, children: [], isUnread: false,
-                    createdAt: Date(), data: .folder, tabGroup: true)
+                    createdAt: Date(), data: .folder, tabGroup: true, groupColor: color ?? GroupTone.color(name: name))
     }
 
     public static func container(_ kind: ContainerKind, id: UUID = UUID()) -> SidebarItem {
@@ -811,10 +817,13 @@ public struct WindowPrefs: Codable, Equatable {
     }
     /// Last Little Window size (Arc: LittleBrowserWindow_size).
     public var littleWindowSize: String?
+    /// Today tab groups the user folded. Absent means every group is open.
+    public var collapsedTabGroups: Set<UUID> = []
 
     public init(sidebarWidth: Double = 328, expandedFolders: Set<UUID> = [], collapsedPinnedSpaces: Set<UUID> = [],
                 favoritesEmptyStateDismissed: Set<UUID> = [], peekedFolders: [UUID: [UUID]] = [:],
-                windows: [WindowSession] = [WindowSession()], littleWindowSize: String? = nil) {
+                windows: [WindowSession] = [WindowSession()], littleWindowSize: String? = nil,
+                collapsedTabGroups: Set<UUID> = []) {
         self.sidebarWidth = sidebarWidth
         self.expandedFolders = expandedFolders
         self.collapsedPinnedSpaces = collapsedPinnedSpaces
@@ -822,6 +831,7 @@ public struct WindowPrefs: Codable, Equatable {
         self.peekedFolders = peekedFolders
         self.windows = windows
         self.littleWindowSize = littleWindowSize
+        self.collapsedTabGroups = collapsedTabGroups
     }
 }
 
@@ -973,6 +983,7 @@ extension WindowPrefs {
                                      sidebarVisible: try legacy.decodeIfPresent(Bool.self, forKey: .sidebarVisible) ?? true)]
         }
         littleWindowSize = try c.decodeIfPresent(String.self, forKey: .littleWindowSize)
+        collapsedTabGroups = try c.decodeIfPresent(Set<UUID>.self, forKey: .collapsedTabGroups) ?? []
     }
 }
 

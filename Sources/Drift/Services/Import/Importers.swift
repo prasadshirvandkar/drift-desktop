@@ -10,6 +10,9 @@ struct ImportedItem {
     var pageTitle: String = ""
     var url: String?
     var isFolder = false
+    /// A Today group from Dia: a colored header, not a folder.
+    var isTabGroup = false
+    var groupColor: String?
     var children: [ImportedItem] = []
     var createdAt = Date()
     /// Cached favicon file in the source browser, if any.
@@ -481,6 +484,16 @@ extension SidebarStore {
             for it in items {
                 if let live = it.liveFolder {
                     insertLiveFolder(it, live, into: parent, pinned: pinned)
+                } else if it.isTabGroup {
+                    let name = it.customTitle ?? it.pageTitle
+                    let group: SidebarItem
+                    if let existing = children(of: parent).first(where: { $0.isTabGroup && ($0.title ?? "") == name }) {
+                        group = existing
+                    } else {
+                        group = createTabGroup(named: name, color: it.groupColor, in: parent)
+                        result.folders += 1
+                    }
+                    insert(it.children, into: group.id, skip: existingURLs(under: group.id), pinned: pinned)
                 } else if it.isFolder {
                     let name = it.customTitle ?? it.pageTitle
                     // Re-importing must not duplicate folders: reuse one with the same name.

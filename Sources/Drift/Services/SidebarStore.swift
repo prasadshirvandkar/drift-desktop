@@ -1514,6 +1514,18 @@ final class SidebarStore {
         return folder
     }
 
+    /// A Today header from an import. It starts open.
+    func createTabGroup(named name: String, color: String?, in parent: UUID) -> SidebarItem {
+        var group = SidebarItem.tabGroup(name, parent: parent, color: color)
+        group.parentID = parent
+        items[group.id] = group
+        var p = items[parent]!
+        p.children.append(group.id)
+        items[parent] = p
+        touch()
+        return group
+    }
+
     /// Drop a tab onto another: both go into a new folder at the target's
     /// place. Folders only live in pinned sections, so a Today target puts
     /// the folder at the end of its space's pinned list.
@@ -1579,9 +1591,10 @@ final class SidebarStore {
     // the item's signal, not on `prefs`, which changes on every tab switch and window move;
     // `notifyItemReaders` signals the items whose state actually changed.
 
-    /// A tab group is always open: it has a header, not a folder's disclosure (Arc's TabGroupHeaderCellView).
+    /// A tab group starts open and folds when its header is clicked.
     func isExpanded(_ id: UUID) -> Bool {
-        items[id]?.isTabGroup == true || _prefs.expandedFolders.contains(id)
+        if items[id]?.isTabGroup == true { return !_prefs.collapsedTabGroups.contains(id) }
+        return _prefs.expandedFolders.contains(id)
     }
 
     /// The tabs a closed folder lists under itself (FolderPeek), in sidebar order.
@@ -1601,7 +1614,8 @@ final class SidebarStore {
             if c.isTab { return [c.id] }
             if let s = c.split { return [s.focusTabID.flatMap { c.children.contains($0) ? $0 : nil } ?? c.children.first].compactMap { $0 } }
             guard c.isFolder else { return [] }
-            return c.isTabGroup || _prefs.expandedFolders.contains(c.id) ? shownTabs(under: c.id) : peekedTabs(in: c.id).map(\.id)
+            let open = c.isTabGroup ? !_prefs.collapsedTabGroups.contains(c.id) : _prefs.expandedFolders.contains(c.id)
+            return open ? shownTabs(under: c.id) : peekedTabs(in: c.id).map(\.id)
         }
     }
 
@@ -1659,6 +1673,16 @@ final class SidebarStore {
         // Open, it shows everything; closed again, only the open tab stays in sight (Arc).
         let open = selectedTabID.flatMap { folderChain(of: $0).contains(id) ? $0 : nil }
         p.peekedFolders = FolderPeek.expanding(id, expanded, openTabInside: open, peeks: p.peekedFolders)
+        if p != prefs { prefs = p }
+    }
+
+    /// Folds or opens a Today tab group. The selected tab stays visible while it is folded.
+    func toggleTabGroup(_ id: UUID) {
+        guard items[id]?.isTabGroup == true else { return }
+        var p = prefs
+        if p.collapsedTabGroups.contains(id) { p.collapsedTabGroups.remove(id) } else { p.collapsedTabGroups.insert(id) }
+        let open = selectedTabID.flatMap { folderChain(of: $0).contains(id) ? $0 : nil }
+        p.peekedFolders = FolderPeek.expanding(id, !p.collapsedTabGroups.contains(id), openTabInside: open, peeks: p.peekedFolders)
         if p != prefs { prefs = p }
     }
 
@@ -2112,7 +2136,8 @@ final class SidebarStore {
         for p in plan.newGroups {
             let tabs = ids(p.tabs)
             guard tabs.count >= 2 else { continue }
-            var g = SidebarItem.tabGroup(p.name, parent: today)
+            let hosts = tabs.compactMap { id in items[id]?.tab?.url }.compactMap { LittleAddress.host(of: $0) }
+            var g = SidebarItem.tabGroup(p.name, parent: today, color: GroupTone.color(name: p.name, hosts: hosts))
             g.createdAt = clock.now
             items[g.id] = g
             var t = items[today]!

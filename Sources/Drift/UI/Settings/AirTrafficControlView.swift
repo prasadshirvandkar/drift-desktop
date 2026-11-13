@@ -131,9 +131,6 @@ struct AirTrafficControlView: View {
                 if new.isLittleWindow, selection.wrappedValue.isLittleWindow { return }
                 selection.wrappedValue = new
             })
-        let littleSpace = Binding<UUID?>(
-            get: { if case .littleWindow(let sid) = selection.wrappedValue { return known(sid) } else { return nil } },
-            set: { selection.wrappedValue = .littleWindow(space: $0) })
         return VStack(alignment: .leading, spacing: 4) {
             Picker("Open in", selection: shown) {
                 Section("Open in Space") {
@@ -142,24 +139,9 @@ struct AirTrafficControlView: View {
                         Text(space.labeled).tag(LinkDestination.space(space.id))
                     }
                 }
-                Divider()
-                Text("Little Window").tag(LinkDestination.littleWindowInUse)
             }
             .labelsHidden()
             .frame(width: 165)
-            if selection.wrappedValue.isLittleWindow {
-                Picker("Little Window space", selection: littleSpace) {
-                    Section("Little Window in") {
-                        Text("Most Recent Space").tag(UUID?.none)
-                        ForEach(spaces) { space in
-                            Text(space.labeled).tag(UUID?.some(space.id))
-                        }
-                    }
-                }
-                .labelsHidden()
-                .frame(width: 165)
-                .help("The space the Little Window opens in: the page loads with its sign-ins, and ⌘O moves it there")
-            }
         }
     }
 

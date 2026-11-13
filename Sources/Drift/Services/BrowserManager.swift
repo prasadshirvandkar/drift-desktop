@@ -92,6 +92,9 @@ protocol BrowserManagerDelegate: AnyObject {
     func browserManagerActivationRequested(_ tabID: UUID, byPage: Bool)
     /// Arc's toast for the page's translation (#310): done, failed, or back to the original.
     func browserManagerTranslationToast(_ tabID: UUID, text: String)
+
+    /// A slept tab is on screen again and had to load. The window says why.
+    func browserManagerReloadedSleptTab(_ tabID: UUID, reason: TabSleepPolicy.Reason)
     /// Arc's Peek: a link the user clicked (or Shift-clicked) in `tabID`, whose page is at
     /// `pageURL`. Return true when it opens in a Peek instead.
     func browserManagerOpensPeek(url: String, fromTab tabID: UUID, pageURL: String, shiftClick: Bool, newTab: Bool) -> Bool
@@ -176,6 +179,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         }
         log(tabID, "opens a page for \(site(tab.url, tabID))")
         if sleptTabs.remove(tabID) != nil { Perf.begin(.tabWake, tabID.uuidString) }
+        explainReload(tabID)
         // Chromium, or WebKit for a DRM service (ProtectedMediaSites), with the back and forward
         // list the tab had (PageHistory, #273): after a relaunch or a close, Back goes where it went.
         let incognito = store.isIncognito(item: tabID)
@@ -586,6 +590,14 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     /// Where a finished pass's lines go: drift.log (a test reads them here).
     var sleepPassLogged: (TabSleepPolicy.PassLog) -> Void = { for line in $0.lines { DriftLog.note(line) } }
 
+    /// Why a slept tab will reload, kept across an unload so the next open can say so.
+    private var reloadWhy: [UUID: TabSleepPolicy.Reason] = [:]
+
+    private func explainReload(_ id: UUID) {
+        guard let why = reloadWhy.removeValue(forKey: id) else { return }
+        delegate?.browserManagerReloadedSleptTab(id, reason: why)
+    }
+
     /// Chrome's in-place discard (needs WebContentsDiscard). A CEF without it
     /// answers an error: the page closes instead, and its tab loads the URL again when shown.
     private func discard(_ id: UUID, _ rt: TabRuntime, _ url: String, _ policy: TabSleepPolicy, _ pass: SleepPass) {
@@ -598,6 +610,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
                 // A split's copy can't wait: the hidden page would play on. It closes instead.
                 if error == nil, !discarded, policy.reason != .splitCopy { return self.keepAwake(rt, url, "navigating", pass) }
                 self.sleptTabs.insert(id)
+                self.reloadWhy[id] = policy.reason
                 Perf.count(.tabSlept, policy.reason.rawValue)
                 if !rt.browser.isIncognito {
                     pass.log.closed(host: DriftLog.host(url), hiddenFor: self.clock.now.timeIntervalSince(rt.hiddenAt ?? self.clock.now),
@@ -630,6 +643,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         guard rt.discarded else { return }
         rt.discarded = false
         if sleptTabs.remove(id) != nil { Perf.begin(.tabWake, id.uuidString) }
+        explainReload(id)
         log(id, "loads its discarded page again")
         rt.browser.sendDevToolsMethod("Cra.load", params: "{}") { _, _ in }
     }

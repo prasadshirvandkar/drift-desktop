@@ -1918,9 +1918,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     func browserManagerPageClosedTab(_ tabID: UUID) { closeTab(tabID) }
 
     /// Arc's translation toasts (#310), for a page this window shows.
-    func browserManagerTranslationToast(_ tabID: UUID, text: String) {
-        guard store.visiblePaneTabIDs(in: focusedSpaceID, window: windowID).contains(tabID) else { return }
-        showToast(text)
+    func browserManagerTranslationToast(_ tabID: UUID, text: String) {}
+
+    func browserManagerReloadedSleptTab(_ tabID: UUID, reason: TabSleepPolicy.Reason) {
+        showToast(reason.reloadExplanation)
     }
 
     /// An extension brought one of this window's tabs to the front (SwitchyOmega's Options with
@@ -3011,21 +3012,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// Arc's translate popover (#310) under the button that was pressed (screen rect): the
     /// toolbar's, or the sidebar URL field's "Translation Available". The languages for its menu
     /// come with the first one opened on the page.
-    func showTranslate(_ id: UUID, from anchor: NSRect?) {
-        guard let window, let content = window.contentView, let rt = browsers.runtime(for: id), let state = rt.translation,
-              let anchor = anchor ?? (shell.sidebarHost as? SidebarView)?.translateFrameOnScreen else { return }
-        let rect = content.convert(window.convertFromScreen(anchor), from: nil)
-        var actions = TranslateActions()
-        actions.translate = { [weak self] target in self?.browsers.translatePage(id, to: target) }
-        actions.showOriginal = { [weak self] in self?.browsers.revertTranslation(id) }
-        actions.neverTranslateSite = { [weak self] in self?.browsers.neverTranslateSite(id) }
-        actions.languageSettings = { [weak self] in self?.app.perform("languageSettings") }
-        let show = { [weak self] in
-            guard let self, let state = self.browsers.runtime(for: id)?.translation else { return }
-            self.translatePopover.toggle(relativeTo: rect, of: content, state: state, actions: actions)
-        }
-        if state.languages.isEmpty { browsers.refreshTranslation(id, then: show) } else { show() }
-    }
+    func showTranslate(_ id: UUID, from anchor: NSRect?) {}
     /// The blocked pop-ups menu (#357) under the button that was pressed (screen rect): the
     /// toolbar's, or the sidebar URL field's "Pop-ups Blocked".
     func showBlockedPopups(_ id: UUID, from anchor: NSRect?) {
