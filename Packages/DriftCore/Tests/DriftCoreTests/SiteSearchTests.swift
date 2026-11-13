@@ -107,4 +107,14 @@ struct SiteSearchTests {
         #expect(kagi.keyword == "kagi.com" && !kagi.isBuiltIn && kagi.searchURL("x") == "https://kagi.com/search?q=x")
         #expect(ChromiumSearchEngine(.google).searchURL("x") == "https://www.google.com/search?q=x&ie=UTF-8")
     }
+
+    @Test func siteShortcutsRankAnExactHostFirst() {
+        let hits = SiteSearch.ranked("git")
+        #expect(hits.first?.site.name == "GitHub")
+        #expect((hits.first?.score ?? 0) > (hits.dropFirst().first?.score ?? 0))
+        let exact = SiteSearch.ranked("github.com")
+        #expect(exact.first?.site.host == "github.com")
+        #expect(exact.first?.score == 180)
+        #expect(SiteSearch.ranked("you").contains { $0.site.name == "YouTube" })
+    }
 }

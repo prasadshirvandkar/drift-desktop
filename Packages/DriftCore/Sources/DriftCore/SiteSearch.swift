@@ -243,6 +243,34 @@ public struct SiteSearch: Equatable, Sendable {
         return offered.first { $0.keyword.lowercased().hasPrefix(t) }.map(SiteSearch.init)
     }
 
+    /// Shortcuts for the command bar, strongest first: an exact host, then a host or keyword
+    /// the text starts, then a site whose name starts with it.
+    public static func ranked(_ q: String, keywords: [ChromiumSearchEngine] = []) -> [(site: SiteSearch, score: Double)] {
+        var t = q.lowercased().trimmingCharacters(in: .whitespaces)
+        if t.hasPrefix("www.") { t.removeFirst(4) }
+        guard !t.isEmpty, !t.contains("/") else { return [] }
+        var out: [(site: SiteSearch, score: Double)] = []
+        var seen = Set<String>()
+        func add(_ site: SiteSearch, _ score: Double) {
+            guard seen.insert(site.host.lowercased()).inserted else { return }
+            out.append((site, score))
+        }
+        for site in all {
+            let host = site.host.lowercased()
+            let name = site.name.lowercased()
+            if host == t { add(site, 180) }
+            else if host.hasPrefix(t) { add(site, 140) }
+            else if name.hasPrefix(t) { add(site, 110) }
+            else if t.count >= 3, name.contains(t) || host.contains(t) { add(site, 75) }
+        }
+        for engine in keywords where engine.takesTab {
+            let keyword = engine.keyword.lowercased()
+            if keyword == t { add(SiteSearch(engine), 175) }
+            else if t.count >= 2, keyword.hasPrefix(t) { add(SiteSearch(engine), 130) }
+        }
+        return out.sorted { $0.score > $1.score }
+    }
+
     /// Arc 1.170's list, in its order; colours measured off its pills.
     public static let all: [SiteSearch] = [
         SiteSearch(name: "Google Drive", host: "drive.google.com", url: "https://drive.google.com/drive/search?q=%s", color: "#0F9D58"),

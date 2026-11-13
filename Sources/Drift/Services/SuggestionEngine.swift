@@ -91,6 +91,14 @@ final class SuggestionEngine {
             items.append(contentsOf: topDomainSuggestions(q))
         }
         items.append(contentsOf: commandSuggestions(q, currentTabID: currentTabID, spaceShown: spaceShown))
+        for hit in SiteSearch.ranked(q, keywords: engines.keywords).prefix(3) {
+            items.append(Suggestion(
+                id: "site:\(hit.site.host)", kind: .search,
+                title: "Search \(hit.site.name)",
+                subtitle: "Site search · Tab searches only \(hit.site.name)",
+                url: "https://\(hit.site.host)", faviconKey: nil, symbol: "magnifyingglass",
+                trailing: "Tab", score: hit.score))
+        }
 
         // Learned: the user picked this URL for this query before.
         if let learned = store.ranking.queriesToSelected[q] {
