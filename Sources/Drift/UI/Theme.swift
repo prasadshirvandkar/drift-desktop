@@ -518,6 +518,8 @@ enum DriftMetrics {
     static let developerToolbarHeight: CGFloat = 40
     /// Traffic lights, sidebar toggle and nav buttons share this centre line.
     static let titleRowCenter: CGFloat = 24
+    /// From one traffic light to the next, as macOS 26 spaces them (14 pt buttons, 9 pt apart).
+    static let trafficLightPitch: CGFloat = 23
     static let titleAreaHeight: CGFloat = 44
     static let commandBarWidth: CGFloat = 766
     static let findBarSize = NSSize(width: 300, height: 38)

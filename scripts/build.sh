@@ -53,6 +53,13 @@ APP="$STAGE/Drift.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 
 cp "$BIN/Drift" "$APP/Contents/MacOS/Drift"
+# SwiftPM records the deployment target (14.0) as the SDK Drift was built with, so AppKit kept
+# that macOS's look: on macOS 26 the old, smaller traffic lights. Stamp the SDK actually used,
+# keeping the deployment target as the oldest macOS Drift runs on.
+SDK_VERSION="$(xcrun --sdk macosx --show-sdk-version)"
+MIN_VERSION="$(vtool -show-build "$APP/Contents/MacOS/Drift" | awk '/minos/ {print $2; exit}')"
+vtool -set-build-version macos "$MIN_VERSION" "$SDK_VERSION" -replace \
+  -output "$APP/Contents/MacOS/Drift" "$APP/Contents/MacOS/Drift"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" resources/Info.plist > "$APP/Contents/Info.plist"
 # DRIFT_BUNDLE_ID builds under another identifier: a test build signed with one's own team and
 # a provisioning profile for it (docs/release.md, "iCloud sync"). The data folder stays Drift's,

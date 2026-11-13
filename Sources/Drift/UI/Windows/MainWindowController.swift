@@ -4367,7 +4367,8 @@ final class DriftWindow: NSWindow {
         let buttons: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
         for (i, type) in buttons.enumerated() {
             guard let b = standardWindowButton(type), let sv = b.superview else { continue }
-            let x: CGFloat = 13 + CGFloat(i) * 24
+            // macOS 26's spacing: 14 pt buttons 23 pt apart.
+            let x: CGFloat = 13 + CGFloat(i) * DriftMetrics.trafficLightPitch
             let y = sv.bounds.height - DriftMetrics.titleRowCenter - b.frame.height / 2
             let target = NSPoint(x: x, y: y)
             if abs(b.frame.origin.x - target.x) > 0.5 || abs(b.frame.origin.y - target.y) > 0.5 {

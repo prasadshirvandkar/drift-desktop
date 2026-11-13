@@ -2024,7 +2024,7 @@ final class LittleWindow: NSPanel {
         guard !styleMask.contains(.fullScreen) else { return }
         for (i, type) in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].enumerated() {
             guard let b = standardWindowButton(type), let sv = b.superview else { continue }
-            let target = NSPoint(x: 17 + CGFloat(i) * 22 - b.frame.width / 2, y: sv.bounds.height - LittleMetrics.barHeight / 2 - b.frame.height / 2)
+            let target = NSPoint(x: 17 + CGFloat(i) * DriftMetrics.trafficLightPitch - b.frame.width / 2, y: sv.bounds.height - LittleMetrics.barHeight / 2 - b.frame.height / 2)
             if abs(b.frame.origin.x - target.x) > 0.5 || abs(b.frame.origin.y - target.y) > 0.5 { b.setFrameOrigin(target) }
         }
     }

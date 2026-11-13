@@ -636,7 +636,8 @@ final class FloatingTrafficLights: NSView {
         var height: CGFloat = 0
         for (i, type) in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].enumerated() {
             guard let b = NSWindow.standardWindowButton(type, for: browserWindow.styleMask) else { continue }
-            b.setFrameOrigin(NSPoint(x: CGFloat(i) * 24, y: 0))
+            // DriftMetrics.trafficLightPitch, written out: the floating sidebar's test builds this file alone.
+            b.setFrameOrigin(NSPoint(x: CGFloat(i) * 23, y: 0))
             b.target = self
             b.action = actions[i]
             addSubview(b)
