@@ -225,7 +225,7 @@
 #153   Packages/DriftCore/Tests/DriftCoreTests/TabSleepPolicyTests.swift::thresholds  8825dd718266
 #153   Packages/DriftCore/Tests/DriftCoreTests/TabSleepPolicyTests.swift::unknownTimeFallsBack  8efd8c50f70f
 #153   Packages/DriftCore/Tests/DriftCoreTests/TabSleepPolicyTests.swift::visiblePagesStay  893abbd44cdc
-#153   Tests/BrowserManagerLifecycleTests.swift::discardCase  0646d074a745
+#153   Tests/BrowserManagerLifecycleTests.swift::discardCase  79dc7ab50895
 #153   Tests/BrowserManagerLifecycleTests.swift::pressureSweepCase  b9895c19bf83
 #153   Tests/BrowserManagerLifecycleTests.swift::recentlyAudibleCase  1d3a7c7d2db1
 #153   Tests/BrowserManagerLifecycleTests.swift::shortTimerCase  a9d9c860bc51
@@ -633,7 +633,7 @@
 #356   Packages/DriftCore/Tests/DriftCoreTests/PickedTabsMenuTests.swift::splitViewIsDimmedPastFourPicks  4195cea97882
 #356   Packages/DriftCore/Tests/DriftCoreTests/PickedTabsMenuTests.swift::todayTabsGetArcsRows  876ef1e68c9a
 #356   Tests/DialogTests.swift::checkShareWarning  fe0f15761e86
-#356   Tests/Scenarios/picked-tabs-menu.scenario  33055e8207ce
+#356   Tests/Scenarios/picked-tabs-menu.scenario  d51461a046ff
 #357   Packages/DriftCore/Tests/DriftCoreTests/BlockedPopupsTests.swift::blockedPopupsWaitToBeOpened  5b06877de736
 #357   Packages/DriftCore/Tests/DriftCoreTests/BlockedPopupsTests.swift::navigationClearsTheList  ea280fe9bed3
 #357   Packages/DriftCore/Tests/DriftCoreTests/BlockedPopupsTests.swift::pageOpeningATabTakesItOffTheList  697e270d42a1
