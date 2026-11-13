@@ -58,7 +58,7 @@ struct SyncSection: View {
             } else if sync.location == nil {
                 SettingsCardDivider()
                 SettingsCardRow {
-                    Text("Or sync through a folder in Dropbox, OneDrive or a similar service").font(.system(size: 13))
+                    Text("Or pick a folder in iCloud Drive, Dropbox, or OneDrive. Every Mac that can see that folder shares this sidebar.").font(.system(size: 13))
                 } trailing: {
                     Button("Use a Folder…") { chooseFolder() }
                 }
@@ -68,6 +68,8 @@ struct SyncSection: View {
                 SettingsCardRow {
                     Text(status).font(.system(size: 13)).foregroundStyle(sync.error == nil ? .secondary : Color.red)
                 } trailing: {
+                    Button("Sync Now") { sync.poll() }
+                        .disabled(sync.pendingChoice != nil)
                     if !sync.otherDevices.isEmpty {
                         Text("Also on " + sync.otherDevices.joined(separator: ", ")).font(.system(size: 13)).foregroundStyle(.secondary)
                     }
@@ -96,7 +98,7 @@ struct SyncSection: View {
         if let error = sync.error { return error }
         if sync.awaitingDownload { return "Waiting for iCloud to download your other Mac’s sidebar…" }
         if sync.pendingChoice != nil { return "Waiting for your choice" }
-        guard let date = sync.lastSync else { return "Not synced yet" }
+        guard let date = sync.lastSync else { return "Not synced yet. Sync Now checks the folder or iCloud." }
         return "Synced " + Self.relative.localizedString(for: date, relativeTo: Date())
     }
 
