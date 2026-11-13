@@ -1103,10 +1103,21 @@ final class ShellView: NSView {
         slideSampler = timer
     }
 
+    /// The drawn page against its card: since pages reflow with their cards (Dia's way), the page
+    /// moving and growing with its card is the slide working; an edge pulling away from the card's
+    /// is the picture slipping.
     private func sampleSlidingPage() {
-        guard let layer = focusedCard?.webArea.subviews.first?.layer else { return }
+        guard let card = focusedCard, let layer = card.webArea.subviews.first?.layer else { return }
         let drawn = layer.presentation() ?? layer
-        slidingPage?.record(drawn.convert(drawn.bounds, to: nil), drawn: drawn.frame == layer.frame)
+        let inWindow = drawn.convert(drawn.bounds, to: nil)
+        // Both as drawn: the card's frame is set before the frame that shows it is committed.
+        guard let cardLayer = card.layer else { return }
+        let cardDrawn = cardLayer.presentation() ?? cardLayer
+        let cardInWindow = cardDrawn.convert(cardDrawn.bounds, to: nil)
+        // The page's edges against the card's: the left gap as minX, the right one as 10,000 − maxX,
+        // so either gap changing reads as the page moving.
+        let left = inWindow.minX - cardInWindow.minX, right = cardInWindow.maxX - inWindow.maxX
+        slidingPage?.record(CGRect(x: left, y: 0, width: 10_000 - right - left, height: 1), drawn: drawn.frame == layer.frame)
     }
 
     private func endSlideReadout() {
