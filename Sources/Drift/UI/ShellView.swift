@@ -377,9 +377,11 @@ final class ShellView: NSView {
         contentContainer.layer?.backgroundColor = NSColor.clear.cgColor
         iconRail.isHidden = true
         addSubview(iconRail)
+        addSubview(contentContainer)
+        // Above the cards: the open tab runs down to the card's edge, and the card's shadow drew a
+        // grey seam across its foot when the strip was beneath.
         tabStrip.isHidden = true
         addSubview(tabStrip)
-        addSubview(contentContainer)
         addSubview(loadingIndicator)
         parkingView.isHidden = true
         parkingView.autoresizesSubviews = false

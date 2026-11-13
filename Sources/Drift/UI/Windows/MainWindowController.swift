@@ -659,6 +659,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             guard let self else { return }
             self.store.focusSpace(id, window: self.windowID)
         }
+        strip.onToggleGroup = { [weak self] id in
+            guard let self else { return }
+            self.store.setExpanded(id, !self.store.isExpanded(id))
+        }
         func entry(_ item: SidebarItem) -> TabStripView.Item? {
             // A split shows as its first pane.
             let tab = item.isSplit ? store.children(of: item.id).first(where: \.isTab) : item
@@ -668,10 +672,33 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             return TabStripView.Item(id: tab.id, iconKey: data.iconKey, title: tab.displayTitle, selected: selected)
         }
         let favorites = store.children(of: space.favoritesContainerID).filter { $0.isTab || $0.isSplit }.compactMap(entry)
-        let tabs = store.listedTabIDs(in: space.id).compactMap { store.item($0) }.compactMap(entry)
+        // Pinned tabs, with an open folder's tabs in their place (a closed one's open tab only), then
+        // Today, whose groups keep their tabs together under their name, as the sidebar does.
+        var entries: [TabStripView.Entry] = []
+        func walkPinned(_ id: UUID) {
+            for c in store.children(of: id) {
+                if c.isFolder {
+                    if store.isExpanded(c.id) { walkPinned(c.id) } else { entries += store.peekedTabs(in: c.id).compactMap(entry).map { .tab($0) } }
+                } else if let e = entry(c) {
+                    entries.append(.tab(e))
+                }
+            }
+        }
+        walkPinned(space.pinnedContainerID)
+        for c in store.children(of: space.todayContainerID) {
+            if c.isTabGroup {
+                let open = store.isExpanded(c.id)
+                let tabs = open ? store.children(of: c.id).compactMap(entry) : store.peekedTabs(in: c.id).compactMap(entry)
+                entries.append(.group(.init(id: c.id, title: c.title ?? "Group", collapsed: !open, tabs: tabs)))
+            } else if let e = entry(c) {
+                entries.append(.tab(e))
+            }
+        }
         let spaces = store.orderedSpaces.filter { !store.isIncognito(space: $0.id) || $0.id == space.id }
             .map { TabStripView.SpaceEntry(id: $0.id, title: $0.title.isEmpty ? "Space" : $0.title, current: $0.id == space.id) }
-        strip.update(favorites: favorites, tabs: tabs, spaces: spaces, dark: space.theme.palette.isDark)
+        // The open tab runs on into its pane's toolbar, so it takes the bar's colour.
+        let open = selectedTabID.flatMap { id in shell.paneCards.first { $0.tabID == id } }?.barColor ?? .white
+        strip.update(favorites: favorites, entries: entries, spaces: spaces, dark: space.theme.palette.isDark, openFill: open)
     }
 
     /// The browser window the user is in (AppDelegate follows the key window).
@@ -939,7 +966,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         let colors = browsers.runtimes.compactMapValues { $0.backgroundColor.isEmpty ? nil : $0.backgroundColor }
         if colors != shell.pageColors { shell.pageColors = colors }
         let bars = toolbarColors(panes: shell.paneIDs)
-        if bars != shell.toolbarColors { shell.toolbarColors = bars }
+        if bars != shell.toolbarColors {
+            shell.toolbarColors = bars
+            // The strip's open tab wears the bar's colour.
+            syncTabStrip(space: focusedSpace)
+        }
         if tabID == browsers.visibleTabID { window?.title = store.item(tabID)?.displayTitle ?? "Drift" }
     }
 

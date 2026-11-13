@@ -57,6 +57,9 @@ final class PaneCardView: NSView {
     /// The toolbar's colour (ToolbarColor: the page's, else the tab's last, else white). A white backing
     /// under a dark bar shows through the bar's anti-aliased left edge as a 1px light line.
     var toolbarColor: String? { didSet { refreshBackground() } }
+    /// What the toolbar is filled with: the developer bar's colour, else `toolbarColor`, else white.
+    /// The horizontal tab strip's open tab takes it, to run on into the bar.
+    var barColor: NSColor { developerBar ?? toolbarColor.map { NSColor(Color(hex: $0)) } ?? .white }
     /// The no-tab stand-in: toolbar on the gradient, no card at all.
     var transparent = false { didSet { refreshBackground(); syncShadow() } }
     /// While a pane is being dragged open/closed its page keeps its last size.
@@ -175,7 +178,7 @@ final class PaneCardView: NSView {
         // Measured on Arc 1.170 (Victor theme, 2x): the empty pane is the
         // gradient plus about +9/+11/+12 per channel, i.e. a white veil at ~0.2.
         layer?.backgroundColor = transparent || hasPage ? NSColor.clear.cgColor : NSColor(white: 1, alpha: isDark ? 0.08 : 0.2).cgColor
-        let bar = developerBar ?? toolbarColor.map { NSColor(Color(hex: $0)) } ?? .white
+        let bar = barColor
         // A page of Drift's own over the backdrop (an Easel) takes its veil under the toolbar too, as Arc's does.
         let veiled = pageColor == "clear" ? NSColor(white: 0, alpha: 0.5) : bar
         toolbarBackground.layer?.backgroundColor = (hasPage && !transparent ? veiled : NSColor.clear).cgColor

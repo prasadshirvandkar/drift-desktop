@@ -1,24 +1,46 @@
 import AppKit
 
-/// Settings ▸ Tabs & Spaces ▸ "Horizontal tabs": the space's tabs in a strip across the top of
-/// the window, in place of the sidebar, beside the window's buttons. Favorites come first as
-/// icons, then a rule, then pinned and Today tabs in sidebar order, each with its icon, title and
-/// a close button. + after the last tab opens a new one; the space button at the right end lists
-/// the spaces. The tabs share the width, between `minTab` and `maxTab` each, and scroll sideways
-/// when even the narrowest don't fit.
+/// Settings ▸ Tabs ▸ "Horizontal tabs": the space's tabs in a strip across the top of the window,
+/// in place of the sidebar, on the row of the window's buttons (Dia's look, 13 Nov 2026):
+/// - The space pill first: the space's name and its favorites' icons in one soft capsule. The
+///   name lists the spaces.
+/// - Then pinned and Today tabs in sidebar order: icon and title on nothing, the title fading
+///   out rather than cut with "…". A hovered tab shows a soft pill and its close button.
+/// - The open tab is filled with its toolbar's colour and runs down into the page's card, its
+///   top corners rounded and its foot curving out into the card's edge, so tab and toolbar read
+///   as one piece.
+/// - A Today group is a capsule round its name and its tabs; the name folds it, as the sidebar's
+///   header does, the open tab staying in sight.
+/// - + after the last tab. Tabs share the width between `minTab` and `maxTab` and scroll sideways
+///   when even the narrowest don't fit.
+/// Views are kept by id between updates, so a tab opening, closing or moving slides into place.
 @MainActor
 final class TabStripView: NSView {
     static let height: CGFloat = 42
-    private static let tile: CGFloat = 30
-    private static let minTab: CGFloat = 44
-    private static let maxTab: CGFloat = 220
-    private static let gap: CGFloat = 4
+    /// The row's middle, on the window buttons' (DriftMetrics.titleRowCenter).
+    private static let center: CGFloat = DriftMetrics.titleRowCenter
+    private static let pill: CGFloat = 30
+    private static let minTab: CGFloat = 96
+    private static let maxTab: CGFloat = 196
+    private static let gap: CGFloat = 2
 
     struct Item: Equatable {
         let id: UUID
         let iconKey: String?
         let title: String
         let selected: Bool
+    }
+
+    struct Group: Equatable {
+        let id: UUID
+        let title: String
+        let collapsed: Bool
+        let tabs: [Item]
+    }
+
+    enum Entry: Equatable {
+        case tab(Item)
+        case group(Group)
     }
 
     struct SpaceEntry: Equatable {
@@ -31,20 +53,25 @@ final class TabStripView: NSView {
     var onClose: (UUID) -> Void = { _ in }
     var onNewTab: () -> Void = {}
     var onSpace: (UUID) -> Void = { _ in }
+    var onToggleGroup: (UUID) -> Void = { _ in }
     /// The tab's icon for a favicon key; nil draws a globe.
     var icon: (String?) -> NSImage? = { _ in nil }
     /// Room left of the tabs for the window's buttons (0 in full screen, where they hide).
     var leading: CGFloat = 78 { didSet { if leading != oldValue { needsLayout = true } } }
 
     private var favorites: [Item] = []
-    private var tabs: [Item] = []
+    private var entries: [Entry] = []
     private var spaces: [SpaceEntry] = []
     private var dark = true
+    private var openFill: NSColor = .white
+    private let spacePill = StripSpacePill()
     private let scroll = TabStripScrollView()
     private let row = FlippedView()
-    private let rule = NSView()
-    private let newTab = NSButton()
-    private let spaceButton = NSButton()
+    private let newTab = StripGlyphButton(symbol: "plus", help: "New Tab")
+    private var tabViews: [UUID: StripTabView] = [:]
+    private var chips: [UUID: StripGroupChip] = [:]
+    private var frames: [UUID: CALayer] = [:]
+    private var laidOut = false
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -54,27 +81,18 @@ final class TabStripView: NSView {
         scroll.hasVerticalScroller = false
         scroll.horizontalScrollElasticity = .allowed
         scroll.verticalScrollElasticity = .none
+        // Under the transparent title bar a scroll view pads its top by the bar's height by itself,
+        // which pushed the tabs down behind the page's card.
+        scroll.automaticallyAdjustsContentInsets = false
+        scroll.contentInsets = NSEdgeInsetsZero
         scroll.documentView = row
+        row.wantsLayer = true
         addSubview(scroll)
-        rule.wantsLayer = true
-        row.addSubview(rule)
-        for b in [newTab, spaceButton] {
-            b.isBordered = false
-            b.bezelStyle = .regularSquare
-            b.target = self
-        }
-        newTab.image = NSImage(systemSymbolName: "plus", accessibilityDescription: "New Tab")?
-            .withSymbolConfiguration(.init(pointSize: 13, weight: .medium))
-        newTab.imagePosition = .imageOnly
-        newTab.toolTip = "New Tab"
-        newTab.action = #selector(newTabPressed)
-        row.addSubview(newTab)
-        spaceButton.imagePosition = .imageLeading
-        spaceButton.image = NSImage(systemSymbolName: "square.on.square", accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: 12, weight: .medium))
-        spaceButton.toolTip = "Spaces"
-        spaceButton.action = #selector(spacePressed)
-        addSubview(spaceButton)
+        addSubview(spacePill)
+        spacePill.onSpaceMenu = { [weak self] in self?.showSpaceMenu() }
+        spacePill.onSelect = { [weak self] in self?.onSelect($0) }
+        newTab.onPress = { [weak self] in self?.onNewTab() }
+        addSubview(newTab)
         setAccessibilityElement(true)
         setAccessibilityRole(.tabGroup)
         setAccessibilityLabel("Tabs")
@@ -93,9 +111,7 @@ final class TabStripView: NSView {
     /// The strip's empty space moves the window, as a title bar does.
     override var mouseDownCanMoveWindow: Bool { true }
 
-    @objc private func newTabPressed() { onNewTab() }
-
-    @objc private func spacePressed() {
+    private func showSpaceMenu() {
         let menu = NSMenu()
         for s in spaces {
             let item = NSMenuItem(title: s.title, action: #selector(spacePicked(_:)), keyEquivalent: "")
@@ -104,7 +120,7 @@ final class TabStripView: NSView {
             item.state = s.current ? .on : .off
             menu.addItem(item)
         }
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: spaceButton.bounds.maxY + 4), in: spaceButton)
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: spacePill.bounds.maxY + 4), in: spacePill)
     }
 
     @objc private func spacePicked(_ item: NSMenuItem) {
@@ -112,71 +128,144 @@ final class TabStripView: NSView {
     }
 
     /// Shows these tabs; a no-op when nothing changed (the window refreshes on every store change).
-    func update(favorites: [Item], tabs: [Item], spaces: [SpaceEntry], dark: Bool) {
-        guard favorites != self.favorites || tabs != self.tabs || spaces != self.spaces || dark != self.dark
-                || row.subviews.count == 2 else { return }
+    /// `openFill` is the open tab's toolbar colour, which the open tab takes.
+    func update(favorites: [Item], entries: [Entry], spaces: [SpaceEntry], dark: Bool, openFill: NSColor) {
+        guard favorites != self.favorites || entries != self.entries || spaces != self.spaces || dark != self.dark
+                || openFill != self.openFill else { return }
+        let animate = laidOut && !entries.isEmpty && window != nil
         self.favorites = favorites
-        self.tabs = tabs
+        self.entries = entries
         self.spaces = spaces
         self.dark = dark
-        let ink = dark ? NSColor.white.withAlphaComponent(0.75) : NSColor.black.withAlphaComponent(0.65)
-        newTab.contentTintColor = ink
-        spaceButton.contentTintColor = ink
-        let current = spaces.first { $0.current }?.title ?? ""
-        spaceButton.attributedTitle = NSAttributedString(string: " " + current, attributes: [
-            .font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: ink])
-        rule.layer?.backgroundColor = (dark ? NSColor.white.withAlphaComponent(0.15) : NSColor.black.withAlphaComponent(0.12)).cgColor
-        row.subviews.filter { $0 is StripTabView }.forEach { $0.removeFromSuperview() }
-        for item in favorites {
-            let v = StripTabView(item: item, image: icon(item.iconKey), dark: dark, iconOnly: true)
-            v.onPress = { [weak self] in self?.onSelect(item.id) }
-            row.addSubview(v)
-        }
-        for item in tabs {
-            let v = StripTabView(item: item, image: icon(item.iconKey), dark: dark, iconOnly: false)
+        self.openFill = openFill
+        newTab.dark = dark
+        spacePill.apply(title: spaces.first { $0.current }?.title ?? "", favorites: favorites, icon: icon, dark: dark)
+
+        var liveTabs = Set<UUID>(), liveGroups = Set<UUID>()
+        func tabView(_ item: Item) {
+            liveTabs.insert(item.id)
+            let v = tabViews[item.id] ?? {
+                let v = StripTabView()
+                v.alphaValue = animate ? 0 : 1
+                row.addSubview(v)
+                tabViews[item.id] = v
+                return v
+            }()
             v.onPress = { [weak self] in self?.onSelect(item.id) }
             v.onClose = { [weak self] in self?.onClose(item.id) }
-            row.addSubview(v)
+            v.apply(item, image: icon(item.iconKey), dark: dark, openFill: openFill)
         }
-        needsLayout = true
+        for e in entries {
+            switch e {
+            case .tab(let item): tabView(item)
+            case .group(let g):
+                liveGroups.insert(g.id)
+                if frames[g.id] == nil {
+                    let l = CALayer()
+                    l.cornerRadius = 10
+                    l.cornerCurve = .continuous
+                    row.layer?.insertSublayer(l, at: 0)
+                    frames[g.id] = l
+                }
+                frames[g.id]?.backgroundColor = stripInk(dark, dark ? 0.06 : 0.045).cgColor
+                let chip = chips[g.id] ?? {
+                    let c = StripGroupChip()
+                    row.addSubview(c)
+                    chips[g.id] = c
+                    return c
+                }()
+                chip.onPress = { [weak self] in self?.onToggleGroup(g.id) }
+                chip.apply(title: g.title, collapsed: g.collapsed, dark: dark)
+                for t in g.tabs { tabView(t) }
+            }
+        }
+        for (id, v) in tabViews where !liveTabs.contains(id) { v.removeFromSuperview(); tabViews[id] = nil }
+        for (id, c) in chips where !liveGroups.contains(id) { c.removeFromSuperview(); chips[id] = nil }
+        for (id, l) in frames where !liveGroups.contains(id) { l.removeFromSuperlayer(); frames[id] = nil }
+        // The open tab draws over its neighbours' pills and the group capsules.
+        if let open = tabViews.values.first(where: \.isOpen) { row.addSubview(open, positioned: .above, relativeTo: nil) }
+
+        if animate {
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.2
+                ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.9, 0.3, 1)
+                ctx.allowsImplicitAnimation = true
+                layoutRow(animated: true)
+                for v in tabViews.values where v.alphaValue < 1 { v.animator().alphaValue = 1 }
+            }
+        } else {
+            needsLayout = true
+        }
     }
 
     override func layout() {
         super.layout()
-        let b = bounds
-        let y = (b.height - Self.tile) / 2 + 3
-        spaceButton.sizeToFit()
-        let spaceW = min(max(spaceButton.frame.width + 12, 40), 160)
-        spaceButton.frame = NSRect(x: b.width - spaceW - 8, y: y, width: spaceW, height: Self.tile)
-        let left = leading
-        scroll.frame = NSRect(x: left, y: 0, width: max(0, spaceButton.frame.minX - 8 - left), height: b.height)
-        let views = row.subviews.compactMap { $0 as? StripTabView }
-        let icons = views.filter(\.iconOnly), full = views.filter { !$0.iconOnly }
-        let fixed = CGFloat(icons.count) * (Self.tile + Self.gap) + (icons.isEmpty || full.isEmpty ? 0 : 9) + Self.tile + Self.gap
-        let room = scroll.frame.width - fixed - CGFloat(full.count) * Self.gap
-        let tabW = full.isEmpty ? 0 : min(Self.maxTab, max(Self.minTab, floor(room / CGFloat(full.count))))
-        var x: CGFloat = 0
-        for v in icons {
-            v.frame = NSRect(x: x, y: y, width: Self.tile, height: Self.tile)
-            x += Self.tile + Self.gap
-        }
-        rule.isHidden = icons.isEmpty || full.isEmpty
-        if !rule.isHidden {
-            rule.frame = NSRect(x: x + 2, y: y + 7, width: 1, height: Self.tile - 14)
-            x += 9
-        }
-        for v in full {
-            v.frame = NSRect(x: x, y: y, width: tabW, height: Self.tile)
-            x += tabW + Self.gap
-        }
-        newTab.frame = NSRect(x: x, y: y, width: Self.tile, height: Self.tile)
-        x += Self.tile
-        row.frame = NSRect(x: 0, y: 0, width: max(x, scroll.contentSize.width), height: b.height)
-        // Keep the open tab in view when the tabs scroll.
-        if let open = full.first(where: \.isSelectedTab) { row.scrollToVisible(open.frame) }
+        layoutRow(animated: false)
     }
 
-    private final class FlippedView: NSView {
+    private func layoutRow(animated: Bool) {
+        let b = bounds
+        let top = Self.center - Self.pill / 2
+        spacePill.frame = NSRect(x: leading, y: top, width: spacePill.fittingWidth, height: Self.pill)
+        let left = spacePill.frame.maxX + 8
+        let available = max(0, b.width - 10 - left)
+
+        // Tab width: shared out of what is left after group names and the + button.
+        let shown = entries.reduce(0) { n, e in
+            if case .group(let g) = e { return n + g.tabs.count }
+            return n + 1
+        }
+        let chipRoom = entries.reduce(CGFloat(0)) { w, e in
+            if case .group(let g) = e { return w + (chips[g.id]?.fittingWidth ?? 0) + 10 }
+            return w
+        }
+        let room = available - chipRoom - Self.pill - 8 - CGFloat(max(0, shown - 1)) * Self.gap
+        let tabW = shown == 0 ? 0 : min(Self.maxTab, max(Self.minTab, floor(room / CGFloat(shown))))
+
+        var x: CGFloat = 0
+        // A tab's view runs from just above the pills to the strip's foot, where the open one meets
+        // the card; its content keeps to the pill's band.
+        let tabTop = top - 2, tabH = b.height - tabTop
+        func place(_ v: NSView, _ r: NSRect) {
+            if animated { v.animator().frame = r } else { v.frame = r }
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(!animated)
+        for e in entries {
+            switch e {
+            case .tab(let item):
+                guard let v = tabViews[item.id] else { continue }
+                place(v, NSRect(x: x, y: tabTop, width: tabW, height: tabH))
+                x += tabW + Self.gap
+            case .group(let g):
+                let start = x
+                if let chip = chips[g.id] {
+                    place(chip, NSRect(x: x, y: top, width: chip.fittingWidth, height: Self.pill))
+                    x += chip.fittingWidth
+                }
+                for t in g.tabs {
+                    guard let v = tabViews[t.id] else { continue }
+                    place(v, NSRect(x: x, y: tabTop, width: tabW, height: tabH))
+                    x += tabW + Self.gap
+                }
+                let end = g.tabs.isEmpty ? x : x - Self.gap
+                frames[g.id]?.frame = NSRect(x: start, y: top, width: end - start, height: Self.pill)
+                x = end + 10
+            }
+        }
+        CATransaction.commit()
+        // + follows the last tab; when the tabs overflow it stays at the strip's end, in sight, and
+        // the tabs scroll beside it.
+        let overflow = x > available - Self.pill - 6
+        scroll.frame = NSRect(x: left, y: 0, width: overflow ? available - Self.pill - 6 : available, height: b.height)
+        place(newTab, NSRect(x: overflow ? scroll.frame.maxX + 6 : left + x, y: top, width: Self.pill, height: Self.pill))
+        row.frame = NSRect(x: 0, y: 0, width: max(x, scroll.contentSize.width), height: b.height)
+        // Keep the open tab in view when the tabs scroll.
+        if let open = tabViews.values.first(where: \.isOpen) { row.scrollToVisible(open.frame) }
+        laidOut = true
+    }
+
+    fileprivate final class FlippedView: NSView {
         override var isFlipped: Bool { true }
         override var mouseDownCanMoveWindow: Bool { true }
     }
@@ -201,110 +290,440 @@ private final class TabStripScrollView: NSScrollView {
     }
 }
 
-/// One tab in the strip: icon and title on a rounded tile (only the icon for a favorite), filled
-/// while it is the open tab or hovered, with a close button while hovered or open.
+/// Ink on the strip: white on a dark space, black on a light one.
+private func stripInk(_ dark: Bool, _ alpha: CGFloat) -> NSColor {
+    (dark ? NSColor.white : NSColor.black).withAlphaComponent(alpha)
+}
+
+/// Whether text on `fill` should be light.
+private func isDarkFill(_ fill: NSColor) -> Bool {
+    guard let c = fill.usingColorSpace(.sRGB) else { return false }
+    return 0.299 * c.redComponent + 0.587 * c.greenComponent + 0.114 * c.blueComponent < 0.55
+}
+
+/// One tab. At rest only its icon and title; hovered, a soft pill and a close button; open, the
+/// toolbar's colour from the pill's top down to the strip's foot, curving out into the card.
 @MainActor
 private final class StripTabView: NSView {
+    static let foot: CGFloat = 8
     var onPress: () -> Void = {}
     var onClose: () -> Void = {}
-    let iconOnly: Bool
-    var isSelectedTab: Bool { item.selected }
-    private let item: TabStripView.Item
-    private let dark: Bool
+    private(set) var isOpen = false
+    private var dark = true
+    private var openFill = NSColor.white
+    private var styled = false
+    private let shape = CAShapeLayer()
     private let imageView = NSImageView()
     private let label = NSTextField(labelWithString: "")
-    private let close = NSButton()
-    private var hovered = false { didSet { refresh() } }
+    private let fade = CAGradientLayer()
+    private let close = StripGlyphButton(symbol: "xmark", help: "Close Tab", size: 18, pointSize: 8.5)
+    private var hovered = false { didSet { if hovered != oldValue { refresh(animated: true) } } }
 
-    init(item: TabStripView.Item, image: NSImage?, dark: Bool, iconOnly: Bool) {
-        self.item = item
-        self.dark = dark
-        self.iconOnly = iconOnly
+    init() {
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.cornerRadius = 8
-        layer?.cornerCurve = .continuous
-        let ink = dark ? NSColor.white : NSColor.black
-        imageView.image = image ?? NSImage(systemSymbolName: "globe", accessibilityDescription: nil)
-        imageView.contentTintColor = ink.withAlphaComponent(0.75)
+        layer?.masksToBounds = false
+        shape.fillColor = NSColor.clear.cgColor
+        layer?.addSublayer(shape)
         imageView.imageScaling = .scaleProportionallyUpOrDown
         addSubview(imageView)
-        if !iconOnly {
-            label.stringValue = item.title
-            label.font = .systemFont(ofSize: 12, weight: item.selected ? .medium : .regular)
-            label.textColor = ink.withAlphaComponent(item.selected ? 0.9 : 0.72)
-            label.lineBreakMode = .byTruncatingTail
-            label.cell?.truncatesLastVisibleLine = true
-            addSubview(label)
-            close.isBordered = false
-            close.bezelStyle = .regularSquare
-            close.imagePosition = .imageOnly
-            close.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: "Close Tab")?
-                .withSymbolConfiguration(.init(pointSize: 9, weight: .semibold))
-            close.contentTintColor = ink.withAlphaComponent(0.6)
-            close.toolTip = "Close Tab"
-            close.target = self
-            close.action = #selector(closePressed)
-            addSubview(close)
-        }
-        toolTip = item.title
+        label.font = .systemFont(ofSize: 12.5, weight: .medium)
+        label.lineBreakMode = .byClipping
+        label.wantsLayer = true
+        fade.startPoint = CGPoint(x: 0, y: 0.5)
+        fade.endPoint = CGPoint(x: 1, y: 0.5)
+        fade.colors = [NSColor.black.cgColor, NSColor.black.cgColor, NSColor.clear.cgColor]
+        label.layer?.mask = fade
+        addSubview(label)
+        close.onPress = { [weak self] in self?.onClose() }
+        addSubview(close)
         setAccessibilityElement(true)
         setAccessibilityRole(.radioButton)
-        setAccessibilityLabel(item.title)
-        setAccessibilityValue(item.selected ? 1 : 0)
-        refresh()
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
-    @objc private func closePressed() { onClose() }
-
-    override func layout() {
-        super.layout()
-        let b = bounds, s: CGFloat = 16
-        if iconOnly {
-            imageView.frame = NSRect(x: (b.width - s) / 2, y: (b.height - s) / 2, width: s, height: s)
-            return
-        }
-        // Narrow tabs keep only the icon, centred, and the close button on the open one.
-        let narrow = b.width < 80
-        let showClose = !close.isHidden
-        imageView.frame = narrow && !showClose
-            ? NSRect(x: (b.width - s) / 2, y: (b.height - s) / 2, width: s, height: s)
-            : NSRect(x: 10, y: (b.height - s) / 2, width: s, height: s)
-        close.frame = NSRect(x: b.width - 24, y: (b.height - 18) / 2, width: 18, height: 18)
-        label.isHidden = narrow
-        let right = showClose ? close.frame.minX - 4 : b.width - 10
-        label.frame = NSRect(x: imageView.frame.maxX + 7, y: (b.height - 16) / 2, width: max(0, right - imageView.frame.maxX - 7), height: 16)
+    func apply(_ item: TabStripView.Item, image: NSImage?, dark: Bool, openFill: NSColor) {
+        let changed = !styled || item.selected != isOpen || dark != self.dark || openFill != self.openFill
+        styled = true
+        isOpen = item.selected
+        self.dark = dark
+        self.openFill = openFill
+        imageView.image = image ?? NSImage(systemSymbolName: "globe", accessibilityDescription: nil)
+        if label.stringValue != item.title { label.stringValue = item.title }
+        toolTip = item.title
+        setAccessibilityLabel(item.title)
+        setAccessibilityValue(item.selected ? 1 : 0)
+        if changed { refresh(animated: false) }
+        needsLayout = true
     }
 
     override var isFlipped: Bool { true }
 
+    /// The band the content keeps to: the pill's, near the top of the view.
+    private var band: NSRect { NSRect(x: 0, y: 2, width: bounds.width, height: 30) }
+
+    override func layout() {
+        super.layout()
+        let band = self.band, s: CGFloat = 16
+        imageView.frame = NSRect(x: 11, y: band.midY - s / 2, width: s, height: s)
+        close.frame = NSRect(x: bounds.width - 7 - close.size, y: band.midY - close.size / 2, width: close.size, height: close.size)
+        let right = close.isHidden ? bounds.width - 10 : close.frame.minX - 2
+        let x = imageView.frame.maxX + 8
+        let lw = max(0, right - x)
+        label.frame = NSRect(x: x, y: band.midY - 8, width: lw, height: 16)
+        label.isHidden = lw < 14
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        fade.frame = label.bounds
+        // The title fades over its last 18 pt only when it doesn't fit.
+        let overflow = label.attributedStringValue.size().width > lw
+        let start = overflow && lw > 0 ? max(0, (lw - 18) / lw) : 1
+        fade.locations = [0, NSNumber(value: Double(start)), 1]
+        CATransaction.commit()
+        refreshShape()
+    }
+
+    private func refreshShape() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        shape.frame = bounds
+        let band = self.band
+        shape.path = isOpen
+            ? Self.openPath(width: bounds.width, top: band.minY - 1, bottom: bounds.height)
+            : CGPath(roundedRect: band.insetBy(dx: 1, dy: 0), cornerWidth: 9, cornerHeight: 9, transform: nil)
+        CATransaction.commit()
+    }
+
+    /// The open tab: rounded top corners, straight sides, and at the foot a quarter curve out each
+    /// side into the card's top edge (Dia's, Chrome's).
+    private static func openPath(width w: CGFloat, top: CGFloat, bottom: CGFloat) -> CGPath {
+        let r: CGFloat = 10, f = foot
+        let p = CGMutablePath()
+        p.move(to: CGPoint(x: -f, y: bottom))
+        p.addArc(tangent1End: CGPoint(x: 0, y: bottom), tangent2End: CGPoint(x: 0, y: bottom - f), radius: f)
+        p.addLine(to: CGPoint(x: 0, y: top + r))
+        p.addArc(tangent1End: CGPoint(x: 0, y: top), tangent2End: CGPoint(x: r, y: top), radius: r)
+        p.addLine(to: CGPoint(x: w - r, y: top))
+        p.addArc(tangent1End: CGPoint(x: w, y: top), tangent2End: CGPoint(x: w, y: top + r), radius: r)
+        p.addLine(to: CGPoint(x: w, y: bottom - f))
+        p.addArc(tangent1End: CGPoint(x: w, y: bottom), tangent2End: CGPoint(x: w + f, y: bottom), radius: f)
+        p.closeSubpath()
+        return p
+    }
+
+    private func refresh(animated: Bool) {
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(animated ? 0.12 : 0)
+        CATransaction.setDisableActions(!animated)
+        if isOpen {
+            shape.fillColor = openFill.cgColor
+            shape.strokeColor = nil
+        } else if hovered {
+            shape.fillColor = stripInk(dark, dark ? 0.08 : 0.06).cgColor
+            shape.strokeColor = stripInk(dark, dark ? 0.07 : 0.05).cgColor
+            shape.lineWidth = 0.5
+        } else {
+            shape.fillColor = NSColor.clear.cgColor
+            shape.strokeColor = nil
+        }
+        CATransaction.commit()
+        let onFill = isOpen ? isDarkFill(openFill) : dark
+        label.textColor = stripInk(onFill, isOpen ? 0.95 : 0.78)
+        imageView.contentTintColor = stripInk(onFill, 0.8)
+        close.dark = onFill
+        close.isHidden = !(hovered || isOpen)
+        refreshShape()
+        needsLayout = true
+    }
+
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
-        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+        addTrackingArea(NSTrackingArea(rect: band, options: [.mouseEnteredAndExited, .activeInKeyWindow], owner: self))
     }
 
     override func mouseEntered(with event: NSEvent) { hovered = true }
     override func mouseExited(with event: NSEvent) { hovered = false }
+    /// Only the pill's band takes clicks; below it is the window's title bar (and the open tab's
+    /// foot, which belongs to the card's edge).
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let p = convert(point, from: superview)
+        guard band.insetBy(dx: 0, dy: -4).contains(p) else { return nil }
+        return super.hitTest(point)
+    }
     override func mouseDown(with event: NSEvent) {}
     override func mouseUp(with event: NSEvent) {
         if bounds.contains(convert(event.locationInWindow, from: nil)) { onPress() }
     }
     /// A middle click closes the tab, as in other browsers.
     override func otherMouseUp(with event: NSEvent) {
-        if event.buttonNumber == 2, !iconOnly, bounds.contains(convert(event.locationInWindow, from: nil)) { onClose() }
+        if event.buttonNumber == 2, bounds.contains(convert(event.locationInWindow, from: nil)) { onClose() }
     }
     override func accessibilityPerformPress() -> Bool { onPress(); return true }
+}
 
-    private func refresh() {
-        let base: NSColor = dark ? .white : .black
-        let alpha: CGFloat = item.selected ? (dark ? 0.18 : 0.6) : hovered ? (dark ? 0.09 : 0.25) : 0
-        layer?.backgroundColor = (item.selected && !dark ? NSColor.white.withAlphaComponent(0.75) : base.withAlphaComponent(alpha)).cgColor
-        if !iconOnly {
-            close.isHidden = !(hovered || item.selected)
-            needsLayout = true
+/// The space's name and its favorites in one capsule at the strip's start.
+@MainActor
+private final class StripSpacePill: NSView {
+    var onSpaceMenu: () -> Void = {}
+    var onSelect: (UUID) -> Void = { _ in }
+    private let name = NSTextField(labelWithString: "")
+    private var icons: [StripIconButton] = []
+    private var nameHovered = false { didSet { if nameHovered != oldValue { refreshName() } } }
+    private var dark = true
+    private let nameFill = CALayer()
+
+    var fittingWidth: CGFloat {
+        nameRectWidth + 6 + CGFloat(icons.count) * 28 + (icons.isEmpty ? 0 : 2)
+    }
+    private var nameRectWidth: CGFloat { ceil(name.attributedStringValue.size().width) + 20 }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.cornerRadius = 10
+        layer?.cornerCurve = .continuous
+        nameFill.cornerRadius = 8
+        nameFill.cornerCurve = .continuous
+        layer?.addSublayer(nameFill)
+        name.font = .systemFont(ofSize: 12.5, weight: .semibold)
+        addSubview(name)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var isFlipped: Bool { true }
+
+    func apply(title: String, favorites: [TabStripView.Item], icon: (String?) -> NSImage?, dark: Bool) {
+        self.dark = dark
+        name.stringValue = title.isEmpty ? "Space" : title
+        name.textColor = stripInk(dark, 0.85)
+        setAccessibilityLabel(name.stringValue)
+        layer?.backgroundColor = stripInk(dark, dark ? 0.07 : 0.05).cgColor
+        while icons.count > favorites.count { icons.removeLast().removeFromSuperview() }
+        while icons.count < favorites.count {
+            let b = StripIconButton()
+            addSubview(b)
+            icons.append(b)
+        }
+        for (b, f) in zip(icons, favorites) {
+            b.apply(image: icon(f.iconKey), selected: f.selected, dark: dark, help: f.title)
+            let id = f.id
+            b.onPress = { [weak self] in self?.onSelect(id) }
+        }
+        refreshName()
+        needsLayout = true
+    }
+
+    private func refreshName() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        nameFill.backgroundColor = nameHovered ? stripInk(dark, 0.08).cgColor : NSColor.clear.cgColor
+        CATransaction.commit()
+    }
+
+    private var nameRect: NSRect { NSRect(x: 3, y: 3, width: nameRectWidth, height: bounds.height - 6) }
+
+    override func layout() {
+        super.layout()
+        let n = nameRect
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        nameFill.frame = n
+        CATransaction.commit()
+        let th = name.intrinsicContentSize.height
+        name.frame = NSRect(x: n.minX + 8, y: (bounds.height - th) / 2, width: n.width - 12, height: th)
+        var x = n.maxX + 2
+        for b in icons {
+            b.frame = NSRect(x: x, y: (bounds.height - 26) / 2, width: 26, height: 26)
+            x += 28
         }
     }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .mouseMoved, .activeInKeyWindow, .inVisibleRect], owner: self))
+    }
+    override func mouseMoved(with event: NSEvent) { nameHovered = nameRect.contains(convert(event.locationInWindow, from: nil)) }
+    override func mouseExited(with event: NSEvent) { nameHovered = false }
+    override func mouseDown(with event: NSEvent) {}
+    override func mouseUp(with event: NSEvent) {
+        if nameRect.contains(convert(event.locationInWindow, from: nil)) { onSpaceMenu() }
+    }
+}
+
+/// A favorite's icon in the space pill; the open one sits on a soft square.
+@MainActor
+private final class StripIconButton: NSView {
+    var onPress: () -> Void = {}
+    private let imageView = NSImageView()
+    private var selected = false
+    private var dark = true
+    private var hovered = false { didSet { if hovered != oldValue { refresh() } } }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.cornerRadius = 7
+        layer?.cornerCurve = .continuous
+        imageView.imageScaling = .scaleProportionallyUpOrDown
+        addSubview(imageView)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func apply(image: NSImage?, selected: Bool, dark: Bool, help: String) {
+        imageView.image = image ?? NSImage(systemSymbolName: "globe", accessibilityDescription: nil)
+        imageView.contentTintColor = stripInk(dark, 0.8)
+        self.selected = selected
+        self.dark = dark
+        toolTip = help
+        setAccessibilityLabel(help)
+        refresh()
+    }
+
+    private func refresh() {
+        layer?.backgroundColor = (selected ? stripInk(dark, 0.14) : hovered ? stripInk(dark, 0.08) : .clear).cgColor
+    }
+
+    override func layout() {
+        super.layout()
+        imageView.frame = bounds.insetBy(dx: 5, dy: 5)
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+    }
+    override func mouseEntered(with event: NSEvent) { hovered = true }
+    override func mouseExited(with event: NSEvent) { hovered = false }
+    override func mouseDown(with event: NSEvent) {}
+    override func mouseUp(with event: NSEvent) {
+        if bounds.contains(convert(event.locationInWindow, from: nil)) { onPress() }
+    }
+    override func accessibilityPerformPress() -> Bool { onPress(); return true }
+}
+
+/// A group's name at the start of its capsule. A click folds or opens the group.
+@MainActor
+private final class StripGroupChip: NSView {
+    var onPress: () -> Void = {}
+    private let label = NSTextField(labelWithString: "")
+    private let chevron = NSImageView()
+    private var dark = true
+    private var hovered = false { didSet { if hovered != oldValue { refresh() } } }
+
+    var fittingWidth: CGFloat { ceil(label.attributedStringValue.size().width) + 34 }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.cornerRadius = 9
+        layer?.cornerCurve = .continuous
+        label.font = .systemFont(ofSize: 12.5, weight: .semibold)
+        addSubview(label)
+        chevron.imageScaling = .scaleProportionallyDown
+        addSubview(chevron)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var isFlipped: Bool { true }
+
+    func apply(title: String, collapsed: Bool, dark: Bool) {
+        self.dark = dark
+        label.stringValue = title
+        label.textColor = stripInk(dark, 0.85)
+        chevron.image = NSImage(systemSymbolName: collapsed ? "chevron.right" : "chevron.left", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 8, weight: .bold))
+        chevron.contentTintColor = stripInk(dark, 0.45)
+        toolTip = collapsed ? "Show \(title)" : "Fold \(title)"
+        setAccessibilityLabel(collapsed ? "\(title), collapsed" : title)
+        refresh()
+        needsLayout = true
+    }
+
+    private func refresh() {
+        layer?.backgroundColor = (hovered ? stripInk(dark, 0.08) : .clear).cgColor
+    }
+
+    override func layout() {
+        super.layout()
+        let th = label.intrinsicContentSize.height
+        label.frame = NSRect(x: 11, y: (bounds.height - th) / 2, width: ceil(label.attributedStringValue.size().width) + 4, height: th)
+        chevron.frame = NSRect(x: label.frame.maxX + 3, y: (bounds.height - 10) / 2, width: 10, height: 10)
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+    }
+    override func mouseEntered(with event: NSEvent) { hovered = true }
+    override func mouseExited(with event: NSEvent) { hovered = false }
+    override func mouseDown(with event: NSEvent) {}
+    override func mouseUp(with event: NSEvent) {
+        if bounds.contains(convert(event.locationInWindow, from: nil)) { onPress() }
+    }
+    override func accessibilityPerformPress() -> Bool { onPress(); return true }
+}
+
+/// A round glyph button (+, a tab's ×): the glyph alone, a soft circle under the pointer.
+@MainActor
+private final class StripGlyphButton: NSView {
+    var onPress: () -> Void = {}
+    let size: CGFloat
+    var dark = true { didSet { if dark != oldValue { refresh() } } }
+    private let imageView = NSImageView()
+    private var hovered = false { didSet { if hovered != oldValue { refresh() } } }
+
+    init(symbol: String, help: String, size: CGFloat = 30, pointSize: CGFloat = 13) {
+        self.size = size
+        super.init(frame: .zero)
+        wantsLayer = true
+        imageView.image = NSImage(systemSymbolName: symbol, accessibilityDescription: help)?
+            .withSymbolConfiguration(.init(pointSize: pointSize, weight: .semibold))
+        imageView.imageScaling = .scaleNone
+        addSubview(imageView)
+        toolTip = help
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel(help)
+        refresh()
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    private func refresh() {
+        imageView.contentTintColor = stripInk(dark, 0.7)
+        layer?.backgroundColor = (hovered ? stripInk(dark, 0.1) : .clear).cgColor
+    }
+
+    override func layout() {
+        super.layout()
+        layer?.cornerRadius = min(bounds.width, bounds.height) / 2
+        imageView.frame = bounds
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+    }
+    override func mouseEntered(with event: NSEvent) { hovered = true }
+    override func mouseExited(with event: NSEvent) { hovered = false }
+    override func mouseDown(with event: NSEvent) {}
+    override func mouseUp(with event: NSEvent) {
+        if bounds.contains(convert(event.locationInWindow, from: nil)) { onPress() }
+    }
+    override func accessibilityPerformPress() -> Bool { onPress(); return true }
 }
