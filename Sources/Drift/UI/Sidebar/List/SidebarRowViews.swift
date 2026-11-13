@@ -2729,6 +2729,12 @@ final class GroupHeaderRowView: SidebarRowView {
         if let m = model { model = nil; apply(m) }
     }
 
+    /// Hovered, the Pinned header's fill (SpaceHeaderView): white 10 % on a dark space.
+    override func baseFill() -> NSColor {
+        guard isHovered else { return .clear }
+        return colors.isDark ? NSColor.white.withAlphaComponent(0.1) : colors.hoverFill
+    }
+
     override func hoverChanged() {
         super.hoverChanged()
         if isHovered, buttons.isEmpty, let m = model, let list {
