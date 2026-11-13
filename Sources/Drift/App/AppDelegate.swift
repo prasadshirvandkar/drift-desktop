@@ -1154,6 +1154,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             // hover=TabRowView,1: that sidebar row hovered as if the pointer were on it (snapshots of
             // hover-only controls, #243) until the pointer moves or the sidebar changes. The URL pill
             // and favorite tiles take it too (#293), and the space dock's cells (#252).
+            // clickRow=<View[,n]>: a click in the middle of that sidebar row, as the pointer's would be.
+            // sidebarRows=<label>: the rows the sidebar shows: "v Name"/"> Name" for a group header,
+            // open or folded, a tab's title, "(Folder)" for a folder.
+            if let spec = dict["clickRow"] {
+                guard let row = ViewSnapshot.find(spec, in: main.window) as? SidebarRowView,
+                      let event = NSEvent.mouseEvent(with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                                     windowNumber: main.window?.windowNumber ?? 0, context: nil,
+                                                     eventNumber: 0, clickCount: 1, pressure: 1) else {
+                    DriftLog.note("clickRow: no visible \(spec)")
+                    return
+                }
+                row.click(event, at: NSPoint(x: row.bounds.midX, y: row.bounds.midY))
+                return
+            }
+            if let label = dict["sidebarRows"] {
+                guard let list = ViewSnapshot.find("SpaceListView", in: main.window) as? SpaceListView else { return }
+                let shown = list.rows.compactMap { row -> String? in
+                    switch row.content {
+                    case .groupHeader(let m): return (m.collapsed ? "> " : "v ") + m.title
+                    case .tab(let m): return m.title
+                    case .folder(let m): return "(\(m.title))"
+                    default: return nil
+                    }
+                }
+                DriftLog.note("sidebar rows \(label): " + shown.joined(separator: " | "))
+                return
+            }
             if let spec = dict["hover"] {
                 switch ViewSnapshot.find(spec, in: main.window) {
                 case let row as SidebarRowView: row.list?.debugHover(row)

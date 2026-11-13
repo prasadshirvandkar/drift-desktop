@@ -39,3 +39,15 @@ expect-log today tidy: .*Tech\[www\.theverge\.com,techcrunch\.com,arstechnica\.c
 expect-log today tidy: .*News\[www\.reuters\.com,www\.nytimes\.com\]
 expect-log today tidy: 127\.0\.0\.1 www\.walmart\.com
 expect-log Tidy Tabs: 5 tabs, 2 groups by rules, 0 by the model
+
+# A group folds and opens with a click on its header also while the open tab is outside it
+# (it didn't redraw then: only the open tab's peek told the rows). The open tab is the first page;
+# the first header is Etsy's, then Tech's.
+drift://debug?sidebarRows=open
+expect-log sidebar rows open: .*\| v Etsy \| [^|]+ \| [^|]+ \| v Tech \|
+drift://debug?clickRow=GroupHeaderRowView
+drift://debug?sidebarRows=folded
+expect-log sidebar rows folded: .*\| > Etsy \| v Tech \|
+drift://debug?clickRow=GroupHeaderRowView
+drift://debug?sidebarRows=reopened
+expect-log sidebar rows reopened: .*\| v Etsy \| [^|]+ \| [^|]+ \| v Tech \|

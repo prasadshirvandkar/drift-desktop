@@ -1684,6 +1684,9 @@ final class SidebarStore {
 
     private func notifyItemReaders(of old: WindowPrefs) {
         for id in old.expandedFolders.symmetricDifference(prefs.expandedFolders) { items.notify(id) }
+        // A tab group folding: its header and rows are read from here too. Missed, a group whose
+        // open tab is elsewhere didn't redraw (its peeks don't change), so it never closed.
+        for id in old.collapsedTabGroups.symmetricDifference(prefs.collapsedTabGroups) { items.notify(id) }
         for id in old.collapsedPinnedSpaces.symmetricDifference(prefs.collapsedPinnedSpaces) { items.notify(id) }
         for id in old.favoritesEmptyStateDismissed.symmetricDifference(prefs.favoritesEmptyStateDismissed) { items.notify(id) }
         for id in Set(old.peekedFolders.keys).union(prefs.peekedFolders.keys) where old.peekedFolders[id] != prefs.peekedFolders[id] {
