@@ -1016,10 +1016,8 @@ final class SpaceDockView: NSView {
     private var hovered: UUID? { didSet { if hovered != oldValue { hoverChanged() } } }
     private var reorder: (id: UUID, from: Int, to: Int, start: NSPoint, moved: Bool)?
     private var syncQueued = false
-    /// Drift: the open space's name beside the space icons, where the sidebar's header used to
-    /// show it (the header now names the pinned tabs). Left out when the dock has no room for it.
-    private let nameLabel = NSTextField(labelWithString: "")
-    private static let nameGap: CGFloat = 6
+    /// Drift: the open space's name sits in its cell after the icon (SpaceCellView.setName), where the
+    /// sidebar's header used to show it, so icon and name are one target. Left out without room.
     private static let maxNameWidth: CGFloat = 120
 
     init(store: SidebarStore, ui: SidebarUIState, actions: SidebarActions) {
@@ -1034,10 +1032,6 @@ final class SpaceDockView: NSView {
         plus.action = { [weak self] in self?.toggleCreationMenu() }
         addSubview(library)
         addSubview(plus)
-        nameLabel.font = .systemFont(ofSize: 12, weight: .semibold)
-        nameLabel.lineBreakMode = .byTruncatingTail
-        nameLabel.cell?.truncatesLastVisibleLine = true
-        addSubview(nameLabel)
         sync()
     }
 
@@ -1096,8 +1090,6 @@ final class SpaceDockView: NSView {
         library.colors = colors
         plus.colors = colors
         plus.isHidden = incognito
-        nameLabel.stringValue = spaces.first { $0.id == focused }?.title ?? ""
-        nameLabel.textColor = colors.sectionTitle
         let ids = spaces.map(\.id)
         for (id, c) in cells where !ids.contains(id) {
             c.removeFromSuperview()
@@ -1155,6 +1147,8 @@ final class SpaceDockView: NSView {
             c.setState(selected: id == focused, hovered: hovered == id && reorder == nil, pressed: reorder?.id == id,
                        wide: id == wide, squeezed: squeezed, colors: colors, animated: animated)
         }
+        let name = nameWidth
+        for (id, c) in cells { c.setName(width: id == focused ? name : 0) }
     }
 
     /// The room between the Library and + buttons: 217 pt in a 300 pt sidebar.
@@ -1163,25 +1157,32 @@ final class SpaceDockView: NSView {
     /// SpaceDock's widths, Arc's: 34 pt each until the share drops under 22, then the open space
     /// (or the hovered one, #252) keeps 22 and the others split the rest. The strip stays centred,
     /// so it never runs past the buttons.
-    private var cellWidths: [CGFloat] {
+    private var baseWidths: [CGFloat] {
         SpaceDock.widths(count: order.count, open: wide.flatMap { order.firstIndex(of: $0) }, room: room)
     }
 
-    /// The name's width beside the cells, 0 when there is none or no room for it.
+    /// The cells' widths, the open space's widened for its name.
+    private var cellWidths: [CGFloat] {
+        var ws = baseWidths
+        let name = nameWidth
+        if name > 0, let f = focused, let i = order.firstIndex(of: f) { ws[i] += SpaceCellView.nameGap + name }
+        return ws
+    }
+
+    /// The open space's name width in its cell, 0 when there is none or no room for it.
     private var nameWidth: CGFloat {
-        guard !order.isEmpty, !nameLabel.stringValue.isEmpty else { return 0 }
-        // A label needs a few points past its text, or the text field truncates it.
-        let w = min(Self.maxNameWidth, ceil(nameLabel.attributedStringValue.size().width) + 6)
-        let used = cellWidths.reduce(0, +) + Self.nameGap
+        guard let f = focused, let cell = cells[f], order.contains(f) else { return 0 }
+        let w = min(Self.maxNameWidth, cell.nameNeeds)
+        guard w > 0 else { return 0 }
+        let used = baseWidths.reduce(0, +) + SpaceCellView.nameGap
         guard room - used >= min(w, 48) else { return 0 }
         return min(w, room - used)
     }
 
-    /// Left edges of the cells, in order: the cells and the name centred together.
+    /// Left edges of the cells, in order, centred together.
     private var cellXs: [CGFloat] {
         let ws = cellWidths
-        let name = nameWidth
-        var x = (bounds.width - ws.reduce(0, +) - (name > 0 ? Self.nameGap + name : 0)) / 2
+        var x = (bounds.width - ws.reduce(0, +)) / 2
         return ws.map { w in defer { x += w }; return x }
     }
 
@@ -1197,12 +1198,6 @@ final class SpaceDockView: NSView {
         // A narrower sidebar can squeeze the dock into dots.
         refreshCells()
         placeCells(animated: false)
-        let name = nameWidth
-        nameLabel.isHidden = name == 0
-        if name > 0, let lastX = cellXs.last, let lastW = cellWidths.last {
-            let lh = nameLabel.intrinsicContentSize.height
-            nameLabel.frame = NSRect(x: lastX + lastW + Self.nameGap, y: (h - lh) / 2, width: name, height: lh)
-        }
     }
 
     /// The dragged space follows the pointer; the ones it passes slide a cell the other way, like
@@ -1366,6 +1361,11 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
         }
     }
     private var title = ""
+    /// Drift: the open space's name inside its cell, after the icon, so the two are one target
+    /// (hover, click, right-click, drops). 0 when the cell shows only the icon.
+    private(set) var nameWidth: CGFloat = 0
+    private let nameLabel = NSTextField(labelWithString: "")
+    static let nameGap: CGFloat = 2
     private var selected = false
     private var colors = SidebarColors()
     private var state: (Bool, Bool, Bool)?
@@ -1384,6 +1384,10 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
         emoji.alignment = .center
         emojiHolder.addSubview(emoji)
         addSubview(emojiHolder)
+        nameLabel.font = .systemFont(ofSize: 12, weight: .semibold)
+        nameLabel.lineBreakMode = .byTruncatingTail
+        nameLabel.isHidden = true
+        addSubview(nameLabel)
         dot.actions = ["bounds": NSNull(), "position": NSNull(), "backgroundColor": NSNull(), "hidden": NSNull(), "cornerRadius": NSNull()]
         layer?.addSublayer(dot)
         registerForDraggedTypes([.craSidebarItem])
@@ -1398,6 +1402,7 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
     func show(icon: SpaceIcon, title: String) {
         self.icon = icon
         self.title = title
+        nameLabel.stringValue = title
         setAccessibilityLabel(title)
         needsLayout = true
     }
@@ -1438,6 +1443,7 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
             .withAlphaComponent(SpaceDock.dotAlpha(dark: colors.isDark, lit: lit)).cgColor
         emojiHolder.alphaValue = lit ? 1 : 0.45
         symbol.contentTintColor = colors.textPrimary
+        nameLabel.textColor = colors.sectionTitle
         emojiHolder.layer?.filters = lit ? nil : [CIFilter(name: "CIColorControls", parameters: ["inputSaturation": 0.2])!]
         // Arc fills a hovered cell only when the dock has room; a squeezed one shows the icon instead.
         refreshFill(pressed || (hovered && !squeezed))
@@ -1458,20 +1464,42 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
         layer?.backgroundColor = (show ? fill : .clear).cgColor
     }
 
+    /// The width the name needs beside the icon (its text and the label's own few points).
+    var nameNeeds: CGFloat {
+        // The text, the label's own few points, and room after it inside the cell's fill.
+        title.isEmpty ? 0 : ceil(nameLabel.attributedStringValue.size().width) + 14
+    }
+
+    /// Shows the name in `width` points after the icon (0 hides it). The dock sets the cell wider by as much.
+    func setName(width: CGFloat) {
+        guard width != nameWidth else { return }
+        nameWidth = width
+        needsLayout = true
+    }
+
     override func layout() {
         super.layout()
-        emojiHolder.frame = bounds
+        // With the name, the icon keeps its own square at the start and the name takes the rest.
+        let named = nameWidth > 0
+        let iconW = named ? max(0, bounds.width - nameWidth - Self.nameGap) : bounds.width
+        let iconRect = NSRect(x: 0, y: 0, width: iconW, height: bounds.height)
+        emojiHolder.frame = iconRect
         // An icon only shows in a cell of 22 pt or more (squeezed cells are dots), so it keeps its size.
         let size: CGFloat = 13
         if emoji.font?.pointSize != size { emoji.font = .systemFont(ofSize: size) }
         let h = emoji.intrinsicContentSize.height
-        emoji.frame = NSRect(x: 0, y: (bounds.height - h) / 2, width: bounds.width, height: h)
-        symbol.frame = bounds
+        emoji.frame = NSRect(x: 0, y: (bounds.height - h) / 2, width: iconW, height: h)
+        symbol.frame = NSRect(origin: .zero, size: iconRect.size)
         symbol.symbolConfiguration = .init(pointSize: size - 2, weight: .medium)
         if case .dot(let d) = mark {
             dot.bounds = CGRect(x: 0, y: 0, width: d, height: d)
             dot.cornerRadius = d / 2
-            dot.position = CGPoint(x: bounds.midX, y: bounds.midY)
+            dot.position = CGPoint(x: iconRect.midX, y: iconRect.midY)
+        }
+        nameLabel.isHidden = !named
+        if named {
+            let lh = nameLabel.intrinsicContentSize.height
+            nameLabel.frame = NSRect(x: iconW + Self.nameGap, y: (bounds.height - lh) / 2, width: max(0, nameWidth - 8), height: lh)
         }
     }
 

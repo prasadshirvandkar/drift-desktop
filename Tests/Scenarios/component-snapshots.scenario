@@ -14,6 +14,10 @@ snapshot FolderRowView pinned-folder
 snapshot TabRowView today-tab-row
 snapshot NewTabRowView new-tab-row
 snapshot SpaceDockView space-dock
+# The open space's icon and name are one cell: hovered, the fill takes both.
+drift://debug?hover=SpaceCellView,1
+wait 0.5
+snapshot SpaceDockView space-dock-open-hover
 # Collapsed, Drift keeps the space icon at rest (Arc shows the chevron; X DM, 4 Nov).
 drift://debug?collapsePinned=1
 wait 1
