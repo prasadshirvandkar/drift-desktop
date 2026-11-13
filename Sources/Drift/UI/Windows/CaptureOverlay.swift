@@ -798,8 +798,6 @@ final class CaptureMenu: NSView {
         [Row(title: "Copy", symbol: "doc.on.doc.fill", action: .copy),
          Row(title: "Save...", symbol: "square.and.arrow.down.fill", action: .save),
          Row(title: "Send via iMessage...", symbol: "message.fill", action: .message)],
-        [Row(title: "Send To…", symbol: "paperplane.fill", action: .sendToEasel),
-         Row(title: "New Easel", symbol: "pencil.and.scribble", action: .newEasel)],
         [Row(title: "Retake", symbol: "arrow.counterclockwise", action: .retake)],
     ]
 

@@ -92,8 +92,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let startOnNewTab = LaunchStart.startsOnNewTab(enabled: store.settings.startOnNewTab, launch: launch)
         DriftLog.note("launch: \(launch)\(startOnNewTab ? ", on a new tab" : "")")
         if startOnNewTab { store.selectTab(nil, window: store.activeWindowID) }
-        // Before any page is made: an easel's tab opens its canvas.
-        EaselBrowser.register()
         // Arc's Boosts: each page on a boosted site gets its boosts; an edit shows at once.
         BrowserManager.boostFor = { [store] url in
             guard store.settings.boostsEnabled else { return nil }
@@ -523,10 +521,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // Arc's Air Traffic Control: the first matching route, else the default
         // ("Links from other apps open in Little Arc").
         switch store.settings.destination(forExternalURL: url) {
-        case .littleWindow(let space):
-            // #258: the route's space names the page's profile and where ⌘O sends it.
-            openLittleWindow(url: url, space: openableSpace(space))
-            return
+        case .littleWindow:
+            // Little Windows are not part of Drift: the link opens as a normal tab.
+            store.createTab(url: url, select: true)
         case .space(let id) where store.space(id) != nil:
             store.createTab(url: url, in: id, select: true)
         case .space, .mostRecentSpace:
@@ -814,7 +811,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // drift:// is Drift's scripting scheme; a page must not drive it.
         if url.lowercased().hasPrefix("drift:") { return }
         switch kind {
-        case .little where !fromIncognito: openLittleWindow(url: url, space: space)
+        case .little: openNewWindow(incognito: fromIncognito, url: url)
         case .incognito: openNewWindow(incognito: true, url: url)
         default: openNewWindow(incognito: fromIncognito, url: url)
         }
@@ -2061,7 +2058,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         let current = store.selectedTabID
         switch id {
-        case "newLittleWindow": openLittleWindow(url: "")
+        case "newLittleWindow": openNewWindow()
         case "closeLittleWindows": closeLittleWindows()
         case "promoteLittleWindow", "littleWindowOpenInMenu": break  // only meaningful while a little window is key
         case "newTab": main.openCommandBar(.newTab)
@@ -2077,10 +2074,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "newProfile": if !main.isIncognito, let w = main.window { main.showNewProfileDialog(over: w) }
         case "share": main.shareSelectedPage()
         case "newBoost": main.openBoostEditor()
-        case "newEasel":
-            guard !main.isIncognito else { break }
-            let easel = Easel()
-            _ = store.createTab(url: easel.url, title: easel.title, select: true, window: main.windowID)
+        case "newEasel": break
         case "editSpace": if !main.isStandalone { main.showSpaceEditor(space: store.focusedSpace) }
         case "changeProfile": if !main.isStandalone { main.showChangeProfileDialog(forSpace: store.focusedSpace.id) }
         case "deleteSpace": if !main.isStandalone { confirmDeleteSpace(store.focusedSpace) }
@@ -2174,7 +2168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "viewArchive": main.showLibrary(.archive)
         case "viewDownloads": main.showLibrary(.downloads)
         case "viewMedia": main.showLibrary(.media)
-        case "viewEasels": main.showLibrary(.easels)
+        case "viewEasels": break
         case "viewBoosts": main.showLibrary(.boosts)
         case "goBack": main.goBack()
         case "goForward": main.currentBrowser?.goForward()
