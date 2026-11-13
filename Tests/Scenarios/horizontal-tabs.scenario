@@ -14,7 +14,7 @@ wait 1
 drift://debug?todayTree=start
 expect-log today start: 127\.0\.0\.1 charlie\.example bravo\.example alpha\.example$
 drift://debug?stripTabs=start
-expect-log strip start: h=42 \|
+expect-log strip start: h=42 top=42 shown=1 \|
 
 # The first tab dragged past the third: it lands after it.
 drift://debug?stripDrag=0,2
@@ -27,15 +27,16 @@ wait 1
 drift://debug?todayTree=back
 expect-log today back: 127\.0\.0\.1 charlie\.example bravo\.example alpha\.example$
 
-# ⌘S hides the strip and brings it back.
+# ⌘S hides the strip and brings it back, sliding: the card ends up 6 pt from the window's top with
+# the strip gone, and back under the strip's 42 pt when it shows.
 drift://debug?toggleTabs=1
 wait 1
 drift://debug?stripTabs=hidden
-expect-log strip hidden: h=0 \|
+expect-log strip hidden: h=0 top=6 shown=0 \|
 drift://debug?toggleTabs=1
 wait 1
 drift://debug?stripTabs=shown
-expect-log strip shown: h=42 \|
+expect-log strip shown: h=42 top=42 shown=1 \|
 
 # Right-click on a strip tab: the sidebar's tab menu. Pin Tab from it pins the tab, whose menu
 # then offers Unpin Tab. Pinned tabs as icons: a pinned tab is icon-only in the strip, and has its
@@ -49,11 +50,11 @@ expect-log strip menu 0: Unpin Tab\|.*Close and Keep Pinned\|Archive Tab$
 drift://debug?pinnedIcons=1
 wait 1
 drift://debug?stripTabs=icons
-expect-log strip icons: h=42 \| ◻ [^|]+ \| [^◻|]+ \|
+expect-log strip icons: h=42 .*\| ◻ [^|]+ \| [^◻|]+ \|
 drift://debug?pinnedIcons=0
 wait 1
 drift://debug?stripTabs=titles
-expect-log strip titles: h=42 \| [^◻|]+ \| [^◻|]+ \|
+expect-log strip titles: h=42 .*\| [^◻|]+ \| [^◻|]+ \|
 
 # A search typed into a pinned tab (⌘L) opens in a new Today tab and leaves the pinned page be,
 # also when the pinned page is the search engine's own.

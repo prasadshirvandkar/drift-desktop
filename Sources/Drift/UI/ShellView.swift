@@ -37,6 +37,47 @@ final class ShellView: NSView {
     let tabStrip = TabStripView()
     /// Its height while it shows; 0 when the setting is off.
     var tabStripHeight: CGFloat = 0 { didSet { if tabStripHeight != oldValue { needsLayout = true } } }
+    /// While the strip slides in or out, it keeps the frame its animation gives it.
+    private var tabStripSliding = false
+
+    /// ⌘S with horizontal tabs: the page's card glides up into the strip's room, or down out of
+    /// it, as the sidebar's slide moves it; the strip fades and rises with it, or drops in.
+    func setTabStripHeight(_ height: CGFloat, animated: Bool) {
+        guard height != tabStripHeight else { return }
+        guard animated, window != nil, sidebarSlide == nil, !contentFullscreen, !tabStripSliding else {
+            tabStripHeight = height
+            return
+        }
+        let showing = height > 0
+        let full = showing ? height : tabStripHeight
+        let shown = NSRect(x: 0, y: bounds.height - full, width: bounds.width, height: full)
+        let raised = shown.offsetBy(dx: 0, dy: 12)
+        tabStripSliding = true
+        tabStrip.isHidden = false
+        if showing {
+            tabStrip.frame = raised
+            tabStrip.alphaValue = 0
+        }
+        tabStripHeight = height
+        // Longer than the sidebar's 85 ms: the strip is a short way to travel, and that quick it
+        // would read as a jump.
+        let duration: TimeInterval = 0.22
+        animateSidebar(visible: sidebarVisible, floating: floatingSidebar, fullscreen: contentFullscreen, width: sidebarWidth, duration: duration)
+        let c = SidebarMotion.curve
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = duration
+            ctx.timingFunction = CAMediaTimingFunction(controlPoints: Float(c.0), Float(c.1), Float(c.2), Float(c.3))
+            tabStrip.animator().frame = showing ? shown : raised
+            tabStrip.animator().alphaValue = showing ? 1 : 0
+        }, completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.tabStripSliding = false
+                self.tabStrip.alphaValue = 1
+                self.needsLayout = true
+            }
+        })
+    }
 
     /// The strip of tab icons left of the page while the sidebar is hidden (TabIconRailView).
     let iconRail = TabIconRailView()
@@ -760,8 +801,10 @@ final class ShellView: NSView {
         backgroundHost.frame = bounds
         iconRail.frame = NSRect(x: 0, y: 0, width: max(iconRailWidth, 1), height: bounds.height)
         iconRail.isHidden = iconRailWidth == 0 || sidebarVisible || contentFullscreen
-        tabStrip.frame = NSRect(x: 0, y: bounds.height - max(tabStripHeight, 1), width: bounds.width, height: max(tabStripHeight, 1))
-        tabStrip.isHidden = tabStripHeight == 0 || contentFullscreen
+        if !tabStripSliding {
+            tabStrip.frame = NSRect(x: 0, y: bounds.height - max(tabStripHeight, 1), width: bounds.width, height: max(tabStripHeight, 1))
+            tabStrip.isHidden = tabStripHeight == 0 || contentFullscreen
+        }
         // In full screen the window's buttons are gone from the corner.
         tabStrip.leading = windowFullscreen ? 12 : 78
         if animatingFrames { layoutContentChildren(); return }

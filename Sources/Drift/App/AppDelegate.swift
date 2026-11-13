@@ -1172,7 +1172,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             // index to, as a pointer would. toggleTabs: ⌘S. pinFirst: the first Today tab pinned.
             // pinnedIcons=0|1: Settings ▸ "Pinned tabs as icons".
             if let label = dict["stripTabs"] {
-                DriftLog.note("strip \(label): h=\(Int(main.shell.tabStripHeight)) | " + main.shell.tabStrip.testTabs().joined(separator: " | "))
+                let shell: ShellView = main.shell
+                let gap = Int((shell.bounds.height - shell.contentContainer.frame.maxY).rounded())
+                let shown = !shell.tabStrip.isHidden && shell.tabStrip.alphaValue > 0
+                DriftLog.note("strip \(label): h=\(Int(shell.tabStripHeight)) top=\(gap) shown=\(shown ? 1 : 0) | " + shell.tabStrip.testTabs().joined(separator: " | "))
                 return
             }
             if let spec = dict["stripDrag"] {

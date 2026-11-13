@@ -647,7 +647,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// window's buttons, which stay out while the sidebar they normally sit in is gone.
     private func syncTabStrip(space: Space) {
         let on = store.settings.horizontalTabs && !isBlank && tabStripVisible
-        shell.tabStripHeight = on ? TabStripView.height : 0
+        // ⌘S slides it; turning the layout on or off, or a Blank window, just sets it.
+        shell.setTabStripHeight(on ? TabStripView.height : 0,
+                                animated: store.settings.horizontalTabs && !isBlank && window?.isVisible == true)
         (window as? DriftWindow)?.trafficLightsHidden = !sidebarVisible && !on
         guard on else { return }
         let strip = shell.tabStrip
