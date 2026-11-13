@@ -139,6 +139,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         window.trafficLightsHidden = !sidebarVisible && !store.settings.horizontalTabs
         lastSidebarWidth = CGFloat(store.prefs.sidebarWidth)
         window.contentView = shell
+        // A scenario's test copy runs behind the person's windows: the real pointer passing over it
+        // lit hovers in its snapshots at random. Its hovers come from drift://debug?hover instead.
+        if HitchMonitor.background { window.ignoresMouseEvents = true }
         window.backgroundColor = NSColor(palette.gradientColors.first ?? .gray)
 
         browsers = BrowserManager(store: store, favicons: app.favicons, container: shell.parkingView, clock: app.composition.clock)
