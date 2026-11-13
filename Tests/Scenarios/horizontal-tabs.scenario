@@ -37,8 +37,15 @@ wait 1
 drift://debug?stripTabs=shown
 expect-log strip shown: h=42 \|
 
-# Pinned tabs as icons: a pinned tab is icon-only in the strip, and has its title without it.
-drift://debug?pinFirst=1
+# Right-click on a strip tab: the sidebar's tab menu. Pin Tab from it pins the tab, whose menu
+# then offers Unpin Tab. Pinned tabs as icons: a pinned tab is icon-only in the strip, and has its
+# title without it.
+drift://debug?stripMenu=0
+expect-log strip menu 0: Pin Tab\|Add to Favorites\|──\|Change Icon…\|Rename…\|.*Duplicate\|Copy Link\|.*Move to Space ▸.*\|Archive(\|Archive Tabs Below)?$
+drift://debug?stripMenu=0&run=Pin%20Tab
+wait 1
+drift://debug?stripMenu=0
+expect-log strip menu 0: Unpin Tab\|.*Close and Keep Pinned\|Archive Tab$
 drift://debug?pinnedIcons=1
 wait 1
 drift://debug?stripTabs=icons

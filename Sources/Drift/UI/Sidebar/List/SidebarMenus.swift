@@ -46,36 +46,73 @@ enum SidebarMenus {
     }
 
 
+    /// What a tab's menu works with, from the sidebar's list or the horizontal tab strip. `rename`
+    /// starts renaming an item: in place in the sidebar, in a sheet from the strip.
+    struct Context {
+        let store: SidebarStore
+        let ui: SidebarUIState
+        let actions: SidebarActions
+        let favicons: FaviconCache
+        let rename: @MainActor (UUID) -> Void
+
+        init(list: SpaceListView) {
+            store = list.store
+            ui = list.ui
+            actions = list.actions
+            favicons = list.favicons
+            rename = { @MainActor [ui = list.ui] in ui.renamingID = $0 }
+        }
+
+        init(store: SidebarStore, ui: SidebarUIState, actions: SidebarActions, favicons: FaviconCache, rename: @escaping @MainActor (UUID) -> Void) {
+            self.store = store
+            self.ui = ui
+            self.actions = actions
+            self.favicons = favicons
+            self.rename = rename
+        }
+    }
+
     // MARK: Tab groups
 
-    /// Arc's Tab Group Context Menu: one item, "Remove header" (the tabs stay, loose).
-    static func tabGroup(_ id: UUID, list: SpaceListView) -> NSMenu {
+    /// Arc's Tab Group Context Menu, "Remove header" (the tabs stay, loose), with Rename Group… first.
+    static func tabGroup(_ id: UUID, list: SpaceListView) -> NSMenu { tabGroup(id, Context(list: list)) }
+
+    static func tabGroup(_ id: UUID, _ c: Context) -> NSMenu {
         let menu = menu()
-        add(menu, "Remove header") { list.store.removeGroupHeader(id) }
+        add(menu, "Rename Group…") { RenameSheet.run(id, store: c.store, window: NSApp.keyWindow) }
+        menu.addItem(.separator())
+        add(menu, "Remove header") { c.store.removeGroupHeader(id) }
         return menu
     }
 
     // MARK: Tabs
 
     static func tab(_ m: TabRowModel, list: SpaceListView) -> NSMenu {
-        let store = list.store, ui = list.ui, actions = list.actions
-        let id = m.id
+        if list.closeGroup(for: m.id).count > 1 { return picked(list.ui.group(for: m.id, in: list.store), clicked: m.id, list: list) }
+        return tab(m.id, Context(list: list))
+    }
+
+    /// A tab's menu. Pinned and "navigated away" (a pinned tab off its pinned page) come from the store.
+    static func tab(_ id: UUID, _ c: Context) -> NSMenu {
+        let store = c.store, ui = c.ui, actions = c.actions
         let menu = menu()
-        if list.closeGroup(for: id).count > 1 { return picked(ui.group(for: id, in: store), clicked: id, list: list) }
         guard let item = store.item(id), let tab = item.tab else { return menu }
-        if m.pinned {
+        let pinned = store.isPinned(id) && !store.isFavorite(id)
+        let navigatedAway = pinned && tab.url != tab.savedURL && !tab.savedURL.isEmpty
+        let favorite = store.isFavorite(id)
+        if pinned {
             add(menu, action: "pinTab", "Unpin Tab") { store.unpinTab(id) }
-        } else {
+        } else if !favorite {
             add(menu, action: "pinTab", "Pin Tab") { store.pinTab(id) }
         }
-        if store.isFavorite(id) {
+        if favorite {
             add(menu, action: "favoriteTab", "Remove from Favorites") { store.removeFromFavorites(id) }
         } else {
             add(menu, action: "favoriteTab", "Add to Favorites") { store.addToFavorites(id) }
         }
         menu.addItem(.separator())
         // Arc's Today and pinned tab menus: Change Icon…, as Favorites have it.
-        let favicons = list.favicons
+        let favicons = c.favicons
         add(menu, "Change Icon…") {
             let panel = NSOpenPanel()
             panel.allowedContentTypes = [.image]
@@ -93,9 +130,9 @@ enum SidebarMenus {
                 favicons.removeCustomIcon(key)
             }
         }
-        add(menu, action: "renameTab", "Rename…") { ui.renamingID = id }
+        add(menu, action: "renameTab", "Rename…") { c.rename(id) }
         if item.title != nil { add(menu, "Use Page Title") { store.rename(id, to: nil) } }
-        if m.pinned, tab.liveItemURL == nil { pinnedURLItems(menu, id, navigatedAway: m.navigatedAway, store: store, actions: actions) }
+        if pinned, tab.liveItemURL == nil { pinnedURLItems(menu, id, navigatedAway: navigatedAway, store: store, actions: actions) }
         // Arc: "Add Split View" on the open tab, "Open in Split View" on any other.
         if store.isSelected(id, window: ui.windowID) {
             add(menu, action: "addSplitView", "Add Split View") { actions.performAction("addSplitView") }
@@ -111,18 +148,24 @@ enum SidebarMenus {
             store.setMuted(id, !tab.muted)
             actions.performAction("muteTab:\(id)")
         }
-        if m.pinned, m.navigatedAway {
+        if pinned, navigatedAway {
             menu.addItem(.separator())
             add(menu, action: "resetTab", "Back to Pinned Page") { actions.resetPinnedTab(id) }
         }
-        menu.addItem(.separator())
-        let spaces = submenu(menu, "Move to Space")
-        for s in store.orderedSpaces {
-            add(spaces, s.labeled, enabled: !store.isInSpace(id, s.id)) { store.moveTab(id, toSpace: s.id, window: ui.windowID) }
+        if !favorite {
+            menu.addItem(.separator())
+            let spaces = submenu(menu, "Move to Space")
+            for s in store.orderedSpaces {
+                add(spaces, s.labeled, enabled: !store.isInSpace(id, s.id)) { store.moveTab(id, toSpace: s.id, window: ui.windowID) }
+            }
+            folderItems(menu, [id], c)
         }
-        folderItems(menu, [id], list: list)
         menu.addItem(.separator())
-        if m.pinned {
+        if favorite {
+            // A favorite (the strip's space pill) closes and stays; it has no archive.
+            add(menu, action: "closeTab", "Close") { actions.closeTab(id) }
+                .isEnabled = store.isSelected(id, window: ui.windowID) || ui.loadedTabIDs.contains(id)
+        } else if pinned {
             if store.isSelected(id, window: ui.windowID) || ui.loadedTabIDs.contains(id) {
                 add(menu, action: "closeTab", "Close and Keep Pinned") { actions.closeTab(id) }
             }
@@ -216,7 +259,11 @@ enum SidebarMenus {
 
     /// Move to Folder / New Folder for this tab, or for every picked tab.
     private static func folderItems(_ menu: NSMenu, _ ids: [UUID], list: SpaceListView) {
-        let store = list.store, ui = list.ui
+        folderItems(menu, ids, Context(list: list))
+    }
+
+    private static func folderItems(_ menu: NSMenu, _ ids: [UUID], _ c: Context) {
+        let store = c.store, ui = c.ui
         let folders = store.children(of: store.focusedSpace(window: ui.windowID).pinnedContainerID).filter { $0.isFolder && !$0.isLiveFolder }
         if !folders.isEmpty {
             let sub = submenu(menu, ids.count > 1 ? "Move \(ids.count) Tabs to Folder" : "Move to Folder")
@@ -227,7 +274,7 @@ enum SidebarMenus {
             }
         }
         add(menu, ids.count > 1 ? "New Folder with \(ids.count) Tabs" : "New Folder with Tab") {
-            ui.renamingID = store.createFolder(with: ids).id
+            c.rename(store.createFolder(with: ids).id)
         }
     }
 
@@ -485,5 +532,30 @@ enum SidebarMenus {
             add(menu, "Show Space Header") { store.settings.showSpaceHeaderOnSingleSpace = true }
         }
         return menu
+    }
+}
+
+/// Renaming from where there's no row to edit in place (the horizontal tab strip): a sheet with the
+/// name, empty for the page's own title.
+@MainActor
+enum RenameSheet {
+    static func run(_ id: UUID, store: SidebarStore, window: NSWindow?) {
+        guard let item = store.item(id) else { return }
+        let alert = NSAlert()
+        let kind = item.isTabGroup ? "Group" : item.isFolder ? "Folder" : "Tab"
+        alert.messageText = "Rename \(kind)"
+        alert.addButton(withTitle: "Rename")
+        alert.addButton(withTitle: "Cancel")
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.stringValue = item.title ?? item.displayTitle
+        field.placeholderString = item.tab != nil ? "Page title" : kind
+        alert.accessoryView = field
+        alert.window.initialFirstResponder = field
+        let done: (NSApplication.ModalResponse) -> Void = { response in
+            guard response == .alertFirstButtonReturn else { return }
+            let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            store.rename(id, to: name.isEmpty && item.tab != nil ? nil : (name.isEmpty ? item.title : name))
+        }
+        if let window { alert.beginSheetModal(for: window, completionHandler: done) } else { done(alert.runModal()) }
     }
 }

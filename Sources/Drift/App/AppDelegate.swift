@@ -1181,6 +1181,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 return
             }
             if dict["toggleTabs"] != nil { main.toggleSidebar(); return }
+            // stripMenu=<n>[&run=<title>]: the right-click menu of the strip's tab at index n, logged
+            // as "|"-separated titles; run picks the row of that title.
+            if let n = dict["stripMenu"].flatMap(Int.init) {
+                guard let menu = main.shell.tabStrip.testMenu(n) else { DriftLog.note("strip menu \(n): none"); return }
+                let titles = menu.items.map { $0.isSeparatorItem ? "──" : $0.title + ($0.submenu != nil ? " ▸" : "") }
+                DriftLog.note("strip menu \(n): " + titles.joined(separator: "|"))
+                if let run = dict["run"], let item = menu.items.first(where: { $0.title == run }) {
+                    menu.performActionForItem(at: menu.index(of: item))
+                }
+                return
+            }
             if dict["pinFirst"] != nil {
                 let space = store.focusedSpace(window: main.windowID)
                 if let first = store.children(of: space.todayContainerID).first(where: \.isTab) {

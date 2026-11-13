@@ -61,6 +61,9 @@ final class TabStripView: NSView {
     var onNewTab: () -> Void = {}
     var onSpace: (UUID) -> Void = { _ in }
     var onToggleGroup: (UUID) -> Void = { _ in }
+    /// The right-click menu of a tab (a favorite's too) or a group's name.
+    var tabMenu: (UUID) -> NSMenu? = { _ in nil }
+    var groupMenu: (UUID) -> NSMenu? = { _ in nil }
     /// A tab dropped next to another: (tab, neighbour, after the neighbour rather than before).
     var onMove: (UUID, UUID, Bool) -> Void = { _, _, _ in }
     /// The tab's icon for a favicon key; nil draws a globe.
@@ -107,6 +110,7 @@ final class TabStripView: NSView {
         addSubview(spacePill)
         spacePill.onSpaceMenu = { [weak self] in self?.showSpaceMenu() }
         spacePill.onSelect = { [weak self] in self?.onSelect($0) }
+        spacePill.onMenu = { [weak self] in self?.tabMenu($0) }
         newTab.onPress = { [weak self] in self?.onNewTab() }
         addSubview(newTab)
         setAccessibilityElement(true)
@@ -170,6 +174,7 @@ final class TabStripView: NSView {
             v.onPress = { [weak self] in self?.onSelect(item.id) }
             v.onClose = { [weak self] in self?.onClose(item.id) }
             v.onDrag = { [weak self] phase, event in self?.drag(item.id, phase, event) }
+            v.onMenu = { [weak self] in self?.tabMenu(item.id) }
             v.apply(item, image: icon(item.iconKey), dark: dark, openFill: openFill)
         }
         for e in entries {
@@ -192,6 +197,7 @@ final class TabStripView: NSView {
                     return c
                 }()
                 chip.onPress = { [weak self] in self?.onToggleGroup(g.id) }
+                chip.onMenu = { [weak self] in self?.groupMenu(g.id) }
                 chip.apply(title: g.title, collapsed: g.collapsed, dark: dark)
                 for t in g.tabs { tabView(t) }
             }
@@ -396,6 +402,12 @@ final class TabStripView: NSView {
     /// The tabs left to right, as their titles ("◻ " before an icon-only one).
     func testTabs() -> [String] { shownTabs.map { ($0.isIconOnly ? "◻ " : "") + $0.title } }
 
+    /// The right-click menu of the tab at `index`.
+    func testMenu(_ index: Int) -> NSMenu? {
+        let tabs = shownTabs
+        return tabs.indices.contains(index) ? tabs[index].onMenu() : nil
+    }
+
     /// The tab at index `from` pressed, dragged in steps till its middle passes the middle of the
     /// tab at `to`, and let go: what a pointer does.
     func testDrag(from: Int, to: Int) {
@@ -461,6 +473,7 @@ private final class StripTabView: NSView {
     var onPress: () -> Void = {}
     var onClose: () -> Void = {}
     fileprivate var onDrag: (TabStripView.DragPhase, NSEvent) -> Void = { _, _ in }
+    var onMenu: () -> NSMenu? = { nil }
     private var downAt: NSPoint?
     private var dragging = false
     private var iconOnly = false
@@ -615,9 +628,15 @@ private final class StripTabView: NSView {
     /// A press on a tab picks it or drags it, never the window.
     override var mouseDownCanMoveWindow: Bool { false }
     override func mouseDown(with event: NSEvent) {
+        // ⌃-click is a right-click.
+        if event.modifierFlags.contains(.control), let menu = onMenu() {
+            NSMenu.popUpContextMenu(menu, with: event, for: self)
+            return
+        }
         downAt = event.locationInWindow
         dragging = false
     }
+    override func menu(for event: NSEvent) -> NSMenu? { onMenu() }
     override func mouseDragged(with event: NSEvent) {
         guard let start = downAt else { return }
         if !dragging {
@@ -653,6 +672,7 @@ private final class StripTabView: NSView {
 private final class StripSpacePill: NSView {
     var onSpaceMenu: () -> Void = {}
     var onSelect: (UUID) -> Void = { _ in }
+    var onMenu: (UUID) -> NSMenu? = { _ in nil }
     private let name = NSTextField(labelWithString: "")
     private var icons: [StripIconButton] = []
     private var nameHovered = false { didSet { if nameHovered != oldValue { refreshName() } } }
@@ -698,6 +718,7 @@ private final class StripSpacePill: NSView {
             b.apply(image: icon(f.iconKey), selected: f.selected, dark: dark, help: f.title)
             let id = f.id
             b.onPress = { [weak self] in self?.onSelect(id) }
+            b.onMenu = { [weak self] in self?.onMenu(id) }
         }
         refreshName()
         needsLayout = true
@@ -745,6 +766,8 @@ private final class StripSpacePill: NSView {
 @MainActor
 private final class StripIconButton: NSView {
     var onPress: () -> Void = {}
+    var onMenu: () -> NSMenu? = { nil }
+    override func menu(for event: NSEvent) -> NSMenu? { onMenu() }
     private let imageView = NSImageView()
     private var selected = false
     private var dark = true
@@ -800,6 +823,7 @@ private final class StripIconButton: NSView {
 @MainActor
 private final class StripGroupChip: NSView {
     var onPress: () -> Void = {}
+    var onMenu: () -> NSMenu? = { nil }
     private let label = NSTextField(labelWithString: "")
     private let chevron = NSImageView()
     private var dark = true
@@ -855,10 +879,13 @@ private final class StripGroupChip: NSView {
     }
     override func mouseEntered(with event: NSEvent) { hovered = true }
     override func mouseExited(with event: NSEvent) { hovered = false }
-    override func mouseDown(with event: NSEvent) {}
-    override func mouseUp(with event: NSEvent) {
-        if bounds.contains(convert(event.locationInWindow, from: nil)) { onPress() }
+    override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control), let menu = onMenu() { NSMenu.popUpContextMenu(menu, with: event, for: self) }
     }
+    override func mouseUp(with event: NSEvent) {
+        if !event.modifierFlags.contains(.control), bounds.contains(convert(event.locationInWindow, from: nil)) { onPress() }
+    }
+    override func menu(for event: NSEvent) -> NSMenu? { onMenu() }
     override func accessibilityPerformPress() -> Bool { onPress(); return true }
 }
 

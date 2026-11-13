@@ -666,6 +666,22 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             guard let self else { return }
             self.store.setExpanded(id, !self.store.isExpanded(id))
         }
+        // Right-click: the sidebar's own menus, renaming in a sheet as there's no row to edit here.
+        let menuContext = SidebarMenus.Context(store: store, ui: sidebarUI, actions: sidebarActions, favicons: app.favicons) { [weak self] id in
+            guard let self else { return }
+            RenameSheet.run(id, store: self.store, window: self.window)
+        }
+        strip.tabMenu = { [weak self] id in
+            guard let self else { return nil }
+            // A split shows as its first pane: its menu is the split's.
+            if let p = self.store.item(id)?.parentID, let split = self.store.item(p), split.isSplit {
+                let panes = self.store.children(of: split.id).filter(\.isTab).map { ($0.id, $0.displayTitle) }
+                let open = panes.contains { self.store.isSelected($0.0, window: self.windowID) }
+                return SidebarMenus.split(split.id, panes: panes, open: open, store: self.store, ui: self.sidebarUI, actions: self.sidebarActions) { _ in }
+            }
+            return SidebarMenus.tab(id, menuContext)
+        }
+        strip.groupMenu = { id in SidebarMenus.tabGroup(id, menuContext) }
         strip.onMove = { [weak self] id, next, after in
             guard let self else { return }
             // A split shows as its first pane: it's the split that moves, or is moved next to.
