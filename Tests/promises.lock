@@ -579,7 +579,7 @@
 #340   Packages/DriftCore/Tests/DriftCoreTests/LibraryWidthTests.swift::hiddenSidebarKeepsTheWholeCard  cede5edc3f1d
 #340   Packages/DriftCore/Tests/DriftCoreTests/LibraryWidthTests.swift::narrowerLibraryLeavesNoGap  60426ce8873d
 #340   Packages/DriftCore/Tests/DriftCoreTests/LibraryWidthTests.swift::pageKeepsItsWidth  91e33f2893c6
-#340   Tests/Scenarios/library-keeps-page.scenario  213a43573de5
+#340   Tests/Scenarios/library-keeps-page.scenario  a19e44eb66e1
 #341   Tests/FloatingSidebarTests.swift::staysInsideTheWindowsCorners  47752aeeee63
 #344   Packages/DriftCore/Tests/DriftCoreTests/SidebarAddressEditTests.swift::aPinnedTabSendsAnotherHostToANewTab  3973017c2629
 #344   Packages/DriftCore/Tests/DriftCoreTests/SidebarAddressEditTests.swift::clickEditsInPlaceOnlyWhenTurnedOnAndATabIsSelected  3fe8baab25bc
