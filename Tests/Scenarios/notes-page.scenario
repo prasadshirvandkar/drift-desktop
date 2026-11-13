@@ -21,3 +21,27 @@ wait 2
 drift://debug?cdp=Runtime.evaluate&params={"expression":"location.href.concat(' | ',document.getElementById('notes').value)"}
 expect-log Drift cdp Runtime\.evaluate .*https://notes\.drift/ \| hello from the file(\\n)? and typed
 reject-log overwritten
+
+# Lists carry on: Return after "- one" starts "- ", Return on the empty item ends the list,
+# and a numbered item counts up.
+drift://debug?pageJS=(a=>{a.value='';a.focus()})(document.getElementById('notes'))
+pace 0.5
+drift://debug?cdp=Input.insertText&params={"text":"- one"}
+drift://debug?cdp=Input.dispatchKeyEvent&params={"type":"keyDown","key":"Enter","code":"Enter","windowsVirtualKeyCode":13}
+drift://debug?cdp=Input.insertText&params={"text":"two"}
+drift://debug?cdp=Input.dispatchKeyEvent&params={"type":"keyDown","key":"Enter","code":"Enter","windowsVirtualKeyCode":13}
+drift://debug?cdp=Input.dispatchKeyEvent&params={"type":"keyDown","key":"Enter","code":"Enter","windowsVirtualKeyCode":13}
+drift://debug?cdp=Input.insertText&params={"text":"1. a"}
+drift://debug?cdp=Input.dispatchKeyEvent&params={"type":"keyDown","key":"Enter","code":"Enter","windowsVirtualKeyCode":13}
+drift://debug?cdp=Input.insertText&params={"text":"b"}
+pace 0.2
+wait 0.5
+drift://debug?cdp=Runtime.evaluate&params={"expression":"JSON.stringify(document.getElementById('notes').value)"}
+expect-log Drift cdp Runtime\.evaluate .*- one\\\\n- two\\\\n1\. a\\\\n2\. b
+# A background picked from the look panel is kept in Drift and comes back after a reload.
+drift://debug?pageJS=document.querySelector('.swatch[data-value=plum]').click()
+wait 1
+drift://action/reload
+wait 2
+drift://debug?cdp=Runtime.evaluate&params={"expression":"'bg='.concat(getComputedStyle(document.body).backgroundColor)"}
+expect-log Drift cdp Runtime\.evaluate .*bg=rgb\(42, 30, 51\)

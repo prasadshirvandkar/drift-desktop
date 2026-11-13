@@ -1296,6 +1296,18 @@ static bool IsNotesURL(const std::string& url) {
     return g_notesPage && (url == "https://notes.drift" || url.compare(0, base.size(), base) == 0);
 }
 
+// The page's look (notes-settings.json beside notes.txt), as JSON safe to put in a <script>:
+// read back through NSJSONSerialization so only an object comes out, with "<" escaped.
+static NSString* NotesSettingsJSON() {
+    NSString* path = [g_notesPath.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"notes-settings.json"];
+    NSData* data = [NSData dataWithContentsOfFile:path];
+    id object = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+    if (![object isKindOfClass:NSDictionary.class]) return @"{}";
+    NSData* clean = [NSJSONSerialization dataWithJSONObject:object options:0 error:nil];
+    NSString* json = clean ? [[NSString alloc] initWithData:clean encoding:NSUTF8StringEncoding] : nil;
+    return [json stringByReplacingOccurrencesOfString:@"<" withString:@"\\u003c"] ?: @"{}";
+}
+
 static NSString* NotesText() {
     std::lock_guard<std::mutex> lock(g_notesLock);
     return [NSString stringWithContentsOfFile:g_notesPath encoding:NSUTF8StringEncoding error:nil] ?: @"";
@@ -1315,12 +1327,13 @@ public:
             text = [[[text stringByReplacingOccurrencesOfString:@"&" withString:@"&amp;"]
                      stringByReplacingOccurrencesOfString:@"<" withString:@"&lt;"]
                     stringByReplacingOccurrencesOfString:@">" withString:@"&gt;"];
-            NSString* html = [[g_notesPage stringByReplacingOccurrencesOfString:@"{{TOKEN}}" withString:g_notesToken]
+            NSString* html = [[[g_notesPage stringByReplacingOccurrencesOfString:@"{{TOKEN}}" withString:g_notesToken]
+                               stringByReplacingOccurrencesOfString:@"{{SETTINGS}}" withString:NotesSettingsJSON()]
                               stringByReplacingOccurrencesOfString:@"{{TEXT}}" withString:text];
             Respond(200, "text/html; charset=utf-8", html.UTF8String);
         } else if (method == "GET" && path == "/text" && trusted) {
             Respond(200, "text/plain; charset=utf-8", NotesText().UTF8String);
-        } else if (method == "POST" && path == "/save" && trusted) {
+        } else if (method == "POST" && (path == "/save" || path == "/settings") && trusted) {
             std::string body;
             if (CefRefPtr<CefPostData> post = request->GetPostData()) {
                 CefPostData::ElementVector elements;
@@ -1334,7 +1347,16 @@ public:
             }
             NSString* text = [[NSString alloc] initWithBytes:body.data() length:body.size() encoding:NSUTF8StringEncoding];
             BOOL saved = NO;
-            if (text) {
+            if (path == "/settings") {
+                // Only a small JSON object is kept.
+                NSData* data = [NSData dataWithBytes:body.data() length:body.size()];
+                id object = body.size() < 16384 ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+                if ([object isKindOfClass:NSDictionary.class]) {
+                    std::lock_guard<std::mutex> lock(g_notesLock);
+                    NSString* file = [g_notesPath.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"notes-settings.json"];
+                    saved = [data writeToFile:file atomically:YES];
+                }
+            } else if (text) {
                 std::lock_guard<std::mutex> lock(g_notesLock);
                 [NSFileManager.defaultManager createDirectoryAtPath:g_notesPath.stringByDeletingLastPathComponent
                                         withIntermediateDirectories:YES attributes:nil error:nil];
