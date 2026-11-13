@@ -48,6 +48,11 @@ enum PageEngines {
         file.saveNow(choices)
     }
 
+    /// Whether `url` opens in an ordinary Chromium page: not an easel, not a WebKit site.
+    static func isPlainChromium(_ url: String) -> Bool {
+        Easel.id(fromURL: url) == nil && sites.engine(for: url) == .chromium
+    }
+
     static func engine(of browser: DriftBrowser) -> PageEngine { browser is WebKitBrowser ? .webKit : .chromium }
 
     /// The service a WebKit page plays ("Spotify"), nil for a Chromium page: Drift tells the user why

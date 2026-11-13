@@ -184,11 +184,64 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         // list the tab had (PageHistory, #273): after a relaunch or a close, Back goes where it went.
         let incognito = store.isIncognito(item: tabID)
         let history = incognito ? nil : PageHistoryStore.shared.load(tabID)
+        let profilePath = store.profilePath(item: tabID)
+        // A new tab (no history) in a plain Chromium page takes the spare and only loads its address.
+        if !incognito, history == nil, let browser = takeSpare(for: tab.url, profilePath: profilePath) {
+            log(tabID, "takes the spare page")
+            browser.loadURL(tab.url)
+            return register(browser: browser, tabID: tabID)
+        }
         let browser = Perf.time(.pageCreate) {
             PageEngines.makeBrowser(frame: container.bounds, url: tab.url, delegate: self, incognito: incognito,
-                                    profilePath: store.profilePath(item: tabID), history: history)
+                                    profilePath: profilePath, history: history)
         }
+        // The next new tab in this profile gets a spare.
+        if !incognito, history == nil { scheduleSpare(profilePath: profilePath) }
         return register(browser: browser, tabID: tabID)
+    }
+
+    // MARK: Spare page
+
+    private var spare: SparePage?
+    private var spareWork: ScheduledWork?
+    /// DRIFT_SPARE_PAGE=0 turns it off (memory budgets of scenarios that count helpers).
+    private static let sparesEnabled = ProcessInfo.processInfo.environment["DRIFT_SPARE_PAGE"] != "0"
+        && UserDefaults.standard.object(forKey: "sparePage") as? Bool ?? true
+
+    /// The spare, when it's ready, in `profilePath`, and `url` opens in a plain Chromium page.
+    private func takeSpare(for url: String, profilePath: String?) -> DriftBrowser? {
+        guard let s = spare, s.isReady, s.profilePath == profilePath,
+              PageEngines.isPlainChromium(url) else { return nil }
+        spare = nil
+        s.browser.delegate = self
+        s.browser.containerView.frame = container.bounds
+        scheduleSpare(profilePath: profilePath)
+        return s.browser
+    }
+
+    /// A spare made a moment after a new tab, once the page it opened is under way; one at a time.
+    private func scheduleSpare(profilePath: String?) {
+        guard Self.sparesEnabled else { return }
+        spareWork?.cancel()
+        spareWork = clock.after(1.5) { [weak self] in
+            guard let self else { return }
+            self.spareWork = nil
+            // Not in the middle of a drag or a click: making it holds the main thread.
+            guard NSEvent.pressedMouseButtons == 0 else { self.scheduleSpare(profilePath: profilePath); return }
+            if let s = self.spare {
+                if s.profilePath == profilePath { return }
+                s.close()
+            }
+            self.spare = SparePage(frame: self.container.bounds, profilePath: profilePath)
+        }
+    }
+
+    /// Gives the spare's memory back (memory pressure, the window closing).
+    func dropSpare() {
+        spareWork?.cancel()
+        spareWork = nil
+        spare?.close()
+        spare = nil
     }
 
     /// Take over a live browser from elsewhere (a Little Window being promoted
@@ -791,7 +844,10 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         rt.browser.isIncognito || rt.browser.profilePath == store.profilePath(item: rt.tabID)
     }
 
-    func closeAll() { for id in Array(runtimes.keys) { unload(id) } }
+    func closeAll() {
+        dropSpare()
+        for id in Array(runtimes.keys) { unload(id) }
+    }
 
     func layoutVisible() {
         for id in visibleTabIDs {

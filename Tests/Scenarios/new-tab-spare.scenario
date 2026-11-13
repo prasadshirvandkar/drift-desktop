@@ -1,0 +1,11 @@
+# New tabs take a spare page made ahead of them (Chrome's spare): the tab only loads its address,
+# without Chromium building a window and view on the main thread first. Tabs a couple of seconds
+# apart each find one ready; a Back list starts at the tab's own page.
+budget rss=700 stalls50=20
+drift://open?url=${PAGE}?n=first
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 2.5
+pace 2.5
+repeat 6 drift://open?url=${PAGE}?n=${i}
+expect-log takes the spare page
+reject-log could not

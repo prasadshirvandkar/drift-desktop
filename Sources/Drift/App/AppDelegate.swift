@@ -332,7 +332,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         lastPressureSweep = now
         let policy = TabSleepPolicy.memoryPressure(pressure)
         DriftLog.note("tab sleep: memory pressure \(pressure.rawValue), closing up to \(policy.limit ?? 0) pages per window")
-        for w in mainWindows { w.browsers.sleepIdleTabs(policy) }
+        for w in mainWindows { w.browsers.dropSpare(); w.browsers.sleepIdleTabs(policy) }
     }
 
     /// Settings > Privacy > "Always use secure connections" and "Fingerprinting protection", live
