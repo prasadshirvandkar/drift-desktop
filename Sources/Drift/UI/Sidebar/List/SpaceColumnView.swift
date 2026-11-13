@@ -198,10 +198,18 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         let wasCollapsed = collapsed
         withObservationTracking {
             guard let space = store.space(spaceID) else { return }
-            emoji.stringValue = space.emoji
-            symbol.image = space.symbol.flatMap { SidebarSymbols.image($0, size: 13, weight: .medium) }
-            title.stringValue = space.title
             blank = space.standaloneWindowID != nil
+            // Drift's header names the pinned section, not the space: the space's name and icon
+            // are at the bottom, by its dock icon (SpaceDockView). A Blank Window keeps its own.
+            if blank {
+                emoji.stringValue = space.emoji
+                symbol.image = space.symbol.flatMap { SidebarSymbols.image($0, size: 13, weight: .medium) }
+                title.stringValue = space.title
+            } else {
+                emoji.stringValue = ""
+                symbol.image = SidebarSymbols.image("pin", size: 12, weight: .medium)
+                title.stringValue = "Pinned"
+            }
             colors = SidebarColors(space.theme.palette)
             collapsed = store.isPinnedCollapsed(spaceID)
             hide = store.hidesSpaceHeader(spaceID)
@@ -248,7 +256,8 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         symbol.alphaValue = showsChevron ? 0 : 1
         symbol.contentTintColor = colors.textSecondary
         more.colors = colors
-        more.isHidden = !lit || renameField != nil || blank
+        // The space's menu lives by its name at the bottom now (SpaceDockView); the header is Pinned's.
+        more.isHidden = true
         done.isHidden = renameField == nil
         moveTo.textColor = colors.textTertiary
         moveTo.isHidden = !blank || !(columnHovering || hovering || menuOpen)
@@ -344,7 +353,8 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
-        renameField == nil ? makeSpaceMenu() : nil
+        // The header is the pinned section's; a Blank Window's is still its own (Move to…).
+        renameField == nil && blank ? makeSpaceMenu() : nil
     }
 
     /// The ••• opens the menu where it was clicked, as a right-click does (Arc pops it up at the
