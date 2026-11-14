@@ -181,7 +181,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         // The sidebar's slide moves the pages on every frame, as a divider drag does.
         shell.onSlideLive = { [weak self] live in
             self?.pageWindowsFollowLive = live
-            if !live { self?.resendPageSizes() }
+            guard let self, !live else { return }
+            self.resendPageSizes()
+            // Once Chromium has had the final size a moment, a page that still kept an old one draws.
+            self.pageSizeCheck?.cancel()
+            let check = DispatchWorkItem { [weak self] in
+                guard let self, !self.pageWindowsFollowLive else { return }
+                self.redrawPagesAtStaleSizes()
+            }
+            self.pageSizeCheck = check
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: check)
         }
         shell.onPaneResizeEnded = { [weak self] factors in
             guard let self else { return }
@@ -1839,6 +1848,17 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             w.setFrame(NSRect(x: f.minX, y: f.minY + 1, width: f.width, height: f.height - 1), display: false)
             w.setFrame(f, display: true)
             fillContentView(w)
+        }
+    }
+
+    private var pageSizeCheck: DispatchWorkItem?
+
+    /// Each visible page's size against its view's, in pixels (BrowserManager.redrawIfSizeIsStale).
+    private func redrawPagesAtStaleSizes() {
+        for id in browsers.visibleTabIDs {
+            guard let host = browsers.runtime(for: id)?.hostWindow, let page = EmbeddedPages.pageViews(of: host)?.last,
+                  let render = EmbeddedPages.renderView(in: page), let scale = render.window?.backingScaleFactor else { continue }
+            browsers.redrawIfSizeIsStale(id, pixels: CGSize(width: render.bounds.width * scale, height: render.bounds.height * scale))
         }
     }
 

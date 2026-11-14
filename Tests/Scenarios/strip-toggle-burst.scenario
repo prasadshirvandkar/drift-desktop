@@ -1,0 +1,30 @@
+# ⌘S pressed again and again faster than the 0.22 s slide (a held key repeats about every 0.05 s):
+# the strip ends where the last press put it and the page fills its card. Chromium used to keep
+# the page at a size from partway through, until it drew a frame (a tab switch's thumbnail), so
+# its top stayed under the toolbar through reloads; now a page that kept an old size is made to draw.
+budget stalls50=60
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "horizontalTabs": true}
+drift://open?url=${PAGE}?n=size
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1
+drift://debug?toggleTabs=7&every=0.05
+wait 1
+drift://debug?toggleTabs=9&every=0.11
+wait 1.5
+drift://debug?toggleTabs=6&every=0.03
+wait 1.5
+drift://debug?stripTabs=end
+expect-log strip end: h=42 top=42 shown=1
+expect-log strip end page: pane=74,800 window=74,800 view=74,800 input=74,800 render=74,800
+drift://debug?cdp=Runtime.evaluate&params={"expression":"'vp1-'+innerHeight"}
+expect-log "value":"vp1-800"
+drift://debug?toggleTabs=1
+wait 1.5
+drift://debug?stripTabs=hidden
+expect-log strip hidden: h=0 top=6 shown=0
+drift://debug?cdp=Runtime.evaluate&params={"expression":"'vp2-'+innerHeight"}
+expect-log "value":"vp2-836"
+drift://debug?toggleTabs=5&every=0.04
+wait 1.5
+drift://debug?cdp=Runtime.evaluate&params={"expression":"'vp3-'+innerHeight"}
+expect-log "value":"vp3-800"

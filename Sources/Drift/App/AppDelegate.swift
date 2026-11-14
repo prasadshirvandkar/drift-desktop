@@ -1203,7 +1203,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 if n.count == 2 { main.shell.tabStrip.testDrag(from: n[0], to: n[1]) }
                 return
             }
-            if dict["toggleTabs"] != nil { main.toggleSidebar(); return }
+            // toggleTabs=<n>&every=<s>: n presses that many seconds apart, faster than the slide.
+            if let t = dict["toggleTabs"] {
+                let n = max(1, Int(t) ?? 1), every = dict["every"].flatMap(Double.init) ?? 0.05
+                for i in 0..<n {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + every * Double(i)) { [weak main] in main?.toggleSidebar() }
+                }
+                return
+            }
             // stripMenu=<n>[&run=<title>]: the right-click menu of the strip's tab at index n, logged
             // as "|"-separated titles; run picks the row of that title.
             if let n = dict["stripMenu"].flatMap(Int.init) {

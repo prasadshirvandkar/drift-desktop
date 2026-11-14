@@ -1294,6 +1294,30 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         String(data: try! JSONSerialization.data(withJSONObject: [s]), encoding: .utf8)!.dropFirst().dropLast().description
     }
 
+    /// Chromium can keep a page at a size from partway through a slide (⌘S pressed quickly, again
+    /// and again): its window and views end at the card's size, but the page goes on laying out at
+    /// the old one, its top under the toolbar, through reloads, until it draws a frame. A page with
+    /// nothing moving on it, or in a covered window, draws none; a tab switch fixed it only because
+    /// it takes the tab's thumbnail. So once a slide has settled, each page is asked its size in
+    /// pixels, and one that kept an old size is made to draw by a screenshot, as the thumbnail does.
+    func redrawIfSizeIsStale(_ id: UUID, pixels want: CGSize, again: Bool = true) {
+        guard let rt = runtimes[id], rt.browser.isCreated, !rt.browser.isClosed, !(rt.browser is WebKitBrowser),
+              want.width > 0, want.height > 0 else { return }
+        let size = #"{"expression":"Math.round(innerWidth*devicePixelRatio)+'x'+Math.round(innerHeight*devicePixelRatio)","returnByValue":true}"#
+        rt.browser.sendDevToolsMethod("Runtime.evaluate", params: size) { [weak self, weak rt] result, _ in
+            DispatchQueue.main.async {
+                guard let self, let rt, self.runtimes[id] === rt, self.visibleTabIDs.contains(id),
+                      let have = Self.stringResult(result).map({ $0.split(separator: "x").compactMap { Double($0) } }),
+                      have.count == 2, abs(have[0] - want.width) > 3 || abs(have[1] - want.height) > 3 else { return }
+                self.log(id, "page kept \(Int(have[0]))x\(Int(have[1])) px in a \(Int(want.width))x\(Int(want.height)) px card\(again ? "; drawing it again" : " after drawing it again")")
+                guard again else { return }
+                rt.browser.sendDevToolsMethod("Page.captureScreenshot", params: #"{"format":"jpeg","quality":1,"optimizeForSpeed":true}"#) { [weak self] _, _ in
+                    DispatchQueue.main.async { self?.redrawIfSizeIsStale(id, pixels: want, again: false) }
+                }
+            }
+        }
+    }
+
     private static func stringResult(_ result: String?) -> String? {
         guard let data = result?.data(using: .utf8),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], json["exceptionDetails"] == nil else { return nil }
