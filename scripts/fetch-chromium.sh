@@ -34,6 +34,14 @@ cd src
 echo "Checking out $CHROMIUM_VERSION"
 git fetch --depth 1 origin "refs/tags/$CHROMIUM_VERSION:refs/tags/$CHROMIUM_VERSION"
 git checkout -f "tags/$CHROMIUM_VERSION"
-gclient sync -D --force --reset --with_branch_heads --no-history --jobs 16
+# Anonymous fetches from chromium.googlesource.com are rate limited (HTTP 429, "short term
+# server-time rate limit exceeded") at 16 jobs: fewer, and a pause before trying again. A retry
+# resumes where the last one stopped.
+for attempt in 1 2 3 4 5 6; do
+  if gclient sync -D --force --reset --with_branch_heads --no-history --jobs "${GCLIENT_JOBS:-4}"; then break; fi
+  [ "$attempt" = 6 ] && { echo "gclient sync failed 6 times" >&2; exit 1; }
+  echo "gclient sync failed (attempt $attempt); trying again in $((attempt * 120)) s"
+  sleep $((attempt * 120))
+done
 gclient runhooks
 echo "Chromium $CHROMIUM_VERSION is in $CHROMIUM_DIR/src"
