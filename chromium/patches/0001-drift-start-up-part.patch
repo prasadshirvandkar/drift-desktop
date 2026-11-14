@@ -1,0 +1,53 @@
+From: Prasad Shirvandkar <noreply@users.noreply.github.com>
+Date: Sat, 14 Nov 2026 13:00:00 -0800
+Subject: [PATCH] Drift: its start-up part and sources in //chrome/browser
+
+Drift's browser-process code is compiled into //chrome/browser:core
+(//drift/browser/sources.gni) and takes part in start-up after the Mac
+parts (drift::DriftBrowserMainExtraParts).
+---
+diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
+index f0f529901a..7450978e78 100644
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -38,6 +38,7 @@ import("//rlz/buildflags/buildflags.gni")
+ import("//sandbox/features.gni")
+ import("//services/screen_ai/buildflags/features.gni")
+ import("//third_party/blink/public/public_features.gni")
++import("//drift/browser/sources.gni")
+ import("//third_party/webrtc/webrtc.gni")
+ import("//third_party/widevine/cdm/widevine.gni")
+ import("//tools/grit/grit_rule.gni")
+@@ -1798,6 +1799,7 @@ source_set("core") {
+   }
+ 
+   if (is_mac) {
++    sources += drift_browser_sources
+     sources += [
+       "app_controller_mac.mm",
+       "browser_process_platform_part_mac.mm",
+diff --git a/chrome/browser/chrome_browser_main.cc b/chrome/browser/chrome_browser_main.cc
+index 9aa6f338c7..a22cf0bb88 100644
+--- a/chrome/browser/chrome_browser_main.cc
++++ b/chrome/browser/chrome_browser_main.cc
+@@ -35,6 +35,10 @@
+ #include "chrome/browser/browser_process.h"
+ #include "chrome/browser/browser_process_impl.h"
+ #include "chrome/browser/chrome_browser_main_extra_parts.h"
++
++#if BUILDFLAG(IS_MAC)
++#include "drift/browser/drift_browser_main_extra_parts.h"
++#endif
+ #include "chrome/browser/component_updater/registration.h"
+ #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
+ #include "chrome/browser/enterprise/chrome_browser_main_extra_parts_enterprise.h"
+@@ -822,6 +826,7 @@ std::unique_ptr<content::BrowserMainParts> ChromeBrowserMainParts::Create(
+ 
+ #if BUILDFLAG(IS_MAC)
+   main_parts->AddParts(std::make_unique<ChromeBrowserMainExtraPartsMac>());
++  main_parts->AddParts(std::make_unique<drift::DriftBrowserMainExtraParts>());
+ #endif
+ 
+ #if BUILDFLAG(IS_CHROMEOS)
+-- 
+2.0
