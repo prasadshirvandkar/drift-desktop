@@ -6,6 +6,8 @@
 #                               distributable build (see docs/release.md)
 #   DRIFT_PROVISIONING_PROFILE=<path> (with DRIFT_SIGN_IDENTITY)
 #                               adds the passkey entitlements the profile grants
+#   DRIFT_BUNDLE_ID=<id>        builds under one's own App ID (the profile's)
+#   .signing.env                those three as KEY=value lines, for every local build
 #   DRIFT_INSTALL_DIR=<dir> scripts/build.sh
 #                               also copies the app to <dir>/Drift.app
 #   DRIFT_ARCH=x86_64 scripts/build.sh
@@ -17,6 +19,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
+# One's own signing for local builds (DRIFT_SIGN_IDENTITY, DRIFT_PROVISIONING_PROFILE,
+# DRIFT_BUNDLE_ID), kept out of git: .signing.env at the top of the checkout. The environment wins.
+if [ -f "$ROOT/.signing.env" ]; then
+  while IFS='=' read -r key value; do
+    case "$key" in DRIFT_SIGN_IDENTITY|DRIFT_PROVISIONING_PROFILE|DRIFT_BUNDLE_ID)
+      [ -z "${!key:-}" ] && export "$key=$value" ;;
+    esac
+  done < <(grep -E '^[A-Z_]+=' "$ROOT/.signing.env")
+fi
 CONFIG="${1:-release}"
 VERSION="${DRIFT_VERSION:-0.0.0-dev}"
 BUILD_NUMBER="${DRIFT_BUILD:-$(date +%Y%m%d%H%M)}"
@@ -61,9 +72,10 @@ MIN_VERSION="$(vtool -show-build "$APP/Contents/MacOS/Drift" | awk '/minos/ {pri
 vtool -set-build-version macos "$MIN_VERSION" "$SDK_VERSION" -replace \
   -output "$APP/Contents/MacOS/Drift" "$APP/Contents/MacOS/Drift"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" resources/Info.plist > "$APP/Contents/Info.plist"
-# DRIFT_BUNDLE_ID builds under another identifier: a test build signed with one's own team and
-# a provisioning profile for it (docs/release.md, "iCloud sync"). The data folder stays Drift's,
-# so run such a build with DRIFT_DATA_DIR.
+# DRIFT_BUNDLE_ID builds under another identifier: a build signed with one's own team and a
+# provisioning profile for that ID (passkeys, docs/release.md). The helpers follow it
+# (<id>.helper…). The data folder stays Drift's ("Drift Native"), so such a build opens the same
+# spaces and tabs; DRIFT_DATA_DIR keeps a test build apart.
 [ -n "${DRIFT_BUNDLE_ID:-}" ] && /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $DRIFT_BUNDLE_ID" "$APP/Contents/Info.plist"
 # Google API key for Safe Browsing (docs/release.md); DriftCEF hands it to Chromium.
 [ -n "${DRIFT_GOOGLE_API_KEY:-}" ] && /usr/libexec/PlistBuddy -c "Add :DriftGoogleAPIKey string $DRIFT_GOOGLE_API_KEY" "$APP/Contents/Info.plist"
@@ -88,6 +100,7 @@ for entry in "|" " (Alerts)|.alerts" " (GPU)|.gpu" " (Plugin)|.plugin" " (Render
   mkdir -p "$HELPER/Contents/MacOS"
   cp "$BIN/DriftHelper" "$HELPER/Contents/MacOS/Drift Helper${NAME_SUFFIX}"
   sed -e "s/__NAME_SUFFIX__/${NAME_SUFFIX}/g" -e "s/__PLIST_SUFFIX__/${PLIST_SUFFIX}/g" \
+      -e "s/dev\.drift\.native\.helper/${DRIFT_BUNDLE_ID:-dev.drift.native}.helper/" \
       -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" \
       resources/Helper-Info.plist > "$HELPER/Contents/Info.plist"
   echo -n "APPL????" > "$HELPER/Contents/PkgInfo"

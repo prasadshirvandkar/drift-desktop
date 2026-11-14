@@ -197,6 +197,28 @@ One-time setup, as the Account Holder:
 3. Locally: `DRIFT_PROVISIONING_PROFILE=Drift.provisionprofile` next to `DRIFT_SIGN_IDENTITY`.
    In CI: the `MACOS_PROVISIONING_PROFILE` secret, `base64 -i Drift.provisionprofile | pbcopy`.
 
+### A local build with your own team
+
+Touch ID passkeys work in a build for your own Mac without Developer ID or Apple's approval:
+
+1. Sign in to Xcode ▸ Settings ▸ Accounts with your Apple ID.
+2. Have Xcode make a **Mac App Development** profile for an App ID of your own (say
+   `com.example.drift`) with the keychain group `<team>.com.example.drift.webauthn`: a throwaway
+   app target with that bundle ID, automatic signing and that group under Keychain Sharing,
+   built once with `xcodebuild -allowProvisioningUpdates`. The profile lands in
+   `~/Library/Developer/Xcode/UserData/Provisioning Profiles`.
+3. Put the three settings in `.signing.env` (git ignores it) and build as usual:
+
+   ```
+   DRIFT_SIGN_IDENTITY=Apple Development: you@example.com (TEAMID)
+   DRIFT_PROVISIONING_PROFILE=/Users/you/Library/Developer/Xcode/UserData/Provisioning Profiles/<uuid>.provisionprofile
+   DRIFT_BUNDLE_ID=com.example.drift
+   ```
+
+The build keeps Drift's data folder, so it opens your spaces and tabs. Quit and install it by
+its new ID (`osascript -e 'tell application id "com.example.drift" to quit'`). A development
+profile names the Macs it runs on: it runs only on this one.
+
 `build.sh` embeds the profile as `Contents/embedded.provisionprofile` and adds to
 `Drift.entitlements` only what the profile grants (application and team identifier,
 the keychain group, iCloud Keychain once approved), because macOS refuses to launch an
