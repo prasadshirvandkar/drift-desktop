@@ -14,6 +14,8 @@ if [ ! -d "$DEPOT_TOOLS" ]; then
   git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$DEPOT_TOOLS"
 fi
 export PATH="$DEPOT_TOOLS:$PATH"
+# A fresh depot_tools sets up its own Python and CIPD tools once; after that, no self-updates.
+[ -f "$DEPOT_TOOLS/python3_bin_reldir.txt" ] || "$DEPOT_TOOLS/ensure_bootstrap"
 export DEPOT_TOOLS_UPDATE=0
 
 free_gb=$(df -g "$(dirname "$CHROMIUM_DIR")" | awk 'NR==2 {print $4}')
