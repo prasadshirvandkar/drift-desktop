@@ -1,0 +1,139 @@
+# Drift on Chromium, without CEF
+
+Status: plan, on the `chromium-engine` branch. Nothing here ships yet: Drift keeps running on CEF
+until the new engine passes every scenario.
+
+## Why
+
+Drift embeds Chromium through CEF 156 in Chrome style: every tab's page is a `CefBrowserView` in a
+top-level `CefWindow` that CEF makes for it (`DriftBrowser createNow`, `g_chromeHosting`). Drift
+hides that window, moves its views into the pane card (`EmbeddedPages.swift`) and keeps the window
+laid over the card so Chromium's menus and popups land in the right place. That window is the
+price of CEF's Chrome style: it is how CEF gives a page a `Browser`, so that extensions,
+DevTools, Translate and the rest of `//chrome` work.
+
+What it costs, measured with `./scripts/scenario.sh` (20 tabs of the fixture page, no spare page,
+12 s to settle, `perf.json` footprints):
+
+| | Chrome window per tab (today) | No window (Alloy style, no extensions) |
+|---|---|---|
+| Browser process | 222 MB | 147 MB |
+| GPU process | 386 MB | 235 MB |
+| Renderers (21) | 682 MB | 679 MB |
+| Total | 1,340 MB | 1,111 MB |
+
+About 3.7 MB of browser memory and 7.5 MB of GPU memory per tab, 17% of the total at 20 tabs,
+before a page draws anything. Each window also has its own compositor, so every slide and resize
+moves a window per visible page, and it is where this week's bugs came from: the page that kept a
+size from partway through a slide (f07eed2), the 22 pt title bar Chromium lays out in a frameless
+window (`fillContentView`), the window that has to be kept from becoming key (`EmbeddedPages.patch`).
+
+Alloy style has no window but no `Browser` either, so no extensions: not an option.
+
+The second reason is versions. CEF trails Chrome: it skipped 157, and Drift is on 156 while
+Chrome stable is 158.0.8127.37. Security fixes reach Drift only when CEF cuts a branch, and then
+through `scripts/build-cef.sh` and 28 patches against CEF.
+
+## What CEF gives Drift, and what replaces it
+
+CEF is three things for Drift: a C++ API over `//content` and `//chrome` (`CefBrowserHost`,
+`CefClient` handlers), the code that makes a `Browser` for each page in Chrome style
+(`cef/libcef/browser/chrome/`), and a binary distribution (one framework, helper apps,
+`CefRunMessageLoop`). On Chromium directly:
+
+- **Pages** are `content::WebContents`, made by Drift and hosted as plain NSViews
+  (`WebContents::GetNativeView()`) in the pane card. No window per page.
+- **Tabs and windows**: one `Browser` per Drift window, made with `Browser::CreateParams::window`
+  set to Drift's own `BrowserWindow` implementation instead of Chrome's `BrowserView`. Each tab's
+  WebContents is in that Browser's `TabStripModel`, which is what `chrome.tabs`, `chrome.windows`
+  and extension actions read. A tab's page moves between Drift windows with
+  `TabStripModel::DetachWebContentsAtForInsertion` / `InsertWebContentsAt`: no reload, no window.
+- **The app** stays Drift's Swift app. Chromium's browser process starts through a
+  `ChromeMainDelegate` subclass and a `ChromeBrowserMainExtraParts` that hands control to Drift
+  once the profile is ready, much as `DriftCEFRuntime initialize` and `runMessageLoop` do now.
+- **The API** Swift sees stays `DriftCEF.h`'s shape, renamed `DriftEngine.h`, so `BrowserManager`,
+  `PageEngines` and the rest change little. `PageEngines` already switches between CEF and WebKit
+  per page, which is where the new engine comes in during the move.
+
+### The bridge, by area
+
+`Sources/DriftCEF/DriftCEF.mm` (3,938 lines) and its header, mapped to Chromium:
+
+| Area | Today (CEF) | On Chromium |
+|---|---|---|
+| Page creation, hosting | `CefBrowserView` + `CefWindow` per tab, views moved into the card | `WebContents::Create`, native view in the card; Browser per Drift window |
+| Navigation, title, URL, loading, favicon, theme colour, status | `CefLoadHandler`, `CefDisplayHandler` | `WebContentsObserver`, `WebContentsDelegate`, `favicon::FaviconDriver` |
+| New tabs, popups, Peek, split, handoff | `OnBeforePopup`, `OnOpenURLFromTab`, CEF chrome delegate patches | `WebContentsDelegate::AddNewContents` / `OpenURLFromTab` on Drift's Browser delegate |
+| CDP (`sendDevToolsMethod`, isolated worlds, the `Cra` domain) | `CefBrowserHost::SendDevToolsMessage` | `content::DevToolsAgentHost::GetOrCreateFor(contents)->AttachClient`; `Cra` domain as a `//chrome` protocol handler |
+| DevTools, docked and undocked | Chrome's `DevToolsWindow` inside the CEF window | `DevToolsWindow` with Drift's Browser; docking through `DevToolsContentsResizingStrategy` in the card |
+| Downloads | CEF download handler + patch for pages without a CEF browser | `DownloadManagerDelegate` from `//chrome` with Drift's destination callback |
+| Permissions, media capture | `CefPermissionHandler` | `permissions::PermissionRequestManager` with Drift's prompt (`PermissionPrompt::Delegate`) |
+| Find, zoom, print, mute, fullscreen | `CefBrowserHost` calls | `find_in_page::FindTabHelper`, `HostZoomMap`, `printing::PrintViewManager`, `WebContents::SetAudioMuted`, `ExclusiveAccessManager` |
+| Picture in Picture | CEF + `auto-pip-tab-hidden.patch` | `PictureInPictureWindowManager`, auto PiP tab helper without the patch's CEF parts |
+| Context menus | CEF menu model, Drift's items | `RenderViewContextMenu` subclass |
+| Extensions, side panels, action popups | CEF Chrome style + 13 patches | Native: `TabStripModel`, `ExtensionsToolbar` replaced by Drift's own UI over `ExtensionActionManager`; popups as `ExtensionViewHost` NSViews |
+| Profiles, incognito | `CefRequestContext` per profile path | `ProfileManager`, `Profile::GetPrimaryOTRProfile` |
+| Content blocking, HTTPS-only, secure DNS, prefs | Request handlers, prefs through CEF | `URLLoaderThrottle` / declarative rules, Chrome prefs directly |
+| Process events, memory | CEF process callbacks | `RenderProcessHostObserver`, `performance_manager` |
+| Message loop, quit | `CefRunMessageLoop`, `DriftQuitMessageLoop` hanging up the CDP pipe | Chrome's own loop and `chrome::AttemptExit` |
+
+### The 28 CEF patches
+
+- **Go away (12)**, being CEF's own gaps: `downloads-without-cef-browser`, `extension-popup-browser-info`,
+  `extension-tab-activate`, `extension-tabs-create`, `page-activate`, `translate-ui` (its CEF
+  delegate half), `cors-origin-header`, `audible-state`, `extension-install-ui-null-tab`,
+  `extensions-normal-windows`, `extension-popup-no-popout-wait`, `context-menu-embedded-view`.
+- **Move into Drift's own code (5)**, now that Drift is in Chromium's tree and can implement the
+  interfaces instead of patching around CEF: `blocked-popups` (popup blocker observer),
+  `freezing-vote` (the `Cra` CDP domain, a protocol handler), `extensions-action-updates`
+  (Drift's extension UI reads `ExtensionActionManager` directly, no CDP), `extension-side-panels`,
+  `speech-on-device`. Translate's bar, the Chrome half of `translate-ui`, goes the same way.
+- **Stay as patches to Chromium (11)**: `fingerprinting-protection`, `extensions-manifest-v2`,
+  `extension-profiles`, `extension-reload-location`, `extension-trigger-action-null-checks`,
+  `auto-pip-tab-hidden`, `gcm-enabled`, `keychain-service-name`, `safe-browsing-update-interval`,
+  `settings-no-on-startup`, `webauthn-keychain-access-group`. Each is checked again on 158 when
+  ported; some may have landed upstream.
+
+## Build
+
+`scripts/fetch-chromium.sh` checks out Chromium at the pinned Chrome stable tag
+(`CHROMIUM_VERSION`, 158.0.8127.37) into `~/chromium.noindex` with depot_tools, about 60 GB without
+history. `scripts/build-chromium.sh` links `//drift` (this repo's `chromium/` folder) into the
+checkout, applies `chromium/patches/`, and builds with:
+
+```
+is_official_build = true
+is_debug = false
+proprietary_codecs = true
+ffmpeg_branding = "Chrome"
+enable_nacl = false
+symbol_level = 1
+```
+
+A clean build takes several hours on an M-series Mac and about 80 GB more; ninja then rebuilds
+only what changed. The output is `Drift Engine.framework` and helper apps, laid out where
+`build.sh` puts CEF's today, so packaging, signing and Sparkle change little. CI can't build
+Chromium on hosted runners in reasonable time: releases build on a Mac and publish the framework,
+as `publish-cef.sh` does for CEF.
+
+Following Chrome: each stable update is a new tag, `fetch-chromium.sh` again, patches rebased,
+`build-chromium.sh`. No waiting for a CEF branch.
+
+## Phases
+
+1. **Checkout and a first page** (about 1 week). Fetch and build stock Chromium at the pinned tag.
+   `//drift` with a `ChromeMainDelegate`, and a framework entry point that starts Chrome and shows one
+   WebContents in an NSView a test app makes. Done when the fixture page draws and scrolls.
+2. **Measure** (days). The same engine behind `PageEngines` in Drift, for plain pages only, with the
+   Browser-per-window model. Run the 20-tab measurement above. Done when the browser and GPU numbers
+   are below CEF's Alloy numbers, which would show the window cost gone, or the plan is revisited.
+3. **The bridge** (2–3 weeks). Every `DriftBrowserDelegate` callback and `DriftBrowser` method on
+   the new engine, in the table's order, each covered by the scenarios that cover it today.
+4. **Extensions** (2 weeks). TabStripModel-backed `chrome.tabs`, action popups and side panels in
+   Drift's UI, the extension scenarios (`scripts/test-extension-*.sh`) passing.
+5. **Patches and release** (1–2 weeks). The patches that stay, rebased on 158; packaging, signing,
+   helpers, Sparkle; the full scenario suite on the new engine; CEF removed.
+
+Risks: Chrome's `//chrome` code assumes `BrowserView` in places (bubbles anchored to the toolbar,
+the download bubble, permission chips), each needing a Drift-side anchor or a no-op; extension
+popups and side panels need hosting outside views; the build cost and machine time.

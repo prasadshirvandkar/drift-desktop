@@ -1,0 +1,44 @@
+#!/bin/bash
+# Builds Drift's Chromium engine (docs/chromium-engine.md) in the checkout fetch-chromium.sh made:
+# links this repo's chromium/ folder in as //drift, applies chromium/patches/ (a git am series),
+# and builds with the arguments below. Re-running only rebuilds what changed.
+#
+#   CHROMIUM_DIR   the checkout (default ~/chromium.noindex)
+#   TARGET         what to build (default: //drift's targets once they exist, stock chrome before)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ROOT="$PWD"
+CHROMIUM_DIR="${CHROMIUM_DIR:-$HOME/chromium.noindex}"
+DEPOT_TOOLS="${DEPOT_TOOLS:-$HOME/depot_tools}"
+export PATH="$DEPOT_TOOLS:$PATH"
+export DEPOT_TOOLS_UPDATE=0
+SRC="$CHROMIUM_DIR/src"
+[ -d "$SRC" ] || { echo "No checkout in $CHROMIUM_DIR: run scripts/fetch-chromium.sh first." >&2; exit 1; }
+cd "$SRC"
+
+ln -sfn "$ROOT/chromium" drift
+
+# Patches go on a branch of their own over the release tag, so a re-run starts from the tag again.
+if compgen -G "$ROOT/chromium/patches/*.patch" > /dev/null; then
+  git checkout -q -B drift-patches HEAD
+  git reset -q --hard "$(git describe --tags --abbrev=0)"
+  git am -q --3way "$ROOT"/chromium/patches/*.patch
+fi
+
+OUT="out/Drift"
+mkdir -p "$OUT"
+cat > "$OUT/args.gn" <<ARGS
+is_official_build = true
+is_debug = false
+proprietary_codecs = true
+ffmpeg_branding = "Chrome"
+enable_nacl = false
+symbol_level = 1
+chrome_pgo_phase = 0
+target_cpu = "$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64)"
+ARGS
+gn gen "$OUT"
+if [ -z "${TARGET:-}" ]; then
+  TARGET=$([ -f "$ROOT/chromium/BUILD.gn" ] && echo "//drift" || echo "chrome")
+fi
+autoninja -C "$OUT" "$TARGET"
