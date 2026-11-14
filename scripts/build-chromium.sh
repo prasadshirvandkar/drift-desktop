@@ -21,8 +21,8 @@ ln -sfn "$ROOT/chromium" drift
 # Patches go on a branch of their own over the release tag, so a re-run starts from the tag again.
 if compgen -G "$ROOT/chromium/patches/*.patch" > /dev/null; then
   git checkout -q -B drift-patches HEAD
-  git reset -q --hard "$(git describe --tags --abbrev=0)"
-  git am -q --3way "$ROOT"/chromium/patches/*.patch
+  git reset -q --hard "tags/${CHROMIUM_VERSION:-158.0.8127.37}"
+  git -c user.name=Drift -c user.email=drift@localhost am -q --3way "$ROOT"/chromium/patches/*.patch
 fi
 
 OUT="out/Drift"
