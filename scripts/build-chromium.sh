@@ -35,6 +35,9 @@ ffmpeg_branding = "Chrome"
 enable_nacl = false
 symbol_level = 1
 chrome_pgo_phase = 0
+# No strip or dSYM steps: the link of libEGL.dylib failed in them (Xcode 27); a test build needs neither.
+enable_stripping = false
+enable_dsyms = false
 target_cpu = "$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64)"
 ARGS
 gn gen "$OUT"
