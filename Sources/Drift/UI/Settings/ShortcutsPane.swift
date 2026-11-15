@@ -264,6 +264,7 @@ enum ShortcutDescriptions {
         "findPrevious": "Jump to the previous match.",
         "toggleSidebar": "Show or hide the sidebar.",
         "toggleToolbar": "Show or hide the toolbar above the page.",
+        "pageChat": "Open or close the chat beside the page, which reads the page to answer.",
         "stop": "Stop loading the page.",
         "reload": "Reload the page.",
         "hardReload": "Reload the page, ignoring cached content.",

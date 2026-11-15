@@ -137,7 +137,10 @@ final class ExtensionSidePanelController: NSObject, @preconcurrency DriftBrowser
         super.init()
         shell.sidePanel.closeButton.action = { [weak self] in self?.hide() }
         shell.onSidePanelFrame = { [weak self] rect in self?.place(rect) }
-        shell.sidePanelHandle.onDrag = { [weak self] dx in self?.resize(by: dx) }
+        shell.sidePanelHandle.onDrag = { [weak self] dx in
+            // Page Chat shares the place (PageChatController).
+            if let chat = self?.owner?.pageChat, chat.isShowing { chat.resize(by: dx) } else { self?.resize(by: dx) }
+        }
     }
 
     var isShowing: Bool { state != nil }
@@ -156,6 +159,7 @@ final class ExtensionSidePanelController: NSObject, @preconcurrency DriftBrowser
 
     private func show(_ wanted: ExtensionSidePanelState, profilePath: String?) {
         let sameExtension = state.map { $0.extensionID == wanted.extensionID && $0.profile == wanted.profile } ?? false
+        owner?.pageChat.yieldToExtension()
         state = wanted
         DriftLog.note("side panel shows \(wanted.extensionID) in \(wanted.profile)")
         let entry = ExtensionStore.shared.entries.first { $0.extensionID == wanted.extensionID }

@@ -1,0 +1,32 @@
+# Page Chat (⇧⌘E): a chat in the side panel that reads the page in front. The Mac's model answers
+# (here DRIFT_TIDY_FAKE_MODEL's stand-in: the page's sentence closest to the question); the chips
+# ask their questions; a model the reader added (here an OpenAI-compatible server, the scenario's
+# own) gets the page's text with the question and streams its answer back.
+env DRIFT_TIDY_FAKE_MODEL=1
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+drift://open?url=${ORIGIN}/ask.html
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1
+drift://debug?pageChat=open
+expect-log page chat shows
+wait 0.5
+drift://debug?pageChat=ask&q=What is kerning?
+expect-log page chat: answered by apple in [0-9.]+ s, [0-9]+ characters \(read [0-9]+%\)
+drift://debug?pageChat=state
+expect-log page chat state: showing=true model=apple busy=false width=380 \[user: What is kerning\? \| assistant: Kerning is the process of adjusting the space between two specific characters in a font\.\]
+drift://debug?pageChatAction=summarize
+wait 1.5
+drift://debug?pageChat=state
+expect-log assistant: [^|]+\| user: Summarize this page\. \| assistant: [^|!]+\]
+drift://debug?aiProvider=openAICompatible&base=${ORIGIN}/v1&model=stub
+drift://debug?pageChat=ask&q=And who uses it?
+expect-log page chat: answered by openAICompatible in [0-9.]+ s, [0-9]+ characters
+drift://debug?pageChat=state
+expect-log model=openAICompatible:stub busy=false .*user: And who uses it\? \| assistant: Stub answer\. Saw the page: yes\. Messages: 6\.\]
+drift://debug?pageChat=new
+drift://debug?pageChat=state
+expect-log showing=true model=openAICompatible:stub busy=false width=380 \[\]
+drift://debug?pageChat=close
+expect-log page chat hides
+drift://debug?pageChat=state
+expect-log page chat state: showing=false

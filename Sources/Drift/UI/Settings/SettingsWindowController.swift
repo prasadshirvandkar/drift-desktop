@@ -66,7 +66,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .links: return ["background tabs", "new tabs", "air traffic control", "routes", "other apps", "open links"]
         case .privacy: return ["ads", "trackers", "blocking", "cookie banners", "fingerprinting", "https", "secure connections",
                                "dns", "clear browsing data", "cookies", "history"]
-        case .max: return ["ai", "tidy tabs", "tab titles", "apple intelligence"]
+        case .max: return ["ai", "tidy tabs", "tab titles", "apple intelligence", "chat", "page chat", "model", "openai", "anthropic",
+                           "ollama", "api key", "llm"]
         case .profiles: return ["profile", "accounts", "downloads", "languages", "passwords"]
         case .extensions: return ["extension", "chrome web store", "add-ons", "ublock"]
         case .shortcuts: return ["keyboard", "shortcut", "keys", "hotkey"]

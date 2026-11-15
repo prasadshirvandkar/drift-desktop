@@ -1186,6 +1186,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 return
             }
             if let path = dict["windowShot"] { ViewSnapshot.writeWindow(main.window, to: path); return }
+            if let path = dict["settingsShot"] {
+                ViewSnapshot.writeWindow(NSApp.windows.first { $0.isVisible && $0.title == "Settings" }, to: path)
+                return
+            }
             // Horizontal tabs. stripTabs=<label>: the strip's height and its tabs left to right ("◻ " before
             // an icon-only one). stripDrag=<from>,<to>: the tab at index from dragged onto the one at
             // index to, as a pointer would. toggleTabs: ⌘S. pinFirst: the first Today tab pinned.
@@ -1232,6 +1236,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if let v = dict["pinnedIcons"] { store.settings.pinnedTabsAsIcons = v == "1"; return }
             // Ask on Page: ask=<question>, askQuote=<n> (Find on Page on the nth quote), askState=<label>.
             if let q = dict["ask"] { main.askOnPage(q); return }
+            // Page Chat. pageChat=open|close|new|state|ask, with q=<question> for ask;
+            // pageChatAction=summarize|analyze|explain. aiProvider=apple, or a kind
+            // (openAI|anthropic|openAICompatible) with base=<url>&model=<name>, picks the model.
+            if let what = dict["pageChat"] {
+                switch what {
+                case "open": main.pageChat.show()
+                case "close": main.pageChat.hide()
+                case "new": main.pageChat.newChat()
+                case "ask": main.pageChat.ask(dict["q"] ?? "")
+                default: DriftLog.note("page chat state: " + main.pageChat.stateDescription())
+                }
+                return
+            }
+            if let a = dict["pageChatAction"].flatMap(PageChat.Action.init(rawValue:)) { main.pageChat.view.debugAction(a); return }
+            if let kind = dict["aiProvider"] {
+                let store = AIProviderStore.shared
+                if let k = AIProvider.Kind(rawValue: kind) {
+                    let p = AIProvider(kind: k, name: "Test \(k.title)", baseURL: dict["base"], model: dict["model"])
+                    store.add(p, key: nil)
+                    store.select(p.id)
+                } else {
+                    store.select(nil)
+                }
+                main.pageChat.refreshModel()
+                return
+            }
             if let n = dict["askQuote"].flatMap(Int.init) { main.findAskQuote(n); return }
             if let label = dict["askState"] { DriftLog.note("ask \(label): " + main.askStateDescription()); return }
             // pinnedTree=<label>: the focused space's pinned tabs' addresses.
@@ -2278,6 +2308,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "jumpToSelection": main.jumpToSelection()
         case "toggleSidebar": main.toggleSidebar()
         case "toggleToolbar": store.settings.showToolbar.toggle()
+        case "pageChat": main.pageChat.toggle()
         case "toggleDeveloperMode": if let url = store.selectedTab?.tab?.url { store.settings.toggleDeveloperMode(url: url) }
         case "reload": main.currentBrowser?.reload()
         case "hardReload": main.currentBrowser?.reloadIgnoringCache()
@@ -2535,7 +2566,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         view.addItem(submenu: appearance, title: "Appearance")
         view.addItem(.separator())
-        view.addItem(item("toggleSidebar")); view.addItem(item("toggleToolbar")); view.addItem(item("collapsePinned"))
+        view.addItem(item("toggleSidebar")); view.addItem(item("toggleToolbar")); view.addItem(item("collapsePinned")); view.addItem(item("pageChat"))
         view.addItem(.separator())
         view.addItem(item("stop")); view.addItem(item("reload")); view.addItem(item("hardReload"))
         // Arc's View menu order: cookies, then cache.

@@ -29,6 +29,7 @@ struct MaxPane: View {
             }
             MaxFooter(status: service.status) { service.openSystemSettings() }
                 .padding(.top, 14)
+            PageChatModelsSection()
         }
         // Coming back from System Settings brings Drift to the front, which reads the status again;
         // a model still downloading gets there without that.

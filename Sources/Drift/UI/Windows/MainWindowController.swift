@@ -70,6 +70,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     /// The window's extension side panel (chrome.sidePanel; Chrome's, which Arc lacks).
     private(set) lazy var sidePanel = ExtensionSidePanelController(app: app, shell: shell, owner: self)
+    /// Page Chat, made the first time it opens (PageChatController).
+    private var pageChatController: PageChatController?
+    var pageChat: PageChatController {
+        if let c = pageChatController { return c }
+        let c = PageChatController(shell: shell, owner: self)
+        pageChatController = c
+        return c
+    }
 
     /// The side panel's page window joined this window's children: the overlay panels stay above it.
     func sidePanelPageAttached() { raiseOverlayPanels() }
@@ -534,6 +542,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     }
 
     func refresh() {
+        pageChatController?.refreshContext()
         guard !isTornDown, !isPutAway else { return }
         let space = focusedSpace
         let palette = space.theme.palette
@@ -4155,7 +4164,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     }
 
     /// The page's title and visible text (at most 300,000 characters), nil when the page didn't answer.
-    private static func pageText(_ b: DriftBrowser) async -> (title: String?, text: String)? {
+    static func pageText(_ b: DriftBrowser) async -> (title: String?, text: String)? {
         let expression = "JSON.stringify({t:document.title,b:(document.body?document.body.innerText:'').slice(0,300000)})"
         let params = (try? JSONSerialization.data(withJSONObject: ["expression": expression, "returnByValue": true]))
             .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"

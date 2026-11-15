@@ -1,0 +1,243 @@
+import AppKit
+import DriftCEF
+
+/// Page Chat (⇧⌘E, View ▸ Chat About This Page): a chat in the side panel's place, right of the
+/// page, that reads the page in front to answer. It shares the place with an extension's side
+/// panel, one at a time. The Mac's Apple Intelligence model answers unless the reader picked a
+/// model of their own (Settings ▸ Apple Intelligence). One conversation per window; each question
+/// reads the page showing when it's asked.
+@MainActor
+final class PageChatController {
+    private unowned let shell: ShellView
+    private weak var owner: MainWindowController?
+    let view = PageChatView()
+    private(set) var isShowing = false
+    private var entries: [PageChatEntry] = []
+    private var task: Task<Void, Never>?
+
+    private static let widthKey = "pageChatWidth"
+    static var savedWidth: CGFloat {
+        get { CGFloat(UserDefaults.standard.object(forKey: widthKey) as? Double ?? 380) }
+        set { UserDefaults.standard.set(Double(newValue), forKey: widthKey) }
+    }
+
+    init(shell: ShellView, owner: MainWindowController) {
+        self.shell = shell
+        self.owner = owner
+        view.isHidden = true
+        view.frame = shell.sidePanel.bounds
+        view.autoresizingMask = [.width, .height]
+        shell.sidePanel.addSubview(view)
+        view.onSend = { [weak self] q in self?.ask(q) }
+        view.onAction = { [weak self] a in self?.run(a) }
+        view.onNewChat = { [weak self] in self?.newChat() }
+        view.onClose = { [weak self] in self?.hide() }
+        view.onStop = { [weak self] in self?.stop() }
+        view.modelMenu = { [weak self] in self?.modelMenu() ?? NSMenu() }
+    }
+
+    func toggle() { isShowing ? hide() : show() }
+
+    func show() {
+        guard let owner else { return }
+        owner.sidePanel.hide()
+        isShowing = true
+        view.isHidden = false
+        view.frame = shell.sidePanel.bounds
+        shell.sidePanelWidth = Self.savedWidth
+        refreshModel()
+        refreshContext()
+        render()
+        view.focusField()
+        DriftLog.note("page chat shows")
+    }
+
+    func hide() {
+        guard isShowing else { return }
+        isShowing = false
+        view.isHidden = true
+        shell.sidePanelWidth = 0
+        owner?.window?.makeFirstResponder(nil)
+        DriftLog.note("page chat hides")
+    }
+
+    /// An extension's side panel takes the place: it sets the width itself.
+    func yieldToExtension() {
+        guard isShowing else { return }
+        isShowing = false
+        view.isHidden = true
+    }
+
+    func resize(by dx: CGFloat) {
+        let w = ExtensionSidePanelWidth.clamp(Double(shell.sidePanelWidth - dx), container: Double(shell.contentContainer.bounds.width),
+                                              gap: Double(SplitPaneLayout.Constants.gap), pages: shell.sidePanelPageMinimum)
+        Self.savedWidth = CGFloat(w)
+        shell.sidePanelWidth = CGFloat(w)
+    }
+
+    // MARK: The page and the model
+
+    /// The tab in front as the chip over the field shows it. Cheap: runs on every refresh.
+    func refreshContext() {
+        guard isShowing, let owner else { return }
+        guard let id = owner.selectedTabID, let tab = owner.store.item(id)?.tab else {
+            view.setPage(title: nil, host: nil, icon: nil)
+            return
+        }
+        let url = owner.currentBrowser?.currentURL ?? tab.url
+        let title = owner.store.item(id)?.displayTitle
+        let icon = owner.app.favicons.image(for: url)
+            ?? FaviconKey.key(for: url).flatMap { owner.app.favicons.image(forKey: FaviconKey.siteKey(of: $0)) }
+        view.setPage(title: title, host: URL(string: url)?.host, icon: icon)
+    }
+
+    func refreshModel() {
+        let store = AIProviderStore.shared
+        if let p = store.selected {
+            view.setModel(name: p.name, symbol: "cloud",
+                          privacyNote: p.isLocal ? "\(p.model) on \(p.host). Nothing leaves this Mac."
+                                                 : "Page text and your questions go to \(p.host) (\(p.model)).")
+        } else {
+            view.setModel(name: "Apple Intelligence", symbol: "apple.intelligence",
+                          privacyNote: "Answered on this Mac. Nothing leaves it.")
+        }
+    }
+
+    private func modelMenu() -> NSMenu {
+        let menu = NSMenu()
+        let store = AIProviderStore.shared
+        let apple = PageChatMenuAction.item("Apple Intelligence (on this Mac)", on: store.selected == nil) { [weak self] in
+            store.select(nil)
+            self?.refreshModel()
+        }
+        if !PageChatService.appleModelAvailable { apple.toolTip = "Apple Intelligence isn't on for this Mac." }
+        menu.addItem(apple)
+        for p in store.providers {
+            menu.addItem(PageChatMenuAction.item("\(p.name) · \(p.model)", on: store.selected?.id == p.id) { [weak self] in
+                store.select(p.id)
+                self?.refreshModel()
+            })
+        }
+        menu.addItem(.separator())
+        menu.addItem(PageChatMenuAction.item("Add a Model…", on: false) { [weak self] in
+            self?.owner?.app.showSettingsWindow(on: .max)
+        })
+        return menu
+    }
+
+    // MARK: Asking
+
+    private func run(_ action: PageChat.Action) {
+        guard let b = owner?.currentBrowser else { return ask(action.question(selection: nil)) }
+        Task { @MainActor [weak self] in
+            let selection = action == .explain ? await Self.selection(b) : nil
+            self?.ask(action.question(selection: selection))
+        }
+    }
+
+    func ask(_ question: String) {
+        guard !question.isEmpty, task == nil else { return }
+        let history = entries.filter { !$0.failed && !$0.pending && !$0.text.isEmpty }.map { PageChat.Message(role: $0.role, text: $0.text) }
+        entries.append(PageChatEntry(role: .user, text: question))
+        entries.append(PageChatEntry(role: .assistant, text: "", pending: true))
+        render()
+        let provider = AIProviderStore.shared.selected
+        let started = Date()
+        task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer { self.task = nil; self.render() }
+            let page = await self.readPage(question: question, onDevice: provider == nil)
+            if provider == nil, !PageChatService.appleModelAvailable {
+                self.fail(PageChatService.Failure.unavailable.errorDescription ?? "")
+                return
+            }
+            do {
+                for try await text in PageChatService.answer(provider: provider, page: page, history: history, question: question) {
+                    guard !Task.isCancelled else { break }
+                    self.entries[self.entries.count - 1].text = text
+                    self.entries[self.entries.count - 1].pending = false
+                    self.render()
+                }
+                self.entries[self.entries.count - 1].pending = false
+                if self.entries.last?.text.isEmpty == true, !Task.isCancelled { self.fail("No answer came back.") }
+                // Lengths and time only: the page and the question stay out of the log.
+                DriftLog.note(String(format: "page chat: answered by %@ in %.1f s, %d characters (read %.0f%%)",
+                                     provider?.kind.rawValue ?? "apple", Date().timeIntervalSince(started),
+                                     self.entries.last?.text.count ?? 0, page.excerpt.fraction * 100))
+            } catch {
+                self.fail(error.localizedDescription)
+                DriftLog.note("page chat: \(provider?.kind.rawValue ?? "apple") failed")
+            }
+        }
+    }
+
+    private func fail(_ message: String) {
+        guard !entries.isEmpty else { return }
+        entries[entries.count - 1] = PageChatEntry(role: .assistant, text: message, failed: true)
+        render()
+    }
+
+    func stop() {
+        task?.cancel()
+        task = nil
+        if let last = entries.last, last.pending { entries.removeLast() }
+        render()
+    }
+
+    func newChat() {
+        stop()
+        entries = []
+        render()
+        view.focusField()
+    }
+
+    private func render() { view.update(entries: entries, busy: task != nil) }
+
+    /// The page in front, cut to what the model can read, with what's selected on it.
+    private func readPage(question: String, onDevice: Bool) async -> PageChat.Page {
+        guard let owner, let b = owner.currentBrowser else {
+            return PageChat.Page(title: nil, url: nil, excerpt: .init(text: "(No page is open.)", fraction: 1))
+        }
+        let url = b.currentURL
+        async let selection = Self.selection(b)
+        let text = await MainWindowController.pageText(b)
+        let excerpt = AskOnPage.excerpt(page: text?.text ?? "(This page has no text Drift can read.)", question: question,
+                                        budget: PageChat.budget(onDevice: onDevice))
+        return PageChat.Page(title: text?.title, url: url, excerpt: excerpt, selection: await selection)
+    }
+
+    private static func selection(_ b: DriftBrowser) async -> String? {
+        let params = #"{"expression":"String(window.getSelection ? window.getSelection() : '').slice(0, 4000)","returnByValue":true}"#
+        return await withCheckedContinuation { c in
+            b.sendDevToolsMethod("Runtime.evaluate", params: params) { result, _ in
+                let o = result.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
+                let s = (o?["result"] as? [String: Any])?["value"] as? String
+                c.resume(returning: s?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false ? s : nil)
+            }
+        }
+    }
+
+    // MARK: drift://debug
+
+    func stateDescription() -> String {
+        let model = AIProviderStore.shared.selected.map { "\($0.kind.rawValue):\($0.model)" } ?? "apple"
+        let lines = entries.map { e in "\(e.role.rawValue)\(e.pending ? "…" : "")\(e.failed ? "!" : ""): \(e.text.replacingOccurrences(of: "\n", with: " ⏎ "))" }
+        return "showing=\(isShowing) model=\(model) busy=\(task != nil) width=\(Int(shell.sidePanelWidth)) [\(lines.joined(separator: " | "))]"
+    }
+}
+
+/// A menu row that runs a closure.
+private final class PageChatMenuAction: NSObject {
+    let run: () -> Void
+    init(_ run: @escaping () -> Void) { self.run = run }
+    @objc func fire() { run() }
+
+    static func item(_ title: String, on: Bool, _ run: @escaping () -> Void) -> NSMenuItem {
+        let a = PageChatMenuAction(run)
+        let item = NSMenuItem(title: title, action: #selector(fire), keyEquivalent: "")
+        item.target = a
+        item.representedObject = a
+        item.state = on ? .on : .off
+        return item
+    }
+}
