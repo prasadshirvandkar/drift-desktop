@@ -119,6 +119,31 @@ as `publish-cef.sh` does for CEF.
 Following Chrome: each stable update is a new tag, `fetch-chromium.sh` again, patches rebased,
 `build-chromium.sh`. No waiting for a CEF branch.
 
+## Phase 1 results (15 Nov 2026)
+
+Chromium 158.0.8127.37 builds with `scripts/build-chromium.sh` and Drift's start-up part
+(`chromium/browser/`, `chromium/patches/0001`). With `--no-startup-window --drift-test-page=<url>`
+it shows the page as the WebContents' own NSView in a plain window: DevTools lists it as a page
+that is no Chrome tab, it lays out at the window's size (1200×800 at 2×), scrolls and draws.
+
+Memory, 20 pages of `Tests/Fixtures/Pages/page.html`, each shown once (`--drift-test-pages=20
+--drift-test-cycle`), then 12 s to settle, `footprint` per process, two runs:
+
+| | CEF, Chrome window per tab | CEF, Alloy | Chromium, no window |
+|---|---|---|---|
+| Browser process | 222 MB | 147 MB | ~70 MB |
+| GPU process | 386 MB | 235 MB | ~183 MB |
+| Renderers | 682 MB | 679 MB | ~438 MB |
+| Total | 1,340 MB | 1,111 MB | ~717 MB |
+
+Not like for like in one way: the test app has none of Drift's own UI, which the CEF numbers'
+browser process includes (the Alloy browser process, 147 MB, is Drift plus a thinner CEF). Even
+with that counted, the GPU and renderer numbers, where Drift's UI isn't, are about half.
+
+Notes for later phases: a fully covered window gets no frames on macOS (no display-link callbacks),
+so tests that need pages to draw run with `--disable-gpu-vsync --disable-frame-rate-limit`, or
+with the window on screen.
+
 ## Phases
 
 1. **Checkout and a first page** (about 1 week). Fetch and build stock Chromium at the pinned tag.

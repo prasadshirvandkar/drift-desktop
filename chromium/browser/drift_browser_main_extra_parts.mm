@@ -22,6 +22,9 @@ namespace {
 
 constexpr char kTestPage[] = "drift-test-page";
 constexpr char kTestPages[] = "drift-test-pages";
+// Shows each page in turn, 0.4 s apiece, then the first again: every page has drawn once, as
+// each of Drift's tabs has by the time it's hidden, for a fair memory comparison.
+constexpr char kTestCycle[] = "drift-test-cycle";
 
 }  // namespace
 
@@ -93,6 +96,28 @@ void DriftBrowserMainExtraParts::PostBrowserStart() {
     pages_.push_back(std::move(contents));
   }
   [window makeKeyAndOrderFront:nil];
+  if (command_line->HasSwitch(kTestCycle) && count > 1) {
+    for (int step = 1; step <= count; ++step) {
+      const size_t from = static_cast<size_t>(step - 1);
+      const size_t to = static_cast<size_t>(step % count);
+      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, step * 400 * NSEC_PER_MSEC),
+                     dispatch_get_main_queue(), ^{
+                       if (!window_ || pages_.size() <= std::max(from, to)) {
+                         return;
+                       }
+                       NSView* old_view = pages_[from]->GetNativeView().GetNativeNSView();
+                       NSView* new_view = pages_[to]->GetNativeView().GetNativeNSView();
+                       [old_view removeFromSuperview];
+                       pages_[from]->WasHidden();
+                       new_view.frame = window_->window.contentView.bounds;
+                       [window_->window.contentView addSubview:new_view];
+                       pages_[to]->WasShown();
+                       if (to == 0) {
+                         LOG(WARNING) << "Drift engine test: every page shown once";
+                       }
+                     });
+    }
+  }
   LOG(WARNING) << "Drift engine test: " << count << " page(s) of "
                << url.spec();
 }
