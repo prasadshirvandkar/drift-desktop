@@ -214,6 +214,23 @@ settle, footprints from the scenario's perf.json), Drift's own UI included in bo
 on the Chromium side; with no extensions installed and a fixture page with nothing to block,
 they should add little here.
 
+## Phase 3 progress
+
+Ported (91 stubs left, `engine/generate_stubs.py` lists them):
+- **DevTools messages** (`-sendDevToolsMethod:`): each page's own DevTools session, trusted as
+  CEF's client is; replies to their callers, events to `devToolsEventHandler`. Drift's own
+  `Drift.*` / `Cra.*` methods are answered by the engine (`browser/drift_page_methods.cc`, from
+  `scripts/cef-patches/freezing-vote.patch`): `getHistory`, `restoreHistory`, `load`, `discard`.
+  Freezing waits for Chrome's tab helpers on Drift's pages.
+- **Tab history across a relaunch**: a page made with a saved back and forward list restores it
+  before it loads, scroll positions included, and tells the delegate how many entries.
+- **New tabs and popups**: Cmd-click and the like ask the delegate for a new tab; window.open and
+  target=_blank go to the popup host Drift gives, which adopts Chromium's page so window.opener
+  holds. A DriftBrowser made without an address makes its page on its first load.
+
+Scenarios passing on `DRIFT_APP=build/Drift-Chromium.app`: chromium-engine-smoke, page-chat,
+page-history-relaunch. ask-on-page waits for find in page.
+
 ## Phases
 
 1. **Checkout and a first page** (about 1 week). Fetch and build stock Chromium at the pinned tag.

@@ -6,8 +6,13 @@
 
 #include <memory>
 
+#include "base/logging.h"
 #include "base/strings/sys_string_conversions.h"
 #include "chrome/browser/profiles/profile.h"
+#include "base/json/json_reader.h"
+#include "base/json/json_writer.h"
+#include "content/public/browser/devtools_agent_host.h"
+#include "content/public/browser/devtools_agent_host_client.h"
 #include "content/public/browser/host_zoom_map.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
@@ -16,7 +21,10 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
+#include "ui/base/window_open_disposition.h"
 #include "drift/browser/drift_engine_profile.h"
+#include "drift/browser/drift_page_methods.h"
 #include "drift/browser/drift_engine_unported.h"
 
 // DriftCEF.h's methods not written here are generated stubs in another file
@@ -35,6 +43,10 @@
 - (void)pageFinished;
 - (void)pageFailed:(NSString*)url error:(NSInteger)error;
 - (void)pageClosedItself;
+- (void)devToolsMessage:(NSString*)json;
+- (BOOL)adoptContents:(content::WebContents*)contents;
+- (void)pageOpensTab:(NSString*)url background:(BOOL)background;
+- (DriftBrowser*)pagePopupHost:(NSString*)url background:(BOOL)background;
 @end
 
 namespace drift {
@@ -92,8 +104,78 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
   }
   void CloseContents(content::WebContents*) override { [owner_ pageClosedItself]; }
 
+  // Links that open elsewhere: Cmd-click, middle-click, a server redirect to a new tab.
+  content::WebContents* OpenURLFromTab(
+      content::WebContents* source,
+      const content::OpenURLParams& params,
+      base::OnceCallback<void(content::NavigationHandle&)> navigation_handle_callback) override {
+    if (params.disposition == WindowOpenDisposition::kCurrentTab) {
+      content::NavigationController::LoadURLParams load(params);
+      source->GetController().LoadURLWithParams(load);
+      return source;
+    }
+    [owner_ pageOpensTab:base::SysUTF8ToNSString(params.url.spec())
+              background:params.disposition == WindowOpenDisposition::kNewBackgroundTab];
+    return nullptr;
+  }
+
+  // window.open and target=_blank: the page Chromium made goes to the popup host Drift gives.
+  content::WebContents* AddNewContents(content::WebContents* source,
+                                       std::unique_ptr<content::WebContents> new_contents,
+                                       const GURL& target_url,
+                                       WindowOpenDisposition disposition,
+                                       const blink::mojom::WindowFeatures& window_features,
+                                       bool user_gesture,
+                                       bool* was_blocked) override {
+    DriftBrowser* host = [owner_ pagePopupHost:base::SysUTF8ToNSString(target_url.spec())
+                                    background:disposition == WindowOpenDisposition::kNewBackgroundTab];
+    content::WebContents* contents = new_contents.get();
+    if (!host || ![host adoptContents:new_contents.release()]) {
+      if (was_blocked) {
+        *was_blocked = !host;
+      }
+      return nullptr;
+    }
+    return contents;
+  }
+
  private:
   __weak DriftBrowser* owner_;
+};
+
+// The page's DevTools session for -sendDevToolsMethod: (CEF's SendDevToolsMessage), trusted as
+// CEF's own client is. Attached on first use.
+class DevToolsChannel : public content::DevToolsAgentHostClient {
+ public:
+  DevToolsChannel(content::WebContents* contents, DriftBrowser* owner)
+      : owner_(owner), host_(content::DevToolsAgentHost::GetOrCreateFor(contents)) {
+    host_->AttachClient(this);
+  }
+  ~DevToolsChannel() override {
+    if (host_) {
+      host_->DetachClient(this);
+    }
+  }
+  bool Send(const std::string& json) {
+    if (!host_) {
+      return false;
+    }
+    host_->DispatchProtocolMessage(this, base::as_byte_span(json));
+    return true;
+  }
+
+  // DevToolsAgentHostClient:
+  void DispatchProtocolMessage(content::DevToolsAgentHost*, base::span<const uint8_t> message) override {
+    [owner_ devToolsMessage:base::SysUTF8ToNSString(std::string(message.begin(), message.end()))];
+  }
+  void AgentHostClosed(content::DevToolsAgentHost*) override { host_ = nullptr; }
+  bool IsTrusted() override { return true; }
+  bool MayReadLocalFiles() override { return true; }
+  bool AllowUnsafeOperations() override { return true; }
+
+ private:
+  __weak DriftBrowser* owner_;
+  scoped_refptr<content::DevToolsAgentHost> host_;
 };
 
 }  // namespace drift
@@ -115,6 +197,9 @@ void drift::CloseAllPages() {
 @implementation DriftBrowser {
   std::unique_ptr<content::WebContents> _contents;
   std::unique_ptr<drift::PageEvents> _events;
+  std::unique_ptr<drift::DevToolsChannel> _devTools;
+  NSMutableDictionary<NSNumber*, void (^)(NSString*, NSString*)>* _pendingDevTools;
+  int _nextDevToolsID;
   NSView* _containerView;
   BOOL _incognito;
   NSString* _profilePath;
@@ -127,6 +212,7 @@ void drift::CloseAllPages() {
 
 #include "drift/engine/gen/DriftBrowser.dynamic.inc"
 @synthesize delegate = _delegate;
+@synthesize devToolsEventHandler = _devToolsEventHandler;
 @synthesize userInfo = _userInfo;
 @synthesize hasCommittedLoad = _hasCommittedLoad;
 @synthesize isClosed = _isClosed;
@@ -137,11 +223,36 @@ void drift::CloseAllPages() {
                     incognito:(BOOL)incognito
                   profilePath:(NSString*)profilePath
                       history:(NSDictionary<NSString*, id>*)history {
-  // Phase 3 puts the saved back and forward list in; until then the page loads its address.
-  if (history) {
-    drift::Unported(@"-[DriftBrowser initWithFrame:url:delegate:incognito:profilePath:history:] history");
+  // The saved back and forward list goes in before anything loads (Drift.restoreHistory); if it
+  // can't, the address loads instead.
+  if (!history[@"history"]) {
+    return [self initWithFrame:frame url:url delegate:delegate incognito:incognito profilePath:profilePath];
   }
-  return [self initWithFrame:frame url:url delegate:delegate incognito:incognito profilePath:profilePath];
+  self = [self initWithFrame:frame url:nil delegate:delegate incognito:incognito profilePath:profilePath];
+  if (self && [self ensureContents]) {
+    base::DictValue params;
+    params.Set("history", base::SysNSStringToUTF8([history[@"history"] description]));
+    params.Set("index", [history[@"index"] intValue]);
+    base::DictValue result;
+    std::string error;
+    drift::HandlePageMethod(_contents.get(), "restoreHistory", &params, &result, &error);
+    NSInteger count = result.FindInt("restored").value_or(0);
+    NSString* failure = error.empty() ? nil : base::SysUTF8ToNSString(error);
+    if (failure) {
+      LOG(WARNING) << "Drift engine: history not restored (" << error << "), loading the address";
+      [self loadURL:url];
+    }
+    // As CEF's bridge reports it: once the caller has the page.
+    __weak DriftBrowser* weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+      DriftBrowser* strongSelf = weakSelf;
+      id<DriftBrowserDelegate> d = strongSelf.delegate;
+      if ([d respondsToSelector:@selector(browser:didRestoreHistoryEntries:error:)]) {
+        [d browser:strongSelf didRestoreHistoryEntries:count error:count > 0 ? nil : (failure ?: @"nothing restored")];
+      }
+    });
+  }
+  return self;
 }
 
 - (instancetype)initWithFrame:(NSRect)frame url:(NSString*)url delegate:(id<DriftBrowserDelegate>)delegate {
@@ -168,26 +279,132 @@ void drift::CloseAllPages() {
     _containerView.autoresizesSubviews = YES;
     _lastTitle = @"";
     _lastURL = @"";
-    Profile* profile = drift::EngineProfile(incognito);
-    if (profile) {
-      content::WebContents::CreateParams params(profile);
-      _contents = content::WebContents::Create(params);
-      _events = std::make_unique<drift::PageEvents>(_contents.get(), self);
-      [LivePages() addObject:self];
-      NSView* page = _contents->GetNativeView().GetNativeNSView();
-      page.frame = _containerView.bounds;
-      page.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-      [_containerView addSubview:page];
-      if (url.length) {
-        [self loadURL:url];
-      }
+    // With no address this is a popup host: it waits for the page Chromium makes for a
+    // window.open (-adoptContents:), as CEF's bridge does. A load makes a page of its own.
+    if (url.length) {
+      [self loadURL:url];
     }
   }
   return self;
 }
 
+// The page's WebContents in the container view, its events to the delegate.
+- (void)takeContents:(content::WebContents*)contents {
+  _contents.reset(contents);
+  _events = std::make_unique<drift::PageEvents>(_contents.get(), self);
+  [LivePages() addObject:self];
+  NSView* page = _contents->GetNativeView().GetNativeNSView();
+  page.frame = _containerView.bounds;
+  page.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+  [_containerView addSubview:page];
+}
+
+- (BOOL)ensureContents {
+  if (_contents) {
+    return YES;
+  }
+  Profile* profile = _isClosed ? nullptr : drift::EngineProfile(_incognito);
+  if (!profile) {
+    return NO;
+  }
+  [self takeContents:content::WebContents::Create(content::WebContents::CreateParams(profile)).release()];
+  return YES;
+}
+
+// A popup host takes the page Chromium made for a window.open or target=_blank link: the opener
+// keeps its window.opener. NO when this one has a page already.
+- (BOOL)adoptContents:(content::WebContents*)contents {
+  if (_contents || _isClosed) {
+    return NO;
+  }
+  [self takeContents:contents];
+  return YES;
+}
+
 - (void)dealloc {
   [self close];
+}
+
+// MARK: DevTools
+
+- (void)sendDevToolsMethod:(NSString*)method
+                    params:(NSString*)params
+                completion:(void (^)(NSString* _Nullable, NSString* _Nullable))completion {
+  if (!_contents) {
+    completion(nil, @"no browser");
+    return;
+  }
+  // Drift's own methods are answered here (drift_page_methods.h), as the CEF patches answer them.
+  for (NSString* domain in @[ @"Drift.", @"Cra." ]) {
+    if (![method hasPrefix:domain]) {
+      continue;
+    }
+    std::optional<base::DictValue> parsed =
+        params.length ? base::JSONReader::ReadDict(base::SysNSStringToUTF8(params), base::JSON_PARSE_RFC)
+                      : std::nullopt;
+    base::DictValue result;
+    std::string error;
+    std::string name = base::SysNSStringToUTF8([method substringFromIndex:domain.length]);
+    if (!drift::HandlePageMethod(_contents.get(), name, parsed ? &*parsed : nullptr, &result, &error)) {
+      drift::Unported([@"DevTools method " stringByAppendingString:method]);
+      error = "not available on this engine yet";
+    }
+    BOOL ok = error.empty();
+    NSString* reply = ok ? base::SysUTF8ToNSString(base::WriteJson(result).value_or("{}"))
+                         : [NSString stringWithFormat:@"{\"message\":\"%s\"}", error.c_str()];
+    void (^done)(NSString*, NSString*) = [completion copy];
+    dispatch_async(dispatch_get_main_queue(), ^{
+      ok ? done(reply, nil) : done(nil, reply);
+    });
+    return;
+  }
+  if (!_devTools) {
+    _devTools = std::make_unique<drift::DevToolsChannel>(_contents.get(), self);
+    _pendingDevTools = [NSMutableDictionary dictionary];
+  }
+  // Clear of the ids DevTools' own clients use, as CEF's bridge does.
+  int messageID = ++_nextDevToolsID + 100000;
+  _pendingDevTools[@(messageID)] = [completion copy];
+  NSString* message = [NSString stringWithFormat:@"{\"id\":%d,\"method\":\"%@\",\"params\":%@}", messageID, method,
+                                                 params.length ? params : @"{}"];
+  if (!_devTools->Send(base::SysNSStringToUTF8(message))) {
+    [_pendingDevTools removeObjectForKey:@(messageID)];
+    completion(nil, @"DevTools session closed");
+  }
+}
+
+// A reply or an event from the page's DevTools session.
+- (void)devToolsMessage:(NSString*)json {
+  NSDictionary* message = [NSJSONSerialization JSONObjectWithData:[json dataUsingEncoding:NSUTF8StringEncoding]
+                                                          options:0
+                                                            error:nil];
+  if (![message isKindOfClass:[NSDictionary class]]) {
+    return;
+  }
+  NSString* (^encode)(id) = ^NSString*(id value) {
+    if (!value) {
+      return @"{}";
+    }
+    NSData* data = [NSJSONSerialization dataWithJSONObject:value options:0 error:nil];
+    return data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : @"{}";
+  };
+  if (NSNumber* messageID = message[@"id"]) {
+    void (^done)(NSString*, NSString*) = _pendingDevTools[messageID];
+    [_pendingDevTools removeObjectForKey:messageID];
+    if (!done) {
+      return;
+    }
+    NSString* result = message[@"error"] ? nil : encode(message[@"result"]);
+    NSString* error = message[@"error"] ? encode(message[@"error"]) : nil;
+    dispatch_async(dispatch_get_main_queue(), ^{
+      done(result, error);
+    });
+    return;
+  }
+  NSString* method = message[@"method"];
+  if (method && _devToolsEventHandler) {
+    _devToolsEventHandler(method, encode(message[@"params"]));
+  }
 }
 
 // MARK: State
@@ -219,7 +436,7 @@ void drift::CloseAllPages() {
 // MARK: Actions
 
 - (void)loadURL:(NSString*)url {
-  if (!_contents) {
+  if (![self ensureContents]) {
     return;
   }
   GURL gurl(base::SysNSStringToUTF8(url));
@@ -305,6 +522,12 @@ void drift::CloseAllPages() {
     return;
   }
   _isClosed = YES;
+  _devTools.reset();
+  NSDictionary<NSNumber*, void (^)(NSString*, NSString*)>* waiting = [_pendingDevTools copy];
+  [_pendingDevTools removeAllObjects];
+  for (NSNumber* key in waiting) {
+    waiting[key](nil, @"page closed");
+  }
   _events.reset();
   if (_contents) {
     [_contents->GetNativeView().GetNativeNSView() removeFromSuperview];
@@ -374,6 +597,19 @@ void drift::CloseAllPages() {
   if ([_delegate respondsToSelector:@selector(browser:didFailLoadingURL:errorCode:)]) {
     [_delegate browser:self didFailLoadingURL:url errorCode:error];
   }
+}
+
+- (void)pageOpensTab:(NSString*)url background:(BOOL)background {
+  if ([_delegate respondsToSelector:@selector(browser:requestsNewTabWithURL:inBackground:)]) {
+    [_delegate browser:self requestsNewTabWithURL:url inBackground:background];
+  }
+}
+
+- (DriftBrowser*)pagePopupHost:(NSString*)url background:(BOOL)background {
+  if ([_delegate respondsToSelector:@selector(browser:popupHostForURL:inBackground:)]) {
+    return [_delegate browser:self popupHostForURL:url inBackground:background];
+  }
+  return nil;
 }
 
 - (void)pageClosedItself {
