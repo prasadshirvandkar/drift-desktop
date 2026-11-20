@@ -246,8 +246,8 @@ Ported (83 stubs left, `engine/generate_stubs.py` lists them):
 - **Chromium's log** goes to Drift's `chromium.log` as CEF's did, or to stderr with
   `DRIFT_ENGINE_LOG_STDERR=1` (once ChromeMain starts, Chrome would otherwise write it to
   `chrome_debug.log` in the profile).
-- **Right-click menus**: Chrome's own page menu shows, through the view delegate every WebContents
-  gets. Drift's own items and CEF's menu hooks (`+runNextPageMenuCommand:`, view-source-page-menu)
+- **Right-click menus**: Chrome's own page menu should show, through the view delegate every
+  WebContents gets (not checked yet: no scenario right-clicks without CEF's menu hooks). Drift's own items and CEF's menu hooks (`+runNextPageMenuCommand:`, view-source-page-menu)
   are to come.
 - **Pop-up blocking** needs a `tabs::TabInterface` for Drift's pages: Chrome 158 makes its blocker
   (and most tab helpers) through a tab's TabFeatures. A minimal TabInterface is the next big piece.
