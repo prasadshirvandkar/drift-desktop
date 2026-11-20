@@ -249,13 +249,19 @@ Ported (83 stubs left, `engine/generate_stubs.py` lists them):
 - **Right-click menus**: Chrome's own page menu should show, through the view delegate every
   WebContents gets (not checked yet: no scenario right-clicks without CEF's menu hooks). Drift's own items and CEF's menu hooks (`+runNextPageMenuCommand:`, view-source-page-menu)
   are to come.
-- **Pop-up blocking** needs a `tabs::TabInterface` for Drift's pages: Chrome 158 makes its blocker
-  (and most tab helpers) through a tab's TabFeatures. A minimal TabInterface is the next big piece.
+- **A tab for each page** (`browser/drift_tab.cc`): Chrome 158 makes most tab helpers for a
+  `tabs::TabInterface` rather than a WebContents. `DriftTab` is one for each of Drift's pages,
+  registered on its WebContents as Chrome's own tabs are, with no browser window, tab collection
+  or TabFeatures (Drift's tabs are in Drift's sidebar). It carries Chrome's pop-up blocker now;
+  more of Chrome's per-tab helpers can hang off it the same way.
+- **Pop-up blocking**: Chrome's blocker on each page; `patches/0005` (from CEF's blocked-popups
+  patch) tells Drift when a page's list changes, and Drift's toolbar and sidebar show it.
 - **Page background colour** (CEF's probe script, after each load), **printing** (the macOS print
   dialog), the **pop-up setting** per site. Chrome's pop-up blocker on Drift's pages is to come.
 
 Scenarios passing on `DRIFT_APP=build/Drift-Chromium.app`: chromium-engine-smoke, page-chat,
-page-history-relaunch, find-selection, same-host-favicons, battery-freeze, download-actions.
+page-history-relaunch, find-selection, same-host-favicons, battery-freeze, download-actions,
+blocked-popups.
 tidy-downloads fails on the CEF build too (not the engine's: Drift's handler is asked and answers). ask-on-page works but
 its snapshot differs by its native Ask button: AppKit draws it a little narrower in the Chromium
 bundle, to look into with the bundle's Info.plist.

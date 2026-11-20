@@ -34,6 +34,9 @@ DriftBrowser* BrowserForContents(content::WebContents* contents);
 namespace drift {
 download::DownloadItem* FindDownload(unsigned int identifier);
 
+// Pages' blocked pop-ups go to their DriftBrowser's delegate (didChangeBlockedPopups:ids:urls:).
+void WatchBlockedPopups();
+
 }  // namespace drift
 
 #endif  // DRIFT_BROWSER_DRIFT_ENGINE_PROFILE_H_

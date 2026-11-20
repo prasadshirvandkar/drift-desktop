@@ -16,6 +16,7 @@
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/printing/print_view_manager_common.h"
 #include "chrome/browser/printing/printing_init.h"
+#include "components/blocked_content/popup_blocker_tab_helper.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/permissions/permission_prompt.h"
 #include "components/permissions/permission_request.h"
@@ -42,6 +43,7 @@
 #include "ui/base/window_open_disposition.h"
 #include "drift/browser/drift_engine_profile.h"
 #include "drift/browser/drift_page_methods.h"
+#include "drift/browser/drift_tab.h"
 #include "drift/browser/drift_engine_unported.h"
 
 // DriftCEF.h's methods not written here are generated stubs in another file
@@ -334,6 +336,25 @@ DriftBrowser* drift::BrowserForContents(content::WebContents* contents) {
   return nil;
 }
 
+void drift::WatchBlockedPopups() {
+  drift::DriftTab::SetBlockedPopupsChangedCallback(base::BindRepeating([](content::WebContents* contents) {
+    DriftBrowser* browser = drift::BrowserForContents(contents);
+    id<DriftBrowserDelegate> delegate = browser.delegate;
+    if (![delegate respondsToSelector:@selector(browser:didChangeBlockedPopups:urls:)]) {
+      return;
+    }
+    NSMutableArray<NSNumber*>* ids = [NSMutableArray array];
+    NSMutableArray<NSString*>* urls = [NSMutableArray array];
+    if (auto* helper = blocked_content::PopupBlockerTabHelper::FromWebContents(contents)) {
+      for (const auto& [popup_id, url] : helper->GetBlockedPopupRequests()) {
+        [ids addObject:@(popup_id)];
+        [urls addObject:base::SysUTF8ToNSString(url.spec())];
+      }
+    }
+    [delegate browser:browser didChangeBlockedPopups:ids urls:urls];
+  }));
+}
+
 void drift::CloseAllPages() {
   for (DriftBrowser* b in LivePages().allObjects) {
     [b close];
@@ -345,6 +366,7 @@ void drift::CloseAllPages() {
   std::unique_ptr<drift::PageEvents> _events;
   std::unique_ptr<drift::DevToolsChannel> _devTools;
   std::unique_ptr<drift::PageHelpers> _helpers;
+  std::unique_ptr<drift::DriftTab> _tab;
   NSMutableDictionary<NSNumber*, void (^)(NSString*, NSString*)>* _pendingDevTools;
   int _nextDevToolsID;
   NSView* _containerView;
@@ -440,6 +462,7 @@ void drift::CloseAllPages() {
   _contents.reset(contents);
   _events = std::make_unique<drift::PageEvents>(_contents.get(), self);
   [LivePages() addObject:self];
+  _tab = std::make_unique<drift::DriftTab>(_contents.get());
   _helpers = std::make_unique<drift::PageHelpers>(_contents.get(), self);
   permissions::PermissionRequestManager::CreateForWebContents(_contents.get());
   permissions::PermissionRequestManager::FromWebContents(_contents.get())
@@ -680,6 +703,7 @@ void drift::CloseAllPages() {
   _isClosed = YES;
   _devTools.reset();
   _helpers.reset();
+  _tab.reset();
   NSDictionary<NSNumber*, void (^)(NSString*, NSString*)>* waiting = [_pendingDevTools copy];
   [_pendingDevTools removeAllObjects];
   for (NSNumber* key in waiting) {
