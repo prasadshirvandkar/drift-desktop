@@ -37,6 +37,9 @@ download::DownloadItem* FindDownload(unsigned int identifier);
 // Pages' blocked pop-ups go to their DriftBrowser's delegate (didChangeBlockedPopups:ids:urls:).
 void WatchBlockedPopups();
 
+// Drift's settings held for profiles that load later (drift_settings.mm), applied to `profile`.
+void ApplySettings(Profile* profile);
+
 }  // namespace drift
 
 #endif  // DRIFT_BROWSER_DRIFT_ENGINE_PROFILE_H_

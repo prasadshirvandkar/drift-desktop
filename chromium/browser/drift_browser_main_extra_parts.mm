@@ -91,6 +91,7 @@ void DriftBrowserMainExtraParts::PostProfileInit(Profile* profile,
     SetEngineProfile(profile);
     WatchDownloads(profile);
     WatchBlockedPopups();
+    ApplySettings(profile);
   }
 }
 

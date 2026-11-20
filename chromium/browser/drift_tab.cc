@@ -5,6 +5,9 @@
 #include "base/time/time.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/blocked_content/popup_blocker_tab_helper.h"
+#include "components/performance_manager/embedder/performance_manager_registry.h"
+#include "components/performance_manager/public/graph/page_node.h"
+#include "components/performance_manager/public/performance_manager.h"
 #include "components/split_tabs/split_tab_id.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/visibility.h"
@@ -15,6 +18,14 @@ namespace drift {
 DriftTab::DriftTab(content::WebContents* contents) : contents_(contents) {
   tabs::TabLookupFromWebContents::CreateForWebContents(contents, this);
   popup_blocker_ = std::make_unique<blocked_content::PopupBlockerTabHelper>(*this, contents);
+  // A tab to Chrome's performance manager, as Chrome's TabFeatures makes it: its tab decorator,
+  // discarding and freezing count on that.
+  auto* registry = performance_manager::PerformanceManagerRegistry::GetInstance();
+  base::WeakPtr<performance_manager::PageNode> page =
+      performance_manager::PerformanceManager::GetPrimaryPageNodeForWebContents(contents);
+  if (registry && page && page->GetType() != performance_manager::PageType::kTab) {
+    registry->SetPageType(contents, performance_manager::PageType::kTab);
+  }
 }
 
 DriftTab::~DriftTab() {

@@ -1,0 +1,140 @@
+// Drift's settings that live in Chromium (DriftCEF.h's DriftCEFRuntime class methods): HTTPS-Only
+// Mode and the website appearance in each profile, secure DNS in Local State, and Chromium's own
+// strings for Drift's menus. A setting made before a profile loads reaches it when it does
+// (drift::ApplySettings, from DriftBrowserMainExtraParts).
+
+#import "drift/engine/DriftCEF.h"
+
+#include "base/strings/sys_string_conversions.h"
+#include "chrome/browser/browser_process.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/themes/theme_service.h"
+#include "chrome/browser/themes/theme_service_factory.h"
+#include "chrome/common/pref_names.h"
+#include "chrome/grit/generated_resources.h"
+#include "components/prefs/pref_change_registrar.h"
+#include "components/prefs/pref_service.h"
+#include "drift/browser/drift_engine_profile.h"
+#include "ui/base/l10n/l10n_util.h"
+
+// The class's methods are spread over the engine's files by design.
+#pragma clang diagnostic ignored "-Wincomplete-implementation"
+#pragma clang diagnostic ignored "-Wobjc-protocol-method-implementation"
+
+namespace drift {
+
+namespace {
+BOOL g_https_only = NO;
+NSInteger g_appearance = 0;
+void (^g_dns_changed)(void);
+PrefChangeRegistrar* g_dns_registrar = nullptr;
+bool g_ready = false;
+
+void ApplyToProfile(Profile* profile) {
+  profile->GetPrefs()->SetBoolean(prefs::kHttpsOnlyModeEnabled, g_https_only);
+  if (ThemeService* theme = ThemeServiceFactory::GetForProfile(profile)) {
+    theme->SetBrowserColorScheme(static_cast<ThemeService::BrowserColorScheme>(g_appearance));
+  }
+}
+
+void DNSChanged() {
+  if (g_dns_changed) {
+    dispatch_async(dispatch_get_main_queue(), g_dns_changed);
+  }
+}
+
+PrefService* LocalState() {
+  return g_ready && g_browser_process ? g_browser_process->local_state() : nullptr;
+}
+}  // namespace
+
+void ApplySettings(Profile* profile) {
+  g_ready = true;
+  ApplyToProfile(profile);
+  if (!g_dns_registrar && LocalState()) {
+    g_dns_registrar = new PrefChangeRegistrar();
+    g_dns_registrar->Init(LocalState());
+    g_dns_registrar->Add(prefs::kDnsOverHttpsMode, base::BindRepeating(&DNSChanged));
+    g_dns_registrar->Add(prefs::kDnsOverHttpsTemplates, base::BindRepeating(&DNSChanged));
+    DNSChanged();
+  }
+}
+
+}  // namespace drift
+
+@interface DriftCEFRuntime (DriftEngineSettings)
+@end
+
+@implementation DriftCEFRuntime (DriftEngineSettings)
+
++ (void)setHttpsOnlyModeEnabled:(BOOL)enabled {
+  drift::g_https_only = enabled;
+  if (Profile* p = drift::EngineProfile(false)) {
+    drift::ApplyToProfile(p);
+  }
+}
+
++ (void)setWebsiteAppearance:(NSInteger)mode {
+  drift::g_appearance = MAX(0, MIN(2, mode));
+  if (Profile* p = drift::EngineProfile(false)) {
+    drift::ApplyToProfile(p);
+  }
+}
+
++ (NSInteger)websiteAppearance {
+  return drift::g_appearance;
+}
+
++ (NSString*)secureDNSMode {
+  PrefService* local = drift::LocalState();
+  return local ? base::SysUTF8ToNSString(local->GetString(prefs::kDnsOverHttpsMode)) : nil;
+}
+
++ (NSString*)secureDNSTemplates {
+  PrefService* local = drift::LocalState();
+  return local ? base::SysUTF8ToNSString(local->GetString(prefs::kDnsOverHttpsTemplates)) : nil;
+}
+
++ (BOOL)setSecureDNSMode:(NSString*)mode templates:(NSString*)templates {
+  PrefService* local = drift::LocalState();
+  if (!local || [self secureDNSIsManaged]) {
+    return NO;
+  }
+  local->SetString(prefs::kDnsOverHttpsMode, base::SysNSStringToUTF8(mode));
+  local->SetString(prefs::kDnsOverHttpsTemplates, base::SysNSStringToUTF8(templates));
+  return YES;
+}
+
++ (BOOL)secureDNSIsManaged {
+  PrefService* local = drift::LocalState();
+  return local && (local->IsManagedPreference(prefs::kDnsOverHttpsMode) ||
+                   local->IsManagedPreference(prefs::kDnsOverHttpsTemplates));
+}
+
++ (void)setSecureDNSChangeHandler:(void (^)(void))handler {
+  drift::g_dns_changed = [handler copy];
+  if (drift::g_dns_registrar) {
+    drift::DNSChanged();
+  }
+}
+
++ (NSString*)chromiumString:(DriftChromiumString)string {
+  if (!drift::g_ready) {
+    return nil;
+  }
+  int message = 0;
+  switch (string) {
+    case DriftChromiumStringOpenLinkInNewTab:
+      message = IDS_CONTENT_CONTEXT_OPENLINKNEWTAB;
+      break;
+    case DriftChromiumStringSearchLensForImage:
+      message = IDS_CONTENT_CONTEXT_SEARCHLENSFORIMAGE;
+      break;
+    case DriftChromiumStringSearchWebForImage:
+      message = IDS_CONTENT_CONTEXT_SEARCHWEBFORIMAGE;
+      break;
+  }
+  return message ? base::SysUTF16ToNSString(l10n_util::GetStringUTF16(message)) : nil;
+}
+
+@end

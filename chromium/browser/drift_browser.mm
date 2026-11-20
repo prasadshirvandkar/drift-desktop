@@ -14,6 +14,7 @@
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/favicon/favicon_utils.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
+#include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "chrome/browser/printing/print_view_manager_common.h"
 #include "chrome/browser/printing/printing_init.h"
 #include "components/blocked_content/popup_blocker_tab_helper.h"
@@ -39,6 +40,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "third_party/blink/public/mojom/frame/fullscreen.mojom.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "ui/base/window_open_disposition.h"
 #include "drift/browser/drift_engine_profile.h"
@@ -65,6 +67,9 @@
 - (void)devToolsMessage:(NSString*)json;
 - (void)pageFound:(NSInteger)count active:(NSInteger)active;
 - (void)pageIcon:(NSImage*)image url:(NSString*)url;
+- (void)pageAudible:(BOOL)audible;
+- (void)pageCapture:(BOOL)capturing;
+- (void)pageFullscreen:(BOOL)fullscreen;
 - (void)pageAsks:(NSString*)origin kinds:(NSUInteger)kinds completion:(void (^)(BOOL))completion;
 - (void)pageWithdrewRequest;
 - (BOOL)adoptContents:(content::WebContents*)contents;
@@ -93,6 +98,7 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
   void DidStartLoading() override { [owner_ pageLoadingChanged]; }
   void DidStopLoading() override { [owner_ pageLoadingChanged]; }
   void LoadProgressChanged(double progress) override { [owner_ pageProgress:progress]; }
+  void OnAudioStateChanged(bool audible) override { [owner_ pageAudible:audible]; }
   void DidStartNavigation(content::NavigationHandle* handle) override {
     if (handle->IsInPrimaryMainFrame() && !handle->IsSameDocument()) {
       [owner_ pageCommitted:NO];
@@ -127,6 +133,17 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
     [owner_ pageLoadingChanged];
   }
   void CloseContents(content::WebContents*) override { [owner_ pageClosedItself]; }
+
+  // Element fullscreen (a video): Drift fills the window with the page's card.
+  void EnterFullscreenModeForTab(content::RenderFrameHost*, const blink::mojom::FullscreenOptions&) override {
+    fullscreen_ = true;
+    [owner_ pageFullscreen:YES];
+  }
+  void ExitFullscreenModeForTab(content::WebContents*) override {
+    fullscreen_ = false;
+    [owner_ pageFullscreen:NO];
+  }
+  bool IsFullscreenForTabOrPending(const content::WebContents*) override { return fullscreen_; }
 
   // Camera and microphone: Chrome's dispatcher asks through the permission prompt (DriftPrompt).
   void RequestMediaAccessPermission(content::WebContents* contents,
@@ -177,12 +194,15 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
   }
 
  private:
+  bool fullscreen_ = false;
   __weak DriftBrowser* owner_;
 };
 
 // Chrome's find-in-page and favicon helpers on the page (Chrome attaches them through a tab's
 // TabFeatures, which Drift's pages don't have), their results to the DriftBrowser.
-class PageHelpers : public find_in_page::FindResultObserver, public favicon::FaviconDriverObserver {
+class PageHelpers : public find_in_page::FindResultObserver,
+                    public favicon::FaviconDriverObserver,
+                    public MediaStreamCaptureIndicator::Observer {
  public:
   PageHelpers(content::WebContents* contents, DriftBrowser* owner) : owner_(owner) {
     find_in_page::FindTabHelper::CreateForWebContents(contents);
@@ -193,8 +213,12 @@ class PageHelpers : public find_in_page::FindResultObserver, public favicon::Fav
     if (favicons_) {
       favicons_->AddObserver(this);
     }
+    contents_ = contents;
+    capture_ = MediaCaptureDevicesDispatcher::GetInstance()->GetMediaStreamCaptureIndicator();
+    capture_->AddObserver(this);
   }
   ~PageHelpers() override {
+    capture_->RemoveObserver(this);
     find_->RemoveObserver(this);
     if (favicons_) {
       favicons_->RemoveObserver(this);
@@ -207,6 +231,17 @@ class PageHelpers : public find_in_page::FindResultObserver, public favicon::Fav
     const find_in_page::FindNotificationDetails& result = find_->find_result();
     [owner_ pageFound:result.number_of_matches() active:result.active_match_ordinal()];
   }
+
+  // MediaStreamCaptureIndicator::Observer: the page's camera or microphone, as Chrome's tab
+  // recording indicator counts them.
+  void OnIsCapturingVideoChanged(content::WebContents* contents, bool) override { CaptureChanged(contents); }
+  void OnIsCapturingAudioChanged(content::WebContents* contents, bool) override { CaptureChanged(contents); }
+  void CaptureChanged(content::WebContents* contents) {
+    if (contents == contents_) {
+      [owner_ pageCapture:capture_->IsCapturingUserMedia(contents)];
+    }
+  }
+  bool capturing() const { return capture_->IsCapturingUserMedia(contents_); }
 
   // FaviconDriverObserver:
   void OnFaviconUpdated(favicon::FaviconDriver*,
@@ -223,6 +258,8 @@ class PageHelpers : public find_in_page::FindResultObserver, public favicon::Fav
   __weak DriftBrowser* owner_;
   raw_ptr<find_in_page::FindTabHelper> find_;
   raw_ptr<favicon::ContentFaviconDriver> favicons_;
+  raw_ptr<content::WebContents> contents_;
+  scoped_refptr<MediaStreamCaptureIndicator> capture_;
 };
 
 // Chrome's permission requests on Drift's sheet: the request goes to the delegate's
@@ -550,6 +587,36 @@ void drift::CloseAllPages() {
     [_pendingDevTools removeObjectForKey:@(messageID)];
     completion(nil, @"DevTools session closed");
   }
+}
+
+// Runtime.evaluate in the main frame's isolated world `world`, as CEF's bridge does it: over the
+// page's own DevTools session.
+- (void)evaluateInIsolatedWorld:(NSString*)world params:(NSString*)params
+                     completion:(void (^)(NSString* _Nullable, NSString* _Nullable))completion {
+    __weak DriftBrowser* weakSelf = self;
+    id (^parse)(NSString*) = ^id(NSString* json) {
+        return json ? [NSJSONSerialization JSONObjectWithData:[json dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil] : nil;
+    };
+    [self sendDevToolsMethod:@"Page.getFrameTree" params:@"{}" completion:^(NSString* tree, NSString* error) {
+        NSString* frameID = [parse(tree) valueForKeyPath:@"frameTree.frame.id"];
+        DriftBrowser* s = weakSelf;
+        if (!s || ![frameID isKindOfClass:NSString.class]) { completion(nil, error ?: @"no frame"); return; }
+        NSData* body = [NSJSONSerialization dataWithJSONObject:@{@"frameId": frameID, @"worldName": world} options:0 error:nil];
+        [s sendDevToolsMethod:@"Page.createIsolatedWorld" params:[[NSString alloc] initWithData:body encoding:NSUTF8StringEncoding]
+                   completion:^(NSString* made, NSString* worldError) {
+            NSNumber* context = [parse(made) valueForKey:@"executionContextId"];
+            NSMutableDictionary* evaluate = [parse(params) mutableCopy];
+            DriftBrowser* page = weakSelf;
+            if (!page || ![context isKindOfClass:NSNumber.class] || ![evaluate isKindOfClass:NSMutableDictionary.class]) {
+                completion(nil, worldError ?: @"no isolated world");
+                return;
+            }
+            evaluate[@"contextId"] = context;
+            NSData* json = [NSJSONSerialization dataWithJSONObject:evaluate options:0 error:nil];
+            [page sendDevToolsMethod:@"Runtime.evaluate" params:[[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding]
+                       completion:completion];
+        }];
+    }];
 }
 
 // A reply or an event from the page's DevTools session.
@@ -890,6 +957,41 @@ void drift::CloseAllPages() {
         }
       }),
       content::ISOLATED_WORLD_ID_CONTENT_END);
+}
+
+- (BOOL)isAudible {
+  return _contents && _contents->IsCurrentlyAudible();
+}
+
+- (BOOL)isCapturingMedia {
+  return _helpers && _helpers->capturing();
+}
+
+- (void)exitFullscreen {
+  if (_contents) {
+    _contents->ExitFullscreen(/*will_cause_resize=*/true);
+  }
+}
+
+- (void)pageAudible:(BOOL)audible {
+  if ([_delegate respondsToSelector:@selector(browser:didChangeSoundPlaying:)]) {
+    [_delegate browser:self didChangeSoundPlaying:audible];
+  }
+  if ([_delegate respondsToSelector:@selector(browser:didChangeAudible:)]) {
+    [_delegate browser:self didChangeAudible:audible];
+  }
+}
+
+- (void)pageCapture:(BOOL)capturing {
+  if ([_delegate respondsToSelector:@selector(browser:didChangeMediaCapture:)]) {
+    [_delegate browser:self didChangeMediaCapture:capturing];
+  }
+}
+
+- (void)pageFullscreen:(BOOL)fullscreen {
+  if ([_delegate respondsToSelector:@selector(browser:didChangeFullscreen:)]) {
+    [_delegate browser:self didChangeFullscreen:fullscreen];
+  }
 }
 
 - (void)pageClosedItself {
