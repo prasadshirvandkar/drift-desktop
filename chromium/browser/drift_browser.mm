@@ -11,7 +11,15 @@
 #include "chrome/browser/profiles/profile.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
+#include "chrome/browser/favicon/favicon_utils.h"
+#include "components/favicon/content/content_favicon_driver.h"
+#include "components/favicon/core/favicon_driver_observer.h"
+#include "components/find_in_page/find_notification_details.h"
+#include "components/find_in_page/find_result_observer.h"
+#include "components/find_in_page/find_tab_helper.h"
+#include "components/find_in_page/find_types.h"
 #include "content/public/browser/devtools_agent_host.h"
+#include "ui/gfx/image/image.h"
 #include "content/public/browser/devtools_agent_host_client.h"
 #include "content/public/browser/host_zoom_map.h"
 #include "content/public/browser/navigation_controller.h"
@@ -44,6 +52,8 @@
 - (void)pageFailed:(NSString*)url error:(NSInteger)error;
 - (void)pageClosedItself;
 - (void)devToolsMessage:(NSString*)json;
+- (void)pageFound:(NSInteger)count active:(NSInteger)active;
+- (void)pageIcon:(NSImage*)image url:(NSString*)url;
 - (BOOL)adoptContents:(content::WebContents*)contents;
 - (void)pageOpensTab:(NSString*)url background:(BOOL)background;
 - (DriftBrowser*)pagePopupHost:(NSString*)url background:(BOOL)background;
@@ -143,6 +153,51 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
   __weak DriftBrowser* owner_;
 };
 
+// Chrome's find-in-page and favicon helpers on the page (Chrome attaches them through a tab's
+// TabFeatures, which Drift's pages don't have), their results to the DriftBrowser.
+class PageHelpers : public find_in_page::FindResultObserver, public favicon::FaviconDriverObserver {
+ public:
+  PageHelpers(content::WebContents* contents, DriftBrowser* owner) : owner_(owner) {
+    find_in_page::FindTabHelper::CreateForWebContents(contents);
+    find_ = find_in_page::FindTabHelper::FromWebContents(contents);
+    find_->AddObserver(this);
+    favicon::CreateContentFaviconDriverForWebContents(contents);
+    favicons_ = favicon::ContentFaviconDriver::FromWebContents(contents);
+    if (favicons_) {
+      favicons_->AddObserver(this);
+    }
+  }
+  ~PageHelpers() override {
+    find_->RemoveObserver(this);
+    if (favicons_) {
+      favicons_->RemoveObserver(this);
+    }
+  }
+  find_in_page::FindTabHelper* find() { return find_; }
+
+  // FindResultObserver:
+  void OnFindResultAvailable(content::WebContents*) override {
+    const find_in_page::FindNotificationDetails& result = find_->find_result();
+    [owner_ pageFound:result.number_of_matches() active:result.active_match_ordinal()];
+  }
+
+  // FaviconDriverObserver:
+  void OnFaviconUpdated(favicon::FaviconDriver*,
+                        NotificationIconType type,
+                        const GURL& icon_url,
+                        bool,
+                        const gfx::Image& image) override {
+    if (type == NON_TOUCH_16_DIP && !image.IsEmpty()) {
+      [owner_ pageIcon:image.ToNSImage() url:base::SysUTF8ToNSString(icon_url.spec())];
+    }
+  }
+
+ private:
+  __weak DriftBrowser* owner_;
+  raw_ptr<find_in_page::FindTabHelper> find_;
+  raw_ptr<favicon::ContentFaviconDriver> favicons_;
+};
+
 // The page's DevTools session for -sendDevToolsMethod: (CEF's SendDevToolsMessage), trusted as
 // CEF's own client is. Attached on first use.
 class DevToolsChannel : public content::DevToolsAgentHostClient {
@@ -198,6 +253,7 @@ void drift::CloseAllPages() {
   std::unique_ptr<content::WebContents> _contents;
   std::unique_ptr<drift::PageEvents> _events;
   std::unique_ptr<drift::DevToolsChannel> _devTools;
+  std::unique_ptr<drift::PageHelpers> _helpers;
   NSMutableDictionary<NSNumber*, void (^)(NSString*, NSString*)>* _pendingDevTools;
   int _nextDevToolsID;
   NSView* _containerView;
@@ -293,6 +349,7 @@ void drift::CloseAllPages() {
   _contents.reset(contents);
   _events = std::make_unique<drift::PageEvents>(_contents.get(), self);
   [LivePages() addObject:self];
+  _helpers = std::make_unique<drift::PageHelpers>(_contents.get(), self);
   NSView* page = _contents->GetNativeView().GetNativeNSView();
   page.frame = _containerView.bounds;
   page.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
@@ -523,6 +580,7 @@ void drift::CloseAllPages() {
   }
   _isClosed = YES;
   _devTools.reset();
+  _helpers.reset();
   NSDictionary<NSNumber*, void (^)(NSString*, NSString*)>* waiting = [_pendingDevTools copy];
   [_pendingDevTools removeAllObjects];
   for (NSNumber* key in waiting) {
@@ -610,6 +668,31 @@ void drift::CloseAllPages() {
     return [_delegate browser:self popupHostForURL:url inBackground:background];
   }
   return nil;
+}
+
+- (void)findText:(NSString*)text forward:(BOOL)forward matchCase:(BOOL)matchCase findNext:(BOOL)findNext {
+  if (_helpers && text.length) {
+    _helpers->find()->StartFinding(base::SysNSStringToUTF16(text), forward, matchCase, /*find_match=*/true);
+  }
+}
+
+- (void)stopFinding:(BOOL)clearSelection {
+  if (_helpers) {
+    _helpers->find()->StopFinding(clearSelection ? find_in_page::SelectionAction::kClear
+                                                 : find_in_page::SelectionAction::kKeep);
+  }
+}
+
+- (void)pageFound:(NSInteger)count active:(NSInteger)active {
+  if ([_delegate respondsToSelector:@selector(browser:didFindMatches:activeMatch:)]) {
+    [_delegate browser:self didFindMatches:count activeMatch:active];
+  }
+}
+
+- (void)pageIcon:(NSImage*)image url:(NSString*)url {
+  if (image && [_delegate respondsToSelector:@selector(browser:didLoadFavicon:forURL:)]) {
+    [_delegate browser:self didLoadFavicon:image forURL:url];
+  }
 }
 
 - (void)pageClosedItself {

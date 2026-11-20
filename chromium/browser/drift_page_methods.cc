@@ -11,6 +11,11 @@
 #include "base/feature_list.h"
 #include "base/functional/callback_helpers.h"
 #include "base/pickle.h"
+#include "base/supports_user_data.h"
+#include "components/performance_manager/freezing/freezing_policy.h"
+#include "components/performance_manager/public/freezing/freezing.h"
+#include "components/performance_manager/public/graph/page_node.h"
+#include "components/performance_manager/public/performance_manager.h"
 #include "components/sessions/content/content_serialized_navigation_builder.h"
 #include "components/sessions/core/serialized_navigation_entry.h"
 #include "components/sessions/core/session_constants.h"
@@ -107,6 +112,60 @@ void RestoreHistory(content::WebContents* contents,
   result->Set("restored", count);
 }
 
+// A page's freezing vote, held while Drift asks for it, like Arc's freeze token. Chromium freezes
+// the page only while no CannotFreezeReason applies (audible, capturing, Web Locks, WebRTC, ...).
+const char kFreezingVoteKey[] = "drift-freezing-vote";
+
+struct FreezingVoteData : public base::SupportsUserData::Data {
+  explicit FreezingVoteData(content::WebContents* contents) : vote(contents) {}
+  performance_manager::freezing::FreezingVote vote;
+};
+
+base::ListValue ReasonList(const performance_manager::freezing::CannotFreezeReasonSet& reasons) {
+  base::ListValue list;
+  for (auto reason : reasons) {
+    list.Append(performance_manager::freezing::CannotFreezeReasonToString(reason));
+  }
+  return list;
+}
+
+bool FreezingAvailable(content::WebContents* contents) {
+  auto* graph = performance_manager::PerformanceManager::GetGraph();
+  return performance_manager::PerformanceManager::GetPrimaryPageNodeForWebContents(contents) && graph &&
+         graph->GetRegisteredObjectAs<performance_manager::FreezingPolicy>();
+}
+
+// "getFreezingState": whether the page has Drift's vote, is frozen, and why the policy won't.
+void GetFreezingState(content::WebContents* contents, base::DictValue* result) {
+  result->Set("vote", !!contents->GetUserData(kFreezingVoteKey));
+  if (!FreezingAvailable(contents)) {
+    return;
+  }
+  const performance_manager::PageNode* page =
+      performance_manager::PerformanceManager::GetPrimaryPageNodeForWebContents(contents).get();
+  result->Set("frozen", page->GetLifecycleState() == performance_manager::mojom::LifecycleState::kFrozen);
+  auto details = performance_manager::freezing::GetCanFreezeDetailsForPageNode(page);
+  result->Set("reasons", ReasonList(details.cannot_freeze_reasons));
+  result->Set("connectedReasons", ReasonList(details.cannot_freeze_reasons_connected_pages));
+}
+
+// "setFreezingVote" {"vote": bool}: sets or drops the vote.
+void SetFreezingVote(content::WebContents* contents, const base::DictValue* params, std::string* error) {
+  if (!(params && params->FindBool("vote").value_or(false))) {
+    contents->RemoveUserData(kFreezingVoteKey);
+    return;
+  }
+  if (contents->GetUserData(kFreezingVoteKey)) {
+    return;
+  }
+  // FreezingVote CHECKs both.
+  if (!FreezingAvailable(contents)) {
+    *error = "freezing is not available for this page";
+    return;
+  }
+  contents->SetUserData(kFreezingVoteKey, std::make_unique<FreezingVoteData>(contents));
+}
+
 // "discard": the page's renderer goes, the WebContents keeps its back and forward list, and
 // showing it loads the page again (Chrome's TabLifecycleUnit with WebContentsDiscard).
 void Discard(content::WebContents* contents, base::DictValue* result, std::string* error) {
@@ -142,9 +201,10 @@ bool HandlePageMethod(content::WebContents* contents,
     contents->GetController().LoadIfNecessary();
   } else if (method == "discard") {
     Discard(contents, result, error);
-  } else if (method == "setFreezingVote" || method == "getFreezingState") {
-    // Needs Chrome's tab helpers on Drift's pages (a performance manager page node): phase 3.
-    *error = "freezing is not available for this page";
+  } else if (method == "setFreezingVote") {
+    SetFreezingVote(contents, params, error);
+  } else if (method == "getFreezingState") {
+    GetFreezingState(contents, result);
   } else {
     return false;
   }

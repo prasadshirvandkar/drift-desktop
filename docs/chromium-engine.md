@@ -216,7 +216,7 @@ they should add little here.
 
 ## Phase 3 progress
 
-Ported (91 stubs left, `engine/generate_stubs.py` lists them):
+Ported (89 stubs left, `engine/generate_stubs.py` lists them):
 - **DevTools messages** (`-sendDevToolsMethod:`): each page's own DevTools session, trusted as
   CEF's client is; replies to their callers, events to `devToolsEventHandler`. Drift's own
   `Drift.*` / `Cra.*` methods are answered by the engine (`browser/drift_page_methods.cc`, from
@@ -228,8 +228,17 @@ Ported (91 stubs left, `engine/generate_stubs.py` lists them):
   target=_blank go to the popup host Drift gives, which adopts Chromium's page so window.opener
   holds. A DriftBrowser made without an address makes its page on its first load.
 
+- **Chrome's page helpers**: Chrome 158 attaches tab helpers through a tab's TabFeatures, which
+  Drift's pages don't have; the engine attaches the ones it needs itself. Every page already has
+  Chrome's "universal" observers (a performance manager page node, extensions' observer).
+- **Find in page** on Chrome's FindTabHelper, results to `didFindMatches:activeMatch:`.
+- **Favicons** from Chrome's favicon driver to `didLoadFavicon:forURL:`.
+- **Tab freezing**: Drift's freezing vote and the page's freezing state, as the CEF patch had them.
+
 Scenarios passing on `DRIFT_APP=build/Drift-Chromium.app`: chromium-engine-smoke, page-chat,
-page-history-relaunch. ask-on-page waits for find in page.
+page-history-relaunch, find-selection, same-host-favicons, battery-freeze. ask-on-page works but
+its snapshot differs by its native Ask button: AppKit draws it a little narrower in the Chromium
+bundle, to look into with the bundle's Info.plist.
 
 ## Phases
 
