@@ -8,6 +8,7 @@
 
 #include <set>
 
+#include "base/logging.h"
 #include "base/no_destructor.h"
 #include "base/strings/sys_string_conversions.h"
 #include "chrome/browser/profiles/profile.h"
@@ -95,6 +96,39 @@ void WatchDownloads(Profile* profile) {
   Watchers().push_back(std::make_unique<DownloadWatcher>(manager));
 }
 
+namespace {
+void (^g_destination_handler)(NSString* _Nullable, NSString*, void (^)(NSString* _Nullable));
+}  // namespace
+
+bool HasDownloadDestinationHandler() {
+  return g_destination_handler != nil;
+}
+
+void ChooseDownloadDestination(download::DownloadItem* item,
+                               const base::FilePath& chosen,
+                               base::OnceCallback<void(std::optional<base::FilePath>)> done) {
+  // Drift's own profile folder for a space's profile; nil for Default and off the record, which
+  // are all this engine has yet.
+  // Chrome may not have named the file yet: the page's suggestion (a link's download attribute),
+  // else the name Chrome would show.
+  std::string file = chosen.BaseName().value();
+  if (file.empty()) {
+    file = item->GetSuggestedFilename();
+  }
+  if (file.empty()) {
+    file = item->GetFileNameToReportUser().value();
+  }
+  NSString* name = base::SysUTF8ToNSString(file);
+  __block base::OnceCallback<void(std::optional<base::FilePath>)> callback = std::move(done);
+  g_destination_handler(nil, name, ^(NSString* path) {
+    if (!callback) {
+      return;
+    }
+    std::move(callback).Run(path.length ? std::optional<base::FilePath>(base::FilePath(base::SysNSStringToUTF8(path)))
+                                        : std::nullopt);
+  });
+}
+
 download::DownloadItem* FindDownload(uint32_t identifier) {
   for (const auto& w : Watchers()) {
     if (w->manager()) {
@@ -112,6 +146,11 @@ download::DownloadItem* FindDownload(uint32_t identifier) {
 @end
 
 @implementation DriftCEFRuntime (DriftEngineDownloads)
+
++ (void)setDownloadDestinationHandler:(void (^)(NSString* _Nullable profilePath, NSString* suggestedName,
+                                                void (^completion)(NSString* _Nullable path)))handler {
+  drift::g_destination_handler = [handler copy];
+}
 
 + (BOOL)controlDownload:(uint32_t)identifier action:(DriftDownloadControl)action {
   download::DownloadItem* item = drift::FindDownload(identifier);

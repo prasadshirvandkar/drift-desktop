@@ -216,7 +216,7 @@ they should add little here.
 
 ## Phase 3 progress
 
-Ported (84 stubs left, `engine/generate_stubs.py` lists them):
+Ported (83 stubs left, `engine/generate_stubs.py` lists them):
 - **DevTools messages** (`-sendDevToolsMethod:`): each page's own DevTools session, trusted as
   CEF's client is; replies to their callers, events to `devToolsEventHandler`. Drift's own
   `Drift.*` / `Cra.*` methods are answered by the engine (`browser/drift_page_methods.cc`, from
@@ -237,16 +237,26 @@ Ported (84 stubs left, `engine/generate_stubs.py` lists them):
 
 - **Downloads**: Chrome's download manager saves them to its download folder; each one's progress
   goes to the page that started it, and `+controlDownload:action:` pauses, resumes or cancels.
-  Drift's save panel and Tidy Downloads' names (`+setDownloadDestinationHandler:`) are to come.
+  Drift's handler (`+setDownloadDestinationHandler:`, its save panel and Tidy Downloads' names)
+  picks the path: `patches/0004` asks it once Chrome has settled its own, before reserving it.
 - **Permission prompts**: Chrome's PermissionRequestManager on each page, with Drift's sheet as its
   prompt; camera and microphone go through Chrome's capture dispatcher. Chrome holds a request
   while its page is hidden, so Drift hears of it when the tab comes back rather than at once (its
   "waits for its tab" state shows late): to align.
+- **Chromium's log** goes to Drift's `chromium.log` as CEF's did, or to stderr with
+  `DRIFT_ENGINE_LOG_STDERR=1` (once ChromeMain starts, Chrome would otherwise write it to
+  `chrome_debug.log` in the profile).
+- **Right-click menus**: Chrome's own page menu shows, through the view delegate every WebContents
+  gets. Drift's own items and CEF's menu hooks (`+runNextPageMenuCommand:`, view-source-page-menu)
+  are to come.
+- **Pop-up blocking** needs a `tabs::TabInterface` for Drift's pages: Chrome 158 makes its blocker
+  (and most tab helpers) through a tab's TabFeatures. A minimal TabInterface is the next big piece.
 - **Page background colour** (CEF's probe script, after each load), **printing** (the macOS print
   dialog), the **pop-up setting** per site. Chrome's pop-up blocker on Drift's pages is to come.
 
 Scenarios passing on `DRIFT_APP=build/Drift-Chromium.app`: chromium-engine-smoke, page-chat,
-page-history-relaunch, find-selection, same-host-favicons, battery-freeze, download-actions. ask-on-page works but
+page-history-relaunch, find-selection, same-host-favicons, battery-freeze, download-actions.
+tidy-downloads fails on the CEF build too (not the engine's: Drift's handler is asked and answers). ask-on-page works but
 its snapshot differs by its native Ask button: AppKit draws it a little narrower in the Chromium
 bundle, to look into with the bundle's Info.plist.
 

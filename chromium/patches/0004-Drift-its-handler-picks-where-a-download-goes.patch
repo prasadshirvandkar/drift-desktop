@@ -1,0 +1,64 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Drift <drift@localhost>
+Date: Thu, 19 Nov 2026 23:14:44 -0800
+Subject: [PATCH] Drift: its handler picks where a download goes
+
+When Drift has a download destination handler (drift/browser/drift_downloads.h), Chrome asks
+it for the path once it has settled its own, before reserving it: Drift's save panel and Tidy
+Downloads' names. No path cancels the download.
+---
+ .../chrome_download_manager_delegate.cc       | 34 +++++++++++++++++++
+ 1 file changed, 34 insertions(+)
+
+diff --git a/chrome/browser/download/chrome_download_manager_delegate.cc b/chrome/browser/download/chrome_download_manager_delegate.cc
+index ef34eed137..a1358e14a1 100644
+--- a/chrome/browser/download/chrome_download_manager_delegate.cc
++++ b/chrome/browser/download/chrome_download_manager_delegate.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "chrome/browser/download/chrome_download_manager_delegate.h"
+ 
++#include "drift/browser/drift_downloads.h"
++
+ #include <algorithm>
+ #include <memory>
+ #include <optional>
+@@ -2384,6 +2386,38 @@ void ChromeDownloadManagerDelegate::OnDownloadTargetDetermined(
+   }
+ #endif  // BUILDFLAG(IS_ANDROID)
+ 
++  // Drift (drift/browser/drift_downloads.h): its handler picks where the file goes, or cancels
++  // the download (a save panel the user closed).
++  if (item && target_info.interrupt_reason ==
++                  download::DOWNLOAD_INTERRUPT_REASON_NONE &&
++      drift::HasDownloadDestinationHandler()) {
++    drift::ChooseDownloadDestination(
++        item, target_info.target_path,
++        base::BindOnce(
++            [](download::DownloadItem* item,
++               download::DownloadTargetInfo target_info,
++               download::DownloadTargetCallback callback,
++               std::optional<base::FilePath> path) {
++              if (!path) {
++                target_info.interrupt_reason =
++                    download::DOWNLOAD_INTERRUPT_REASON_USER_CANCELED;
++              } else if (*path != target_info.target_path) {
++                target_info.target_path = *path;
++                target_info.intermediate_path =
++                    path->AddExtension(FILE_PATH_LITERAL("crdownload"));
++              }
++              base::FilePath target_path = target_info.target_path;
++              DownloadPathReservationTracker::
++                  CheckDownloadPathForExistingDownload(
++                      target_path, item,
++                      base::BindOnce(&OnCheckExistingDownloadPathDone,
++                                     std::move(target_info),
++                                     std::move(callback)));
++            },
++            item, std::move(target_info), std::move(callback)));
++    return;
++  }
++
+   // A separate reservation with the same target path may exist.
+   // If so, cancel the current reservation.
+   DownloadPathReservationTracker::CheckDownloadPathForExistingDownload(

@@ -32,6 +32,7 @@ NSString* g_cache_path;
 NSString* g_locale;
 BOOL g_mock_keychain = NO;
 BOOL g_quit_approved = NO;
+NSString* g_log_path;
 }  // namespace
 
 void Unported(NSString* what) {
@@ -151,6 +152,7 @@ id<NSApplicationDelegate> EmbedderAppDelegate() {
                 useMockKeychain:(BOOL)useMockKeychain {
   // Chromium starts in -runMessageLoop: ChromeMain does it all and returns at quit.
   drift::g_cache_path = [cachePath copy];
+  drift::g_log_path = [logPath copy];
   drift::g_locale = [locale copy];
   drift::g_mock_keychain = useMockKeychain;
   return YES;
@@ -174,6 +176,14 @@ id<NSApplicationDelegate> EmbedderAppDelegate() {
   }
   if (drift::g_mock_keychain) {
     switches.push_back({"use-mock-keychain", ""});
+  }
+  // Chromium's log goes where CEF's went (Drift's chromium.log), or to stderr for scenarios
+  // (DRIFT_ENGINE_LOG_STDERR=1).
+  if ([NSProcessInfo.processInfo.environment[@"DRIFT_ENGINE_LOG_STDERR"] isEqualToString:@"1"]) {
+    switches.push_back({"enable-logging", "stderr"});
+  } else if (drift::g_log_path.length) {
+    switches.push_back({"enable-logging", ""});
+    switches.push_back({"log-file", base::SysNSStringToUTF8(drift::g_log_path)});
   }
   base::CommandLine* command_line =
       base::CommandLine::InitializedForCurrentProcess() ? base::CommandLine::ForCurrentProcess() : nullptr;
