@@ -10,11 +10,56 @@
 #include "base/command_line.h"
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_split.h"
+#include "base/strings/sys_string_conversions.h"
 #include "chrome/browser/profiles/profile.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/gfx/native_ui_types.h"
+#include "drift/browser/drift_engine_profile.h"
+#import "drift/engine/DriftEngine.h"
 #include "url/gurl.h"
+
+// --drift-test-browser=<url>,<url>: a DriftBrowser (the engine API Drift's Swift code calls) loads
+// the first address, then the second, then goes back, logging every delegate event.
+@interface DriftTestBrowserLog : NSObject <DriftBrowserDelegate>
+@property(nonatomic, copy) NSArray<NSString*>* urls;
+@property(nonatomic) int finished;
+@end
+
+@implementation DriftTestBrowserLog
+@synthesize urls = _urls;
+@synthesize finished = _finished;
+- (void)log:(NSString*)line {
+  LOG(WARNING) << "Drift engine browser: " << base::SysNSStringToUTF8(line);
+}
+- (void)browser:(DriftBrowser*)b didChangeTitle:(NSString*)title {
+  [self log:[NSString stringWithFormat:@"title %@", title]];
+}
+- (void)browser:(DriftBrowser*)b didChangeURL:(NSString*)url {
+  [self log:[NSString stringWithFormat:@"url %@", url]];
+}
+- (void)browser:(DriftBrowser*)b didChangeLoading:(BOOL)loading canGoBack:(BOOL)back canGoForward:(BOOL)forward {
+  [self log:[NSString stringWithFormat:@"loading=%d back=%d forward=%d", loading, back, forward]];
+}
+- (void)browser:(DriftBrowser*)b didChangeCommittedLoad:(BOOL)committed {
+  [self log:[NSString stringWithFormat:@"committed=%d", committed]];
+}
+- (void)browser:(DriftBrowser*)b didFailLoadingURL:(NSString*)url errorCode:(NSInteger)error {
+  [self log:[NSString stringWithFormat:@"failed %@ %ld", url, (long)error]];
+}
+- (void)browser:(DriftBrowser*)b didFinishLoadingURL:(NSString*)url title:(NSString*)title statusCode:(NSInteger)status {
+  [self log:[NSString stringWithFormat:@"finished %@ \"%@\" HTTP %ld", url, title, (long)status]];
+  self.finished += 1;
+  if (self.finished == 1 && self.urls.count > 1) {
+    [b loadURL:self.urls[1]];
+  } else if (self.finished == 2) {
+    [b goBack];
+  } else if (self.finished == 3) {
+    [self log:[NSString stringWithFormat:@"done: at %@, back=%d forward=%d", b.currentURL, b.canGoBack, b.canGoForward]];
+  }
+}
+@end
 
 namespace drift {
 
@@ -25,11 +70,14 @@ constexpr char kTestPages[] = "drift-test-pages";
 // Shows each page in turn, 0.4 s apiece, then the first again: every page has drawn once, as
 // each of Drift's tabs has by the time it's hidden, for a fair memory comparison.
 constexpr char kTestCycle[] = "drift-test-cycle";
+constexpr char kTestBrowser[] = "drift-test-browser";
 
 }  // namespace
 
 struct DriftBrowserMainExtraParts::TestWindow {
   NSWindow* __strong window = nil;
+  DriftBrowser* __strong browser = nil;
+  DriftTestBrowserLog* __strong log = nil;
 };
 
 DriftBrowserMainExtraParts::DriftBrowserMainExtraParts() = default;
@@ -39,12 +87,17 @@ void DriftBrowserMainExtraParts::PostProfileInit(Profile* profile,
                                                  bool is_initial_profile) {
   if (is_initial_profile) {
     profile_ = profile;
+    SetEngineProfile(profile);
   }
 }
 
 void DriftBrowserMainExtraParts::PostBrowserStart() {
   const base::CommandLine* command_line =
       base::CommandLine::ForCurrentProcess();
+  if (command_line->HasSwitch(kTestBrowser) && profile_) {
+    TestBrowser(command_line->GetSwitchValueASCII(kTestBrowser));
+    return;
+  }
   if (!command_line->HasSwitch(kTestPage) || !profile_) {
     return;
   }
@@ -122,8 +175,42 @@ void DriftBrowserMainExtraParts::PostBrowserStart() {
                << url.spec();
 }
 
+void DriftBrowserMainExtraParts::TestBrowser(const std::string& urls) {
+  NSMutableArray<NSString*>* list = [NSMutableArray array];
+  for (const std::string& u : base::SplitString(urls, ",", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY)) {
+    [list addObject:base::SysUTF8ToNSString(u)];
+  }
+  if (!list.count) {
+    return;
+  }
+  window_ = std::make_unique<TestWindow>();
+  NSWindow* window = [[NSWindow alloc]
+      initWithContentRect:NSMakeRect(140, 140, 1000, 700)
+                styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable
+                  backing:NSBackingStoreBuffered
+                    defer:NO];
+  window.releasedWhenClosed = NO;
+  window.title = @"Drift engine browser test";
+  DriftTestBrowserLog* log = [[DriftTestBrowserLog alloc] init];
+  log.urls = list;
+  DriftBrowser* browser = [[DriftBrowser alloc] initWithFrame:window.contentView.bounds url:nil delegate:log];
+  browser.containerView.frame = window.contentView.bounds;
+  browser.containerView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+  [window.contentView addSubview:browser.containerView];
+  [window makeKeyAndOrderFront:nil];
+  LOG(WARNING) << "Drift engine browser: created=" << browser.isCreated
+               << " hostWindow=" << (browser.hostWindow ? "yes" : "none");
+  [browser loadURL:list[0]];
+  window_->window = window;
+  window_->browser = browser;
+  window_->log = log;
+}
+
 void DriftBrowserMainExtraParts::PostMainMessageLoopRun() {
   pages_.clear();
+  if (window_ && window_->browser) {
+    [window_->browser close];
+  }
   if (window_) {
     [window_->window close];
     window_.reset();

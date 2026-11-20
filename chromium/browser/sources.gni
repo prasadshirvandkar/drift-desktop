@@ -2,6 +2,10 @@
 # target of its own: it uses Profile and the rest of //chrome/browser, which a separate target
 # depending on //chrome/browser would make a cycle of.
 drift_browser_sources = [
+  "//drift/browser/drift_browser.mm",
   "//drift/browser/drift_browser_main_extra_parts.h",
   "//drift/browser/drift_browser_main_extra_parts.mm",
+  "//drift/browser/drift_engine_profile.cc",
+  "//drift/browser/drift_engine_profile.h",
+  "//drift/engine/DriftEngine.h",
 ]

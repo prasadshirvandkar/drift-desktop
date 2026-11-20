@@ -144,6 +144,43 @@ Notes for later phases: a fully covered window gets no frames on macOS (no displ
 so tests that need pages to draw run with `--disable-gpu-vsync --disable-frame-rate-limit`, or
 with the window on screen.
 
+## Phase 2a: Drift's page class on Chromium (19 Nov 2026)
+
+`chromium/engine/DriftEngine.h` is DriftCEF.h's `DriftBrowser` for plain pages, with the same class,
+method and delegate names; `chromium/browser/drift_browser.mm` implements it on a WebContents whose
+NSView sits in `containerView`, the hosting Drift already uses without the Chrome engine
+(`hostWindow` is nil). `chromium/patches/0002` exports the class from the framework, so the Swift
+app can link to it (`nm` lists `_OBJC_CLASS_$_DriftBrowser`).
+
+`--drift-test-browser=<url>,<url>` drives it as BrowserManager would: load, load another, Back. Its
+log has every event Drift needs for a plain page, in order: loading and Back/Forward, the commit,
+the address, the title, and the finished load with its HTTP status.
+
+## Phase 2b: Drift starts Chromium
+
+The app inverts: Chromium's `ChromeMain` owns the run loop, the NSApplication and its delegate,
+and Drift runs inside it. The plan, from what the 158 source does:
+
+1. **Entry.** `main.swift` stays. On this engine `DriftCEFRuntime initialize…` records the paths
+   and switches, and `runMessageLoop` calls `ChromeMain` with `--user-data-dir` (Drift's Chromium
+   folder), `--no-startup-window` and the locale. It returns when Chrome quits.
+2. **NSApplication.** Chrome makes a `BrowserCrApplication` unless one exists
+   (`chrome_browser_application_mac.mm`). `DriftApplication` becomes its subclass, exported from
+   the framework and made by `main.swift` before `ChromeMain`, as today.
+3. **App delegate.** Chrome's `AppController` makes itself `NSApp.delegate` on first use
+   (`app_controller_mac.mm`), and Chrome finds it there. A patch lets it hand the calls Drift
+   handles (finished launching, should terminate, open URLs, reopen, dock menu, became active) to
+   Drift's AppDelegate, registered through the engine API, and leaves Drift's main menu in place.
+4. **Start-up hook.** Drift's `bootstrapIfNeeded` runs from `DriftBrowserMainExtraParts`
+   `PostBrowserStart`, once the profile exists, instead of from the first run-loop turn.
+5. **Bundle.** Drift.app carries Chromium's framework and helper apps (renamed for Drift) in
+   place of CEF's and DriftHelper. A `DRIFT_ENGINE=chromium` build of `Package.swift` links them.
+6. **The rest of DriftCEF.h.** Until phase 3 fills them in, its other methods are stubs that log
+   once, so Drift runs with plain pages.
+
+Done when Drift itself starts on Chromium with its sidebar and tabs, and the 20-tab measurement
+runs again with Drift's own UI counted.
+
 ## Phases
 
 1. **Checkout and a first page** (about 1 week). Fetch and build stock Chromium at the pinned tag.

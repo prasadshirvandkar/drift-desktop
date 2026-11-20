@@ -4,6 +4,7 @@
 #define DRIFT_BROWSER_DRIFT_BROWSER_MAIN_EXTRA_PARTS_H_
 
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
@@ -35,6 +36,7 @@ class DriftBrowserMainExtraParts : public ChromeBrowserMainExtraParts {
 
  private:
   struct TestWindow;
+  void TestBrowser(const std::string& urls);
 
   raw_ptr<Profile> profile_ = nullptr;
   std::vector<std::unique_ptr<content::WebContents>> pages_;

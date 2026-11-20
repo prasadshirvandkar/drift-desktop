@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Drift <drift@localhost>
+Date: Thu, 19 Nov 2026 16:08:18 -0800
+Subject: [PATCH] Drift: export its engine classes from the framework
+
+The Drift app links Chromium's framework and calls //drift/engine/DriftEngine.h, so the classes
+there stay visible from the framework.
+---
+ chrome/app/framework.exports | 4 ++++
+ chrome/app/framework.order   | 5 +++++
+ 2 files changed, 9 insertions(+)
+
+diff --git a/chrome/app/framework.exports b/chrome/app/framework.exports
+index 37c881f5d2..aa0ea316c9 100644
+--- a/chrome/app/framework.exports
++++ b/chrome/app/framework.exports
+@@ -19,3 +19,7 @@
+ _ChromeAppModeStart_v8
+ _ChromeMain
+ _ChromeWebAppShortcutCopierMain
++
++# Drift's engine API (//drift/engine/DriftEngine.h), for the Drift app that links this framework.
++_OBJC_CLASS_$_DriftBrowser
++_OBJC_METACLASS_$_DriftBrowser
+diff --git a/chrome/app/framework.order b/chrome/app/framework.order
+index 6dbc3aeff3..a00a4bee1c 100644
+--- a/chrome/app/framework.order
++++ b/chrome/app/framework.order
+@@ -31,3 +31,8 @@ _ChromeWebAppShortcutCopierMain
+ 
+ # _ChromeMain must be listed last.  That's the whole point of this file.
+ _ChromeMain
++
++# Drift's engine API (//drift/engine/DriftEngine.h): Objective-C classes are data, which the
++# linker puts after all the code, so they follow _ChromeMain, the last function.
++_OBJC_CLASS_$_DriftBrowser
++_OBJC_METACLASS_$_DriftBrowser
