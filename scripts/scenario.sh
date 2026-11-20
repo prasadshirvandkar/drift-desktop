@@ -42,7 +42,8 @@
 #                               before launch, as macOS leaves one (needs home)
 #   requires screen
 #   port <n>                    serve ${PAGE} on a fixed port (snapshots show the address)
-# ${FIXTURES}, ${ORIGIN} (that server's http://127.0.0.1:<port>, which also answers a POST with 204,
+# ${FIXTURES}, ${ORIGIN} (that server's http://127.0.0.1:<port>, which also answers a POST with 204 (and
+# <path>/chat/completions with a streamed stub answer, for Page Chat),
 # logs it to server.log and keeps its body in posts/), ${PAGE} (Tests/Fixtures/Pages/page.html from a local server, so it has a host
 # for developer mode and tab sleep), ${WEBKIT} (that server as http://localhost:<port>, a host the
 # run treats as a DRM service, so its pages open in WebKit), ${MUSIC} (that server as
@@ -148,6 +149,23 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         os.makedirs(sys.argv[3], exist_ok=True)
         name = self.path.strip("/").replace("/", "-")
         open(os.path.join(sys.argv[3], f"{name}-{len(os.listdir(sys.argv[3])) + 1}.json"), "wb").write(body)
+        if self.path.endswith("/chat/completions"):
+            # Page Chat with an OpenAI-compatible provider: a streamed answer that says what it got.
+            import json
+            req = json.loads(body or b"{}")
+            msgs = req.get("messages", [])
+            saw = any("<webpage>" in m.get("content", "") for m in msgs)
+            seen = "yes" if saw else "no"
+            text = f"Stub answer. Saw the page: {seen}. Messages: {len(msgs)}."
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            for piece in [text[:12], text[12:]]:
+                chunk = {"choices": [{"delta": {"content": piece}}]}
+                self.wfile.write(f"data: {json.dumps(chunk)}\n\n".encode())
+                self.wfile.flush()
+            self.wfile.write(b"data: [DONE]\n\n")
+            return
         self.send_response(204)
         self.end_headers()
 s = Server(("127.0.0.1", int(sys.argv[2])), functools.partial(Handler, directory=sys.argv[1]))
