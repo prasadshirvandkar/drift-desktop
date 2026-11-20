@@ -216,7 +216,7 @@ they should add little here.
 
 ## Phase 3 progress
 
-Ported (89 stubs left, `engine/generate_stubs.py` lists them):
+Ported (84 stubs left, `engine/generate_stubs.py` lists them):
 - **DevTools messages** (`-sendDevToolsMethod:`): each page's own DevTools session, trusted as
   CEF's client is; replies to their callers, events to `devToolsEventHandler`. Drift's own
   `Drift.*` / `Cra.*` methods are answered by the engine (`browser/drift_page_methods.cc`, from
@@ -235,8 +235,18 @@ Ported (89 stubs left, `engine/generate_stubs.py` lists them):
 - **Favicons** from Chrome's favicon driver to `didLoadFavicon:forURL:`.
 - **Tab freezing**: Drift's freezing vote and the page's freezing state, as the CEF patch had them.
 
+- **Downloads**: Chrome's download manager saves them to its download folder; each one's progress
+  goes to the page that started it, and `+controlDownload:action:` pauses, resumes or cancels.
+  Drift's save panel and Tidy Downloads' names (`+setDownloadDestinationHandler:`) are to come.
+- **Permission prompts**: Chrome's PermissionRequestManager on each page, with Drift's sheet as its
+  prompt; camera and microphone go through Chrome's capture dispatcher. Chrome holds a request
+  while its page is hidden, so Drift hears of it when the tab comes back rather than at once (its
+  "waits for its tab" state shows late): to align.
+- **Page background colour** (CEF's probe script, after each load), **printing** (the macOS print
+  dialog), the **pop-up setting** per site. Chrome's pop-up blocker on Drift's pages is to come.
+
 Scenarios passing on `DRIFT_APP=build/Drift-Chromium.app`: chromium-engine-smoke, page-chat,
-page-history-relaunch, find-selection, same-host-favicons, battery-freeze. ask-on-page works but
+page-history-relaunch, find-selection, same-host-favicons, battery-freeze, download-actions. ask-on-page works but
 its snapshot differs by its native Ask button: AppKit draws it a little narrower in the Chromium
 bundle, to look into with the bundle's Info.plist.
 

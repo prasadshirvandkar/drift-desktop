@@ -5,6 +5,8 @@ drift_browser_sources = [
   "//drift/browser/drift_browser.mm",
   "//drift/browser/drift_browser_main_extra_parts.h",
   "//drift/browser/drift_browser_main_extra_parts.mm",
+  "//drift/browser/drift_downloads.h",
+  "//drift/browser/drift_downloads.mm",
   "//drift/browser/drift_engine_profile.cc",
   "//drift/browser/drift_engine_profile.h",
   "//drift/browser/drift_engine_unported.h",

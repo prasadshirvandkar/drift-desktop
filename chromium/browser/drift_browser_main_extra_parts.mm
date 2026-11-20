@@ -16,6 +16,7 @@
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/gfx/native_ui_types.h"
+#include "drift/browser/drift_downloads.h"
 #include "drift/browser/drift_engine_profile.h"
 #import "drift/engine/DriftCEF.h"
 #include "url/gurl.h"
@@ -88,6 +89,7 @@ void DriftBrowserMainExtraParts::PostProfileInit(Profile* profile,
   if (is_initial_profile) {
     profile_ = profile;
     SetEngineProfile(profile);
+    WatchDownloads(profile);
   }
 }
 

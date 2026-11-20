@@ -17,4 +17,23 @@ void CloseAllPages();
 
 }  // namespace drift
 
+namespace content {
+class WebContents;
+}
+namespace download {
+class DownloadItem;
+}
+#ifdef __OBJC__
+@class DriftBrowser;
+namespace drift {
+// The DriftBrowser showing `contents`, nil when none does.
+DriftBrowser* BrowserForContents(content::WebContents* contents);
+}  // namespace drift
+#endif
+
+namespace drift {
+download::DownloadItem* FindDownload(unsigned int identifier);
+
+}  // namespace drift
+
 #endif  // DRIFT_BROWSER_DRIFT_ENGINE_PROFILE_H_

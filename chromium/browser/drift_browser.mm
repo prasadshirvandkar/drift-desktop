@@ -11,7 +11,16 @@
 #include "chrome/browser/profiles/profile.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
+#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/favicon/favicon_utils.h"
+#include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
+#include "chrome/browser/printing/print_view_manager_common.h"
+#include "chrome/browser/printing/printing_init.h"
+#include "components/content_settings/core/browser/host_content_settings_map.h"
+#include "components/permissions/permission_prompt.h"
+#include "components/permissions/permission_request.h"
+#include "components/permissions/permission_request_manager.h"
+#include "components/permissions/permission_uma_constants.h"
 #include "components/favicon/content/content_favicon_driver.h"
 #include "components/favicon/core/favicon_driver_observer.h"
 #include "components/find_in_page/find_notification_details.h"
@@ -54,7 +63,10 @@
 - (void)devToolsMessage:(NSString*)json;
 - (void)pageFound:(NSInteger)count active:(NSInteger)active;
 - (void)pageIcon:(NSImage*)image url:(NSString*)url;
+- (void)pageAsks:(NSString*)origin kinds:(NSUInteger)kinds completion:(void (^)(BOOL))completion;
+- (void)pageWithdrewRequest;
 - (BOOL)adoptContents:(content::WebContents*)contents;
+- (content::WebContents*)webContents;
 - (void)pageOpensTab:(NSString*)url background:(BOOL)background;
 - (DriftBrowser*)pagePopupHost:(NSString*)url background:(BOOL)background;
 @end
@@ -113,6 +125,19 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
     [owner_ pageLoadingChanged];
   }
   void CloseContents(content::WebContents*) override { [owner_ pageClosedItself]; }
+
+  // Camera and microphone: Chrome's dispatcher asks through the permission prompt (DriftPrompt).
+  void RequestMediaAccessPermission(content::WebContents* contents,
+                                    const content::MediaStreamRequest& request,
+                                    content::MediaResponseCallback callback) override {
+    MediaCaptureDevicesDispatcher::GetInstance()->ProcessMediaAccessRequest(contents, request, std::move(callback),
+                                                                            nullptr);
+  }
+  bool CheckMediaAccessPermission(content::RenderFrameHost* frame,
+                                  const url::Origin& origin,
+                                  blink::mojom::MediaStreamType type) override {
+    return MediaCaptureDevicesDispatcher::GetInstance()->CheckMediaAccessPermission(frame, origin, type);
+  }
 
   // Links that open elsewhere: Cmd-click, middle-click, a server redirect to a new tab.
   content::WebContents* OpenURLFromTab(
@@ -198,6 +223,63 @@ class PageHelpers : public find_in_page::FindResultObserver, public favicon::Fav
   raw_ptr<favicon::ContentFaviconDriver> favicons_;
 };
 
+// Chrome's permission requests on Drift's sheet: the request goes to the delegate's
+// -browser:requestsPermissionForOrigin:kinds:completion:, and its answer to Chrome. Destroyed when
+// Chrome drops the request (the page navigated or closed), which withdraws Drift's sheet.
+class DriftPrompt : public permissions::PermissionPrompt {
+ public:
+  DriftPrompt(content::WebContents* contents, Delegate* delegate) : delegate_(delegate->GetWeakPtr()) {
+    NSUInteger kinds = 0;
+    for (const auto& request : delegate->Requests()) {
+      switch (request->request_type()) {
+        case permissions::RequestType::kCameraStream:
+          kinds |= 1;
+          break;
+        case permissions::RequestType::kMicStream:
+          kinds |= 2;
+          break;
+        case permissions::RequestType::kGeolocation:
+          kinds |= 4;
+          break;
+        case permissions::RequestType::kNotifications:
+          kinds |= 8;
+          break;
+        default:
+          kinds |= 16;
+      }
+    }
+    owner_ = BrowserForContents(contents);
+    base::WeakPtr<Delegate> weak = delegate_;
+    [owner_ pageAsks:base::SysUTF8ToNSString(url::Origin::Create(delegate->GetRequestingOrigin()).Serialize())
+               kinds:kinds
+          completion:^(BOOL allowed) {
+            if (!weak) {
+              return;
+            }
+            PromptOptions options = std::monostate();
+            allowed ? weak->Accept(options) : weak->Deny(options);
+          }];
+  }
+  ~DriftPrompt() override { [owner_ pageWithdrewRequest]; }
+
+  // PermissionPrompt:
+  bool UpdateAnchor() override { return true; }
+  TabSwitchingBehavior GetTabSwitchingBehavior() override { return TabSwitchingBehavior::kKeepPromptAlive; }
+  permissions::PermissionPromptDisposition GetPromptDisposition() const override {
+    return permissions::PermissionPromptDisposition::ANCHORED_BUBBLE;
+  }
+  bool IsAskPrompt() const override { return true; }
+  std::optional<gfx::Rect> GetViewBoundsInScreen() const override { return std::nullopt; }
+  std::vector<permissions::ElementAnchoredBubbleVariant> GetPromptVariants() const override { return {}; }
+  std::optional<permissions::feature_params::PermissionElementPromptPosition> GetPromptPosition() const override {
+    return std::nullopt;
+  }
+
+ private:
+  base::WeakPtr<Delegate> delegate_;
+  __weak DriftBrowser* owner_;
+};
+
 // The page's DevTools session for -sendDevToolsMethod: (CEF's SendDevToolsMessage), trusted as
 // CEF's own client is. Attached on first use.
 class DevToolsChannel : public content::DevToolsAgentHostClient {
@@ -242,6 +324,15 @@ NSHashTable<DriftBrowser*>* LivePages() {
   return pages;
 }
 }  // namespace
+
+DriftBrowser* drift::BrowserForContents(content::WebContents* contents) {
+  for (DriftBrowser* b in LivePages().allObjects) {
+    if ([b webContents] == contents) {
+      return b;
+    }
+  }
+  return nil;
+}
 
 void drift::CloseAllPages() {
   for (DriftBrowser* b in LivePages().allObjects) {
@@ -350,6 +441,14 @@ void drift::CloseAllPages() {
   _events = std::make_unique<drift::PageEvents>(_contents.get(), self);
   [LivePages() addObject:self];
   _helpers = std::make_unique<drift::PageHelpers>(_contents.get(), self);
+  permissions::PermissionRequestManager::CreateForWebContents(_contents.get());
+  permissions::PermissionRequestManager::FromWebContents(_contents.get())
+      ->set_view_factory_for_testing(base::BindRepeating(
+          [](content::WebContents* contents, permissions::PermissionPrompt::Delegate* delegate)
+              -> std::unique_ptr<permissions::PermissionPrompt> {
+            return std::make_unique<drift::DriftPrompt>(contents, delegate);
+          }));
+  printing::InitializePrintingForWebContents(_contents.get());
   NSView* page = _contents->GetNativeView().GetNativeNSView();
   page.frame = _containerView.bounds;
   page.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
@@ -644,6 +743,7 @@ void drift::CloseAllPages() {
 }
 
 - (void)pageFinished {
+  [self probeBackgroundColor];
   content::NavigationEntry* entry = _contents ? _contents->GetController().GetLastCommittedEntry() : nullptr;
   NSInteger status = entry ? entry->GetHttpStatusCode() : 0;
   if ([_delegate respondsToSelector:@selector(browser:didFinishLoadingURL:title:statusCode:)]) {
@@ -693,6 +793,79 @@ void drift::CloseAllPages() {
   if (image && [_delegate respondsToSelector:@selector(browser:didLoadFavicon:forURL:)]) {
     [_delegate browser:self didLoadFavicon:image forURL:url];
   }
+}
+
+- (content::WebContents*)webContents {
+  return _contents.get();
+}
+
+- (void)pageAsks:(NSString*)origin kinds:(NSUInteger)kinds completion:(void (^)(BOOL))completion {
+  if ([_delegate respondsToSelector:@selector(browser:requestsPermissionForOrigin:kinds:completion:)]) {
+    [_delegate browser:self requestsPermissionForOrigin:origin kinds:kinds completion:completion];
+  } else {
+    completion(NO);
+  }
+}
+
+- (void)pageWithdrewRequest {
+  if ([_delegate respondsToSelector:@selector(browserWithdrewPermissionRequest:)]) {
+    [_delegate browserWithdrewPermissionRequest:self];
+  }
+}
+
+- (void)print {
+  if (_contents) {
+    printing::StartBasicPrint(_contents.get());
+  }
+}
+
+// Chrome's pop-up setting for the page's site.
+- (BOOL)popupsAllowed {
+  if (!_contents) {
+    return NO;
+  }
+  GURL url = _contents->GetLastCommittedURL();
+  HostContentSettingsMap* map = HostContentSettingsMapFactory::GetForProfile(_contents->GetBrowserContext());
+  return map->GetContentSetting(url, url, ContentSettingsType::POPUPS) == CONTENT_SETTING_ALLOW;
+}
+
+- (void)setPopupsAllowed:(BOOL)allowed {
+  if (!_contents) {
+    return;
+  }
+  GURL url = _contents->GetLastCommittedURL();
+  HostContentSettingsMapFactory::GetForProfile(_contents->GetBrowserContext())
+      ->SetContentSettingDefaultScope(url, GURL(), ContentSettingsType::POPUPS,
+                                      allowed ? CONTENT_SETTING_ALLOW : CONTENT_SETTING_DEFAULT);
+}
+
+// The colour the page paints behind its content, as CEF's bridge reads it (DriftCEF.mm's
+// DRIFT_PAGE_BACKGROUND_FN), as "#RRGGBB".
+- (void)probeBackgroundColor {
+  if (!_contents) {
+    return;
+  }
+  static const char16_t kProbe[] =
+      u"(function(){var r=document.documentElement;if(!r)return '';"
+      u"var bg=function(e){var c=e?getComputedStyle(e).backgroundColor:'';return c&&c!=='transparent'&&c!=='rgba(0, 0, 0, 0)'?c:'';};"
+      u"var c=bg(r)||bg(document.body);"
+      u"if(!c){var d=document.createElement('div');d.style.color='Canvas';r.appendChild(d);c=getComputedStyle(d).color;d.remove();}"
+      u"var m=c.match(/\\d+(\\.\\d+)?/g);if(!m||m.length<3)return '';"
+      u"return '#'+m.slice(0,3).map(function(v){return ('0'+Math.round(+v).toString(16)).slice(-2);}).join('');})()";
+  __weak DriftBrowser* weakSelf = self;
+  _contents->GetPrimaryMainFrame()->ExecuteJavaScriptInIsolatedWorld(
+      kProbe, base::BindOnce(^(base::Value value) {
+        DriftBrowser* strongSelf = weakSelf;
+        const std::string* hex = value.GetIfString();
+        if (!strongSelf || !hex || hex->empty()) {
+          return;
+        }
+        id<DriftBrowserDelegate> d = strongSelf.delegate;
+        if ([d respondsToSelector:@selector(browser:didReportBackgroundColor:)]) {
+          [d browser:strongSelf didReportBackgroundColor:base::SysUTF8ToNSString(*hex)];
+        }
+      }),
+      content::ISOLATED_WORLD_ID_CONTENT_END);
 }
 
 - (void)pageClosedItself {
