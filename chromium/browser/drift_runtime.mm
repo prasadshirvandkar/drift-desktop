@@ -1,0 +1,231 @@
+// DriftCEFRuntime, DriftApplication and DriftCEF.h's small classes on Chromium (phase 2b): Drift's
+// main.swift starts Chromium through ChromeMain, which owns the run loop, NSApp and its delegate.
+
+#import "drift/engine/DriftCEF.h"
+
+#include <string>
+#include <vector>
+
+#include "base/command_line.h"
+#include "base/logging.h"
+#include "base/strings/sys_string_conversions.h"
+#import "chrome/browser/app_controller_mac.h"
+#import "chrome/browser/chrome_browser_application_mac.h"
+#include "chrome/browser/lifetime/application_lifetime.h"
+#include "components/version_info/version_info.h"
+#include "drift/browser/drift_engine_unported.h"
+
+// DriftCEF.h's methods not written here are generated stubs in another file
+// (engine/generate_stubs.py), which this file's @implementation can't see.
+#pragma clang diagnostic ignored "-Wincomplete-implementation"
+#pragma clang diagnostic ignored "-Wobjc-property-implementation"
+#import "drift/browser/drift_runtime.h"
+
+extern "C" int ChromeMain(int argc, const char** argv);
+
+namespace drift {
+
+namespace {
+NSMutableSet<NSString*>* g_unported;
+id<NSApplicationDelegate> g_app_delegate;  // Drift's AppDelegate, kept beside Chrome's AppController.
+NSString* g_cache_path;
+NSString* g_locale;
+BOOL g_mock_keychain = NO;
+BOOL g_quit_approved = NO;
+}  // namespace
+
+void Unported(NSString* what) {
+  if (!g_unported) {
+    g_unported = [NSMutableSet set];
+  }
+  if ([g_unported containsObject:what]) {
+    return;
+  }
+  [g_unported addObject:what];
+  LOG(WARNING) << "Drift engine: not ported yet: " << base::SysNSStringToUTF8(what);
+}
+
+id<NSApplicationDelegate> EmbedderAppDelegate() {
+  return g_app_delegate;
+}
+
+}  // namespace drift
+
+@implementation DriftDownloadInfo
+@synthesize identifier = _identifier;
+@synthesize url = _url;
+@synthesize fullPath = _fullPath;
+@synthesize suggestedName = _suggestedName;
+@synthesize receivedBytes = _receivedBytes;
+@synthesize totalBytes = _totalBytes;
+@synthesize percent = _percent;
+@synthesize state = _state;
+@synthesize paused = _paused;
+@end
+
+@implementation DriftSSLStatus
+@synthesize secureConnection = _secureConnection;
+@synthesize certStatus = _certStatus;
+@synthesize contentStatus = _contentStatus;
+@synthesize certificates = _certificates;
+- (instancetype)init {
+  if ((self = [super init])) {
+    _certificates = @[];
+  }
+  return self;
+}
+@end
+
+// NSApp must be Chrome's BrowserCrApplication, and DriftCEF.h's DriftApplication is a plain
+// NSApplication subclass: main.swift's DriftApplication.shared makes a DriftCrApplication instead,
+// which is Chrome's class with Drift's part.
+@interface DriftCrApplication : BrowserCrApplication
+@end
+
+@implementation DriftCrApplication
+
+// Chrome wants NSApp.delegate empty until its AppController takes it, and finds the controller
+// there; Drift's AppDelegate (set by main.swift before ChromeMain) is kept beside it, and the
+// controller hands it the calls Drift handles (chromium/patches/0003).
+- (void)setDelegate:(id<NSApplicationDelegate>)delegate {
+  if (delegate && ![delegate isKindOfClass:[AppController class]]) {
+    drift::g_app_delegate = delegate;
+    return;
+  }
+  [super setDelegate:delegate];
+}
+
+// Quitting asks Drift first (it saves its windows and pages), then goes through Chrome's own
+// terminate. Chrome's exit calls -terminate: again on its way (AttemptExit): once Drift has said
+// yes, it goes straight through.
+- (void)terminate:(id)sender {
+  id<NSApplicationDelegate> drift = drift::g_app_delegate;
+  if (!drift::g_quit_approved && [drift respondsToSelector:@selector(applicationShouldTerminate:)]) {
+    switch ([drift applicationShouldTerminate:self]) {
+      case NSTerminateCancel:
+      case NSTerminateLater:  // -replyToApplicationShouldTerminate: follows.
+        return;
+      case NSTerminateNow:
+        break;
+    }
+  }
+  drift::g_quit_approved = YES;
+  [super terminate:sender];
+}
+
+- (void)replyToApplicationShouldTerminate:(BOOL)shouldTerminate {
+  if (shouldTerminate) {
+    drift::g_quit_approved = YES;
+    [super terminate:nil];
+  }
+}
+
+@end
+
+@implementation DriftApplication
+
++ (instancetype)sharedApplication {
+  // Chrome's application class reads the command line as it starts; main.swift makes NSApp before
+  // ChromeMain would set it up, so it's set up here, and ChromeMain keeps it (+runMessageLoop).
+  if (!base::CommandLine::InitializedForCurrentProcess()) {
+    base::CommandLine::Init(0, nullptr);
+  }
+  return (DriftApplication*)[DriftCrApplication sharedApplication];
+}
+
++ (NSInteger)backgroundActivations {
+  return 0;
+}
+
+@end
+
+@implementation DriftCEFRuntime
+
+#include "drift/engine/gen/DriftCEFRuntime.dynamic.inc"
+
++ (BOOL)initializeWithCachePath:(NSString*)cachePath
+               userAgentProduct:(NSString*)product
+                        logPath:(NSString*)logPath
+                         locale:(NSString*)locale
+                 useChromeStyle:(BOOL)useChromeStyle
+                useMockKeychain:(BOOL)useMockKeychain {
+  // Chromium starts in -runMessageLoop: ChromeMain does it all and returns at quit.
+  drift::g_cache_path = [cachePath copy];
+  drift::g_locale = [locale copy];
+  drift::g_mock_keychain = useMockKeychain;
+  return YES;
+}
+
++ (void)runMessageLoop {
+  std::vector<std::string> args;
+  for (NSString* a in NSProcessInfo.processInfo.arguments) {
+    args.push_back(base::SysNSStringToUTF8(a));
+  }
+  // Drift's switches. The command line may already be set up (+[DriftApplication
+  // sharedApplication]), and ChromeMain keeps one it finds: they go on it too.
+  std::vector<std::pair<std::string, std::string>> switches = {
+      {"user-data-dir", base::SysNSStringToUTF8(drift::g_cache_path ?: @"")},
+      {"no-startup-window", ""},
+      {"no-first-run", ""},
+      {"no-default-browser-check", ""},
+  };
+  if (drift::g_locale.length) {
+    switches.push_back({"lang", base::SysNSStringToUTF8(drift::g_locale)});
+  }
+  if (drift::g_mock_keychain) {
+    switches.push_back({"use-mock-keychain", ""});
+  }
+  base::CommandLine* command_line =
+      base::CommandLine::InitializedForCurrentProcess() ? base::CommandLine::ForCurrentProcess() : nullptr;
+  if (command_line && command_line->argv().size() <= 1) {
+    // Made empty for NSApp: give it the process's own arguments first.
+    base::CommandLine::StringVector argv(args.begin(), args.end());
+    command_line->InitFromArgv(argv);
+  }
+  for (const auto& [name, value] : switches) {
+    args.push_back("--" + name + (value.empty() ? "" : "=" + value));
+    if (command_line) {
+      command_line->AppendSwitchASCII(name, value);
+    }
+  }
+  std::vector<const char*> argv;
+  for (const std::string& a : args) {
+    argv.push_back(a.c_str());
+  }
+  argv.push_back(nullptr);
+  ChromeMain(static_cast<int>(args.size()), argv.data());
+}
+
++ (void)quitMessageLoop {
+  chrome::AttemptExit();
+}
+
++ (void)closeAllBrowsersAndQuit {
+  chrome::AttemptExit();
+}
+
+// ChromeMain has shut Chromium down by the time it returns.
++ (void)shutdown {
+}
+
++ (BOOL)anotherInstanceWasNotified {
+  return NO;
+}
+
++ (void)setChromeHosting:(BOOL)enabled {
+}
+
+// Pages are WebContents in Drift's own views: never Chrome-style windows.
++ (BOOL)chromeHosting {
+  return NO;
+}
+
++ (NSString*)chromiumVersion {
+  return base::SysUTF8ToNSString(std::string(version_info::GetVersionNumber()));
+}
+
++ (NSString*)cefVersion {
+  return @"none (Chromium)";
+}
+
+@end

@@ -185,7 +185,7 @@ private final class MediaPreviewOverlay: NSWindow {
 
     /// The ⋯ menu: Arc's media menu (the tile's right-click), DriftCore MediaLibrary.Action.
     private func fileMenu(at point: NSPoint) {
-        guard let store = (NSApp.delegate as? AppDelegate)?.store else { return }
+        guard let store = AppDelegate.current?.store else { return }
         let m = MediaMenu.make(for: files[index], store: store) { [weak self] action in
             guard let self, action == .hide else { return }
             // Hidden: the next one shows, or the preview closes with nothing left.

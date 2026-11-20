@@ -1,0 +1,8 @@
+# Memory with 20 tabs of the fixture page, each shown once, for comparing engines
+# (docs/chromium-engine.md): DRIFT_APP=build/Drift-Chromium.app against the CEF build.
+budget rss=4000 stalls50=200 maxstall=5000 launchstall=10000
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+env DRIFT_SPARE_PAGE=0
+pace 0.4
+repeat 20 drift://open?url=${PAGE}?n=m${i}
+wait 12

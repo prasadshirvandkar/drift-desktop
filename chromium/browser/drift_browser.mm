@@ -1,7 +1,8 @@
-// DriftBrowser on Chromium (chromium/engine/DriftEngine.h): a WebContents, its NSView in a plain
-// container view, and its events sent to the delegate.
+// DriftBrowser on Chromium (DriftCEF.h, through chromium/engine/): a WebContents, its NSView in a
+// plain container view, and its events sent to the delegate. What isn't here yet is stubbed
+// (engine/generate_stubs.py).
 
-#import "drift/engine/DriftEngine.h"
+#import "drift/engine/DriftCEF.h"
 
 #include <memory>
 
@@ -16,6 +17,12 @@
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "drift/browser/drift_engine_profile.h"
+#include "drift/browser/drift_engine_unported.h"
+
+// DriftCEF.h's methods not written here are generated stubs in another file
+// (engine/generate_stubs.py), which this file's @implementation can't see.
+#pragma clang diagnostic ignored "-Wincomplete-implementation"
+#pragma clang diagnostic ignored "-Wobjc-property-implementation"
 #include "ui/gfx/native_ui_types.h"
 #include "url/gurl.h"
 
@@ -91,6 +98,20 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
 
 }  // namespace drift
 
+namespace {
+// Every DriftBrowser with a page, for drift::CloseAllPages.
+NSHashTable<DriftBrowser*>* LivePages() {
+  static NSHashTable<DriftBrowser*>* pages = [NSHashTable weakObjectsHashTable];
+  return pages;
+}
+}  // namespace
+
+void drift::CloseAllPages() {
+  for (DriftBrowser* b in LivePages().allObjects) {
+    [b close];
+  }
+}
+
 @implementation DriftBrowser {
   std::unique_ptr<content::WebContents> _contents;
   std::unique_ptr<drift::PageEvents> _events;
@@ -104,10 +125,24 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
   BOOL _lastForward;
 }
 
+#include "drift/engine/gen/DriftBrowser.dynamic.inc"
 @synthesize delegate = _delegate;
 @synthesize userInfo = _userInfo;
 @synthesize hasCommittedLoad = _hasCommittedLoad;
 @synthesize isClosed = _isClosed;
+
+- (instancetype)initWithFrame:(NSRect)frame
+                          url:(NSString*)url
+                     delegate:(id<DriftBrowserDelegate>)delegate
+                    incognito:(BOOL)incognito
+                  profilePath:(NSString*)profilePath
+                      history:(NSDictionary<NSString*, id>*)history {
+  // Phase 3 puts the saved back and forward list in; until then the page loads its address.
+  if (history) {
+    drift::Unported(@"-[DriftBrowser initWithFrame:url:delegate:incognito:profilePath:history:] history");
+  }
+  return [self initWithFrame:frame url:url delegate:delegate incognito:incognito profilePath:profilePath];
+}
 
 - (instancetype)initWithFrame:(NSRect)frame url:(NSString*)url delegate:(id<DriftBrowserDelegate>)delegate {
   return [self initWithFrame:frame url:url delegate:delegate incognito:NO profilePath:nil];
@@ -138,6 +173,7 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
       content::WebContents::CreateParams params(profile);
       _contents = content::WebContents::Create(params);
       _events = std::make_unique<drift::PageEvents>(_contents.get(), self);
+      [LivePages() addObject:self];
       NSView* page = _contents->GetNativeView().GetNativeNSView();
       page.frame = _containerView.bounds;
       page.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
@@ -155,6 +191,15 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
 }
 
 // MARK: State
+
+// Before a page reports its background: black while websites are dark, white while light. Phase 3
+// follows Drift's website appearance setting (+[DriftCEFRuntime setWebsiteAppearance:]); until
+// then, the app's appearance.
++ (NSColor*)pageCanvasColor {
+  NSAppearanceName name =
+      [NSApp.effectiveAppearance bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]];
+  return [name isEqualToString:NSAppearanceNameDarkAqua] ? NSColor.blackColor : NSColor.whiteColor;
+}
 
 - (NSView*)containerView { return _containerView; }
 - (NSWindow*)hostWindow { return nil; }

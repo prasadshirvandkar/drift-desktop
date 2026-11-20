@@ -12,6 +12,7 @@ MainActor.assumeIsolated {
     // initializes, and Chromium must be initialized before any browser is made.
     let app = DriftApplication.shared
     let delegate = AppDelegate()
+    AppDelegate.current = delegate
     app.delegate = delegate
     Perf.phase("storeLoaded")
 

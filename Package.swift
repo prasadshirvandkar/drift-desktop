@@ -21,6 +21,32 @@ let cefLinkerFlags: [String] = [
 ]
 
 
+// DRIFT_ENGINE=chromium (scripts/build-drift-chromium.sh, docs/chromium-engine.md): the DriftCEF module
+// is DriftCEF.h alone, its classes in Chromium's own framework instead of CEF's bridge.
+let chromiumEngine = Context.environment["DRIFT_ENGINE"] == "chromium"
+let chromiumFrameworks = Context.environment["DRIFT_CHROMIUM_FRAMEWORKS"] ?? ""
+
+let bridgeTarget: Target = chromiumEngine
+    ? .target(
+        name: "DriftCEF",
+        path: "Sources/DriftEngineChromium",
+        publicHeadersPath: "include",
+        linkerSettings: [
+            .unsafeFlags(["-F", chromiumFrameworks, "-framework", "Chromium Framework"]),
+            .linkedFramework("AppKit"),
+        ])
+    : .target(
+        name: "DriftCEF",
+        path: "Sources/DriftCEF",
+        publicHeadersPath: "include",
+        cxxSettings: [.unsafeFlags(cefCXXFlags + ["-fobjc-arc"])],
+        linkerSettings: [
+            .unsafeFlags(cefLinkerFlags),
+            .linkedLibrary("cef_dll_wrapper"),
+            .linkedFramework("AppKit"),
+            .linkedFramework("IOSurface"),
+        ])
+
 let package = Package(
     name: "Drift",
     platforms: [.macOS(.v14)],
@@ -31,19 +57,8 @@ let package = Package(
     // Models and decisions that need no AppKit or CEF, with tests that run without vendor/cef.
     dependencies: [.package(path: "Packages/DriftCore")],
     targets: [
-        // Objective-C++ bridge between Swift and CEF.
-        .target(
-            name: "DriftCEF",
-            path: "Sources/DriftCEF",
-            publicHeadersPath: "include",
-            cxxSettings: [.unsafeFlags(cefCXXFlags + ["-fobjc-arc"])],
-            linkerSettings: [
-                .unsafeFlags(cefLinkerFlags),
-                .linkedLibrary("cef_dll_wrapper"),
-                .linkedFramework("AppKit"),
-                .linkedFramework("IOSurface"),
-            ]
-        ),
+        // Objective-C++ bridge between Swift and CEF, or DriftCEF.h alone on Chromium's engine.
+        bridgeTarget,
         // Subprocess executable (renderer, GPU, utility...). Bundled five
         // times as "Drift Helper*.app" inside Drift.app/Contents/Frameworks.
         .executableTarget(

@@ -766,7 +766,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
             v.open = { [weak self] e in
                 // Arc opens an easel picked here in Peek (its ⤢ makes it a tab); the Library stays.
                 guard let self, let main = self.window?.windowController as? MainWindowController,
-                      let app = NSApp.delegate as? AppDelegate else { return }
+                      let app = AppDelegate.current else { return }
                 app.openPeek(url: Easel(id: e.id).url, over: main)
                 DriftLog.note("easel opens in Peek")
             }

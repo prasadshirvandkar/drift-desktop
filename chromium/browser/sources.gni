@@ -7,5 +7,11 @@ drift_browser_sources = [
   "//drift/browser/drift_browser_main_extra_parts.mm",
   "//drift/browser/drift_engine_profile.cc",
   "//drift/browser/drift_engine_profile.h",
-  "//drift/engine/DriftEngine.h",
+  "//drift/browser/drift_engine_unported.h",
+  "//drift/browser/drift_runtime.h",
+  "//drift/browser/drift_runtime.mm",
+  "//drift/engine/DriftCEF.h",
+
+  # Written by scripts/build-chromium.sh (engine/generate_stubs.py) before gn runs.
+  "//drift/engine/gen/drift_engine_stubs.mm",
 ]

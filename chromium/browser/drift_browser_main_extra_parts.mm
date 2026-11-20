@@ -17,12 +17,12 @@
 #include "content/public/browser/web_contents.h"
 #include "ui/gfx/native_ui_types.h"
 #include "drift/browser/drift_engine_profile.h"
-#import "drift/engine/DriftEngine.h"
+#import "drift/engine/DriftCEF.h"
 #include "url/gurl.h"
 
 // --drift-test-browser=<url>,<url>: a DriftBrowser (the engine API Drift's Swift code calls) loads
 // the first address, then the second, then goes back, logging every delegate event.
-@interface DriftTestBrowserLog : NSObject <DriftBrowserDelegate>
+@interface DriftTestBrowserLog : NSObject
 @property(nonatomic, copy) NSArray<NSString*>* urls;
 @property(nonatomic) int finished;
 @end
@@ -193,7 +193,8 @@ void DriftBrowserMainExtraParts::TestBrowser(const std::string& urls) {
   window.title = @"Drift engine browser test";
   DriftTestBrowserLog* log = [[DriftTestBrowserLog alloc] init];
   log.urls = list;
-  DriftBrowser* browser = [[DriftBrowser alloc] initWithFrame:window.contentView.bounds url:nil delegate:log];
+  DriftBrowser* browser = [[DriftBrowser alloc] initWithFrame:window.contentView.bounds url:nil
+                                                     delegate:(id<DriftBrowserDelegate>)log];
   browser.containerView.frame = window.contentView.bounds;
   browser.containerView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
   [window.contentView addSubview:browser.containerView];
@@ -207,6 +208,7 @@ void DriftBrowserMainExtraParts::TestBrowser(const std::string& urls) {
 }
 
 void DriftBrowserMainExtraParts::PostMainMessageLoopRun() {
+  CloseAllPages();
   pages_.clear();
   if (window_ && window_->browser) {
     [window_->browser close];

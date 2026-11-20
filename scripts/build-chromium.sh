@@ -17,6 +17,9 @@ SRC="$CHROMIUM_DIR/src"
 cd "$SRC"
 
 ln -sfn "$ROOT/chromium" drift
+# DriftCEF.h's methods the engine doesn't implement yet get logging stubs (docs/chromium-engine.md).
+python3 "$ROOT/chromium/engine/generate_stubs.py" "$ROOT/Sources/DriftCEF/include/DriftCEF.h" "$ROOT/chromium/engine/gen" \
+  "$ROOT"/chromium/browser/*.mm
 
 # Patches go on a branch of their own over the release tag, so a re-run starts from the tag again.
 if compgen -G "$ROOT/chromium/patches/*.patch" > /dev/null; then

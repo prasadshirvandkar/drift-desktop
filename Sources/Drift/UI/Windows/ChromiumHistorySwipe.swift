@@ -68,7 +68,7 @@ enum ChromiumHistorySwipe {
     private static func closeToReferrer(_ delegate: AnyObject) -> (() -> Void)? {
         guard let method = class_getInstanceMethod(type(of: delegate), viewSel),
               let view = unsafeBitCast(method_getImplementation(method), to: ViewIMP.self)(delegate, viewSel),
-              let app = NSApp.delegate as? AppDelegate else { return nil }
+              let app = AppDelegate.current else { return nil }
         for main in app.mainWindows {
             if let id = main.browsers.visibleTabID(ofPageView: view) { return main.swipeBackClose(id) }
         }

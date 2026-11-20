@@ -6,3 +6,4 @@ vendor/
 .DS_Store
 .swiftpm/
 .signing.env
+.build-chromium/

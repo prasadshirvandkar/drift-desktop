@@ -1,0 +1,77 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Drift <drift@localhost>
+Date: Thu, 19 Nov 2026 16:48:47 -0800
+Subject: [PATCH 3/3] Drift: AppController hands Drift's AppDelegate the calls
+ it handles
+
+Drift's AppDelegate stays beside AppController (drift/browser/drift_runtime.h). Finished
+launching reaches it too; links from other apps, reopen and the dock menu are its to answer.
+---
+ chrome/browser/app_controller_mac.mm | 26 ++++++++++++++++++++++++++
+ 1 file changed, 26 insertions(+)
+
+diff --git a/chrome/browser/app_controller_mac.mm b/chrome/browser/app_controller_mac.mm
+index f251259f82..56f459e25c 100644
+--- a/chrome/browser/app_controller_mac.mm
++++ b/chrome/browser/app_controller_mac.mm
+@@ -4,6 +4,8 @@
+ 
+ #import "chrome/browser/app_controller_mac.h"
+ 
++#include "drift/browser/drift_runtime.h"
++
+ #include <AppKit/AppKit.h>
+ #include <dispatch/dispatch.h>
+ #include <stddef.h>
+@@ -1291,6 +1293,12 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
+ // This is called after profiles have been loaded and preferences registered.
+ // It is safe to access the default profile here.
+ - (void)applicationDidFinishLaunching:(NSNotification*)notify {
++  // Drift (drift/browser/drift_runtime.h): its AppDelegate hears it too.
++  if (id<NSApplicationDelegate> drift = drift::EmbedderAppDelegate();
++      [drift respondsToSelector:@selector(applicationDidFinishLaunching:)]) {
++    [drift applicationDidFinishLaunching:notify];
++  }
++
+   if (g_browser_process->browser_policy_connector()
+           ->chrome_browser_cloud_management_controller()
+           ->IsEnterpriseStartupDialogShowing()) {
+@@ -1852,6 +1860,12 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
+ // browser windows.
+ - (BOOL)applicationShouldHandleReopen:(NSApplication*)theApplication
+                     hasVisibleWindows:(BOOL)hasVisibleWindows {
++  // Drift's windows are its own: its AppDelegate answers (drift/browser/drift_runtime.h).
++  if (id<NSApplicationDelegate> drift = drift::EmbedderAppDelegate();
++      [drift respondsToSelector:@selector(applicationShouldHandleReopen:hasVisibleWindows:)]) {
++    return [drift applicationShouldHandleReopen:theApplication hasVisibleWindows:hasVisibleWindows];
++  }
++
+   // If the browser is currently trying to quit, don't do anything and return NO
+   // to prevent AppKit from doing anything.
+   if (browser_shutdown::IsTryingToQuit())
+@@ -2058,6 +2072,13 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
+ }
+ 
+ - (void)application:(NSApplication*)sender openURLs:(NSArray<NSURL*>*)urls {
++  // Links from other apps open in Drift's own windows (drift/browser/drift_runtime.h).
++  if (id<NSApplicationDelegate> drift = drift::EmbedderAppDelegate();
++      [drift respondsToSelector:@selector(application:openURLs:)]) {
++    [drift application:sender openURLs:urls];
++    return;
++  }
++
+   StartupTabs startupTabs;
+   for (NSURL* url in urls) {
+     // Handle the google-chrome:// scheme (and chromium://).
+@@ -2142,6 +2163,11 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
+ }
+ 
+ - (NSMenu*)applicationDockMenu:(NSApplication*)sender {
++  if (id<NSApplicationDelegate> drift = drift::EmbedderAppDelegate();
++      [drift respondsToSelector:@selector(applicationDockMenu:)]) {
++    return [drift applicationDockMenu:sender];
++  }
++
+   NSMenu* dockMenu = [[NSMenu alloc] initWithTitle:@""];
+ 
+   BOOL profilesAdded = [_profileMenuController insertItemsIntoMenu:dockMenu

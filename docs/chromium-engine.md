@@ -181,6 +181,39 @@ and Drift runs inside it. The plan, from what the 158 source does:
 Done when Drift itself starts on Chromium with its sidebar and tabs, and the 20-tab measurement
 runs again with Drift's own UI counted.
 
+## Phase 2b results (19 Nov 2026)
+
+Drift itself runs on Chromium's engine: `scripts/build-drift-chromium.sh` builds
+`build/Drift-Chromium.app` (Chromium's bundle, Drift's executable and resources), which opens
+Drift's own window, sidebar and tabs; pages load in its tabs with their titles, and it quits
+cleanly. `DRIFT_APP=build/Drift-Chromium.app scripts/scenario.sh chromium-engine-smoke` checks it.
+
+How it starts, as planned above:
+- `DriftApplication.shared` makes `DriftCrApplication`, Chrome's `BrowserCrApplication` with Drift's
+  part: it keeps Drift's AppDelegate beside Chrome's AppController (`patches/0003` hands it reopen,
+  links from other apps, the dock menu and finished launching), and asks it before quitting.
+- `+[DriftCEFRuntime runMessageLoop]` calls `ChromeMain` with Drift's data folder and switches.
+  Drift's pages close before Chrome tears its profiles down.
+- All of DriftCEF.h exists on the engine (`patches/0002` exports its five classes): what isn't
+  ported yet is a stub from `engine/generate_stubs.py` that logs once ("not ported yet") and
+  returns an empty value. 94 of them at this point, phase 3's list.
+- Swift finds the app through `AppDelegate.current`, not `NSApp.delegate`.
+
+Memory, `scripts/scenario.sh mem-20-tabs` (20 tabs of the fixture page, each shown once, 12 s to
+settle, footprints from the scenario's perf.json), Drift's own UI included in both:
+
+| | CEF, Chrome window per tab | Chromium engine |
+|---|---|---|
+| Browser process | 229 MB | 137 MB |
+| GPU process | 387 MB | 213 MB |
+| Renderers | 680 MB (21) | 487 MB (24) |
+| Utility | 50 MB | 25 MB |
+| Total | 1,346 MB | 862 MB |
+
+36% less. One caveat: content blocking, extensions and the other stubbed features add nothing yet
+on the Chromium side; with no extensions installed and a fixture page with nothing to block,
+they should add little here.
+
 ## Phases
 
 1. **Checkout and a first page** (about 1 week). Fetch and build stock Chromium at the pinned tag.

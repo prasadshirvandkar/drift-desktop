@@ -2,6 +2,10 @@
 // Everything here runs on the main thread.
 #import <Cocoa/Cocoa.h>
 
+/// Visible from the framework that implements these classes: CEF's bridge here, or Chromium's own
+/// framework (chromium/, docs/chromium-engine.md), which hides every symbol it doesn't export.
+#define DRIFT_ENGINE_EXPORT __attribute__((visibility("default")))
+
 NS_ASSUME_NONNULL_BEGIN
 
 @class DriftBrowser;
@@ -37,6 +41,7 @@ typedef NS_ENUM(NSInteger, DriftChromiumString) {
     DriftChromiumStringSearchWebForImage = 2,
 };
 
+DRIFT_ENGINE_EXPORT
 @interface DriftDownloadInfo : NSObject
 @property (nonatomic) uint32_t identifier;
 @property (nonatomic, copy) NSString *url;
@@ -51,6 +56,7 @@ typedef NS_ENUM(NSInteger, DriftChromiumString) {
 @end
 
 /// The connection of the page on screen (Chromium's SSL status of the visible navigation entry).
+DRIFT_ENGINE_EXPORT
 @interface DriftSSLStatus : NSObject
 /// The page came over a connection with a certificate (https, whatever the certificate's errors).
 @property (nonatomic) BOOL secureConnection;
@@ -179,6 +185,7 @@ typedef NS_ENUM(NSInteger, DriftChromiumString) {
 - (void)browser:(DriftBrowser *)browser devToolsShowsPanel:(NSString *)panel;
 @end
 
+DRIFT_ENGINE_EXPORT
 @interface DriftBrowser : NSObject
 @property (nonatomic, weak, nullable) id<DriftBrowserDelegate> delegate;
 /// Embedded (Alloy) hosting: a plain NSView that owns the Chromium view. Put
@@ -331,6 +338,7 @@ typedef NS_ENUM(NSInteger, DriftChromiumString) {
 - (void)close;
 @end
 
+DRIFT_ENGINE_EXPORT
 @interface DriftCEFRuntime : NSObject
 /// Call once, after NSApplication exists, before creating browsers.
 /// Experiment: a Chrome-style (extension-capable) Views window; the handler gets its NSWindow.
@@ -520,6 +528,7 @@ typedef NS_ENUM(NSInteger, DriftChromiumString) {
 
 /// NSApplication subclass CEF requires (CefAppProtocol). Set as
 /// NSPrincipalClass and created with +sharedApplication before anything else.
+DRIFT_ENGINE_EXPORT
 @interface DriftApplication : NSApplication
 /// How many requests to bring Drift to the front, made while it was in the background, went
 /// through (a background test copy counts them, then refuses them all).

@@ -5,6 +5,9 @@ import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+    /// The app's delegate, set by main.swift. Not NSApp.delegate: on Chromium's own engine that is
+    /// Chrome's AppController, which hands this one its calls (docs/chromium-engine.md).
+    static weak var current: AppDelegate?
     /// The store, clock and flags; built the same way by the test hosts.
     let composition = AppComposition()
     var store: SidebarStore { composition.store }
