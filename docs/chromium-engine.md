@@ -216,7 +216,7 @@ they should add little here.
 
 ## Phase 3 progress
 
-Ported (47 stubs left, `engine/generate_stubs.py` lists them):
+Ported (40 stubs left, `engine/generate_stubs.py` lists them):
 - **DevTools messages** (`-sendDevToolsMethod:`): each page's own DevTools session, trusted as
   CEF's client is; replies to their callers, events to `devToolsEventHandler`. Drift's own
   `Drift.*` / `Cra.*` methods are answered by the engine (`browser/drift_page_methods.cc`, from
@@ -286,6 +286,15 @@ Ported (47 stubs left, `engine/generate_stubs.py` lists them):
   windows, extensions and the DevTools pipe need. WebRTC's IP policy is set on each profile.
 - **Smaller**: the page's connection (`sslStatus`), profile preferences, the live page count,
   `isPageWindow:` and `isExtensionWindow:` (none on this engine yet).
+- **App links**: a new tab or window at another app's address (spotify:) goes to Drift's
+  handler before any tab (#207). An app address a page navigates to in place is still to come.
+- **Renderer events** for Drift's performance recorder: terminated (with how), unresponsive,
+  responsive, a failed main-frame load (its net error), with the site's host but never a URL.
+- **Browser fetches** (`+fetchURL:`, `+fetchPluginURL:`, which stops at a redirect) with the
+  profile's cookies, on Chrome's SimpleURLLoader; `+endIncognitoSession` drops the
+  off-the-record profile; `closedByPage`.
+- Picture in Picture's request lends the page a user gesture only once it found a video:
+  a gesture lets a page open pop-ups for a few seconds (blocked-popups caught it).
 - **Pop-up blocking**: Chrome's blocker on each page; `patches/0005` (from CEF's blocked-popups
   patch) tells Drift when a page's list changes, and Drift's toolbar and sidebar show it.
 - **Page background colour** (CEF's probe script, after each load), **printing** (the macOS print
@@ -296,7 +305,7 @@ page-history-relaunch, find-selection, same-host-favicons, battery-freeze, downl
 blocked-popups, silent-media-sleeps, secure-dns-default, website-appearance, switch-appearance.
 app-shortcuts, auto-theme, tab-sleep-probe, copy-picked-links,
 horizontal-tabs, content-blocking, pip-drop-corner, pip-leave-tab, pip-never-key, pip-shortcut,
-pip-title-strip. fullscreen needs the whole screen (DRIFT_SCENARIO_SCREEN=1) and hasn't run.
+pip-title-strip, external-app-links. fullscreen needs the whole screen (DRIFT_SCENARIO_SCREEN=1) and hasn't run.
 tidy-downloads fails on the CEF build too (not the engine's: Drift's handler is asked and answers). ask-on-page works but
 its snapshot differs by its native Ask button: AppKit draws it a little narrower in the Chromium
 bundle, to look into with the bundle's Info.plist.

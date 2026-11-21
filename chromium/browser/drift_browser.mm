@@ -4,6 +4,7 @@
 
 #import "drift/engine/DriftCEF.h"
 
+#include <array>
 #include <memory>
 
 #include "base/logging.h"
@@ -85,6 +86,8 @@
 - (void)pageFocused;
 - (void)pagePictureInPicture:(BOOL)active;
 - (void)pageMediaPlaying:(BOOL)playing;
+- (BOOL)pageAppLink:(NSString*)url userGesture:(BOOL)userGesture;
+- (void)pageProcessEvent:(NSString*)kind detail:(NSString*)detail;
 - (void)pageAsks:(NSString*)origin kinds:(NSUInteger)kinds completion:(void (^)(BOOL))completion;
 - (void)pageWithdrewRequest;
 - (BOOL)adoptContents:(content::WebContents*)contents;
@@ -132,6 +135,14 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
                                  : @""];
   }
   void OnWebContentsFocused(content::RenderWidgetHost*) override { [owner_ pageFocused]; }
+  void PrimaryMainFrameRenderProcessGone(base::TerminationStatus status) override {
+    static constexpr std::array<const char*, 8> kNames = {"normal", "abnormal", "killed", "crashed",
+                                                          "still-running", "oom", "launch-failed",
+                                                          "integrity-failure"};
+    size_t i = static_cast<size_t>(status);
+    [owner_ pageProcessEvent:@"terminated"
+                      detail:i < kNames.size() ? @(kNames[i]) : [NSString stringWithFormat:@"%zu", i]];
+  }
   void MediaStartedPlaying(const MediaPlayerInfo&, const content::MediaPlayerId&) override {
     [owner_ pageMediaPlaying:YES];
   }
@@ -153,6 +164,11 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
                    error:handle->GetNetErrorCode()];
     }
   }
+  void DidFailLoad(content::RenderFrameHost* frame, const GURL&, int error_code) override {
+    if (frame->IsInPrimaryMainFrame()) {
+      [owner_ pageProcessEvent:@"loadError" detail:[NSString stringWithFormat:@"%d", error_code]];
+    }
+  }
   void DidFinishLoad(content::RenderFrameHost* frame, const GURL&) override {
     if (frame->IsInPrimaryMainFrame()) {
       [owner_ pageFinished];
@@ -167,6 +183,14 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
     [owner_ pageLoadingChanged];
   }
   void CloseContents(content::WebContents*) override { [owner_ pageClosedItself]; }
+  void RendererUnresponsive(content::WebContents*,
+                            content::RenderWidgetHost*,
+                            base::RepeatingClosure) override {
+    [owner_ pageProcessEvent:@"unresponsive" detail:@""];
+  }
+  void RendererResponsive(content::WebContents*, content::RenderWidgetHost*) override {
+    [owner_ pageProcessEvent:@"responsive" detail:@""];
+  }
 
   // Drift's reserved shortcuts before the page sees them; the rest once the page leaves them.
   content::KeyboardEventProcessingResult PreHandleKeyboardEvent(
@@ -241,6 +265,10 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
       source->GetController().LoadURLWithParams(load);
       return source;
     }
+    if (!params.url.SchemeIsHTTPOrHTTPS() && !params.url.SchemeIsFile() &&
+        [owner_ pageAppLink:base::SysUTF8ToNSString(params.url.spec()) userGesture:params.user_gesture]) {
+      return nullptr;
+    }
     [owner_ pageOpensTab:base::SysUTF8ToNSString(params.url.spec())
               background:params.disposition == WindowOpenDisposition::kNewBackgroundTab];
     return nullptr;
@@ -254,6 +282,11 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
                                        const blink::mojom::WindowFeatures& window_features,
                                        bool user_gesture,
                                        bool* was_blocked) override {
+    // Another app's address (spotify:): Drift's "Open <app>?" takes it, before any tab (#207).
+    if (!target_url.SchemeIsHTTPOrHTTPS() && !target_url.SchemeIsFile() && !target_url.IsAboutBlank() &&
+        [owner_ pageAppLink:base::SysUTF8ToNSString(target_url.spec()) userGesture:user_gesture]) {
+      return nullptr;
+    }
     DriftBrowser* host = [owner_ pagePopupHost:base::SysUTF8ToNSString(target_url.spec())
                                     background:disposition == WindowOpenDisposition::kNewBackgroundTab];
     content::WebContents* contents = new_contents.get();
@@ -479,12 +512,22 @@ namespace {
 // +[DriftCEFRuntime setDocumentStartScript:...]: Page.addScriptToEvaluateOnNewDocument params,
 // installed on every page as it's made, as CEF's bridge does.
 NSArray<NSString*>* g_document_start_params;
+BOOL (^g_app_link_handler)(DriftBrowser*, NSString*, BOOL);
+void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
 }  // namespace
 
 @interface DriftCEFRuntime (DriftEngineScripts)
 @end
 
 @implementation DriftCEFRuntime (DriftEngineScripts)
++ (void)setAppLinkHandler:(BOOL (^)(DriftBrowser* browser, NSString* url, BOOL userGesture))handler {
+  g_app_link_handler = [handler copy];
+}
+
++ (void)setProcessEventHandler:(void (^)(NSString* kind, NSString* detail, NSString* _Nullable site))handler {
+  g_process_event_handler = [handler copy];
+}
+
 + (void)setDocumentStartScript:(NSString*)script isolatedScript:(NSString*)isolatedScript world:(NSString*)world {
   NSMutableArray<NSString*>* all = [NSMutableArray array];
   for (NSDictionary* params in @[ @{@"source" : script ?: @"", @"runImmediately" : @YES},
@@ -510,6 +553,7 @@ NSArray<NSString*>* g_document_start_params;
   std::unique_ptr<drift::DriftTab> _tab;
   NSString* _navigatingURL;
   BOOL _inPictureInPicture;
+  BOOL _closedByPage;
   BOOL _pictureInPicturePlaying;
   NSInteger _navigationStarts;
   NSMutableDictionary<NSNumber*, void (^)(NSString*, NSString*)>* _pendingDevTools;
@@ -1168,22 +1212,31 @@ NSArray<NSString*>* g_document_start_params;
   return _inPictureInPicture && _pictureInPicturePlaying;
 }
 
-// The page's own Picture in Picture API with a user gesture, on its biggest playing video (or the
-// biggest one), as CEF's bridge asks it.
+// The page's own Picture in Picture API on its biggest playing video (or the biggest one), as CEF's
+// bridge asks it. A user gesture lends the page activation for a few seconds, enough to open
+// pop-ups (blocked-popups), so it's used only once there is a video to show.
 - (void)requestPictureInPictureAutomatic:(BOOL)automatic {
-  static NSString* const kRequest =
-      @"(()=>{if(document.pictureInPictureElement)return 'ok';"
-      @"const area=v=>{const r=v.getBoundingClientRect();return r.width*r.height;};"
-      @"const v=[...document.querySelectorAll('video')].filter(v=>!v.disablePictureInPicture&&v.readyState>=1)"
-      @".sort((a,b)=>((b.paused?0:1)-(a.paused?0:1))||(area(b)-area(a)))[0];"
-      @"if(!v)return 'none';return v.requestPictureInPicture().then(()=>'ok',e=>e.name);})()";
-  NSData* json = [NSJSONSerialization dataWithJSONObject:@{@"expression" : kRequest, @"awaitPromise" : @YES,
-                                                           @"userGesture" : @YES, @"returnByValue" : @YES}
-                                                 options:0
-                                                   error:nil];
+  NSString* pick = [NSString
+      stringWithFormat:@"(()=>{const auto=%@;if(document.pictureInPictureElement)return null;"
+                       @"const area=v=>{const r=v.getBoundingClientRect();return r.width*r.height;};"
+                       @"return [...document.querySelectorAll('video')].filter(v=>!v.disablePictureInPicture&&v.readyState>=1)"
+                       @".filter(v=>!auto||(!v.paused&&!v.ended&&!v.muted&&v.volume>0&&v.videoWidth>0))"
+                       @".sort((a,b)=>((b.paused?0:1)-(a.paused?0:1))||(area(b)-area(a)))[0]||null;})()",
+                       automatic ? @"true" : @"false"];
+  NSString* look = [@"!!" stringByAppendingString:pick];
+  NSString* request = [pick stringByAppendingString:@"?.requestPictureInPicture().catch(()=>{})"];
+  NSData* lookJSON = [NSJSONSerialization dataWithJSONObject:@{@"expression" : look, @"returnByValue" : @YES}
+                                                     options:0
+                                                       error:nil];
+  __weak DriftBrowser* weakSelf = self;
   [self sendDevToolsMethod:@"Runtime.evaluate"
-                    params:[[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding]
-                completion:^(NSString*, NSString*) {}];
+                    params:[[NSString alloc] initWithData:lookJSON encoding:NSUTF8StringEncoding]
+                completion:^(NSString* result, NSString*) {
+                  if (![result containsString:@"\"value\":true"]) {
+                    return;
+                  }
+                  [weakSelf runPictureInPictureScript:request];
+                }];
 }
 
 - (void)runPictureInPictureScript:(NSString*)script {
@@ -1262,7 +1315,29 @@ NSArray<NSString*>* g_document_start_params;
   return status;
 }
 
+- (BOOL)pageAppLink:(NSString*)url userGesture:(BOOL)userGesture {
+  return g_app_link_handler && g_app_link_handler(self, url, userGesture);
+}
+
+// The site's host only, never a URL; none for incognito pages.
+- (void)pageProcessEvent:(NSString*)kind detail:(NSString*)detail {
+  if (!g_process_event_handler) {
+    return;
+  }
+  NSString* site = _incognito ? nil : [NSURL URLWithString:self.currentURL].host;
+  g_process_event_handler(kind, detail, site);
+}
+
+- (BOOL)closedByPage {
+  return _closedByPage;
+}
+
+// Chromium keeps the page's popups in step with its window itself.
+- (void)notifyMoveOrResizeStarted {
+}
+
 - (void)pageClosedItself {
+  _closedByPage = YES;
   [self close];
   if ([_delegate respondsToSelector:@selector(browserDidClose:)]) {
     [_delegate browserDidClose:self];

@@ -193,6 +193,15 @@ void ApplySettings(Profile* profile) {
   return YES;
 }
 
+// The last incognito window closed (its pages with it): the next incognito page starts a fresh
+// off-the-record profile, with no cookies or storage carried over.
++ (void)endIncognitoSession {
+  Profile* profile = drift::EngineProfile(false);
+  if (profile && profile->HasPrimaryOTRProfile()) {
+    profile->DestroyOffTheRecordProfile(profile->GetPrimaryOTRProfile(/*create_if_needed=*/false));
+  }
+}
+
 + (NSInteger)liveBrowserCount {
   return drift::LivePageCount();
 }
