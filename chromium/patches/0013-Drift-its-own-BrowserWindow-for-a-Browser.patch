@@ -1,0 +1,27 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
+Date: Sat, 21 Nov 2026 13:29:42 -0800
+Subject: [PATCH] Drift: its own BrowserWindow for a Browser
+
+Each Drift window's tabs are in a Chrome Browser with Drift's BrowserWindow
+(drift/browser/drift_browser_window.h), which only tests could pass before.
+---
+ chrome/browser/ui/browser.cc | 5 ++---
+ 1 file changed, 2 insertions(+), 3 deletions(-)
+
+diff --git a/chrome/browser/ui/browser.cc b/chrome/browser/ui/browser.cc
+index 4e9be10d04..8e59f30858 100644
+--- a/chrome/browser/ui/browser.cc
++++ b/chrome/browser/ui/browser.cc
+@@ -304,9 +304,8 @@ Browser::Browser(BrowserWindowCreateParams params)
+   features_ = std::make_unique<BrowserWindowFeatures>();
+   features_->Init(this);
+ 
+-  if (custom_window) {
+-    CHECK_IS_TEST() << "BrowserWindowCreateParams::window is a test-only param";
+-  }
++  // Drift: its own BrowserWindow (drift/browser/drift_browser_window.h) holds the
++  // tabs of each Drift window; tests pass one too.
+   window_ =
+       custom_window
+           ? std::unique_ptr<BrowserWindow, BrowserWindowDeleter>(custom_window)

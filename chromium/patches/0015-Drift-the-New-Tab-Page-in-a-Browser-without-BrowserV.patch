@@ -1,0 +1,60 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
+Date: Sat, 21 Nov 2026 13:35:08 -0800
+Subject: [PATCH] Drift: the New Tab Page in a Browser without BrowserView's
+ parts
+
+Its footer controller and side panel UI come with BrowserView, which Drift's
+Browsers don't have.
+---
+ .../new_tab_page_feature_promo_helper.cc               |  8 +++++---
+ .../ui/webui/new_tab_page/new_tab_page_handler.cc      | 10 ++++++++--
+ 2 files changed, 13 insertions(+), 5 deletions(-)
+
+diff --git a/chrome/browser/new_tab_page/feature_promo_helper/new_tab_page_feature_promo_helper.cc b/chrome/browser/new_tab_page/feature_promo_helper/new_tab_page_feature_promo_helper.cc
+index 50819b4a88..47075f3e82 100644
+--- a/chrome/browser/new_tab_page/feature_promo_helper/new_tab_page_feature_promo_helper.cc
++++ b/chrome/browser/new_tab_page/feature_promo_helper/new_tab_page_feature_promo_helper.cc
+@@ -198,9 +198,11 @@ void NewTabPageFeaturePromoHelper::MaybeTriggerAutomaticCustomizeChromePromo(
+     content::WebContents* web_contents) {
+ #if !BUILDFLAG(IS_ANDROID)
+   auto* browser_interface = webui::GetBrowserWindowInterface(web_contents);
+-  if (!browser_interface || SidePanelUI::From(browser_interface)
+-                                ->IsSidePanelEntryShowing(SidePanelEntryKey(
+-                                    SidePanelEntryId::kCustomizeChrome))) {
++  // Drift's Browsers have no side panel UI (it comes with BrowserView).
++  SidePanelUI* side_panel_ui =
++      browser_interface ? SidePanelUI::From(browser_interface) : nullptr;
++  if (!side_panel_ui || side_panel_ui->IsSidePanelEntryShowing(
++                            SidePanelEntryKey(SidePanelEntryId::kCustomizeChrome))) {
+     return;
+   }
+ 
+diff --git a/chrome/browser/ui/webui/new_tab_page/new_tab_page_handler.cc b/chrome/browser/ui/webui/new_tab_page/new_tab_page_handler.cc
+index b57d638477..3a696bfa0a 100644
+--- a/chrome/browser/ui/webui/new_tab_page/new_tab_page_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page/new_tab_page_handler.cc
+@@ -882,7 +882,10 @@ void NewTabPageHandler::UpdateFooterVisibility() {
+ 
+   auto* footer_controller =
+       new_tab_footer::NewTabFooterController::From(browser);
+-  CHECK(footer_controller);
++  // Drift's Browsers have no footer controller (it comes with BrowserView).
++  if (!footer_controller) {
++    return;
++  }
+   OnFooterVisibilityUpdated(footer_controller->GetFooterVisible(web_contents_));
+ #endif  // !BUILDFLAG(IS_ANDROID)
+ }
+@@ -1212,7 +1215,10 @@ void NewTabPageHandler::OnBrowserWindowInterfaceChanged() {
+ 
+   auto* footer_controller =
+       new_tab_footer::NewTabFooterController::From(browser);
+-  CHECK(footer_controller);
++  // Drift's Browsers have no footer controller (it comes with BrowserView).
++  if (!footer_controller) {
++    return;
++  }
+   footer_controller_observation_.Observe(footer_controller);
+ #endif  // !BUILDFLAG(IS_ANDROID)
+ }

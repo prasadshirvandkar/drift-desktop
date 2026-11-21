@@ -21,6 +21,7 @@
 #include "drift/browser/drift_extensions.h"
 #include "drift/browser/drift_menu.h"
 #include "drift/browser/drift_windows.h"
+#include "drift/browser/drift_window_tabs.h"
 #include "drift/browser/drift_runtime.h"
 #import "drift/engine/DriftCEF.h"
 #include "url/gurl.h"
@@ -221,6 +222,7 @@ void DriftBrowserMainExtraParts::TestBrowser(const std::string& urls) {
 
 void DriftBrowserMainExtraParts::PostMainMessageLoopRun() {
   CloseAllPages();
+  DropAllWindowBrowsers();
   StopWatchingExtensionSettings();
   SetEngineProfile(nullptr);  // and its keep-alive, before Chrome tears the profiles down
   pages_.clear();

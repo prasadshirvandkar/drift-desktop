@@ -18,6 +18,7 @@
 #include "drift/browser/drift_engine_unported.h"
 #include "drift/browser/drift_extensions.h"
 #include "drift/browser/drift_relaunch.h"
+#include "drift/browser/drift_window_tabs.h"
 
 // DriftCEF.h's methods not written here are generated stubs in another file
 // (engine/generate_stubs.py), which this file's @implementation can't see.
@@ -147,6 +148,7 @@ id<NSApplicationDelegate> EmbedderAppDelegate() {
   }
   drift::g_quit_approved = YES;
   drift::ReleaseKeepAlive();
+  drift::DropAllWindowBrowsers();
   [super terminate:sender];
 }
 
@@ -154,6 +156,7 @@ id<NSApplicationDelegate> EmbedderAppDelegate() {
   if (shouldTerminate) {
     drift::g_quit_approved = YES;
     drift::ReleaseKeepAlive();
+    drift::DropAllWindowBrowsers();
     [super terminate:nil];
   }
 }
@@ -285,11 +288,13 @@ id<NSApplicationDelegate> EmbedderAppDelegate() {
 
 + (void)quitMessageLoop {
   drift::ReleaseKeepAlive();
+  drift::DropAllWindowBrowsers();
   chrome::AttemptExit();
 }
 
 + (void)closeAllBrowsersAndQuit {
   drift::ReleaseKeepAlive();
+  drift::DropAllWindowBrowsers();
   chrome::AttemptExit();
 }
 

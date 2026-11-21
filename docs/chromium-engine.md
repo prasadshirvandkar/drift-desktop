@@ -380,6 +380,30 @@ tidy-downloads fails on the CEF build too (not the engine's: Drift's handler is 
 its snapshot differs by its native Ask button: AppKit draws it a little narrower in the Chromium
 bundle, to look into with the bundle's Info.plist.
 
+## Phase 4 progress
+
+- **Each Drift window's tabs in a Chrome Browser** (`browser/drift_window_tabs.mm`,
+  `browser/drift_browser_window.h`): one Browser per Drift window and profile, made with Drift's
+  own BrowserWindow (from Chrome's TestBrowserWindow; `patches/0013` lets a real build pass one)
+  and kept out of session restore. A page's WebContents goes into its window's tab strip once its
+  view is in that window, and moves strips with the page, without a reload. While a page is in a
+  strip, the strip owns its WebContents (Chrome's TabModel replaces Drift's DriftTab), and Drift's
+  WebContentsDelegate stays the page's. The page showing is the strip's active tab. Agent pages
+  and side panels never join a strip. Browsers live in their profile's BrowserManagerService, as
+  Chrome's do; Drift drops them (pages back to their DriftBrowsers) when Drift quits, since
+  Chrome's own close would wait on beforeunload answers that go to Drift's delegate.
+- **chrome.tabs**: an extension's chrome.tabs.query lists Drift's tabs, the one showing active;
+  chrome.tabs.create makes a Drift tab (the extension tab handler's host adopts the page where
+  Chrome put it, in the strip), and the tab id it returned still finds it (#292). New scenario
+  chromium-extension-tabs.
+- Chrome code that assumes a BrowserView turns up as Drift's Browsers meet it: `patches/0014`
+  (Reading Mode's side panel controller, on a tab leaving a strip), `patches/0015` (the New Tab
+  Page's footer and promos). Most want Chrome's SidePanelUI, which Drift's Browsers should get
+  with side panels. Chrome's own empty tabs it adds to a Drift window close at once.
+- To come: extensions' toolbar actions through Chrome's ExtensionActionRunner, with popups in
+  Drift's popup window (triggerAction needs Chrome's toolbar); side panels in Drift's panel; the
+  other extension scenarios.
+
 ## Phases
 
 1. **Checkout and a first page** (about 1 week). Fetch and build stock Chromium at the pinned tag.

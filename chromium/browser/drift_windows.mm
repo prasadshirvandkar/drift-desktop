@@ -26,6 +26,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "content/public/browser/web_contents.h"
+#include "drift/browser/drift_browser_window.h"
 #include "drift/browser/drift_windows.h"
 #include "ui/gfx/native_ui_types.h"
 
@@ -152,6 +153,10 @@ class WindowWatcher : public BrowserCollectionObserver {
   WindowWatcher() { observation_.Observe(GlobalBrowserCollection::GetInstance()); }
 
   void OnBrowserCreated(BrowserWindowInterface* browser) override {
+    // A Drift window's own Browser (drift_window_tabs.mm): its tabs are Drift's already.
+    if (DriftBrowserWindow::IsDriftWindow(browser->GetWindow())) {
+      return;
+    }
     NSWindow* window = NSWindowOf(browser);
     switch (browser->GetType()) {
       case BrowserWindowInterface::TYPE_NORMAL: {
@@ -195,6 +200,18 @@ class WindowWatcher : public BrowserCollectionObserver {
 };
 
 }  // namespace
+
+DriftBrowser* OfferExtensionTab(NSString* url, NSString* profile, BOOL background) {
+  return g_extension_tab_handler ? g_extension_tab_handler(url, profile, background, nil) : nil;
+}
+
+void OfferStrayPage(NSString* url, NSString* profile) {
+  if (void (^handler)(NSString*, NSString*) = g_stray_page_handler) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+      handler(url, profile);
+    });
+  }
+}
 
 void WatchChromeWindows() {
   static base::NoDestructor<WindowWatcher> watcher;

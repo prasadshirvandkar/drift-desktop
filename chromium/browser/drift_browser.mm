@@ -54,6 +54,7 @@
 #include "drift/browser/drift_page_methods.h"
 #include "drift/browser/drift_tab.h"
 #include "drift/browser/drift_menu.h"
+#include "drift/browser/drift_window_tabs.h"
 #include "drift/browser/drift_dialogs.h"
 #include "chrome/browser/file_select_helper.h"
 #include "chrome/browser/ui/prefs/prefs_tab_helper.h"
@@ -111,6 +112,53 @@
 - (void)pageOpensTab:(NSString*)url background:(BOOL)background;
 - (DriftBrowser*)pagePopupHost:(NSString*)url background:(BOOL)background;
 - (BOOL)pageContextMenu:(content::RenderFrameHost&)frame params:(const content::ContextMenuParams&)params;
+@end
+
+namespace drift {
+
+// A page's WebContents: owned by its DriftBrowser, or by its window's tab strip while it's in one
+// (drift_window_tabs.mm), the DriftBrowser keeping the pointer.
+class OwnedPage {
+ public:
+  content::WebContents* get() const { return page_; }
+  content::WebContents* operator->() const { return page_; }
+  explicit operator bool() const { return page_ != nullptr; }
+  void reset(content::WebContents* contents = nullptr) {
+    page_ = contents;
+    owned_.reset(contents);
+  }
+  std::unique_ptr<content::WebContents> TakeForStrip() { return std::move(owned_); }
+  // A page Chrome made in a strip (an extension's chrome.tabs.create): the strip keeps it.
+  void AdoptInStrip(content::WebContents* contents) {
+    owned_.reset();
+    page_ = contents;
+  }
+  bool InStrip() const { return page_ && !owned_; }
+  void ReturnFromStrip(std::unique_ptr<content::WebContents> contents) {
+    owned_ = std::move(contents);
+    page_ = owned_.get();
+  }
+
+ private:
+  std::unique_ptr<content::WebContents> owned_;
+  raw_ptr<content::WebContents> page_ = nullptr;
+};
+
+}  // namespace drift
+
+// The page's place in Drift's view tree: in a window, its tab joins that window's tab strip.
+@interface DriftPageContainerView : NSView
+@property(nonatomic, weak) DriftBrowser* page;
+@end
+
+@implementation DriftPageContainerView
+@synthesize page = _page;
+- (void)viewDidMoveToWindow {
+  [super viewDidMoveToWindow];
+  if (self.window && self.page) {
+    drift::PlacePageInWindow(self.page, self.window);
+  }
+}
 @end
 
 namespace drift {
@@ -601,7 +649,7 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
 @end
 
 @implementation DriftBrowser {
-  std::unique_ptr<content::WebContents> _contents;
+  drift::OwnedPage _contents;
   std::unique_ptr<drift::PageEvents> _events;
   std::unique_ptr<drift::DevToolsChannel> _devTools;
   std::unique_ptr<drift::PageHelpers> _helpers;
@@ -708,7 +756,9 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
     _delegate = delegate;
     _incognito = incognito;
     _profilePath = [profilePath copy];
-    _containerView = [[NSView alloc] initWithFrame:frame];
+    DriftPageContainerView* container = [[DriftPageContainerView alloc] initWithFrame:frame];
+    container.page = self;
+    _containerView = container;
     _containerView.autoresizesSubviews = YES;
     _lastTitle = @"";
     _lastURL = @"";
@@ -748,11 +798,27 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
 // The page's WebContents in the container view, its events to the delegate.
 - (void)takeContents:(content::WebContents*)contents {
   _contents.reset(contents);
+  [self setUpContents];
+}
+
+// A page that stays in its window's tab strip (drift_window_tabs.mm): an extension's
+// chrome.tabs.create, so the extension's tab id keeps meaning this page.
+- (BOOL)adoptStripContents:(content::WebContents*)contents {
+  if (_contents || _isClosed) {
+    return NO;
+  }
+  _contents.AdoptInStrip(contents);
+  [self setUpContents];
+  [self joinedStrip];
+  return YES;
+}
+
+- (void)setUpContents {
   _events = std::make_unique<drift::PageEvents>(_contents.get(), self);
   [LivePages() addObject:self];
   if (_sidePanel) {
     extensions::SetViewType(_contents.get(), extensions::mojom::ViewType::kExtensionSidePanel);
-  } else {
+  } else if (!_contents.InStrip()) {
     _tab = std::make_unique<drift::DriftTab>(_contents.get());
   }
   _helpers = std::make_unique<drift::PageHelpers>(_contents.get(), self);
@@ -791,6 +857,35 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
   page.frame = _containerView.bounds;
   page.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
   [_containerView addSubview:page];
+  if (_containerView.window) {
+    drift::PlacePageInWindow(self, _containerView.window);
+  }
+}
+
+// MARK: The window's tab strip (drift_window_tabs.mm)
+
+// Tabs only: no agent pages, side panels or closed pages.
+- (BOOL)joinsTabStrip {
+  return _contents && !_isAgent && !_sidePanel && !_isClosed;
+}
+
+// Chrome's tab (TabModel) replaces Drift's DriftTab while the page is in a strip.
+- (std::unique_ptr<content::WebContents>)handOverToStrip {
+  _tab.reset();
+  return _contents.TakeForStrip();
+}
+
+// The Browser made itself the page's delegate: Drift's comes back.
+- (void)joinedStrip {
+  _contents->SetDelegate(_events.get());
+}
+
+- (void)takeBackFromStrip:(std::unique_ptr<content::WebContents>)contents {
+  _contents.ReturnFromStrip(std::move(contents));
+  _contents->SetDelegate(_events.get());
+  if (!_isClosed && !_sidePanel) {
+    _tab = std::make_unique<drift::DriftTab>(_contents.get());
+  }
 }
 
 - (BOOL)ensureContents {
@@ -957,7 +1052,7 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
 
 - (NSView*)containerView { return _containerView; }
 - (NSWindow*)hostWindow { return nil; }
-- (BOOL)isCreated { return _contents != nullptr; }
+- (BOOL)isCreated { return _contents.get() != nullptr; }
 - (BOOL)isIncognito { return _incognito; }
 - (NSString*)profilePath { return _profilePath; }
 // The committed page's address, or before the first commit the one on its way, as CEF's bridge
@@ -1054,6 +1149,7 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
     return;
   }
   if (visible) {
+    drift::ActivatePage(self);
     _contents->WasShown();
   } else {
     _contents->WasHidden();
@@ -1065,6 +1161,7 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
     return;
   }
   [self cancelAgentDownload];
+  drift::TakePageBack(self);
   _isClosed = YES;
   [LivePages() removeObject:self];
   _agentCapture = base::ScopedClosureRunner();

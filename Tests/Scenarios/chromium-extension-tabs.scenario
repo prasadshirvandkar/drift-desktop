@@ -1,0 +1,19 @@
+# chrome.tabs on Chromium's own engine (docs/chromium-engine.md, phase 4): each Drift window's tabs
+# are in a Chrome Browser of its own, so an extension's chrome.tabs.query lists Drift's tabs in
+# that window, the one showing active. A tab the extension makes with chrome.tabs.create becomes a
+# Drift tab, and the id it got back still finds it (#292). Passes on CEF too.
+budget rss=900 stalls50=10
+extension ${FIXTURES}/TabsCreateExtension
+drift://open?url=${PAGE}?n=one
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+drift://open?url=${PAGE}?n=two
+wait 2
+drift://open?url=chrome-extension://${TABS_CREATE_EXTENSION_ID}/popup.html
+wait 3
+drift://debug?cdp=Runtime.evaluate&params={"expression":"chrome.tabs.query({currentWindow:true}).then(t=>'tabs:'+t.map(x=>(x.url.includes('n=one')?'one':x.url.includes('n=two')?'two':x.url.includes('popup.html')?'ext':'other')+(x.active?'*':'')).sort().join(','))","awaitPromise":true}
+expect-log Drift cdp Runtime.evaluate .*"value":"tabs:ext\*,one,two"
+drift://debug?cdp=Runtime.evaluate&params={"expression":"chrome.tabs.create({url:location.origin.replace(/.*/,'${ORIGIN}')+'/page.html?n=made',active:false}).then(t=>new Promise(r=>setTimeout(()=>chrome.tabs.get(t.id).then(g=>r('made:'+g.id+':'+(g.id===t.id)+':'+g.url.includes('n=made')),()=>r('made:missing')),2000)))","awaitPromise":true}
+expect-log Drift cdp Runtime.evaluate .*"value":"made:[0-9]+:true:true"
+drift://debug?browserWindows=made
+# The newest Today tab is listed first.
+expect-log Drift browser windows made: kind=normal .*tabs=\[\S*n=made \S*popup\.html \S*n=two \S*n=one\]
