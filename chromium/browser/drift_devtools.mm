@@ -157,7 +157,8 @@ class BrowserChannel : public content::DevToolsAgentHostClient {
       if (!value) {
         return @"{}";
       }
-      NSData* json = [NSJSONSerialization dataWithJSONObject:value options:NSJSONWritingWithoutEscapingSlashes error:nil];
+      // As CEF's pipe handed it over: NSJSONSerialization's own form ("/" as "\/").
+      NSData* json = [NSJSONSerialization dataWithJSONObject:value options:0 error:nil];
       return json ? [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding] : @"{}";
     };
     NSNumber* messageID = [message[@"id"] isKindOfClass:NSNumber.class] ? message[@"id"] : nil;

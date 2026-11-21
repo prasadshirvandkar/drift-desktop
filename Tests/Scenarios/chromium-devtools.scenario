@@ -19,7 +19,7 @@ wait 4
 drift://debug?devToolsShown=open
 expect-log tab devtools open: windows=0 open=1
 drift://debug?bcdp=Target.getTargets
-expect-log bcdp Target.getTargets → .*devtools://devtools
+expect-log bcdp Target.getTargets → .*"url":"devtools:
 
 drift://action/devTools
 wait 3

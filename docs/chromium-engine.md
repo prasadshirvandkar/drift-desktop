@@ -322,6 +322,7 @@ Ported (20 stubs left, `engine/generate_stubs.py` lists them):
   panels in Drift's UI, `chrome.tabs.create` (`+setExtensionTabHandler:`) and the other pieces
   that need Chrome's tab model (extension-side-panel, extension-tabs-create,
   site-controls-no-extensions).
+  The browser-level channel's replies are written as CEF's pipe gave them ("/" as "\\/").
   Drift-Chromium.app carries Chromium's bundle identifier for now, so any running Chromium makes
   Drift think another Drift has its data folder (unpacked-extension-copy then skips its check):
   Drift's own identifier comes with packaging.
@@ -336,7 +337,7 @@ blocked-popups, silent-media-sleeps, secure-dns-default, website-appearance, swi
 app-shortcuts, auto-theme, tab-sleep-probe, copy-picked-links,
 horizontal-tabs, content-blocking, pip-drop-corner, pip-leave-tab, pip-never-key, pip-shortcut,
 pip-title-strip, external-app-links, notes-page, chromium-devtools,
-manifest-v2-extensions, extension-lifecycle, extension-dialogs. fullscreen needs the whole screen (DRIFT_SCENARIO_SCREEN=1) and hasn't run.
+manifest-v2-extensions, extension-lifecycle, extension-dialogs, unpacked-extension-copy. fullscreen needs the whole screen (DRIFT_SCENARIO_SCREEN=1) and hasn't run.
 tidy-downloads fails on the CEF build too (not the engine's: Drift's handler is asked and answers). ask-on-page works but
 its snapshot differs by its native Ask button: AppKit draws it a little narrower in the Chromium
 bundle, to look into with the bundle's Info.plist.
