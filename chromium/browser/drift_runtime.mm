@@ -140,6 +140,11 @@ id<NSApplicationDelegate> EmbedderAppDelegate() {
 
 @end
 
+// Chromium's NativeWidgetMacNSWindow can stay up while another app is active.
+@protocol DriftActivationIndependentWindow
+- (void)setActivationIndependence:(BOOL)independence;
+@end
+
 @implementation DriftCEFRuntime
 
 #include "drift/engine/gen/DriftCEFRuntime.dynamic.inc"
@@ -165,12 +170,42 @@ id<NSApplicationDelegate> EmbedderAppDelegate() {
   }
   // Drift's switches. The command line may already be set up (+[DriftApplication
   // sharedApplication]), and ChromeMain keeps one it finds: they go on it too.
+  // As CEF's bridge sets them (DriftCEF.mm, OnBeforeCommandLineProcessing), less what only its
+  // Chrome-style windows, extensions and DevTools pipe need.
   std::vector<std::pair<std::string, std::string>> switches = {
       {"user-data-dir", base::SysNSStringToUTF8(drift::g_cache_path ?: @"")},
       {"no-startup-window", ""},
       {"no-first-run", ""},
       {"no-default-browser-check", ""},
+      {"disable-session-crashed-bubble", ""},
+      {"hide-crash-restore-bubble", ""},
+      // The profile Chrome starts with is Default, whatever Local State last used (#81).
+      {"profile-directory", "Default"},
+      {"autoplay-policy", "document-user-activation-required"},
+      // No local IP to announce over mDNS: pages get none (webrtc.ip_handling_policy).
+      {"disable-features", "WebRtcHideLocalIpsWithMdns"},
+      // In-place tab discarding (#153); Picture in Picture's origin strip hidden from the start,
+      // as Drift's own top bar shows the host (#246); the webRequest proxy from the start, so an
+      // extension with webRequest never strands a navigation in flight.
+      {"enable-features", "WebContentsDiscard,VideoPipForceTrustedForMediaPlaybackForTesting,"
+                          "ForceWebRequestProxyForTest"},
   };
+  // Kerberos/NTLM single sign-on hosts, as IT sets them for Chrome or Edge.
+  NSString* allowlist = NSProcessInfo.processInfo.environment[@"DRIFT_AUTH_SERVER_ALLOWLIST"];
+  for (NSString* domain in @[ @"com.google.Chrome", @"com.microsoft.Edge" ]) {
+    for (NSString* key in @[ @"AuthServerAllowlist", @"AuthServerWhitelist" ]) {
+      if (allowlist.length) {
+        break;
+      }
+      id value = CFBridgingRelease(CFPreferencesCopyAppValue((__bridge CFStringRef)key, (__bridge CFStringRef)domain));
+      if ([value isKindOfClass:NSString.class] && [value length]) {
+        allowlist = value;
+      }
+    }
+  }
+  if (allowlist.length) {
+    switches.push_back({"auth-server-allowlist", base::SysNSStringToUTF8(allowlist)});
+  }
   if (drift::g_locale.length) {
     switches.push_back({"lang", base::SysNSStringToUTF8(drift::g_locale)});
   }
@@ -232,6 +267,40 @@ id<NSApplicationDelegate> EmbedderAppDelegate() {
 
 + (NSString*)chromiumVersion {
   return base::SysUTF8ToNSString(std::string(version_info::GetVersionNumber()));
+}
+
+// Picture in Picture's window over every Space, other apps' full-screen ones included (Drift's
+// PictureInPictureChrome asks for it), as CEF's bridge did.
++ (void)floatOverFullScreenSpaces:(NSWindow*)window {
+  if (!window) {
+    return;
+  }
+  if ([window respondsToSelector:@selector(setActivationIndependence:)]) {
+    [(id<DriftActivationIndependentWindow>)window setActivationIndependence:YES];
+    // It also turns canHide off; Chrome's Picture in Picture has always hidden with the app (⌘H).
+    window.canHide = YES;
+  }
+  // Chromium makes every top-level window `.managed`, and a managed window stays off another app's
+  // full-screen Space whatever else it says.
+  NSWindowCollectionBehavior behavior = window.collectionBehavior;
+  behavior &= ~(NSWindowCollectionBehaviorPrimary | NSWindowCollectionBehaviorFullScreenPrimary |
+                NSWindowCollectionBehaviorManaged);
+  behavior |= NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary;
+  window.collectionBehavior = behavior;
+  // Shown while a full-screen Space is in front, the window moves onto it once ordered again.
+  if (window.isVisible) {
+    [window orderFrontRegardless];
+  }
+}
+
+// Drift's pages are views in its own windows on this engine: no page windows, and no extension
+// windows until extensions are ported.
++ (BOOL)isPageWindow:(NSWindow*)window {
+  return NO;
+}
+
++ (BOOL)isExtensionWindow:(NSWindow*)window {
+  return NO;
 }
 
 + (NSString*)cefVersion {

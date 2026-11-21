@@ -13,6 +13,8 @@
 #include "chrome/common/pref_names.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/prefs/pref_change_registrar.h"
+#include "base/json/json_reader.h"
+#include "base/json/json_writer.h"
 #include "components/prefs/pref_service.h"
 #include "drift/browser/drift_engine_profile.h"
 #include "drift/engine/DriftContentBlocker.h"
@@ -33,6 +35,8 @@ bool g_ready = false;
 
 void ApplyToProfile(Profile* profile) {
   profile->GetPrefs()->SetBoolean(prefs::kHttpsOnlyModeEnabled, g_https_only);
+  // With mDNS off (Drift's switches), pages get the public address STUN reports and no local one.
+  profile->GetPrefs()->SetString(prefs::kWebRTCIPHandlingPolicy, "default_public_interface_only");
   if (ThemeService* theme = ThemeServiceFactory::GetForProfile(profile)) {
     theme->SetBrowserColorScheme(static_cast<ThemeService::BrowserColorScheme>(g_appearance));
   }
@@ -163,6 +167,34 @@ void ApplySettings(Profile* profile) {
 + (BOOL)shouldBlockRequestURL:(NSString*)requestURL onPageURL:(NSString*)pageURL {
   return drift_blocker::ShouldBlock(drift_blocker::WebHost(requestURL.UTF8String ?: ""),
                                     drift_blocker::WebHost(pageURL.UTF8String ?: ""));
+}
+
+// A preference of the start-up profile, as JSON (a space's own profile is still to come: nil).
++ (NSString*)preference:(NSString*)name forProfile:(NSString*)profilePath {
+  Profile* profile = profilePath.length ? nullptr : drift::EngineProfile(false);
+  const PrefService::Preference* pref =
+      profile ? profile->GetPrefs()->FindPreference(base::SysNSStringToUTF8(name)) : nullptr;
+  if (!pref || !pref->GetValue()) {
+    return nil;
+  }
+  std::optional<std::string> json = base::WriteJson(*pref->GetValue());
+  return json ? base::SysUTF8ToNSString(*json) : nil;
+}
+
++ (BOOL)setPreference:(NSString*)name json:(NSString*)json forProfile:(NSString*)profilePath {
+  Profile* profile = profilePath.length ? nullptr : drift::EngineProfile(false);
+  std::string path = base::SysNSStringToUTF8(name);
+  const PrefService::Preference* pref = profile ? profile->GetPrefs()->FindPreference(path) : nullptr;
+  std::optional<base::Value> value = base::JSONReader::Read(base::SysNSStringToUTF8(json), base::JSON_PARSE_RFC);
+  if (!pref || !value || !pref->IsUserModifiable()) {
+    return NO;
+  }
+  profile->GetPrefs()->Set(path, *value);
+  return YES;
+}
+
++ (NSInteger)liveBrowserCount {
+  return drift::LivePageCount();
 }
 
 + (NSString*)chromiumString:(DriftChromiumString)string {

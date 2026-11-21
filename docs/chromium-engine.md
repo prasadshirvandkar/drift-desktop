@@ -216,7 +216,7 @@ they should add little here.
 
 ## Phase 3 progress
 
-Ported (61 stubs left, `engine/generate_stubs.py` lists them):
+Ported (47 stubs left, `engine/generate_stubs.py` lists them):
 - **DevTools messages** (`-sendDevToolsMethod:`): each page's own DevTools session, trusted as
   CEF's client is; replies to their callers, events to `devToolsEventHandler`. Drift's own
   `Drift.*` / `Cra.*` methods are answered by the engine (`browser/drift_page_methods.cc`, from
@@ -275,6 +275,17 @@ Ported (61 stubs left, `engine/generate_stubs.py` lists them):
   It cancels third-party requests to listed domains with ERR_BLOCKED_BY_CLIENT, deciding by the
   tab's top-level page at request time, with the same rules and list code as CEF's bridge
   (`engine/DriftContentBlocker.h`, shared). The runtime's list and switch methods are CEF's.
+- **Picture in Picture**: a page gets it only through its WebContentsDelegate, which hands the
+  video to Chrome's window manager; entering and leaving reach Drift, and so does playback.
+  Drift's own Picture in Picture chrome (PictureInPictureChrome) adopts Chromium's video window as
+  before, and `+floatOverFullScreenSpaces:` keeps it on every Space, other apps' full-screen ones
+  included, as CEF's bridge did. Request, toggle, skip and close run CEF's scripts over DevTools.
+- **Chromium's switches**: the engine starts Chromium with CEF's (profile Default, no crash
+  bubbles, autoplay policy, no local IP over mDNS, in-place discarding, the trusted Picture in
+  Picture strip, the webRequest proxy, Kerberos hosts from policy), less what only Chrome-style
+  windows, extensions and the DevTools pipe need. WebRTC's IP policy is set on each profile.
+- **Smaller**: the page's connection (`sslStatus`), profile preferences, the live page count,
+  `isPageWindow:` and `isExtensionWindow:` (none on this engine yet).
 - **Pop-up blocking**: Chrome's blocker on each page; `patches/0005` (from CEF's blocked-popups
   patch) tells Drift when a page's list changes, and Drift's toolbar and sidebar show it.
 - **Page background colour** (CEF's probe script, after each load), **printing** (the macOS print
@@ -284,7 +295,8 @@ Scenarios passing on `DRIFT_APP=build/Drift-Chromium.app`: chromium-engine-smoke
 page-history-relaunch, find-selection, same-host-favicons, battery-freeze, download-actions,
 blocked-popups, silent-media-sleeps, secure-dns-default, website-appearance, switch-appearance.
 app-shortcuts, auto-theme, tab-sleep-probe, copy-picked-links,
-horizontal-tabs, content-blocking. fullscreen needs the whole screen (DRIFT_SCENARIO_SCREEN=1) and hasn't run.
+horizontal-tabs, content-blocking, pip-drop-corner, pip-leave-tab, pip-never-key, pip-shortcut,
+pip-title-strip. fullscreen needs the whole screen (DRIFT_SCENARIO_SCREEN=1) and hasn't run.
 tidy-downloads fails on the CEF build too (not the engine's: Drift's handler is asked and answers). ask-on-page works but
 its snapshot differs by its native Ask button: AppKit draws it a little narrower in the Chromium
 bundle, to look into with the bundle's Info.plist.

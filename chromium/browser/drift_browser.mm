@@ -15,6 +15,7 @@
 #include "chrome/browser/favicon/favicon_utils.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
+#include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/printing/print_view_manager_common.h"
 #include "chrome/browser/printing/printing_init.h"
 #include "components/blocked_content/popup_blocker_tab_helper.h"
@@ -40,6 +41,9 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/browser/keyboard_event_processing_result.h"
+#include "content/public/browser/ssl_status.h"
+#include "net/cert/x509_certificate.h"
+#include "net/cert/x509_util.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "third_party/blink/public/mojom/frame/fullscreen.mojom.h"
@@ -79,6 +83,8 @@
 - (void)pageThemeColor:(NSString*)hex;
 - (void)pageStatus:(NSString*)text;
 - (void)pageFocused;
+- (void)pagePictureInPicture:(BOOL)active;
+- (void)pageMediaPlaying:(BOOL)playing;
 - (void)pageAsks:(NSString*)origin kinds:(NSUInteger)kinds completion:(void (^)(BOOL))completion;
 - (void)pageWithdrewRequest;
 - (BOOL)adoptContents:(content::WebContents*)contents;
@@ -126,6 +132,12 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
                                  : @""];
   }
   void OnWebContentsFocused(content::RenderWidgetHost*) override { [owner_ pageFocused]; }
+  void MediaStartedPlaying(const MediaPlayerInfo&, const content::MediaPlayerId&) override {
+    [owner_ pageMediaPlaying:YES];
+  }
+  void MediaStoppedPlaying(const MediaPlayerInfo&, const content::MediaPlayerId&, MediaStoppedReason) override {
+    [owner_ pageMediaPlaying:NO];
+  }
   void DidFinishNavigation(content::NavigationHandle* handle) override {
     if (!handle->IsInPrimaryMainFrame()) {
       return;
@@ -190,6 +202,21 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
     [owner_ pageFullscreen:NO];
   }
   bool IsFullscreenForTabOrPending(const content::WebContents*) override { return fullscreen_; }
+
+  // Picture in Picture: a page gets it only through its delegate, which hands the video to
+  // Chrome's window manager, as Chrome's browser does.
+  content::PictureInPictureResult EnterPictureInPicture(content::WebContents* contents) override {
+    content::PictureInPictureResult result =
+        PictureInPictureWindowManager::GetInstance()->EnterVideoPictureInPicture(contents);
+    if (result == content::PictureInPictureResult::kSuccess) {
+      [owner_ pagePictureInPicture:YES];
+    }
+    return result;
+  }
+  void ExitPictureInPicture() override {
+    PictureInPictureWindowManager::GetInstance()->ExitPictureInPicture();
+    [owner_ pagePictureInPicture:NO];
+  }
 
   // Camera and microphone: Chrome's dispatcher asks through the permission prompt (DriftPrompt).
   void RequestMediaAccessPermission(content::WebContents* contents,
@@ -438,6 +465,10 @@ void drift::WatchBlockedPopups() {
   }));
 }
 
+long drift::LivePageCount() {
+  return static_cast<long>(LivePages().allObjects.count);
+}
+
 void drift::CloseAllPages() {
   for (DriftBrowser* b in LivePages().allObjects) {
     [b close];
@@ -478,6 +509,8 @@ NSArray<NSString*>* g_document_start_params;
   std::unique_ptr<drift::PageHelpers> _helpers;
   std::unique_ptr<drift::DriftTab> _tab;
   NSString* _navigatingURL;
+  BOOL _inPictureInPicture;
+  BOOL _pictureInPicturePlaying;
   NSInteger _navigationStarts;
   NSMutableDictionary<NSNumber*, void (^)(NSString*, NSString*)>* _pendingDevTools;
   int _nextDevToolsID;
@@ -1123,6 +1156,110 @@ NSArray<NSString*>* g_document_start_params;
   if ([_delegate respondsToSelector:@selector(browserDidReceiveFocus:)]) {
     [_delegate browserDidReceiveFocus:self];
   }
+}
+
+// MARK: Picture in Picture
+
+- (BOOL)isInPictureInPicture {
+  return _inPictureInPicture;
+}
+
+- (BOOL)isPictureInPicturePlaying {
+  return _inPictureInPicture && _pictureInPicturePlaying;
+}
+
+// The page's own Picture in Picture API with a user gesture, on its biggest playing video (or the
+// biggest one), as CEF's bridge asks it.
+- (void)requestPictureInPictureAutomatic:(BOOL)automatic {
+  static NSString* const kRequest =
+      @"(()=>{if(document.pictureInPictureElement)return 'ok';"
+      @"const area=v=>{const r=v.getBoundingClientRect();return r.width*r.height;};"
+      @"const v=[...document.querySelectorAll('video')].filter(v=>!v.disablePictureInPicture&&v.readyState>=1)"
+      @".sort((a,b)=>((b.paused?0:1)-(a.paused?0:1))||(area(b)-area(a)))[0];"
+      @"if(!v)return 'none';return v.requestPictureInPicture().then(()=>'ok',e=>e.name);})()";
+  NSData* json = [NSJSONSerialization dataWithJSONObject:@{@"expression" : kRequest, @"awaitPromise" : @YES,
+                                                           @"userGesture" : @YES, @"returnByValue" : @YES}
+                                                 options:0
+                                                   error:nil];
+  [self sendDevToolsMethod:@"Runtime.evaluate"
+                    params:[[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding]
+                completion:^(NSString*, NSString*) {}];
+}
+
+- (void)runPictureInPictureScript:(NSString*)script {
+  NSData* json = [NSJSONSerialization dataWithJSONObject:@{@"expression" : script, @"userGesture" : @YES}
+                                                 options:0
+                                                   error:nil];
+  [self sendDevToolsMethod:@"Runtime.evaluate"
+                    params:[[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding]
+                completion:^(NSString*, NSString*) {}];
+}
+
+- (void)exitPictureInPicture {
+  [self runPictureInPictureScript:@"if(document.pictureInPictureElement){document.exitPictureInPicture().catch(()=>{});}"];
+}
+
+- (void)closePictureInPicture {
+  [self runPictureInPictureScript:@"(()=>{const v=document.pictureInPictureElement;if(!v)return;v.pause();"
+                                  @"document.exitPictureInPicture().catch(()=>{});})()"];
+}
+
+- (void)togglePictureInPicturePlayback {
+  [self runPictureInPictureScript:@"(()=>{const v=document.pictureInPictureElement;if(!v)return;"
+                                  @"if(v.paused||v.ended){v.play().catch(()=>{});}else{v.pause();}})()"];
+}
+
+- (void)skipPictureInPictureBy:(double)seconds {
+  [self runPictureInPictureScript:[NSString stringWithFormat:@"(()=>{const v=document.pictureInPictureElement;"
+                                                             @"if(!v)return;let t=v.currentTime+(%f);"
+                                                             @"if(isFinite(v.duration))t=Math.min(t,v.duration);"
+                                                             @"v.currentTime=Math.max(0,t);})()",
+                                                             seconds]];
+}
+
+- (void)pagePictureInPicture:(BOOL)active {
+  if (_inPictureInPicture == active) {
+    return;
+  }
+  _inPictureInPicture = active;
+  if ([_delegate respondsToSelector:@selector(browser:didChangePictureInPicture:)]) {
+    [_delegate browser:self didChangePictureInPicture:active];
+  }
+}
+
+- (void)pageMediaPlaying:(BOOL)playing {
+  _pictureInPicturePlaying = playing;
+  if (_inPictureInPicture && [_delegate respondsToSelector:@selector(browser:didChangePictureInPicturePlayback:)]) {
+    [_delegate browser:self didChangePictureInPicturePlayback:playing];
+  }
+}
+
+// MARK: Connection
+
+// The connection of the page on screen, from its visible navigation entry.
+- (DriftSSLStatus*)sslStatus {
+  content::NavigationEntry* entry = _contents ? _contents->GetController().GetVisibleEntry() : nullptr;
+  if (!entry) {
+    return nil;
+  }
+  const content::SSLStatus& ssl = entry->GetSSL();
+  DriftSSLStatus* status = [[DriftSSLStatus alloc] init];
+  status.secureConnection = ssl.certificate != nullptr;
+  status.certStatus = static_cast<NSUInteger>(ssl.cert_status);
+  status.contentStatus = static_cast<NSUInteger>(ssl.content_status);
+  NSMutableArray<NSData*>* certificates = [NSMutableArray array];
+  if (ssl.certificate) {
+    auto add = [&](const CRYPTO_BUFFER* buffer) {
+      base::span<const uint8_t> der = net::x509_util::CryptoBufferAsSpan(buffer);
+      [certificates addObject:[NSData dataWithBytes:der.data() length:der.size()]];
+    };
+    add(ssl.certificate->cert_buffer());
+    for (const auto& intermediate : ssl.certificate->intermediate_buffers()) {
+      add(intermediate.get());
+    }
+  }
+  status.certificates = certificates;
+  return status;
 }
 
 - (void)pageClosedItself {

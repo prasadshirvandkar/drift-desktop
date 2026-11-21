@@ -40,6 +40,9 @@ void WatchBlockedPopups();
 // Drift's settings held for profiles that load later (drift_settings.mm), applied to `profile`.
 void ApplySettings(Profile* profile);
 
+// How many of Drift's pages have a WebContents.
+long LivePageCount();
+
 }  // namespace drift
 
 #endif  // DRIFT_BROWSER_DRIFT_ENGINE_PROFILE_H_
