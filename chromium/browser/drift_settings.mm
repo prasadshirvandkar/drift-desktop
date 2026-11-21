@@ -15,6 +15,7 @@
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
 #include "drift/browser/drift_engine_profile.h"
+#include "drift/engine/DriftContentBlocker.h"
 #include "ui/base/l10n/l10n_util.h"
 
 // The class's methods are spread over the engine's files by design.
@@ -116,6 +117,52 @@ void ApplySettings(Profile* profile) {
   if (drift::g_dns_registrar) {
     drift::DNSChanged();
   }
+}
+
+// Drift's ad and tracker blocking (drift/browser/drift_content_blocker.h), as CEF's bridge had it.
++ (void)setContentBlockingEnabled:(BOOL)enabled {
+  drift_blocker::Enabled().store(enabled);
+}
+
++ (BOOL)contentBlockingEnabled {
+  return drift_blocker::Enabled().load();
+}
+
++ (void)setBlockedDomains:(NSArray<NSString*>*)domains {
+  auto* set = new drift_blocker::DomainSet();
+  set->reserve(domains.count);
+  for (NSString* d in domains) {
+    drift_blocker::AddListLine(*set, d.UTF8String ?: "");
+  }
+  drift_blocker::Publish(set);
+}
+
++ (void)loadBlockedDomainsFromFile:(NSString*)path completion:(void (^)(NSInteger))completion {
+  void (^done)(NSInteger) = [completion copy];
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+    NSData* data = [NSData dataWithContentsOfFile:path];
+    NSInteger count = 0;
+    if (data.length) {
+      drift_blocker::DomainSet* set =
+          drift_blocker::ParseList(std::string_view(static_cast<const char*>(data.bytes), data.length));
+      count = static_cast<NSInteger>(set->size());
+      drift_blocker::Publish(set);
+    }
+    if (done) {
+      dispatch_async(dispatch_get_main_queue(), ^{
+        done(count);
+      });
+    }
+  });
+}
+
++ (NSInteger)blockedDomainCount {
+  return static_cast<NSInteger>(drift_blocker::Count());
+}
+
++ (BOOL)shouldBlockRequestURL:(NSString*)requestURL onPageURL:(NSString*)pageURL {
+  return drift_blocker::ShouldBlock(drift_blocker::WebHost(requestURL.UTF8String ?: ""),
+                                    drift_blocker::WebHost(pageURL.UTF8String ?: ""));
 }
 
 + (NSString*)chromiumString:(DriftChromiumString)string {

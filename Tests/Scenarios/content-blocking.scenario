@@ -1,0 +1,17 @@
+# Drift's ad and tracker blocking (Settings ▸ Privacy, on by default): a page's third-party
+# requests to a domain on Drift's list fail, others load, and a listed site's own page still loads
+# its own resources. content.ad is on resources/blocklist/domains.txt; Chromium resolves it to the
+# scenario's server.
+port 47811
+arg --host-resolver-rules=MAP content.ad 127.0.0.1
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+drift://open?url=${PAGE}?n=page
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1
+drift://debug?cdp=Runtime.evaluate&params={"awaitPromise":true,"returnByValue":true,"expression":"Promise.all(['http://content.ad:47811/page.html','http://127.0.0.1:47811/ask.html'].map(u=>fetch(u,{mode:'no-cors'}).then(()=>'loaded',()=>'blocked'))).then(r=>'third-party:'+r.join(','))"}
+expect-log "value":"third-party:blocked,loaded"
+drift://open?url=http://content.ad:47811/page.html?n=own
+expect-log loaded content\.ad \(HTTP 200\)
+wait 1
+drift://debug?cdp=Runtime.evaluate&params={"awaitPromise":true,"returnByValue":true,"expression":"fetch('http://content.ad:47811/ask.html',{mode:'no-cors'}).then(()=>'own:loaded',()=>'own:blocked')"}
+expect-log "value":"own:loaded"
