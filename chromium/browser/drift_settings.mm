@@ -28,6 +28,7 @@ namespace drift {
 
 namespace {
 BOOL g_https_only = NO;
+BOOL g_fingerprinting = NO;
 NSInteger g_appearance = 0;
 void (^g_dns_changed)(void);
 PrefChangeRegistrar* g_dns_registrar = nullptr;
@@ -35,6 +36,9 @@ bool g_ready = false;
 
 void ApplyToProfile(Profile* profile) {
   profile->GetPrefs()->SetBoolean(prefs::kHttpsOnlyModeEnabled, g_https_only);
+  // Read for each page as it's made, and live in open ones (patches/0011); the off-the-record
+  // profile reads its original's.
+  profile->GetPrefs()->SetBoolean("drift.fingerprinting_protection", g_fingerprinting);
   // With mDNS off (Drift's switches), pages get the public address STUN reports and no local one.
   profile->GetPrefs()->SetString(prefs::kWebRTCIPHandlingPolicy, "default_public_interface_only");
   if (ThemeService* theme = ThemeServiceFactory::GetForProfile(profile)) {
@@ -74,6 +78,13 @@ void ApplySettings(Profile* profile) {
 
 + (void)setHttpsOnlyModeEnabled:(BOOL)enabled {
   drift::g_https_only = enabled;
+  if (Profile* p = drift::EngineProfile(false)) {
+    drift::ApplyToProfile(p);
+  }
+}
+
++ (void)setFingerprintingProtectionEnabled:(BOOL)enabled {
+  drift::g_fingerprinting = enabled;
   if (Profile* p = drift::EngineProfile(false)) {
     drift::ApplyToProfile(p);
   }

@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
+Date: Sat, 21 Nov 2026 11:46:37 -0800
+Subject: [PATCH] Drift: a second launch goes to Drift's relaunch handler
+
+Its addresses open in Drift rather than a Chrome window (CEF's
+OnAlreadyRunningAppRelaunch).
+---
+ chrome/browser/chrome_browser_main.cc | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/chrome/browser/chrome_browser_main.cc b/chrome/browser/chrome_browser_main.cc
+index a22cf0bb88..b5f89944e2 100644
+--- a/chrome/browser/chrome_browser_main.cc
++++ b/chrome/browser/chrome_browser_main.cc
+@@ -38,6 +38,7 @@
+ 
+ #if BUILDFLAG(IS_MAC)
+ #include "drift/browser/drift_browser_main_extra_parts.h"
++#include "drift/browser/drift_relaunch.h"
+ #endif
+ #include "chrome/browser/component_updater/registration.h"
+ #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
+@@ -560,6 +561,12 @@ void ProcessSingletonNotificationCallbackImpl(
+   }
+ #endif
+ 
++  // Drift: a second launch's addresses go to Drift's handler, not a Chrome
++  // window.
++  if (drift::HandleRelaunch(command_line)) {
++    return;
++  }
++
+   StartupProfilePathInfo startup_profile_path_info =
+       GetStartupProfilePath(current_directory, command_line,
+                             /*ignore_profile_picker=*/false);

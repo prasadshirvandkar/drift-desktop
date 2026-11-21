@@ -1,0 +1,18 @@
+# A page's confirm() shows as a sheet on Drift's window and waits for an answer; answered (here
+# over DevTools, as an MCP client's page_dialog does), the page gets it and goes on. On Chromium's
+# own engine the page had no dialog manager, and with DevTools' Page domain on (Drift's start
+# scripts) its dialogs waited for good.
+budget rss=700 stalls50=10
+drift://open?url=${PAGE}?n=dialogs
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1
+drift://debug?cdp=Runtime.evaluate&params={"expression":"setTimeout(()=>{window.answer=confirm('drift dialog')},0);'asked'"}
+expect-log Drift cdp Runtime.evaluate .*"value":"asked"
+wait 1
+drift://debug?windows=1
+expect-log Drift windows: .*visible=true .*class=_NSAlertPanel
+drift://debug?cdp=Page.handleJavaScriptDialog&params={"accept":true}
+wait 1
+drift://debug?cdp=Runtime.evaluate&params={"expression":"'answer:'+window.answer"}
+expect-log Drift cdp Runtime.evaluate .*"value":"answer:true"
+

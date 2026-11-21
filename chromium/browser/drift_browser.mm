@@ -54,6 +54,9 @@
 #include "drift/browser/drift_page_methods.h"
 #include "drift/browser/drift_tab.h"
 #include "drift/browser/drift_menu.h"
+#include "drift/browser/drift_dialogs.h"
+#include "chrome/browser/file_select_helper.h"
+#include "chrome/browser/ui/prefs/prefs_tab_helper.h"
 #include "drift/browser/drift_downloads.h"
 #include "base/functional/callback_helpers.h"
 #include "components/download/public/common/download_item.h"
@@ -262,11 +265,27 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
   }
   // Agent pages' alert(), confirm() and prompt() return at once, as CEF's windowless pages' did.
   bool ShouldSuppressDialogs(content::WebContents*) override { return owner_.isAgent; }
-  // Agent pages never show a file dialog. Normal pages' file pickers are still to come.
-  void RunFileChooser(content::RenderFrameHost*,
+  content::JavaScriptDialogManager* GetJavaScriptDialogManager(content::WebContents*) override {
+    return drift::PageDialogs();
+  }
+  // Chrome's file picker, a sheet on the page's window; agent pages never show one.
+  void RunFileChooser(content::RenderFrameHost* frame,
                       scoped_refptr<content::FileSelectListener> listener,
-                      const blink::mojom::FileChooserParams&) override {
-    listener->FileSelectionCanceled();
+                      const blink::mojom::FileChooserParams& params) override {
+    if (owner_.isAgent) {
+      listener->FileSelectionCanceled();
+      return;
+    }
+    FileSelectHelper::RunFileChooser(frame, std::move(listener), params);
+  }
+  void EnumerateDirectory(content::WebContents* contents,
+                          scoped_refptr<content::FileSelectListener> listener,
+                          const base::FilePath& path) override {
+    if (owner_.isAgent) {
+      listener->FileSelectionCanceled();
+      return;
+    }
+    FileSelectHelper::EnumerateDirectory(contents, std::move(listener), path);
   }
   // Camera and microphone: Chrome's dispatcher asks through the permission prompt (DriftPrompt);
   // agent pages get none.
@@ -751,6 +770,8 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
           }));
   }
   printing::InitializePrintingForWebContents(_contents.get());
+  // Chrome's web prefs, pushed to the page live (fingerprinting protection, fonts).
+  PrefsTabHelper::CreateForWebContents(_contents.get());
   // Drift's document start scripts, before anything loads; the page agent runs them only while
   // its Page domain is on. DevTools messages run in order.
   if (g_document_start_params.count) {

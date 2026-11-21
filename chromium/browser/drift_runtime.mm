@@ -17,6 +17,7 @@
 #include "components/version_info/version_info.h"
 #include "drift/browser/drift_engine_unported.h"
 #include "drift/browser/drift_extensions.h"
+#include "drift/browser/drift_relaunch.h"
 
 // DriftCEF.h's methods not written here are generated stubs in another file
 // (engine/generate_stubs.py), which this file's @implementation can't see.
@@ -37,7 +38,26 @@ BOOL g_mock_keychain = NO;
 BOOL g_quit_approved = NO;
 NSString* g_log_path;
 ScopedKeepAlive* g_keep_alive = nullptr;
+void (^__strong g_relaunch_handler)(NSArray<NSString*>*);
 }  // namespace
+
+bool HandleRelaunch(const base::CommandLine& command_line) {
+  if (!g_relaunch_handler) {
+    return false;
+  }
+  NSMutableArray<NSString*>* urls = [NSMutableArray array];
+  for (const auto& arg : command_line.GetArgs()) {
+    NSString* s = base::SysUTF8ToNSString(arg);
+    for (NSString* scheme in @[ @"http://", @"https://", @"drift://", @"file://" ]) {
+      if ([s hasPrefix:scheme]) {
+        [urls addObject:s];
+        break;
+      }
+    }
+  }
+  g_relaunch_handler(urls);
+  return true;
+}
 
 void HoldKeepAlive() {
   if (!g_keep_alive) {
@@ -257,6 +277,10 @@ id<NSApplicationDelegate> EmbedderAppDelegate() {
   }
   argv.push_back(nullptr);
   ChromeMain(static_cast<int>(args.size()), argv.data());
+}
+
++ (void)setRelaunchHandler:(void (^)(NSArray<NSString*>*))handler {
+  drift::g_relaunch_handler = [handler copy];
 }
 
 + (void)quitMessageLoop {

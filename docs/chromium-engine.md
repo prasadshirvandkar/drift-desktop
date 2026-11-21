@@ -216,7 +216,7 @@ they should add little here.
 
 ## Phase 3 progress
 
-Ported (7 stubs left, `engine/generate_stubs.py` lists them):
+Ported (5 stubs left, `engine/generate_stubs.py` lists them):
 - **DevTools messages** (`-sendDevToolsMethod:`): each page's own DevTools session, trusted as
   CEF's client is; replies to their callers, events to `devToolsEventHandler`. Drift's own
   `Drift.*` / `Cra.*` methods are answered by the engine (`browser/drift_page_methods.cc`, from
@@ -339,9 +339,20 @@ Ported (7 stubs left, `engine/generate_stubs.py` lists them):
   View Source and Inspect go to Drift's. `patches/0010` hooks Chrome's RenderViewContextMenu
   (Drift's item ids 44500–44599). `suppressesContextMenu` and `+runNextPageMenuCommand:` (a short
   list of IDC names) work; view-source-page-menu passes.
-  **To fix next**: a normal page has no JavaScript dialog manager or file chooser yet. With
-  DevTools' Page domain on (Drift's start scripts), a page's alert() waits for an answer nothing
-  gives, and file inputs never open a picker.
+- **JavaScript dialogs** (`browser/drift_dialogs.mm`): alert(), confirm(), prompt() and "Leave
+  site?" show as a sheet on the page's window (Chrome's own are tab-modal views hung from a Chrome
+  window). They stay answerable over DevTools (Page.handleJavaScriptDialog, MCP's page_dialog).
+  Before this, with DevTools' Page domain on for Drift's start scripts, a page's alert() waited for
+  good. page-dialogs passes.
+- **File pickers**: Chrome's FileSelectHelper on the page's window. Not checked on screen yet:
+  Chrome turns the picker down while the window is covered (WebContents occluded), which is how
+  scenarios run Drift, so page-dialogs can't open one.
+- **Fingerprinting protection** (`patches/0011`, CEF's patch, renamed to Drift): canvas, WebGL and
+  offline audio noise and 8 cores, live in open pages through Chrome's PrefsTabHelper, which each
+  page now has. Chrome 158 renders offline audio in chunks: the noise goes in per chunk.
+  fingerprinting-protection and fingerprinting-switch pass.
+- **A second launch** (`patches/0012`): its http, https, drift and file addresses go to Drift's
+  relaunch handler instead of a Chrome window. Not exercised by a scenario.
 - **Pop-up blocking**: Chrome's blocker on each page; `patches/0005` (from CEF's blocked-popups
   patch) tells Drift when a page's list changes, and Drift's toolbar and sidebar show it.
 - **Page background colour** (CEF's probe script, after each load), **printing** (the macOS print
@@ -354,7 +365,7 @@ app-shortcuts, auto-theme, tab-sleep-probe, copy-picked-links,
 horizontal-tabs, content-blocking, pip-drop-corner, pip-leave-tab, pip-never-key, pip-shortcut,
 pip-title-strip, external-app-links, notes-page, chromium-devtools,
 manifest-v2-extensions, extension-lifecycle, extension-dialogs, unpacked-extension-copy,
-view-source-page-menu. fullscreen needs the whole screen (DRIFT_SCENARIO_SCREEN=1) and hasn't run.
+view-source-page-menu, page-dialogs, fingerprinting-protection, fingerprinting-switch. fullscreen needs the whole screen (DRIFT_SCENARIO_SCREEN=1) and hasn't run.
 tidy-downloads fails on the CEF build too (not the engine's: Drift's handler is asked and answers). ask-on-page works but
 its snapshot differs by its native Ask button: AppKit draws it a little narrower in the Chromium
 bundle, to look into with the bundle's Info.plist.
