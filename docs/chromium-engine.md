@@ -322,7 +322,7 @@ Ported (20 stubs left, `engine/generate_stubs.py` lists them):
   panels in Drift's UI, `chrome.tabs.create` (`+setExtensionTabHandler:`) and the other pieces
   that need Chrome's tab model (extension-side-panel, extension-tabs-create,
   site-controls-no-extensions).
-  The browser-level channel's replies are written as CEF's pipe gave them ("/" as "\\/").
+  The browser-level channel's replies are written as CEF's pipe gave them ("/" as "\/").
   Drift-Chromium.app carries Chromium's bundle identifier for now, so any running Chromium makes
   Drift think another Drift has its data folder (unpacked-extension-copy then skips its check):
   Drift's own identifier comes with packaging.
