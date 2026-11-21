@@ -14,6 +14,8 @@ drift_browser_sources = [
   "//drift/browser/drift_fetch.mm",
   "//drift/browser/drift_engine_profile.h",
   "//drift/browser/drift_engine_unported.h",
+  "//drift/browser/drift_extensions.h",
+  "//drift/browser/drift_extensions.mm",
   "//drift/browser/drift_notes.h",
   "//drift/browser/drift_notes.mm",
   "//drift/browser/drift_page_methods.cc",

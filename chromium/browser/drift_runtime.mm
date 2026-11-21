@@ -16,6 +16,7 @@
 #include "components/keep_alive_registry/scoped_keep_alive.h"
 #include "components/version_info/version_info.h"
 #include "drift/browser/drift_engine_unported.h"
+#include "drift/browser/drift_extensions.h"
 
 // DriftCEF.h's methods not written here are generated stubs in another file
 // (engine/generate_stubs.py), which this file's @implementation can't see.
@@ -228,6 +229,7 @@ id<NSApplicationDelegate> EmbedderAppDelegate() {
   if (drift::g_mock_keychain) {
     switches.push_back({"use-mock-keychain", ""});
   }
+  drift::AppendExtensionSwitches(&switches);
   // Chromium's log goes where CEF's went (Drift's chromium.log), or to stderr for scenarios
   // (DRIFT_ENGINE_LOG_STDERR=1).
   if ([NSProcessInfo.processInfo.environment[@"DRIFT_ENGINE_LOG_STDERR"] isEqualToString:@"1"]) {

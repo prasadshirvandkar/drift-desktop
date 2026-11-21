@@ -216,7 +216,7 @@ they should add little here.
 
 ## Phase 3 progress
 
-Ported (24 stubs left, `engine/generate_stubs.py` lists them):
+Ported (20 stubs left, `engine/generate_stubs.py` lists them):
 - **DevTools messages** (`-sendDevToolsMethod:`): each page's own DevTools session, trusted as
   CEF's client is; replies to their callers, events to `devToolsEventHandler`. Drift's own
   `Drift.*` / `Cra.*` methods are answered by the engine (`browser/drift_page_methods.cc`, from
@@ -313,6 +313,18 @@ Ported (24 stubs left, `engine/generate_stubs.py` lists them):
   AppController's Bookmarks menu, which Drift's menu bar doesn't have (it CHECKed).
   To look into: after DevTools close, two renderer processes stay until quit, with no page or
   target in them (devtools-close-tab counts them).
+- **Extensions, the bridge's part** (`browser/drift_extensions.mm`): Drift's unpacked extension
+  folders go on Chromium's command line, each loading only in the profiles Drift lists for it
+  (`patches/0008`, CEF's extension-profiles patch, as `--drift-load-extension-profiles`).
+  `extensions.settings` is read live and watched for Drift's extension list. Manifest V2
+  extensions stay installable and on (`patches/0009`, CEF's patch). An extension's side panel
+  page has Chrome's side panel view type and no tab. Still to come with phase 4: showing side
+  panels in Drift's UI, `chrome.tabs.create` (`+setExtensionTabHandler:`) and the other pieces
+  that need Chrome's tab model (extension-side-panel, extension-tabs-create,
+  site-controls-no-extensions).
+  Drift-Chromium.app carries Chromium's bundle identifier for now, so any running Chromium makes
+  Drift think another Drift has its data folder (unpacked-extension-copy then skips its check):
+  Drift's own identifier comes with packaging.
 - **Pop-up blocking**: Chrome's blocker on each page; `patches/0005` (from CEF's blocked-popups
   patch) tells Drift when a page's list changes, and Drift's toolbar and sidebar show it.
 - **Page background colour** (CEF's probe script, after each load), **printing** (the macOS print
@@ -323,7 +335,8 @@ page-history-relaunch, find-selection, same-host-favicons, battery-freeze, downl
 blocked-popups, silent-media-sleeps, secure-dns-default, website-appearance, switch-appearance.
 app-shortcuts, auto-theme, tab-sleep-probe, copy-picked-links,
 horizontal-tabs, content-blocking, pip-drop-corner, pip-leave-tab, pip-never-key, pip-shortcut,
-pip-title-strip, external-app-links, notes-page, chromium-devtools. fullscreen needs the whole screen (DRIFT_SCENARIO_SCREEN=1) and hasn't run.
+pip-title-strip, external-app-links, notes-page, chromium-devtools,
+manifest-v2-extensions, extension-lifecycle, extension-dialogs. fullscreen needs the whole screen (DRIFT_SCENARIO_SCREEN=1) and hasn't run.
 tidy-downloads fails on the CEF build too (not the engine's: Drift's handler is asked and answers). ask-on-page works but
 its snapshot differs by its native Ask button: AppKit draws it a little narrower in the Chromium
 bundle, to look into with the bundle's Info.plist.

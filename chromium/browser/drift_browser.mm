@@ -53,6 +53,8 @@
 #include "drift/browser/drift_engine_profile.h"
 #include "drift/browser/drift_page_methods.h"
 #include "drift/browser/drift_tab.h"
+#include "extensions/browser/view_type_utils.h"
+#include "extensions/common/mojom/view_type.mojom.h"
 #include "drift/browser/drift_engine_unported.h"
 
 // DriftCEF.h's methods not written here are generated stubs in another file
@@ -561,6 +563,7 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
   NSView* _containerView;
   BOOL _incognito;
   NSString* _profilePath;
+  BOOL _sidePanel;
   NSString* _lastTitle;
   NSString* _lastURL;
   BOOL _lastLoading;
@@ -650,12 +653,29 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
   return self;
 }
 
+// An extension's side panel page: Chrome's view type for one, and no tab of its own, so the
+// extension sees no sender.tab and tabs.getCurrent() gives undefined (#265).
+- (instancetype)initWithFrame:(NSRect)frame
+        extensionSidePanelURL:(NSString*)url
+                     delegate:(id<DriftBrowserDelegate>)delegate
+                  profilePath:(NSString*)profilePath {
+  if ((self = [self initWithFrame:frame url:nil delegate:delegate incognito:NO profilePath:profilePath])) {
+    _sidePanel = YES;
+    [self loadURL:url];
+  }
+  return self;
+}
+
 // The page's WebContents in the container view, its events to the delegate.
 - (void)takeContents:(content::WebContents*)contents {
   _contents.reset(contents);
   _events = std::make_unique<drift::PageEvents>(_contents.get(), self);
   [LivePages() addObject:self];
-  _tab = std::make_unique<drift::DriftTab>(_contents.get());
+  if (_sidePanel) {
+    extensions::SetViewType(_contents.get(), extensions::mojom::ViewType::kExtensionSidePanel);
+  } else {
+    _tab = std::make_unique<drift::DriftTab>(_contents.get());
+  }
   _helpers = std::make_unique<drift::PageHelpers>(_contents.get(), self);
   permissions::PermissionRequestManager::CreateForWebContents(_contents.get());
   permissions::PermissionRequestManager::FromWebContents(_contents.get())

@@ -1,0 +1,56 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
+Date: Sat, 21 Nov 2026 10:16:08 -0800
+Subject: [PATCH] Drift: each --load-extension path loads in the profiles Drift
+ lists for it
+
+--drift-load-extension-profiles names, for each path in the same order, the
+profile folders that load it, or * for every profile (CEF's
+extension-profiles patch).
+---
+ .../browser/extensions/extension_service.cc   | 24 +++++++++++++++++++
+ 1 file changed, 24 insertions(+)
+
+diff --git a/chrome/browser/extensions/extension_service.cc b/chrome/browser/extensions/extension_service.cc
+index bbfff3d18e..dbf5fb6e58 100644
+--- a/chrome/browser/extensions/extension_service.cc
++++ b/chrome/browser/extensions/extension_service.cc
+@@ -26,6 +26,7 @@
+ #include "base/one_shot_event.h"
+ #include "base/stl_util.h"
+ #include "base/strings/string_number_conversions.h"
++#include "base/strings/string_split.h"
+ #include "base/strings/string_tokenizer.h"
+ #include "base/strings/stringprintf.h"
+ #include "base/strings/utf_string_conversions.h"
+@@ -450,7 +451,30 @@ void ExtensionService::LoadExtensionsFromCommandLineFlag(
+   base::StringTokenizerT<base::CommandLine::StringType,
+                          base::CommandLine::StringType::const_iterator>
+       t(path_list, FILE_PATH_LITERAL(","));
++  // Drift: --drift-load-extension-profiles names, for each --load-extension path
++  // in the same order, the profile folders that load it ("Default|Profile <id>"),
++  // or "*" for every profile. A profile a path doesn't list doesn't install it.
++  std::vector<std::string> drift_profiles;
++  if (switch_name == switches::kLoadExtension &&
++      command_line_->HasSwitch("drift-load-extension-profiles")) {
++    drift_profiles = base::SplitString(
++        command_line_->GetSwitchValueASCII("drift-load-extension-profiles"),
++        ",", base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
++  }
++  const std::string drift_profile = profile_->GetBaseName().AsUTF8Unsafe();
++  size_t drift_index = 0;
+   while (t.GetNext()) {
++    const size_t drift_path = drift_index++;
++    if (drift_path < drift_profiles.size() &&
++        drift_profiles[drift_path] != "*") {
++      const std::vector<std::string> allowed = base::SplitString(
++          drift_profiles[drift_path], "|", base::TRIM_WHITESPACE,
++          base::SPLIT_WANT_NONEMPTY);
++      if (std::find(allowed.begin(), allowed.end(), drift_profile) ==
++          allowed.end()) {
++        continue;
++      }
++    }
+     std::string extension_id;
+     UnpackedInstaller::Create(profile_)->LoadFromCommandLine(
+         base::FilePath(t.token_piece()), &extension_id,
