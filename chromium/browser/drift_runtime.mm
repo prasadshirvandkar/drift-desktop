@@ -12,6 +12,8 @@
 #import "chrome/browser/app_controller_mac.h"
 #import "chrome/browser/chrome_browser_application_mac.h"
 #include "chrome/browser/lifetime/application_lifetime.h"
+#include "components/keep_alive_registry/keep_alive_types.h"
+#include "components/keep_alive_registry/scoped_keep_alive.h"
 #include "components/version_info/version_info.h"
 #include "drift/browser/drift_engine_unported.h"
 
@@ -33,7 +35,19 @@ NSString* g_locale;
 BOOL g_mock_keychain = NO;
 BOOL g_quit_approved = NO;
 NSString* g_log_path;
+ScopedKeepAlive* g_keep_alive = nullptr;
 }  // namespace
+
+void HoldKeepAlive() {
+  if (!g_keep_alive) {
+    g_keep_alive = new ScopedKeepAlive(KeepAliveOrigin::APP_CONTROLLER, KeepAliveRestartOption::DISABLED);
+  }
+}
+
+void ReleaseKeepAlive() {
+  delete g_keep_alive;
+  g_keep_alive = nullptr;
+}
 
 void Unported(NSString* what) {
   if (!g_unported) {
@@ -111,12 +125,14 @@ id<NSApplicationDelegate> EmbedderAppDelegate() {
     }
   }
   drift::g_quit_approved = YES;
+  drift::ReleaseKeepAlive();
   [super terminate:sender];
 }
 
 - (void)replyToApplicationShouldTerminate:(BOOL)shouldTerminate {
   if (shouldTerminate) {
     drift::g_quit_approved = YES;
+    drift::ReleaseKeepAlive();
     [super terminate:nil];
   }
 }
@@ -242,10 +258,12 @@ id<NSApplicationDelegate> EmbedderAppDelegate() {
 }
 
 + (void)quitMessageLoop {
+  drift::ReleaseKeepAlive();
   chrome::AttemptExit();
 }
 
 + (void)closeAllBrowsersAndQuit {
+  drift::ReleaseKeepAlive();
   chrome::AttemptExit();
 }
 

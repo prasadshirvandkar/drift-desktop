@@ -18,6 +18,7 @@
 #include "ui/gfx/native_ui_types.h"
 #include "drift/browser/drift_downloads.h"
 #include "drift/browser/drift_engine_profile.h"
+#include "drift/browser/drift_runtime.h"
 #import "drift/engine/DriftCEF.h"
 #include "url/gurl.h"
 
@@ -89,6 +90,7 @@ void DriftBrowserMainExtraParts::PostProfileInit(Profile* profile,
   if (is_initial_profile) {
     profile_ = profile;
     SetEngineProfile(profile);
+    HoldKeepAlive();
     WatchDownloads(profile);
     WatchBlockedPopups();
     ApplySettings(profile);
@@ -213,6 +215,7 @@ void DriftBrowserMainExtraParts::TestBrowser(const std::string& urls) {
 
 void DriftBrowserMainExtraParts::PostMainMessageLoopRun() {
   CloseAllPages();
+  SetEngineProfile(nullptr);  // and its keep-alive, before Chrome tears the profiles down
   pages_.clear();
   if (window_ && window_->browser) {
     [window_->browser close];
