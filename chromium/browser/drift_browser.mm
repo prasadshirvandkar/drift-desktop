@@ -798,7 +798,8 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
     if (!value) {
       return @"{}";
     }
-    NSData* data = [NSJSONSerialization dataWithJSONObject:value options:0 error:nil];
+    // As Chromium writes it: "/" stays as it is (NSJSONSerialization would write "\/").
+    NSData* data = [NSJSONSerialization dataWithJSONObject:value options:NSJSONWritingWithoutEscapingSlashes error:nil];
     return data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : @"{}";
   };
   if (NSNumber* messageID = message[@"id"]) {

@@ -216,7 +216,7 @@ they should add little here.
 
 ## Phase 3 progress
 
-Ported (40 stubs left, `engine/generate_stubs.py` lists them):
+Ported (38 stubs left, `engine/generate_stubs.py` lists them):
 - **DevTools messages** (`-sendDevToolsMethod:`): each page's own DevTools session, trusted as
   CEF's client is; replies to their callers, events to `devToolsEventHandler`. Drift's own
   `Drift.*` / `Cra.*` methods are answered by the engine (`browser/drift_page_methods.cc`, from
@@ -295,6 +295,11 @@ Ported (40 stubs left, `engine/generate_stubs.py` lists them):
   off-the-record profile; `closedByPage`.
 - Picture in Picture's request lends the page a user gesture only once it found a video:
   a gesture lets a page open pop-ups for a few seconds (blocked-popups caught it).
+- **Notes** (https://notes.drift/): Drift's factory from `patches/0006`, now also on each
+  navigation, answers Notes' page and requests itself (`browser/drift_notes.mm`, CEF's handler:
+  the page with the saved text, `/text`, `/save`, `/settings`, the per-launch token). On a
+  navigation the factory blocks listed subframes, never a page's own load.
+- DevTools replies keep "/" as Chromium writes it (NSJSONSerialization escaped it as "\/").
 - **Pop-up blocking**: Chrome's blocker on each page; `patches/0005` (from CEF's blocked-popups
   patch) tells Drift when a page's list changes, and Drift's toolbar and sidebar show it.
 - **Page background colour** (CEF's probe script, after each load), **printing** (the macOS print
@@ -305,7 +310,7 @@ page-history-relaunch, find-selection, same-host-favicons, battery-freeze, downl
 blocked-popups, silent-media-sleeps, secure-dns-default, website-appearance, switch-appearance.
 app-shortcuts, auto-theme, tab-sleep-probe, copy-picked-links,
 horizontal-tabs, content-blocking, pip-drop-corner, pip-leave-tab, pip-never-key, pip-shortcut,
-pip-title-strip, external-app-links. fullscreen needs the whole screen (DRIFT_SCENARIO_SCREEN=1) and hasn't run.
+pip-title-strip, external-app-links, notes-page. fullscreen needs the whole screen (DRIFT_SCENARIO_SCREEN=1) and hasn't run.
 tidy-downloads fails on the CEF build too (not the engine's: Drift's handler is asked and answers). ask-on-page works but
 its snapshot differs by its native Ask button: AppKit draws it a little narrower in the Chromium
 bundle, to look into with the bundle's Info.plist.

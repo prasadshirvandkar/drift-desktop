@@ -1,18 +1,18 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Drift <drift@localhost>
 Date: Fri, 20 Nov 2026 16:10:03 -0800
-Subject: [PATCH] Drift: its ad and tracker blocking on a document's
- subresources
+Subject: [PATCH] Drift: its own factory on a document's requests and loads
 
 ChromeContentBrowserClient puts Drift's URLLoaderFactory (drift/browser/drift_content_blocker.h)
-in front of each document's subresource requests; it cancels third-party requests to Drift's
-listed domains, as CEF's resource request handler did.
+in front of each document's subresource requests and each navigation: it cancels third-party
+requests to Drift's listed domains (subresources and subframes, never a page's own load), as
+CEF's resource request handler did, and serves Drift's Notes page itself.
 ---
- chrome/browser/chrome_content_browser_client.cc | 7 +++++++
- 1 file changed, 7 insertions(+)
+ chrome/browser/chrome_content_browser_client.cc | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
 
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
-index 565bd580ba..212f27c980 100644
+index 565bd580ba..d725f51d5a 100644
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
 @@ -4,6 +4,8 @@
@@ -24,14 +24,17 @@ index 565bd580ba..212f27c980 100644
  #include <algorithm>
  #include <iterator>
  #include <map>
-@@ -6931,6 +6933,11 @@ void ChromeContentBrowserClient::WillCreateURLLoaderFactory(
+@@ -6931,6 +6933,14 @@ void ChromeContentBrowserClient::WillCreateURLLoaderFactory(
      network::mojom::URLLoaderFactoryOverridePtr* factory_override,
      scoped_refptr<base::SequencedTaskRunner> navigation_response_task_runner,
      bool is_for_network_service) {
-+  // Drift's ad and tracker blocking, on a document's subresource requests
-+  // (drift/browser/drift_content_blocker.h).
-+  if (type == URLLoaderFactoryType::kDocumentSubResource) {
-+    drift::AddContentBlocker(frame, factory_builder);
++  // Drift's own factory (drift/browser/drift_content_blocker.h): its ad and
++  // tracker blocking on a document's subresources and subframes, and its Notes
++  // page, which Drift serves itself.
++  if (type == URLLoaderFactoryType::kDocumentSubResource ||
++      type == URLLoaderFactoryType::kNavigation) {
++    drift::AddContentBlocker(
++        frame, type == URLLoaderFactoryType::kNavigation, factory_builder);
 +  }
  #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
    auto* web_request_api =

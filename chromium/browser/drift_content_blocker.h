@@ -15,8 +15,11 @@ class URLLoaderFactoryBuilder;
 
 namespace drift {
 
-// Puts Drift's blocker in front of `frame`'s subresource requests.
-void AddContentBlocker(content::RenderFrameHost* frame, network::URLLoaderFactoryBuilder& factory_builder);
+// Puts Drift's factory in front of `frame`'s requests: its subresources, or (`navigation`) its
+// loads, where it serves Notes and blocks listed subframes but never a page's own load.
+void AddContentBlocker(content::RenderFrameHost* frame,
+                       bool navigation,
+                       network::URLLoaderFactoryBuilder& factory_builder);
 
 }  // namespace drift
 
