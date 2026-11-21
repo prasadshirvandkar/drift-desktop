@@ -39,7 +39,9 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
+#include "content/public/browser/keyboard_event_processing_result.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "components/input/native_web_keyboard_event.h"
 #include "third_party/blink/public/mojom/frame/fullscreen.mojom.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "ui/base/window_open_disposition.h"
@@ -52,6 +54,8 @@
 // (engine/generate_stubs.py), which this file's @implementation can't see.
 #pragma clang diagnostic ignored "-Wincomplete-implementation"
 #pragma clang diagnostic ignored "-Wobjc-property-implementation"
+// The classes' methods are spread over the engine's files by design.
+#pragma clang diagnostic ignored "-Wobjc-protocol-method-implementation"
 #include "ui/gfx/native_ui_types.h"
 #include "url/gurl.h"
 
@@ -70,6 +74,11 @@
 - (void)pageAudible:(BOOL)audible;
 - (void)pageCapture:(BOOL)capturing;
 - (void)pageFullscreen:(BOOL)fullscreen;
+- (BOOL)pageKey:(NSEvent*)event unhandled:(BOOL)unhandled;
+- (void)pageNavigating:(NSString*)url started:(BOOL)started;
+- (void)pageThemeColor:(NSString*)hex;
+- (void)pageStatus:(NSString*)text;
+- (void)pageFocused;
 - (void)pageAsks:(NSString*)origin kinds:(NSUInteger)kinds completion:(void (^)(BOOL))completion;
 - (void)pageWithdrewRequest;
 - (BOOL)adoptContents:(content::WebContents*)contents;
@@ -101,9 +110,22 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
   void OnAudioStateChanged(bool audible) override { [owner_ pageAudible:audible]; }
   void DidStartNavigation(content::NavigationHandle* handle) override {
     if (handle->IsInPrimaryMainFrame() && !handle->IsSameDocument()) {
+      [owner_ pageNavigating:base::SysUTF8ToNSString(handle->GetURL().spec()) started:YES];
       [owner_ pageCommitted:NO];
     }
   }
+  void DidRedirectNavigation(content::NavigationHandle* handle) override {
+    if (handle->IsInPrimaryMainFrame()) {
+      [owner_ pageNavigating:base::SysUTF8ToNSString(handle->GetURL().spec()) started:NO];
+    }
+  }
+  void DidChangeThemeColor() override {
+    std::optional<SkColor> color = web_contents()->GetThemeColor();
+    [owner_ pageThemeColor:color ? [NSString stringWithFormat:@"#%02X%02X%02X", SkColorGetR(*color),
+                                                               SkColorGetG(*color), SkColorGetB(*color)]
+                                 : @""];
+  }
+  void OnWebContentsFocused(content::RenderWidgetHost*) override { [owner_ pageFocused]; }
   void DidFinishNavigation(content::NavigationHandle* handle) override {
     if (!handle->IsInPrimaryMainFrame()) {
       return;
@@ -133,6 +155,30 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
     [owner_ pageLoadingChanged];
   }
   void CloseContents(content::WebContents*) override { [owner_ pageClosedItself]; }
+
+  // Drift's reserved shortcuts before the page sees them; the rest once the page leaves them.
+  content::KeyboardEventProcessingResult PreHandleKeyboardEvent(
+      content::WebContents*,
+      const input::NativeWebKeyboardEvent& event) override {
+    NSEvent* e = event.os_event.Get();
+    if (event.GetType() != blink::WebInputEvent::Type::kRawKeyDown || !e || e.type != NSEventTypeKeyDown) {
+      return content::KeyboardEventProcessingResult::NOT_HANDLED;
+    }
+    return [owner_ pageKey:e unhandled:NO] ? content::KeyboardEventProcessingResult::HANDLED
+                                           : content::KeyboardEventProcessingResult::NOT_HANDLED;
+  }
+  bool HandleKeyboardEvent(content::WebContents*, const input::NativeWebKeyboardEvent& event) override {
+    NSEvent* e = event.os_event.Get();
+    if (event.GetType() != blink::WebInputEvent::Type::kRawKeyDown || !e || e.type != NSEventTypeKeyDown) {
+      return false;
+    }
+    return [owner_ pageKey:e unhandled:YES];
+  }
+
+  // The link under the pointer, for Drift's status bubble.
+  void UpdateTargetURL(content::WebContents*, const GURL& url) override {
+    [owner_ pageStatus:url.is_empty() ? @"" : base::SysUTF8ToNSString(url.spec())];
+  }
 
   // Element fullscreen (a video): Drift fills the window with the page's card.
   void EnterFullscreenModeForTab(content::RenderFrameHost*, const blink::mojom::FullscreenOptions&) override {
@@ -398,12 +444,41 @@ void drift::CloseAllPages() {
   }
 }
 
+namespace {
+// +[DriftCEFRuntime setDocumentStartScript:...]: Page.addScriptToEvaluateOnNewDocument params,
+// installed on every page as it's made, as CEF's bridge does.
+NSArray<NSString*>* g_document_start_params;
+}  // namespace
+
+@interface DriftCEFRuntime (DriftEngineScripts)
+@end
+
+@implementation DriftCEFRuntime (DriftEngineScripts)
++ (void)setDocumentStartScript:(NSString*)script isolatedScript:(NSString*)isolatedScript world:(NSString*)world {
+  NSMutableArray<NSString*>* all = [NSMutableArray array];
+  for (NSDictionary* params in @[ @{@"source" : script ?: @"", @"runImmediately" : @YES},
+                                  @{@"source" : isolatedScript ?: @"", @"worldName" : world ?: @"",
+                                    @"runImmediately" : @YES} ]) {
+    if (![params[@"source"] length]) {
+      continue;
+    }
+    NSData* json = [NSJSONSerialization dataWithJSONObject:params options:0 error:nil];
+    if (json) {
+      [all addObject:[[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding]];
+    }
+  }
+  g_document_start_params = all;
+}
+@end
+
 @implementation DriftBrowser {
   std::unique_ptr<content::WebContents> _contents;
   std::unique_ptr<drift::PageEvents> _events;
   std::unique_ptr<drift::DevToolsChannel> _devTools;
   std::unique_ptr<drift::PageHelpers> _helpers;
   std::unique_ptr<drift::DriftTab> _tab;
+  NSString* _navigatingURL;
+  NSInteger _navigationStarts;
   NSMutableDictionary<NSNumber*, void (^)(NSString*, NSString*)>* _pendingDevTools;
   int _nextDevToolsID;
   NSView* _containerView;
@@ -509,6 +584,21 @@ void drift::CloseAllPages() {
             return std::make_unique<drift::DriftPrompt>(contents, delegate);
           }));
   printing::InitializePrintingForWebContents(_contents.get());
+  // Drift's document start scripts, before anything loads; the page agent runs them only while
+  // its Page domain is on. DevTools messages run in order.
+  if (g_document_start_params.count) {
+    [self sendDevToolsMethod:@"Page.enable" params:@"{}" completion:^(NSString*, NSString*) {}];
+    for (NSString* params in g_document_start_params) {
+      [self sendDevToolsMethod:@"Page.addScriptToEvaluateOnNewDocument"
+                        params:params
+                    completion:^(NSString*, NSString* error) {
+                      if (error) {
+                        LOG(WARNING) << "Drift engine: document start script not installed: "
+                                     << base::SysNSStringToUTF8(error);
+                      }
+                    }];
+    }
+  }
   NSView* page = _contents->GetNativeView().GetNativeNSView();
   page.frame = _containerView.bounds;
   page.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
@@ -991,6 +1081,47 @@ void drift::CloseAllPages() {
 - (void)pageFullscreen:(BOOL)fullscreen {
   if ([_delegate respondsToSelector:@selector(browser:didChangeFullscreen:)]) {
     [_delegate browser:self didChangeFullscreen:fullscreen];
+  }
+}
+
+- (NSString*)navigatingURL {
+  return _navigatingURL;
+}
+
+- (NSInteger)navigationStarts {
+  return _navigationStarts;
+}
+
+- (BOOL)pageKey:(NSEvent*)event unhandled:(BOOL)unhandled {
+  if (unhandled) {
+    return [_delegate respondsToSelector:@selector(browser:handleUnhandledKeyEvent:)] &&
+           [_delegate browser:self handleUnhandledKeyEvent:event];
+  }
+  return [_delegate respondsToSelector:@selector(browser:handleKeyEvent:)] && [_delegate browser:self handleKeyEvent:event];
+}
+
+- (void)pageNavigating:(NSString*)url started:(BOOL)started {
+  _navigatingURL = [url copy];
+  if (started) {
+    _navigationStarts += 1;
+  }
+}
+
+- (void)pageThemeColor:(NSString*)hex {
+  if ([_delegate respondsToSelector:@selector(browser:didReportThemeColor:)]) {
+    [_delegate browser:self didReportThemeColor:hex];
+  }
+}
+
+- (void)pageStatus:(NSString*)text {
+  if ([_delegate respondsToSelector:@selector(browser:didChangeStatusMessage:)]) {
+    [_delegate browser:self didChangeStatusMessage:text];
+  }
+}
+
+- (void)pageFocused {
+  if ([_delegate respondsToSelector:@selector(browserDidReceiveFocus:)]) {
+    [_delegate browserDidReceiveFocus:self];
   }
 }
 

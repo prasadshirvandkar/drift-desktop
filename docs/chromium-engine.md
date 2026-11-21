@@ -216,7 +216,7 @@ they should add little here.
 
 ## Phase 3 progress
 
-Ported (70 stubs left, `engine/generate_stubs.py` lists them):
+Ported (67 stubs left, `engine/generate_stubs.py` lists them):
 - **DevTools messages** (`-sendDevToolsMethod:`): each page's own DevTools session, trusted as
   CEF's client is; replies to their callers, events to `devToolsEventHandler`. Drift's own
   `Drift.*` / `Cra.*` methods are answered by the engine (`browser/drift_page_methods.cc`, from
@@ -263,6 +263,12 @@ Ported (70 stubs left, `engine/generate_stubs.py` lists them):
   does them over the page's DevTools session: Drift's tab sleep check, among others.
 - **Tab sleep**: each DriftTab marks its page a tab to Chrome's performance manager, as Chrome's
   TabFeatures do; discarding a page CHECKed without it.
+- **Drift's page scripts** (`+setDocumentStartScript:isolatedScript:world:`): installed on every
+  page as it's made, over its DevTools session, as CEF's bridge does.
+- **Keys**: Drift's reserved shortcuts before the page sees them (`handleKeyEvent:`), the rest
+  once the page leaves them (`handleUnhandledKeyEvent:`), from Chrome's keyboard hooks.
+- **Smaller page signals**: the address a navigation is heading to and how many started
+  (`navigatingURL`, `navigationStarts`), theme colour, the link under the pointer, page focus.
 - **Pop-up blocking**: Chrome's blocker on each page; `patches/0005` (from CEF's blocked-popups
   patch) tells Drift when a page's list changes, and Drift's toolbar and sidebar show it.
 - **Page background colour** (CEF's probe script, after each load), **printing** (the macOS print
@@ -271,7 +277,8 @@ Ported (70 stubs left, `engine/generate_stubs.py` lists them):
 Scenarios passing on `DRIFT_APP=build/Drift-Chromium.app`: chromium-engine-smoke, page-chat,
 page-history-relaunch, find-selection, same-host-favicons, battery-freeze, download-actions,
 blocked-popups, silent-media-sleeps, secure-dns-default, website-appearance, switch-appearance.
-fullscreen needs the whole screen (DRIFT_SCENARIO_SCREEN=1) and hasn't run.
+app-shortcuts, auto-theme, tab-sleep-probe, copy-picked-links,
+horizontal-tabs. fullscreen needs the whole screen (DRIFT_SCENARIO_SCREEN=1) and hasn't run.
 tidy-downloads fails on the CEF build too (not the engine's: Drift's handler is asked and answers). ask-on-page works but
 its snapshot differs by its native Ask button: AppKit draws it a little narrower in the Chromium
 bundle, to look into with the bundle's Info.plist.
