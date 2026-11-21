@@ -1,0 +1,103 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
+Date: Sat, 21 Nov 2026 11:18:30 -0800
+Subject: [PATCH] Drift: hooks into Chrome's page menu
+
+Drift changes the menu once Chrome has built it and runs some items itself
+(CEF's OnBeforeContextMenu and OnContextMenuCommand). Its own items use ids
+44500 to 44599, always enabled.
+---
+ .../render_view_context_menu.cc               | 33 +++++++++++++++++++
+ .../render_view_context_menu.h                | 14 ++++++++
+ 2 files changed, 47 insertions(+)
+
+diff --git a/chrome/browser/renderer_context_menu/render_view_context_menu.cc b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+index 28b124adca..48dfb30f51 100644
+--- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
++++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+@@ -1312,6 +1312,25 @@ bool RenderViewContextMenu::IsInProgressiveWebApp() const {
+           browser->GetType() == BrowserWindowInterface::TYPE_APP_POPUP);
+ }
+ 
++namespace {
++RenderViewContextMenu::DriftMenuBuiltCallback& DriftMenuBuilt() {
++  static base::NoDestructor<RenderViewContextMenu::DriftMenuBuiltCallback> cb;
++  return *cb;
++}
++RenderViewContextMenu::DriftMenuCommandCallback& DriftMenuCommand() {
++  static base::NoDestructor<RenderViewContextMenu::DriftMenuCommandCallback>
++      cb;
++  return *cb;
++}
++}  // namespace
++
++// static
++void RenderViewContextMenu::SetDriftCallbacks(DriftMenuBuiltCallback built,
++                                              DriftMenuCommandCallback command) {
++  DriftMenuBuilt() = std::move(built);
++  DriftMenuCommand() = std::move(command);
++}
++
+ void RenderViewContextMenu::InitMenu() {
+   RenderViewContextMenuBase::InitMenu();
+ 
+@@ -1622,6 +1641,11 @@ void RenderViewContextMenu::InitMenu() {
+       AppendReadAnythingItem();
+     }
+   }
++
++  // Drift: its changes to Chrome's menu.
++  if (!DriftMenuBuilt().is_null()) {
++    DriftMenuBuilt().Run(this);
++  }
+ }
+ 
+ Profile* RenderViewContextMenu::GetProfile() const {
+@@ -3471,6 +3495,9 @@ void RenderViewContextMenu::AppendLiveCaptionItem() {
+ // Menu delegate functions -----------------------------------------------------
+ 
+ bool RenderViewContextMenu::IsCommandIdEnabled(int id) const {
++  if (id >= kDriftCommandFirst && id <= kDriftCommandLast) {
++    return true;
++  }
+ #if BUILDFLAG(IS_CHROMEOS)
+   // Disable context menu in locked fullscreen mode to prevent users from
+   // exiting this mode (the menu is not really disabled as the user can still
+@@ -3907,6 +3934,12 @@ void RenderViewContextMenu::OpenURLWithExtraHeaders(
+ }
+ 
+ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
++  // Drift: its own items, and the Chrome items it runs itself.
++  if (!DriftMenuCommand().is_null() &&
++      DriftMenuCommand().Run(this, id, event_flags)) {
++    command_executed_ = true;
++    return;
++  }
+   RenderViewContextMenuBase::ExecuteCommand(id, event_flags);
+   if (command_executed_) {
+     return;
+diff --git a/chrome/browser/renderer_context_menu/render_view_context_menu.h b/chrome/browser/renderer_context_menu/render_view_context_menu.h
+index 545bcad552..8ca85e4338 100644
+--- a/chrome/browser/renderer_context_menu/render_view_context_menu.h
++++ b/chrome/browser/renderer_context_menu/render_view_context_menu.h
+@@ -170,6 +170,20 @@ class RenderViewContextMenu
+   static void RegisterMenuShownCallbackForTesting(
+       base::OnceCallback<void(RenderViewContextMenu*)> cb);
+ 
++  // Drift: `built` runs once Chrome has put the menu's items in, to change them;
++  // `command` runs before Chrome runs an item and returns true when Drift ran it
++  // itself. Drift's own items use the ids from kDriftCommandFirst to
++  // kDriftCommandLast, always enabled.
++  static constexpr int kDriftCommandFirst = 44500;
++  static constexpr int kDriftCommandLast = 44599;
++  using DriftMenuBuiltCallback =
++      base::RepeatingCallback<void(RenderViewContextMenu*)>;
++  using DriftMenuCommandCallback =
++      base::RepeatingCallback<bool(RenderViewContextMenu*, int, int)>;
++  static void SetDriftCallbacks(DriftMenuBuiltCallback built,
++                                DriftMenuCommandCallback command);
++  ui::SimpleMenuModel* drift_menu_model() { return &menu_model_; }
++
+   // Register a one-time callback that will be called the next time a plugin
+   // action is executed from a given render frame.
+   void RegisterExecutePluginActionCallbackForTesting(

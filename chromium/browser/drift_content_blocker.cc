@@ -2,6 +2,9 @@
 
 #include "drift/browser/drift_content_blocker.h"
 
+#include "content/public/browser/web_contents.h"
+#include "drift/browser/drift_engine_profile.h"
+
 #include <algorithm>
 #include <string>
 #include <utility>
@@ -120,6 +123,11 @@ class BlockingFactory : public network::mojom::URLLoaderFactory {
     }
     content::RenderFrameHost* frame = content::RenderFrameHost::FromID(frame_);
     if (!frame) {
+      return false;
+    }
+    // An MCP client's page loads what the site loads, as CEF's bridge left it.
+    content::WebContents* contents = content::WebContents::FromRenderFrameHost(frame);
+    if (contents && IsAgentPage(contents)) {
       return false;
     }
     std::string page = drift_blocker::WebHost(frame->GetOutermostMainFrame()->GetLastCommittedURL().spec());

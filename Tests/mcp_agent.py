@@ -149,7 +149,7 @@ try:
     # A new agent gets nothing until the user allows it; Drift asks once and remembers.
     asked = client.tool("tabs_list")
     check("a new agent waits for the user's answer", "asking the user to allow drift-agent" in failure(asked))
-    check("Drift asks the user", eventually(lambda: "Let \u201ccra-agent\u201d use Drift?" in window_titles(), timeout=20))
+    check("Drift asks the user", eventually(lambda: "Let \u201cdrift-agent\u201d use Drift?" in window_titles(), timeout=20))
     command("drift://debug?mcpAnswer=allow")
     eventually(lambda: not client.tool("tabs_list")["result"]["isError"])
     client.close()

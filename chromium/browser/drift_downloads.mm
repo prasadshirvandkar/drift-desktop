@@ -24,6 +24,12 @@
 // The class's methods are spread over the engine's files by design.
 #pragma clang diagnostic ignored "-Wobjc-protocol-method-implementation"
 
+// drift_browser.mm.
+@interface DriftBrowser (DriftEngineAgentDownloads)
+- (NSString*)agentDownloadPathFor:(download::DownloadItem*)item;
+- (void)agentDownloadUpdated:(download::DownloadItem*)item info:(DriftDownloadInfo*)info;
+@end
+
 namespace drift {
 
 namespace {
@@ -68,6 +74,10 @@ class DownloadWatcher : public content::DownloadManager::Observer, public downlo
   void OnDownloadUpdated(download::DownloadItem* item) override {
     content::WebContents* contents = content::DownloadItemUtils::GetWebContents(item);
     DriftBrowser* browser = contents ? BrowserForContents(contents) : nil;
+    if (browser.isAgent) {
+      [browser agentDownloadUpdated:item info:Info(item)];
+      return;
+    }
     id<DriftBrowserDelegate> delegate = browser.delegate;
     if ([delegate respondsToSelector:@selector(browser:didUpdateDownload:)]) {
       [delegate browser:browser didUpdateDownload:Info(item)];
@@ -111,6 +121,15 @@ void ChooseDownloadDestination(download::DownloadItem* item,
   // are all this engine has yet.
   // Chrome may not have named the file yet: the page's suggestion (a link's download attribute),
   // else the name Chrome would show.
+  // An agent page's: the MCP client's path for the download it asked for, none for the rest.
+  content::WebContents* contents = content::DownloadItemUtils::GetWebContents(item);
+  DriftBrowser* browser = contents ? BrowserForContents(contents) : nil;
+  if (browser.isAgent) {
+    NSString* path = [browser agentDownloadPathFor:item];
+    std::move(done).Run(path ? std::optional<base::FilePath>(base::FilePath(base::SysNSStringToUTF8(path)))
+                             : std::nullopt);
+    return;
+  }
   std::string file = chosen.BaseName().value();
   if (file.empty()) {
     file = item->GetSuggestedFilename();

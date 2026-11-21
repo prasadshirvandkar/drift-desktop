@@ -43,6 +43,9 @@ void ApplySettings(Profile* profile);
 // How many of Drift's pages have a WebContents.
 long LivePageCount();
 
+// An MCP client's windowless page (no ad blocking, prompts or menus).
+bool IsAgentPage(content::WebContents* contents);
+
 }  // namespace drift
 
 #endif  // DRIFT_BROWSER_DRIFT_ENGINE_PROFILE_H_

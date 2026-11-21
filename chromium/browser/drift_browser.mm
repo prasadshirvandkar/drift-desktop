@@ -53,6 +53,17 @@
 #include "drift/browser/drift_engine_profile.h"
 #include "drift/browser/drift_page_methods.h"
 #include "drift/browser/drift_tab.h"
+#include "drift/browser/drift_menu.h"
+#include "drift/browser/drift_downloads.h"
+#include "base/functional/callback_helpers.h"
+#include "components/download/public/common/download_item.h"
+#include "content/public/browser/browser_context.h"
+#include "content/public/browser/context_menu_params.h"
+#include "content/public/browser/download_manager.h"
+#include "content/public/browser/download_request_utils.h"
+#include "content/public/browser/file_select_listener.h"
+#include "net/traffic_annotation/network_traffic_annotation.h"
+#include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "extensions/browser/view_type_utils.h"
 #include "extensions/common/mojom/view_type.mojom.h"
 #include "drift/browser/drift_engine_unported.h"
@@ -96,6 +107,7 @@
 - (content::WebContents*)webContents;
 - (void)pageOpensTab:(NSString*)url background:(BOOL)background;
 - (DriftBrowser*)pagePopupHost:(NSString*)url background:(BOOL)background;
+- (BOOL)pageContextMenu:(content::RenderFrameHost&)frame params:(const content::ContextMenuParams&)params;
 @end
 
 namespace drift {
@@ -244,10 +256,28 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
     [owner_ pagePictureInPicture:NO];
   }
 
-  // Camera and microphone: Chrome's dispatcher asks through the permission prompt (DriftPrompt).
+  // Chrome's page menu, unless Drift takes the right-click (agent pages, MCP clients, the test hook).
+  bool HandleContextMenu(content::RenderFrameHost& frame, const content::ContextMenuParams& params) override {
+    return [owner_ pageContextMenu:frame params:params];
+  }
+  // Agent pages' alert(), confirm() and prompt() return at once, as CEF's windowless pages' did.
+  bool ShouldSuppressDialogs(content::WebContents*) override { return owner_.isAgent; }
+  // Agent pages never show a file dialog. Normal pages' file pickers are still to come.
+  void RunFileChooser(content::RenderFrameHost*,
+                      scoped_refptr<content::FileSelectListener> listener,
+                      const blink::mojom::FileChooserParams&) override {
+    listener->FileSelectionCanceled();
+  }
+  // Camera and microphone: Chrome's dispatcher asks through the permission prompt (DriftPrompt);
+  // agent pages get none.
   void RequestMediaAccessPermission(content::WebContents* contents,
                                     const content::MediaStreamRequest& request,
                                     content::MediaResponseCallback callback) override {
+    if (owner_.isAgent) {
+      std::move(callback).Run(blink::mojom::StreamDevicesSet(),
+                              blink::mojom::MediaStreamRequestResult::PERMISSION_DENIED, nullptr);
+      return;
+    }
     MediaCaptureDevicesDispatcher::GetInstance()->ProcessMediaAccessRequest(contents, request, std::move(callback),
                                                                             nullptr);
   }
@@ -500,6 +530,10 @@ void drift::WatchBlockedPopups() {
   }));
 }
 
+bool drift::IsAgentPage(content::WebContents* contents) {
+  return BrowserForContents(contents).isAgent;
+}
+
 long drift::LivePageCount() {
   return static_cast<long>(LivePages().allObjects.count);
 }
@@ -564,6 +598,18 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
   BOOL _incognito;
   NSString* _profilePath;
   BOOL _sidePanel;
+  BOOL _isAgent;
+  BOOL _suppressesContextMenu;
+  NSString* _interceptedDragData;
+  // Agent pages: kept drawing while hidden, and the one download an MCP client asked for.
+  base::ScopedClosureRunner _agentCapture;
+  BOOL _agentDownloadActive;
+  BOOL _agentDownloadCancelled;
+  uint32_t _agentDownloadID;
+  NSString* _agentDownloadURL;
+  NSString* _agentDownloadPath;
+  NSMutableSet<NSNumber*>* _agentFinishedDownloads;
+  void (^_agentDownloadUpdate)(DriftDownloadInfo*);
   NSString* _lastTitle;
   NSString* _lastURL;
   BOOL _lastLoading;
@@ -581,6 +627,9 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
 @synthesize userInfo = _userInfo;
 @synthesize hasCommittedLoad = _hasCommittedLoad;
 @synthesize isClosed = _isClosed;
+@synthesize isAgent = _isAgent;
+@synthesize suppressesContextMenu = _suppressesContextMenu;
+@synthesize interceptedDragData = _interceptedDragData;
 
 - (instancetype)initWithFrame:(NSRect)frame
                           url:(NSString*)url
@@ -653,6 +702,17 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
   return self;
 }
 
+// A windowless agent page for an MCP client: never in a window, drawn at 1280×800 all the same so
+// screenshots work; no dialogs, prompts, menus or downloads of its own (CEF's windowless pages).
+- (instancetype)initAgentWithURL:(NSString*)url profilePath:(NSString*)profilePath {
+  if ((self = [self initWithFrame:NSMakeRect(0, 0, 1280, 800) url:nil delegate:nil incognito:NO profilePath:profilePath])) {
+    _isAgent = YES;
+    _agentFinishedDownloads = [NSMutableSet set];
+    [self loadURL:url];
+  }
+  return self;
+}
+
 // An extension's side panel page: Chrome's view type for one, and no tab of its own, so the
 // extension sees no sender.tab and tabs.getCurrent() gives undefined (#265).
 - (instancetype)initWithFrame:(NSRect)frame
@@ -677,6 +737,11 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
     _tab = std::make_unique<drift::DriftTab>(_contents.get());
   }
   _helpers = std::make_unique<drift::PageHelpers>(_contents.get(), self);
+  if (_isAgent) {
+    // No permission manager: Chrome turns the page's requests down without asking anyone.
+    _agentCapture = _contents->IncrementCapturerCount(gfx::Size(1280, 800), /*stay_hidden=*/true,
+                                                      /*stay_awake=*/false, /*is_activity=*/false);
+  } else {
   permissions::PermissionRequestManager::CreateForWebContents(_contents.get());
   permissions::PermissionRequestManager::FromWebContents(_contents.get())
       ->set_view_factory_for_testing(base::BindRepeating(
@@ -684,6 +749,7 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
               -> std::unique_ptr<permissions::PermissionPrompt> {
             return std::make_unique<drift::DriftPrompt>(contents, delegate);
           }));
+  }
   printing::InitializePrintingForWebContents(_contents.get());
   // Drift's document start scripts, before anything loads; the page agent runs them only while
   // its Page domain is on. DevTools messages run in order.
@@ -840,7 +906,19 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
     return;
   }
   NSString* method = message[@"method"];
-  if (method && _devToolsEventHandler) {
+  // The drag an MCP client's page_drag started, held for its drop (CEF's bridge kept it the same way).
+  if ([method isEqualToString:@"Input.dragIntercepted"]) {
+    if (json.length > 65536) {
+      _interceptedDragData = @"{\"oversized\":true}";
+      return;
+    }
+    NSDictionary* drag = message[@"params"][@"data"];
+    if ([drag isKindOfClass:NSDictionary.class]) {
+      _interceptedDragData = encode(drag);
+    }
+    return;
+  }
+  if (method && _devToolsEventHandler && json.length <= 262144) {
     _devToolsEventHandler(method, encode(message[@"params"]));
   }
 }
@@ -861,8 +939,14 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
 - (BOOL)isCreated { return _contents != nullptr; }
 - (BOOL)isIncognito { return _incognito; }
 - (NSString*)profilePath { return _profilePath; }
+// The committed page's address, or before the first commit the one on its way, as CEF's bridge
+// gave it (an MCP client checks a tab it just opened).
 - (NSString*)currentURL {
-  return _contents ? base::SysUTF8ToNSString(_contents->GetLastCommittedURL().spec()) : @"";
+  if (!_contents) {
+    return @"";
+  }
+  const GURL& committed = _contents->GetLastCommittedURL();
+  return base::SysUTF8ToNSString((committed.is_empty() ? _contents->GetVisibleURL() : committed).spec());
 }
 - (NSString*)currentTitle {
   return _contents ? base::SysUTF16ToNSString(_contents->GetTitle()) : @"";
@@ -959,7 +1043,10 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
   if (_isClosed) {
     return;
   }
+  [self cancelAgentDownload];
   _isClosed = YES;
+  [LivePages() removeObject:self];
+  _agentCapture = base::ScopedClosureRunner();
   _devTools.reset();
   _helpers.reset();
   _tab.reset();
@@ -972,6 +1059,100 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
   if (_contents) {
     [_contents->GetNativeView().GetNativeNSView() removeFromSuperview];
     _contents.reset();
+  }
+}
+
+// MARK: Agent pages
+
+// A right-click: the test hook's command, nothing for an agent page or while an MCP client holds
+// the menu back (its contextmenu event still reaches the page), Chrome's menu otherwise.
+- (BOOL)pageContextMenu:(content::RenderFrameHost&)frame params:(const content::ContextMenuParams&)params {
+  if (!_isAgent && drift::RunPageMenuInstead(frame, params)) {
+    return YES;
+  }
+  return _isAgent || _suppressesContextMenu;
+}
+
+// An MCP client's download, saved to `path`. Downloads the page starts itself never go through.
+- (BOOL)startAgentDownload:(NSString*)url path:(NSString*)path update:(void (^)(DriftDownloadInfo*))update {
+  GURL target(base::SysNSStringToUTF8(url));
+  if (!_isAgent || !_contents || _isClosed || _agentDownloadActive || !target.is_valid()) {
+    return NO;
+  }
+  _agentDownloadActive = YES;
+  _agentDownloadURL = base::SysUTF8ToNSString(target.spec());
+  _agentDownloadPath = [path copy];
+  if (_agentDownloadID) {
+    [_agentFinishedDownloads addObject:@(_agentDownloadID)];
+  }
+  _agentDownloadID = 0;
+  _agentDownloadCancelled = NO;
+  _agentDownloadUpdate = [update copy];
+  std::unique_ptr<download::DownloadUrlParameters> params =
+      content::DownloadRequestUtils::CreateDownloadForWebContentsMainFrame(_contents.get(), target,
+                                                                           MISSING_TRAFFIC_ANNOTATION);
+  params->set_file_path(base::FilePath(base::SysNSStringToUTF8(path)));
+  _contents->GetBrowserContext()->GetDownloadManager()->DownloadUrl(std::move(params));
+  return YES;
+}
+
+- (BOOL)agentDownloadReady {
+  return !_agentDownloadActive;
+}
+
+- (void)cancelAgentDownload {
+  if (_isClosed || !_isAgent) {
+    return;
+  }
+  _agentDownloadCancelled = YES;
+  if (download::DownloadItem* item = _agentDownloadID ? drift::FindDownload(_agentDownloadID) : nullptr) {
+    if (item->GetState() == download::DownloadItem::IN_PROGRESS) {
+      item->Cancel(/*user_cancel=*/true);
+    }
+  }
+}
+
+// Where an agent page's download goes: the MCP client's path for the download it asked for, nil
+// (cancelled) for anything else.
+- (NSString*)agentDownloadPathFor:(download::DownloadItem*)item {
+  uint32_t identifier = item->GetId();
+  if ([_agentFinishedDownloads containsObject:@(identifier)] || _agentDownloadCancelled || !_agentDownloadURL ||
+      ![_agentDownloadURL isEqualToString:base::SysUTF8ToNSString(item->GetOriginalUrl().spec())] ||
+      (_agentDownloadID && _agentDownloadID != identifier)) {
+    return nil;
+  }
+  _agentDownloadID = identifier;
+  return _agentDownloadPath;
+}
+
+// An agent page's download moved on: to the MCP client's update, stopped past 64 MB.
+- (void)agentDownloadUpdated:(download::DownloadItem*)item info:(DriftDownloadInfo*)info {
+  uint32_t identifier = item->GetId();
+  BOOL running = item->GetState() == download::DownloadItem::IN_PROGRESS;
+  if ([_agentFinishedDownloads containsObject:@(identifier)] || !_agentDownloadURL ||
+      ![_agentDownloadURL isEqualToString:base::SysUTF8ToNSString(item->GetOriginalUrl().spec())] ||
+      (_agentDownloadID && _agentDownloadID != identifier)) {
+    if (running) {
+      item->Cancel(/*user_cancel=*/true);
+    }
+    return;
+  }
+  _agentDownloadID = identifier;
+  constexpr int64_t kLimit = 64 * 1024 * 1024;
+  if (running && (_agentDownloadCancelled || item->GetReceivedBytes() > kLimit || item->GetTotalBytes() > kLimit)) {
+    _agentDownloadCancelled = YES;
+    item->Cancel(/*user_cancel=*/true);
+  }
+  if (_agentDownloadCancelled && info.state != DriftDownloadStateComplete) {
+    info.state = DriftDownloadStateCancelled;
+  }
+  void (^update)(DriftDownloadInfo*) = _agentDownloadUpdate;
+  if (info.state != DriftDownloadStateInProgress) {
+    _agentDownloadActive = NO;
+    _agentDownloadUpdate = nil;
+  }
+  if (update) {
+    update(info);
   }
 }
 

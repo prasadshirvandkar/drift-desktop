@@ -76,7 +76,7 @@ class Fixture(http.server.BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header('Content-Type', 'application/octet-stream')
             self.send_header('Content-Disposition', 'attachment; filename="../../escape.txt"')
-            self.send_header('Content-Length', '67108865' if self.path.endswith('/oversize') else '1048576' if self.path.endswith('/slow') else str(len(delayed_body)) if delayed_body else '25')
+            self.send_header('Content-Length', '67108865' if self.path.endswith('/oversize') else '1048576' if self.path.endswith('/slow') else str(len(delayed_body)) if delayed_body else str(len(b'Drift authenticated sample\n')))
             self.end_headers()
             try:
                 if self.path.endswith('/slow'):

@@ -216,7 +216,7 @@ they should add little here.
 
 ## Phase 3 progress
 
-Ported (20 stubs left, `engine/generate_stubs.py` lists them):
+Ported (7 stubs left, `engine/generate_stubs.py` lists them):
 - **DevTools messages** (`-sendDevToolsMethod:`): each page's own DevTools session, trusted as
   CEF's client is; replies to their callers, events to `devToolsEventHandler`. Drift's own
   `Drift.*` / `Cra.*` methods are answered by the engine (`browser/drift_page_methods.cc`, from
@@ -246,9 +246,6 @@ Ported (20 stubs left, `engine/generate_stubs.py` lists them):
 - **Chromium's log** goes to Drift's `chromium.log` as CEF's did, or to stderr with
   `DRIFT_ENGINE_LOG_STDERR=1` (once ChromeMain starts, Chrome would otherwise write it to
   `chrome_debug.log` in the profile).
-- **Right-click menus**: Chrome's own page menu should show, through the view delegate every
-  WebContents gets (not checked yet: no scenario right-clicks without CEF's menu hooks). Drift's own items and CEF's menu hooks (`+runNextPageMenuCommand:`, view-source-page-menu)
-  are to come.
 - **A tab for each page** (`browser/drift_tab.cc`): Chrome 158 makes most tab helpers for a
   `tabs::TabInterface` rather than a WebContents. `DriftTab` is one for each of Drift's pages,
   registered on its WebContents as Chrome's own tabs are, with no browser window, tab collection
@@ -326,6 +323,25 @@ Ported (20 stubs left, `engine/generate_stubs.py` lists them):
   Drift-Chromium.app carries Chromium's bundle identifier for now, so any running Chromium makes
   Drift think another Drift has its data folder (unpacked-extension-copy then skips its check):
   Drift's own identifier comes with packaging.
+- **Agent pages** (an MCP client's windowless tabs): never in a window, kept drawing at 1280×800
+  while hidden (a capturer on the page), so screenshots work. Their alert(), confirm() and prompt()
+  return at once, file dialogs cancel, camera and microphone are refused and other permissions
+  turned down without asking (no permission manager), no right-click menu, no ad blocking.
+  Downloads: only the one the MCP client asks for, to its path, stopped past 64 MB; a download the
+  page starts itself is cancelled (Drift's destination hook, `patches/0004`). Drags an MCP client
+  starts are held from `Input.dragIntercepted`. `currentURL` is the address on its way before the
+  first commit, as CEF gave it. Tests/mcp_agent.py, mcp_integration.py and mcp_extended.py pass
+  on Drift-Chromium.app (mcp_agent's "refusing an agent closes its connection" timed out once in
+  four runs: Drift's prompt, not the engine).
+- **Right-click menus** (`browser/drift_menu.mm`): Chrome's own menu with Drift's changes (CEF's
+  MakeArcMenu): Drift's Open Link in New Tab (title and background from Drift), Split View and
+  Little Window, Capture Image…, the image search item, no QR code; New Window, Incognito Window,
+  View Source and Inspect go to Drift's. `patches/0010` hooks Chrome's RenderViewContextMenu
+  (Drift's item ids 44500–44599). `suppressesContextMenu` and `+runNextPageMenuCommand:` (a short
+  list of IDC names) work; view-source-page-menu passes.
+  **To fix next**: a normal page has no JavaScript dialog manager or file chooser yet. With
+  DevTools' Page domain on (Drift's start scripts), a page's alert() waits for an answer nothing
+  gives, and file inputs never open a picker.
 - **Pop-up blocking**: Chrome's blocker on each page; `patches/0005` (from CEF's blocked-popups
   patch) tells Drift when a page's list changes, and Drift's toolbar and sidebar show it.
 - **Page background colour** (CEF's probe script, after each load), **printing** (the macOS print
@@ -337,7 +353,8 @@ blocked-popups, silent-media-sleeps, secure-dns-default, website-appearance, swi
 app-shortcuts, auto-theme, tab-sleep-probe, copy-picked-links,
 horizontal-tabs, content-blocking, pip-drop-corner, pip-leave-tab, pip-never-key, pip-shortcut,
 pip-title-strip, external-app-links, notes-page, chromium-devtools,
-manifest-v2-extensions, extension-lifecycle, extension-dialogs, unpacked-extension-copy. fullscreen needs the whole screen (DRIFT_SCENARIO_SCREEN=1) and hasn't run.
+manifest-v2-extensions, extension-lifecycle, extension-dialogs, unpacked-extension-copy,
+view-source-page-menu. fullscreen needs the whole screen (DRIFT_SCENARIO_SCREEN=1) and hasn't run.
 tidy-downloads fails on the CEF build too (not the engine's: Drift's handler is asked and answers). ask-on-page works but
 its snapshot differs by its native Ask button: AppKit draws it a little narrower in the Chromium
 bundle, to look into with the bundle's Info.plist.
