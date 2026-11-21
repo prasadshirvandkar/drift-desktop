@@ -20,6 +20,7 @@
 #include "drift/browser/drift_engine_profile.h"
 #include "drift/browser/drift_extensions.h"
 #include "drift/browser/drift_menu.h"
+#include "drift/browser/drift_windows.h"
 #include "drift/browser/drift_runtime.h"
 #import "drift/engine/DriftCEF.h"
 #include "url/gurl.h"
@@ -98,6 +99,7 @@ void DriftBrowserMainExtraParts::PostProfileInit(Profile* profile,
     ApplySettings(profile);
     WatchExtensionSettings(profile);
     SetUpPageMenus();
+    WatchChromeWindows();
   }
 }
 

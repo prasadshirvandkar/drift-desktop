@@ -216,7 +216,7 @@ they should add little here.
 
 ## Phase 3 progress
 
-Ported (5 stubs left, `engine/generate_stubs.py` lists them):
+Ported (1 stub left, `+spikeChromeWindowWithURL:handler:`, an old experiment; `engine/generate_stubs.py` lists them):
 - **DevTools messages** (`-sendDevToolsMethod:`): each page's own DevTools session, trusted as
   CEF's client is; replies to their callers, events to `devToolsEventHandler`. Drift's own
   `Drift.*` / `Cra.*` methods are answered by the engine (`browser/drift_page_methods.cc`, from
@@ -353,6 +353,16 @@ Ported (5 stubs left, `engine/generate_stubs.py` lists them):
   fingerprinting-protection and fingerprinting-switch pass.
 - **A second launch** (`patches/0012`): its http, https, drift and file addresses go to Drift's
   relaunch handler instead of a Chrome window. Not exercised by a scenario.
+- **Chrome's own windows** (`browser/drift_windows.mm`): Chromium still makes normal windows for
+  an extension's chrome.tabs.create or windows.create and pages extensions open after loading.
+  Each one is kept transparent, its tabs go to Drift (the extension tab handler adopts the page;
+  otherwise the stray page handler gets its address; Chrome's empty new tab page just closes) and
+  it closes. Popup windows stay Chrome's. DevTools windows start where Drift's start handler says,
+  with no macOS animation (#354), and `pageWindowsReadout` counts them (page windows don't exist
+  on this engine, so page-windows-open-on-drift's page counts stay 0).
+  **Phase 4**: Extensions.triggerAction (an extension's toolbar button) needs a Chrome browser
+  window holding the tab, so Drift falls back to the extension's page; extension-tabs-create fails
+  there. Drift's pages on Chrome's tab model fix that and chrome.tabs together.
 - **Pop-up blocking**: Chrome's blocker on each page; `patches/0005` (from CEF's blocked-popups
   patch) tells Drift when a page's list changes, and Drift's toolbar and sidebar show it.
 - **Page background colour** (CEF's probe script, after each load), **printing** (the macOS print

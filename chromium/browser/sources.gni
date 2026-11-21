@@ -30,6 +30,8 @@ drift_browser_sources = [
   "//drift/browser/drift_settings.mm",
   "//drift/browser/drift_tab.cc",
   "//drift/browser/drift_tab.h",
+  "//drift/browser/drift_windows.h",
+  "//drift/browser/drift_windows.mm",
   "//drift/engine/DriftCEF.h",
   "//drift/engine/DriftContentBlocker.h",
 
