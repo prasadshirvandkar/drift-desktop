@@ -400,9 +400,18 @@ bundle, to look into with the bundle's Info.plist.
   (Reading Mode's side panel controller, on a tab leaving a strip), `patches/0015` (the New Tab
   Page's footer and promos). Most want Chrome's SidePanelUI, which Drift's Browsers should get
   with side panels. Chrome's own empty tabs it adds to a Drift window close at once.
-- To come: extensions' toolbar actions through Chrome's ExtensionActionRunner, with popups in
-  Drift's popup window (triggerAction needs Chrome's toolbar); side panels in Drift's panel; the
-  other extension scenarios.
+- **Toolbar actions** (`browser/drift_actions.mm`): Drift's toolbar sends Extensions.triggerAction
+  as with CEF, and the engine answers it (Chrome's own needs its toolbar): Chrome's
+  ExtensionActionRunner on the tab (activeTab granted, chrome.action.onClicked), and the action's
+  popup in a borderless window of Drift's with Chrome's bubble margin, sized by the page
+  (auto-resize), which ExtensionPopupWindow finds by its identifier and frames under the button.
+  A popup's downloads are its tab's. `isExtensionWindow:` answers for an extension's popup window
+  (windows.create type popup). extension-lifecycle, extension-tabs-create,
+  extension-popup-download and extension-popup-space pass; the popup fullscreen ones need the
+  whole screen and haven't run.
+- To come: chrome.action.openPopup() (an extension opening its own popup); side panels in Drift's
+  panel, with a SidePanelUI for Drift's Browsers; toolbar-pinned-extensions differs only by its
+  snapshot widths.
 
 ## Phases
 

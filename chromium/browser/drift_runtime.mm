@@ -17,7 +17,10 @@
 #include "components/version_info/version_info.h"
 #include "drift/browser/drift_engine_unported.h"
 #include "drift/browser/drift_extensions.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "drift/browser/drift_relaunch.h"
+#include "ui/gfx/native_ui_types.h"
 #include "drift/browser/drift_window_tabs.h"
 
 // DriftCEF.h's methods not written here are generated stubs in another file
@@ -348,8 +351,13 @@ id<NSApplicationDelegate> EmbedderAppDelegate() {
   return NO;
 }
 
+// A popup window an extension opened (windows.create type popup): Chrome's own, which stays so
+// (drift_windows.mm).
 + (BOOL)isExtensionWindow:(NSWindow*)window {
-  return NO;
+  BrowserWindowInterface* browser =
+      window ? GlobalBrowserCollection::GetInstance()->FindBrowserWithWindow(gfx::NativeWindow(window)) : nullptr;
+  return browser && (browser->GetType() == BrowserWindowInterface::TYPE_POPUP ||
+                     browser->GetType() == BrowserWindowInterface::TYPE_APP_POPUP);
 }
 
 + (NSString*)cefVersion {

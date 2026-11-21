@@ -25,6 +25,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "drift/browser/drift_actions.h"
 #include "drift/browser/drift_engine_profile.h"
 #include "ui/gfx/native_ui_types.h"
 
@@ -334,6 +335,16 @@ class BrowserChannel : public content::DevToolsAgentHostClient {
                        completion:(void (^)(NSString* _Nullable, NSString* _Nullable))completion {
   if (!drift::EngineProfile(false)) {
     completion(nil, @"no DevTools session yet");
+    return;
+  }
+  // Chrome's own answer needs its toolbar; the engine runs the action (drift_actions.mm).
+  if (!sessionID.length && [method isEqualToString:@"Extensions.triggerAction"]) {
+    void (^done)(NSString*, NSString*) = [completion copy];
+    drift::TriggerAction(params, ^(NSString* result, NSString* error) {
+      dispatch_async(dispatch_get_main_queue(), ^{
+        done(result, error);
+      });
+    });
     return;
   }
   BrowserChannel::Get().Send(method, params, sessionID, completion);

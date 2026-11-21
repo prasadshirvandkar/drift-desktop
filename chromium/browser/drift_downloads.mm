@@ -16,6 +16,7 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/download_item_utils.h"
 #include "content/public/browser/download_manager.h"
+#include "drift/browser/drift_actions.h"
 #include "drift/browser/drift_engine_profile.h"
 #include "drift/browser/drift_engine_unported.h"
 
@@ -74,6 +75,10 @@ class DownloadWatcher : public content::DownloadManager::Observer, public downlo
   void OnDownloadUpdated(download::DownloadItem* item) override {
     content::WebContents* contents = content::DownloadItemUtils::GetWebContents(item);
     DriftBrowser* browser = contents ? BrowserForContents(contents) : nil;
+    // A download an extension's popup starts is its tab's, as in Chrome.
+    if (!browser && contents) {
+      browser = TabForPopup(contents);
+    }
     if (browser.isAgent) {
       [browser agentDownloadUpdated:item info:Info(item)];
       return;

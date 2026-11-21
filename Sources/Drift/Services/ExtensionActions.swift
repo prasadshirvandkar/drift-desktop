@@ -105,6 +105,11 @@ final class ExtensionActions {
         // Sharing badges and tooltips can also become visible during startup. A popup
         // must belong to a Chromium page in the browser containing the resolved anchor.
         let popup = NSApp.windows.first(where: { candidate in
+            // Chromium's own engine shows the popup in a window of its own, a child of the Drift window.
+            if candidate.identifier?.rawValue == "DriftExtensionPopup" {
+                return !before.visible.contains(ObjectIdentifier(candidate)) && candidate.isVisible
+                    && candidate.alphaValue > 0 && candidate.parent?.frame.contains(anchor) == true
+            }
             guard !before.visible.contains(ObjectIdentifier(candidate)),
                   let owner = sourceHost?.parent ?? candidate.parent?.parent,
                   owner.frame.contains(anchor) else { return false }
