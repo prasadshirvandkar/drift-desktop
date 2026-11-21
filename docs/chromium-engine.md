@@ -216,7 +216,7 @@ they should add little here.
 
 ## Phase 3 progress
 
-Ported (38 stubs left, `engine/generate_stubs.py` lists them):
+Ported (24 stubs left, `engine/generate_stubs.py` lists them):
 - **DevTools messages** (`-sendDevToolsMethod:`): each page's own DevTools session, trusted as
   CEF's client is; replies to their callers, events to `devToolsEventHandler`. Drift's own
   `Drift.*` / `Cra.*` methods are answered by the engine (`browser/drift_page_methods.cc`, from
@@ -300,6 +300,19 @@ Ported (38 stubs left, `engine/generate_stubs.py` lists them):
   the page with the saved text, `/text`, `/save`, `/settings`, the per-launch token). On a
   navigation the factory blocks listed subframes, never a page's own load.
 - DevTools replies keep "/" as Chromium writes it (NSJSONSerialization escaped it as "\/").
+- **DevTools** (`browser/drift_devtools.mm`): a tab's inspector is Chrome's DevToolsWindow, for
+  now undocked in a window of its own (docking in Drift's card is to come: little-window-devtools
+  expects it). Inspect at a point, close, `devToolsWindow`, Drift's panel actions (console,
+  network, elements, the element picker) and scripts in the frontend work as CEF's did. The
+  **browser-level channel** (`+sendBrowserDevToolsMethod:`, the `sessionID` variant, the event
+  handler) is a trusted client on Chrome's browser target, where CEF had a pipe on fds 3/4;
+  Extensions.triggerAction is allowed there. **Chrome's commands**: Cast… (its dialog over the
+  page) and the Task Manager. Chrome's first window on this engine is a DevTools one, so: Drift
+  holds Chrome's keep-alive and its profile's (`kAppWindow`) until it quits, or closing that window
+  quit Chromium or destroyed the profile under Drift's pages; and `patches/0007` skips
+  AppController's Bookmarks menu, which Drift's menu bar doesn't have (it CHECKed).
+  To look into: after DevTools close, two renderer processes stay until quit, with no page or
+  target in them (devtools-close-tab counts them).
 - **Pop-up blocking**: Chrome's blocker on each page; `patches/0005` (from CEF's blocked-popups
   patch) tells Drift when a page's list changes, and Drift's toolbar and sidebar show it.
 - **Page background colour** (CEF's probe script, after each load), **printing** (the macOS print
@@ -310,7 +323,7 @@ page-history-relaunch, find-selection, same-host-favicons, battery-freeze, downl
 blocked-popups, silent-media-sleeps, secure-dns-default, website-appearance, switch-appearance.
 app-shortcuts, auto-theme, tab-sleep-probe, copy-picked-links,
 horizontal-tabs, content-blocking, pip-drop-corner, pip-leave-tab, pip-never-key, pip-shortcut,
-pip-title-strip, external-app-links, notes-page. fullscreen needs the whole screen (DRIFT_SCENARIO_SCREEN=1) and hasn't run.
+pip-title-strip, external-app-links, notes-page, chromium-devtools. fullscreen needs the whole screen (DRIFT_SCENARIO_SCREEN=1) and hasn't run.
 tidy-downloads fails on the CEF build too (not the engine's: Drift's handler is asked and answers). ask-on-page works but
 its snapshot differs by its native Ask button: AppKit draws it a little narrower in the Chromium
 bundle, to look into with the bundle's Info.plist.

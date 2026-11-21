@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
+Date: Sat, 21 Nov 2026 00:09:02 -0800
+Subject: [PATCH] Drift: no Bookmarks menu bridge when the menu bar has no
+ Bookmarks menu
+
+Drift's menu bar is its own. A Chrome window becoming main (a DevTools one)
+made AppController build its bookmark menu bridge on a nil menu, which CHECKs.
+---
+ chrome/browser/app_controller_mac.mm | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/chrome/browser/app_controller_mac.mm b/chrome/browser/app_controller_mac.mm
+index 56f459e25c..15c24bf2aa 100644
+--- a/chrome/browser/app_controller_mac.mm
++++ b/chrome/browser/app_controller_mac.mm
+@@ -2324,6 +2324,8 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
+   if (_lastProfile == nullptr)
+     return;
+ 
++  // An app with a menu bar of its own (Drift) may have no Bookmarks menu.
++  if (bookmarkItem.submenu) {
+   auto& entry = _profileBookmarkMenuBridgeMap[profile->GetPath()];
+   if (!entry || !entry->GetProfile()) {
+     // This creates a deep copy, but only the first 3 items in the root menu
+@@ -2345,6 +2347,7 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
+   // No need to |BuildMenu| here.  It is done lazily upon menu access.
+   bookmarkItem.submenu = _bookmarkMenuBridge->BookmarkMenu();
+   bookmarkItem.hidden = hidden;
++  }
+ 
+   _historyMenuBridge = std::make_unique<HistoryMenuBridge>(_lastProfile);
+   _historyMenuBridge->BuildMenu();

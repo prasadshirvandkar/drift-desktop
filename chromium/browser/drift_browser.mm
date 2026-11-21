@@ -570,6 +570,10 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
 
 #include "drift/engine/gen/DriftBrowser.dynamic.inc"
 @synthesize delegate = _delegate;
+@synthesize devToolsAction = _devToolsAction;
+// drift_devtools.mm.
+@dynamic hasDevTools;
+@dynamic devToolsWindow;
 @synthesize devToolsEventHandler = _devToolsEventHandler;
 @synthesize userInfo = _userInfo;
 @synthesize hasCommittedLoad = _hasCommittedLoad;

@@ -1,0 +1,27 @@
+# DevTools on Chromium's own engine (docs/chromium-engine.md, phase 3). The browser-level protocol
+# channel answers (CEF's private pipe carried it; extensions' toolbar buttons and MCP agent pages
+# go through it), and a tab's inspector opens and closes again with ⌥⌘I. Passes on CEF too.
+budget stalls50=100 maxstall=5000 launchstall=10000
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+drift://open?url=${PAGE}?n=inspected
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 2
+
+drift://debug?bcdp=SystemInfo.getInfo
+expect-log bcdp SystemInfo.getInfo → .*"gpu"
+drift://debug?bcdp=Target.getTargets
+expect-log bcdp Target.getTargets → .*n=inspected
+
+drift://debug?devToolsShown=before
+expect-log tab devtools before: windows=0 open=0
+drift://action/devTools
+wait 4
+drift://debug?devToolsShown=open
+expect-log tab devtools open: windows=0 open=1
+drift://debug?bcdp=Target.getTargets
+expect-log bcdp Target.getTargets → .*devtools://devtools
+
+drift://action/devTools
+wait 3
+drift://debug?devToolsShown=closed
+expect-log tab devtools closed: windows=0 open=0
