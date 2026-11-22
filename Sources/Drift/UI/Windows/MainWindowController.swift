@@ -2956,6 +2956,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     }
 
     private func settleLibrary(from r: CGFloat, velocity: CGFloat, to target: CGFloat) {
+        // The display link only ticks while the window shows on a screen: a covered one settles at once.
+        guard window?.occlusionState.contains(.visible) == true else {
+            stopLibrarySettle()
+            return finishLibrarySwipe(at: target)
+        }
         librarySettleSpring = (start: CACurrentMediaTime(), from: r, velocity: velocity, target: target)
         if librarySettleLink == nil {
             let link = shell.displayLink(target: self, selector: #selector(stepLibrarySettle))

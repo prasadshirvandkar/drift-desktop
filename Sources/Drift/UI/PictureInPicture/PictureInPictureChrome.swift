@@ -451,6 +451,12 @@ final class PictureInPictureOverlayView: NSView {
             return PictureInPictureChrome.shared.remember(target.frame)
         }
         DriftLog.note("pip: dropped past the edge, to \(landing.corner.rawValue)")
+        // A display link only ticks while its window shows on a screen (a covered or sleeping
+        // display stops it): a window no one sees lands at once rather than stay half off-screen.
+        guard target.occlusionState.contains(.visible) else {
+            target.setFrameOrigin(landing.frame.origin)
+            return PictureInPictureChrome.shared.remember(target.frame)
+        }
         flight = PictureInPictureFlight(from: target.frame.origin, velocity: .zero, to: landing.frame.origin)
         startLink()
     }
