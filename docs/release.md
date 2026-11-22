@@ -106,18 +106,10 @@ A Claude Code hook (`.claude/settings.json` → `scripts/clips/check-release-med
 pushing a `v*` tag when `Sources/Drift/UI` changed since the previous tag and the release's
 entry has no `media`. If there is nothing to film, add `// no clip: <reason>` to the entry.
 
-Every release ships both CPUs. The workflow builds Apple silicon and Intel in two parallel
-jobs on the same Apple silicon runner (Intel is cross-compiled) and a third job publishes:
-
-| Apple silicon | Intel |
-|---|---|
-| `Drift.dmg` | `Drift-Intel.dmg` |
-| `Drift.zip` | `Drift-Intel.zip` |
-| `appcast.xml` | `appcast-intel.xml` |
-
-plus one `SHA256SUMS.txt` for all four archives. The names carry no version so
+Drift runs on Apple silicon only. The workflow builds it in one job and a second publishes
+`Drift.dmg` and `Drift.zip`, plus a `SHA256SUMS.txt` for both. The names carry no version so
 `releases/latest/download/Drift.dmg` always resolves; the website's download buttons and
-`scripts/install.sh` (which picks the zip by CPU) rely on that.
+`scripts/install.sh` rely on that.
 
 ## Locally
 
@@ -128,17 +120,13 @@ NOTARY_KEYCHAIN_PROFILE=drift \
 scripts/release.sh
 ```
 
-`scripts/release.sh` does this once per CPU (`DRIFT_ARCHS`, default `arm64 x86_64`): it runs
+`scripts/release.sh` runs
 `build.sh` (sign, innermost first, with the engine's entitlements), notarizes and staples the
 app, runs `package.sh` (zip, DMG with an Applications link, checksums), then notarizes and
-staples the DMG, checks it with `spctl` and writes that CPU's appcast. Both CPUs share one
-build number. Without `DRIFT_SIGN_IDENTITY` it produces an ad-hoc build and skips notarization.
+staples the DMG and checks it with `spctl`. Without `DRIFT_SIGN_IDENTITY` it produces an ad-hoc build and skips notarization.
 
-`DRIFT_ARCH=x86_64 scripts/build.sh` builds the other CPU on its own, from that CPU's engine
-(`out/Drift-<arch>` in the Chromium checkout, or `vendor/engine-<arch>`), into
-`build/<arch>/Drift.app`. `build.sh` stops if any executable in the bundle lacks that CPU's
-code. An Intel build runs on Apple silicon under Rosetta, which is enough for a launch
-check; Intel-only problems still need a real Intel Mac.
+Drift is built on and for Apple silicon: `build.sh` stops on an Intel Mac, and if any
+executable in the bundle lacks arm64 code.
 
 ## The DMG window
 
@@ -301,8 +289,7 @@ are the controls. Details and Arc's original are in `docs/arc-reverse-engineerin
   updated again.
 - **Appcast.** `scripts/release.sh` ends with `scripts/appcast.sh`, which signs the final
   `Drift.zip` and writes `build/dist/appcast.xml`; the workflow uploads it with the other
-  assets. Each archive holds one CPU's app, so Intel copies have their own feed:
-  `build.sh` points their `SUFeedURL` at `appcast-intel.xml`, which signs `Drift-Intel.zip`. `DRIFT_RELEASE_NOTES=<file.html>` adds release notes to the update window.
+  assets. `DRIFT_RELEASE_NOTES=<file.html>` adds release notes to the update window.
 - **Version numbers.** Sparkle compares `CFBundleVersion`, the build number `build.sh`
   takes from the clock, so every release is newer than the last.
 - **Dev builds** have no feed (`build.sh` drops `SUFeedURL` unless `DRIFT_RELEASE=1`), so they
@@ -319,18 +306,17 @@ build Chromium in reasonable time.
 
     scripts/build-chromium.sh     # ~80 GB free, several hours the first time; ninja then rebuilds what changed
     scripts/publish-engine.sh     # uploads it as pre-release engine-<version>-driftN, pins its SHA-256
-    DRIFT_ARCH=x86_64 scripts/publish-engine.sh   # the Intel engine (out/Drift-x86_64), same release
 
 `build-chromium.sh` applies `chromium/patches` to the checkout in `~/chromium.noindex` (H.264/AAC
 included) and builds `out/Drift`. `scripts/fetch-engine.sh` (and CI, keyed on its hash)
-downloads the published engine into `vendor/engine-<arch>` and checks its SHA-256; `build.sh` uses
+downloads the published engine into `vendor/engine-arm64` and checks its SHA-256; `build.sh` uses
 it when there's no checkout. To change the engine without a Chromium version bump, bump the
 `driftN` suffix of `ENGINE_RELEASE` and publish again; commit `fetch-engine.sh` with the new
 checksums.
 
 **A release ships the newest stable Chromium**: Chromium fixes security bugs only in its newest
 version. Each stable update is a new tag: fetch it, rebase `chromium/patches`, build, test
-`build/Drift.app` (the scenarios), publish both CPUs' engines and release.
+`build/Drift.app` (the scenarios), publish the engine and release.
 
 ## Homebrew
 
@@ -339,9 +325,9 @@ brew install --cask victorkildahl/tap/drift
 ```
 
 The cask lives in [VictorKildahl/homebrew-tap](https://github.com/VictorKildahl/homebrew-tap)
-(`Casks/drift.rb`). It installs `Drift.dmg` or `Drift-Intel.dmg` from the tagged release, so it
-depends on the asset names in [Cutting a release](#cutting-a-release) and on
-`SHA256SUMS.txt` listing both DMGs. Naming the tap in full makes Homebrew trust it, so
+(`Casks/drift.rb`). It installs `Drift.dmg` from the tagged release, so it depends on the
+asset names in [Cutting a release](#cutting-a-release) and on `SHA256SUMS.txt`; it should
+declare `depends_on arch: :arm64`. Naming the tap in full makes Homebrew trust it, so
 there's no `brew trust` step.
 
 A release needs nothing extra. The tap's `bump-drift.yml` runs every hour, and when

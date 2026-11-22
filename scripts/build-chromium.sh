@@ -44,7 +44,7 @@ enable_dsyms = false
 # Chromium's own builds apply testing/variations/fieldtrial_testing_config.json, Chrome's experiments
 # under test, at every launch (Chrome's branded builds never do): Drift runs Chromium's defaults.
 disable_fieldtrial_testing_config = true
-target_cpu = "$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64)"
+target_cpu = "arm64"
 ARGS
 gn gen "$OUT"
 if [ -z "${TARGET:-}" ]; then

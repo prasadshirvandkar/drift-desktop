@@ -17,14 +17,13 @@ Notes for working on the code. How to send a change is in
 `just build debug` runs `scripts/build.sh debug`. CI calls the scripts directly, and so can
 you.
 
-Requirements: macOS 14+ on Apple silicon, Xcode 16+, and the engine: Chromium with Drift's
+Requirements: a Mac with Apple silicon, macOS 14+, Xcode 16+, and the engine: Chromium with Drift's
 patches ([chromium-engine.md](chromium-engine.md)). `scripts/build-chromium.sh` builds it in
 `~/chromium.noindex` (several hours and about 80 GB the first time; ninja then rebuilds what
 changed). Without that checkout, `scripts/fetch-engine.sh` downloads the published one into
-`vendor/engine-<arch>` (not committed) and checks its SHA-256; `scripts/build.sh` does so itself.
+`vendor/engine-arm64` (not committed) and checks its SHA-256; `scripts/build.sh` does so itself.
 `scripts/publish-engine.sh` publishes a new engine build as an `engine-*` release and pins it.
-`DRIFT_ARCH=x86_64 scripts/build.sh` builds the Intel app into `build/x86_64/Drift.app` from that
-CPU's engine; every release ships both.
+Drift is built on and for Apple silicon only.
 
 ## Layout
 
@@ -44,7 +43,7 @@ CPU's engine; every release ships both.
 - `scripts/` — build, release, engine and test tooling; `scripts/clips` records release clips
 - `docs/arc-reverse-engineering.md` — what was learned from Arc and how
 - `docs/release.md` — signing, notarization and the release workflow
-- `vendor/engine-<arch>` — the published engine (fetched, not committed)
+- `vendor/engine-arm64` — the published engine (fetched, not committed)
 
 Data lives in `~/Library/Application Support/Drift`: the sidebar and archive as JSON,
 `keybindings.json`, each tab's back and forward list in `PageHistory/`, cached favicons, the logs
@@ -305,7 +304,7 @@ renders of them (so the multiply blends survive) used by `BrandMark`, and
 ## Releasing
 
 `scripts/release.sh` builds, signs with a Developer ID, notarizes, and packages a DMG and
-zip into `build/dist`, for Apple silicon and Intel. Pushing a `v*` tag runs the same through GitHub Actions and
+zip into `build/dist`, for Apple silicon. Pushing a `v*` tag runs the same through GitHub Actions and
 publishes a release. Releases with UI changes get short clips on the release notes first
 (`scripts/clips`, `.claude/skills/release-clips`). See [release.md](release.md) for the
 one-time certificate setup.

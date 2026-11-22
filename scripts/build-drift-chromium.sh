@@ -7,8 +7,7 @@
 # reads added.
 #
 #   CHROMIUM_DIR          the checkout (default ~/chromium.noindex; without one, vendor/engine-<arch>)
-#   DRIFT_ARCH            arm64 or x86_64 (default this Mac's): the engine from out/Drift for this
-#                         Mac's CPU, out/Drift-<arch> for the other (CHROMIUM_OUT overrides)
+#   CHROMIUM_OUT          the engine's build folder in the checkout (default out/Drift)
 #   DRIFT_CHROMIUM_APP    where the app goes (default build/Drift-Chromium.app; a release names
 #                         it Drift.app, which its packages are named after)
 #   DRIFT_VERSION, DRIFT_BUILD, DRIFT_BUNDLE_ID, DRIFT_SIGN_IDENTITY, DRIFT_PROVISIONING_PROFILE
@@ -24,13 +23,12 @@ if [ -f "$ROOT/.signing.env" ]; then
   done < <(grep -E '^[A-Z_]+=' "$ROOT/.signing.env")
 fi
 CHROMIUM_DIR="${CHROMIUM_DIR:-$HOME/chromium.noindex}"
-ARCH="${DRIFT_ARCH:-$(uname -m)}"
-case "$ARCH" in arm64|x86_64) ;; *) echo "DRIFT_ARCH must be arm64 or x86_64, not $ARCH" >&2; exit 1 ;; esac
-if [ "$ARCH" = "$(uname -m)" ]; then DEFAULT_OUT=out/Drift; else DEFAULT_OUT="out/Drift-$ARCH"; fi
-ENGINE_APP="$CHROMIUM_DIR/src/${CHROMIUM_OUT:-$DEFAULT_OUT}/Drift.app"
+[ "$(uname -m)" = arm64 ] || { echo "Drift is built on and for Apple silicon only (this Mac is $(uname -m))." >&2; exit 1; }
+ARCH=arm64
+ENGINE_APP="$CHROMIUM_DIR/src/${CHROMIUM_OUT:-out/Drift}/Drift.app"
 # Without a checkout, the published engine (scripts/fetch-engine.sh), as CI builds.
 if [ ! -d "$ENGINE_APP" ] && [ -z "${CHROMIUM_OUT:-}" ]; then
-  DRIFT_ARCH="$ARCH" "$ROOT/scripts/fetch-engine.sh"
+  "$ROOT/scripts/fetch-engine.sh"
   ENGINE_APP="$ROOT/vendor/engine-$ARCH/Drift.app"
 fi
 [ -d "$ENGINE_APP" ] || { echo "No $ENGINE_APP: run scripts/build-chromium.sh first (with Drift's branding)." >&2; exit 1; }
@@ -38,11 +36,7 @@ VERSION="${DRIFT_VERSION:-0.0.0-dev}"
 BUILD_NUMBER="${DRIFT_BUILD:-$(date +%Y%m%d%H%M)}"
 
 export DRIFT_CHROMIUM_FRAMEWORKS="$ENGINE_APP/Contents/Frameworks"
-if [ "$ARCH" = "$(uname -m)" ]; then
-  SWIFT_ARGS=(-c "${CONFIGURATION:-release}" --product Drift --scratch-path "$ROOT/.build-chromium")
-else
-  SWIFT_ARGS=(-c "${CONFIGURATION:-release}" --product Drift --arch "$ARCH" --scratch-path "$ROOT/.build-chromium-$ARCH")
-fi
+SWIFT_ARGS=(-c "${CONFIGURATION:-release}" --product Drift --scratch-path "$ROOT/.build-chromium")
 swift build "${SWIFT_ARGS[@]}"
 BIN="$(swift build "${SWIFT_ARGS[@]}" --show-bin-path)"
 

@@ -2,8 +2,7 @@
 # Packages build/Drift.app into build/dist/: a zip, a DMG with the drag-to-install
 # window (resources/dmg), and SHA-256 checksums. Signs the DMG when DRIFT_SIGN_IDENTITY is set.
 #   scripts/package.sh [path/to/Drift.app]
-# An Apple silicon app becomes Drift.zip and Drift.dmg, an Intel one Drift-Intel.zip and
-# Drift-Intel.dmg. Each run replaces only its own files, so both can sit in build/dist.
+# The app (Apple silicon) becomes Drift.zip and Drift.dmg.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 APP="${1:-build/Drift.app}"

@@ -1,12 +1,11 @@
 #!/bin/bash
 # Downloads the pinned Drift engine (Chromium with Drift's patches, docs/chromium-engine.md) into
-# vendor/engine-<arch>/Drift.app, where scripts/build.sh takes it from when there's no Chromium
+# vendor/engine-arm64/Drift.app, where scripts/build.sh takes it from when there's no Chromium
 # checkout. CI and anyone without the checkout build Drift this way. Safe to re-run; skips what is
 # already there.
 #
 # The engine is built on a Mac (scripts/build-chromium.sh) and published as a GitHub release asset
 # by scripts/publish-engine.sh, which also records its SHA-256 here.
-#   DRIFT_ARCH      arm64 or x86_64 (default this Mac's)
 #   ENGINE_URL      another copy of the same archive
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -14,11 +13,10 @@ cd "$(dirname "$0")/.."
 ENGINE_VERSION="${ENGINE_VERSION:-158.0.8127.37}"
 # Bump the suffix (drift2, …) when the engine changes but Chromium's version does not.
 ENGINE_RELEASE="${ENGINE_RELEASE:-engine-${ENGINE_VERSION}-drift1}"
-ARCH="${DRIFT_ARCH:-$(uname -m)}"
-case "$ARCH" in arm64|x86_64) ;; *) echo "DRIFT_ARCH must be arm64 or x86_64, not $ARCH" >&2; exit 1 ;; esac
+# Apple silicon only.
+ARCH=arm64
 # scripts/publish-engine.sh fills these in.
 ENGINE_SHA256_arm64=""
-ENGINE_SHA256_x86_64=""
 ASSET="drift-engine-${ARCH}.tar.gz"
 ENGINE_ASSET_BASE="${ENGINE_ASSET_BASE:-https://github.com/prasadshirvandkar/drift-desktop/releases/download}"
 URL="${ENGINE_URL:-${ENGINE_ASSET_BASE}/${ENGINE_RELEASE}/${ASSET}}"
@@ -28,8 +26,7 @@ if [ -d "$DIR/Drift.app" ] && [ "$(cat "$DIR/.drift-source" 2>/dev/null)" = "$UR
   echo "$DIR/Drift.app is $ENGINE_RELEASE"
   exit 0
 fi
-want_var="ENGINE_SHA256_$ARCH"
-want="${!want_var}"
+want="$ENGINE_SHA256_arm64"
 [ -n "$want" ] || [ -n "${ENGINE_URL:-}" ] || { echo "No $ARCH engine published for $ENGINE_RELEASE yet (scripts/publish-engine.sh)" >&2; exit 1; }
 
 echo "Downloading $ASSET from $ENGINE_RELEASE..."

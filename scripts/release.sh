@@ -1,27 +1,23 @@
 #!/bin/bash
-# Full distributable build: build, sign, notarize, package and notarize the DMG, once per CPU.
+# Full distributable build: build, sign, notarize, package and notarize the DMG.
 #   DRIFT_VERSION=0.1.0 DRIFT_SIGN_IDENTITY="Developer ID Application: …" scripts/release.sh
-# Every release ships Apple silicon (Drift.dmg, Drift.zip) and Intel (Drift-Intel.dmg,
-# Drift-Intel.zip). DRIFT_ARCHS="arm64" (or "x86_64") builds one; the Release workflow runs one
-# per job and merges them. (Drift has no updater since 24b8c61: no appcast.)
+# A release is Apple silicon only: Drift.dmg and Drift.zip. (Drift has no updater since 24b8c61:
+# no appcast.)
 # Drift runs on Chromium's own engine (docs/chromium-engine.md): the one built in
-# ~/chromium.noindex (out/Drift for this Mac's CPU, out/Drift-<arch> for the other), or without
+# ~/chromium.noindex (out/Drift), or without
 # a checkout the published one (scripts/fetch-engine.sh).
 # Without DRIFT_SIGN_IDENTITY it still produces an ad-hoc build and packages, so
 # the pipeline can be exercised before certificates exist.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export DRIFT_VERSION="${DRIFT_VERSION:-0.1.0}"
-# One build number for both CPUs.
 export DRIFT_BUILD="${DRIFT_BUILD:-$(date +%Y%m%d%H%M)}"
 IDENTITY="${DRIFT_SIGN_IDENTITY:--}"
-ARCHS="${DRIFT_ARCHS:-arm64 x86_64}"
 
 rm -rf build/dist
-for ARCH in $ARCHS; do
-  DRIFT_ARCH="$ARCH" scripts/build.sh release
-  # build.sh's rule: the host CPU builds build/Drift.app, the other one build/<arch>/Drift.app.
-  if [ "$ARCH" = "$(uname -m)" ]; then APP="build/Drift.app"; else APP="build/$ARCH/Drift.app"; fi
+for ARCH in arm64; do
+  scripts/build.sh release
+  APP="build/Drift.app"
   SUFFIX="$(scripts/asset-suffix.sh "$APP")"
 
   if [ "$IDENTITY" != "-" ]; then

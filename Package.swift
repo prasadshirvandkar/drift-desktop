@@ -6,16 +6,12 @@ import Foundation
 // Drift runs on Chromium's own engine (docs/chromium-engine.md): the DriftCEF module is DriftCEF.h
 // alone, its classes in the engine's "Drift Framework". DRIFT_CHROMIUM_FRAMEWORKS names the
 // engine's Frameworks folder (scripts/build-drift-chromium.sh sets it); without it, the Chromium
-// checkout's build, or the published engine scripts/fetch-engine.sh put in vendor/engine-<arch>.
+// checkout's build, or the published engine scripts/fetch-engine.sh put in vendor/engine-arm64.
+// Drift is built on and for Apple silicon only.
 func defaultEngineFrameworks() -> String {
-    #if arch(arm64)
-    let arch = "arm64"
-    #else
-    let arch = "x86_64"
-    #endif
     let checkout = "\(NSHomeDirectory())/chromium.noindex/src/out/Drift/Drift.app/Contents/Frameworks"
     if FileManager.default.fileExists(atPath: checkout) { return checkout }
-    return "\(Context.packageDirectory)/vendor/engine-\(arch)/Drift.app/Contents/Frameworks"
+    return "\(Context.packageDirectory)/vendor/engine-arm64/Drift.app/Contents/Frameworks"
 }
 let engineFrameworks = Context.environment["DRIFT_CHROMIUM_FRAMEWORKS"] ?? defaultEngineFrameworks()
 

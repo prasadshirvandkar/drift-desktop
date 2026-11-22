@@ -10,10 +10,6 @@
 #   .signing.env                those three as KEY=value lines, for every local build
 #   DRIFT_INSTALL_DIR=<dir> scripts/build.sh
 #                               also copies the app to <dir>/Drift.app
-#   DRIFT_ARCH=x86_64 scripts/build.sh
-#                               builds for the other CPU (arm64 or x86_64) into
-#                               build/<arch>/Drift.app, with that CPU's engine (out/Drift-<arch>
-#                               in the Chromium checkout, or vendor/engine-<arch>)
 # Drift runs on Chromium's own engine (docs/chromium-engine.md): scripts/build-drift-chromium.sh
 # puts the app together around the engine built by scripts/build-chromium.sh, or without a
 # checkout the published one (scripts/fetch-engine.sh).
@@ -32,16 +28,14 @@ if [ -f "$ROOT/.signing.env" ]; then
   done < <(grep -E '^[A-Z_]+=' "$ROOT/.signing.env")
 fi
 CONFIG="${1:-release}"
-ARCH="${DRIFT_ARCH:-$(uname -m)}"
-case "$ARCH" in arm64|x86_64) ;; *) echo "DRIFT_ARCH must be arm64 or x86_64, not $ARCH" >&2; exit 1 ;; esac
-# scripts/release.sh finds the app with the same rule.
-if [ "$ARCH" = "$(uname -m)" ]; then FINAL_APP="$ROOT/build/Drift.app"; else FINAL_APP="$ROOT/build/$ARCH/Drift.app"; fi
+[ "$(uname -m)" = arm64 ] || { echo "Drift is built on and for Apple silicon only (this Mac is $(uname -m))." >&2; exit 1; }
+FINAL_APP="$ROOT/build/Drift.app"
 
 # Stage the bundle, then sync it into place so the existing Drift.app directory
 # keeps its identity (LaunchServices otherwise launches duplicate instances).
 STAGE="$(mktemp -d /tmp/drift-stage.XXXXXX)"
 APP="$STAGE/Drift.app"
-DRIFT_ARCH="$ARCH" CONFIGURATION="$CONFIG" DRIFT_CHROMIUM_APP="$APP" "$ROOT/scripts/build-drift-chromium.sh"
+CONFIGURATION="$CONFIG" DRIFT_CHROMIUM_APP="$APP" "$ROOT/scripts/build-drift-chromium.sh"
 
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 mkdir -p "$FINAL_APP"

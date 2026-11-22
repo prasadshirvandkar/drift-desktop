@@ -33,17 +33,12 @@ permissions:
 
 jobs:
   build:
-    name: Build, sign, notarize (${{ matrix.arch }})
+    name: Build, sign, notarize
     # The SDK a release links against decides AppKit's behaviour, so build on the macOS
     # (and SDK) local builds use: macos-15's 15.5 SDK rounded the page window's corners.
-    # Intel is cross-compiled on the same Apple silicon runner, with the same SDK.
     runs-on: macos-26
-    strategy:
-      matrix:
-        arch: [arm64, x86_64]
     env:
       DRIFT_VERSION: ${{ github.event.inputs.version || github.ref_name }}
-      DRIFT_ARCHS: ${{ matrix.arch }}
       # The secrets context is not allowed in step `if`s, so resolve it once here.
       HAS_CERT: ${{ secrets.MACOS_CERTIFICATE_P12 != '' }}
     outputs:
@@ -58,8 +53,8 @@ jobs:
       - name: Cache the engine
         uses: actions/cache@v6
         with:
-          path: vendor/engine-${{ matrix.arch }}
-          key: engine-${{ matrix.arch }}-${{ hashFiles('scripts/fetch-engine.sh') }}
+          path: vendor/engine-arm64
+          key: engine-arm64-${{ hashFiles('scripts/fetch-engine.sh') }}
 
       - name: Import signing certificate
         id: cert
@@ -98,7 +93,7 @@ jobs:
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Drift-${{ env.DRIFT_VERSION }}-${{ matrix.arch }}
+          name: Drift-${{ env.DRIFT_VERSION }}-arm64
           path: build/dist/*
 
   publish:
@@ -121,10 +116,10 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Checksums for both CPUs
+      - name: Checksums
         run: |
           cd dist
-          for f in Drift.dmg Drift.zip appcast.xml Drift-Intel.dmg Drift-Intel.zip appcast-intel.xml; do
+          for f in Drift.dmg Drift.zip; do
             [ -f "$f" ] || { echo "Missing $f" >&2; exit 1; }
           done
           sha256sum Drift*.zip Drift*.dmg > SHA256SUMS.txt
@@ -143,12 +138,12 @@ jobs:
           SIGNED: ${{ needs.build.outputs.signed == 'true' }}
         run: |
           NOTES="$RUNNER_TEMP/notes.md"
-          echo "Drift ${DRIFT_VERSION} for macOS 14 and later, on Apple silicon and Intel." > "$NOTES"
+          echo "Drift ${DRIFT_VERSION} for macOS 14 and later, on Apple silicon." > "$NOTES"
           echo >> "$NOTES"
           # Unsigned builds stay regular releases: releases/latest (the website and
           # scripts/install.sh) skips pre-releases.
           if [ "$SIGNED" = "true" ]; then
-            echo "Download \`Drift.dmg\` (Apple silicon) or \`Drift-Intel.dmg\` (Intel) below, open it and drag Drift to Applications." >> "$NOTES"
+            echo "Download \`Drift.dmg\` below, open it and drag Drift to Applications. Drift runs on Macs with Apple silicon." >> "$NOTES"
           else
             cat .github/release-notes-unsigned.md >> "$NOTES"
           fi
