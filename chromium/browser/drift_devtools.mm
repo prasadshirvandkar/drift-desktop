@@ -17,9 +17,12 @@
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/media/router/media_router_feature.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "components/media_router/browser/media_router_dialog_controller.h"
 #include "components/media_router/browser/media_router_metrics.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/devtools_agent_host_client.h"
 #include "content/public/browser/render_frame_host.h"
@@ -357,6 +360,26 @@ void EmitBrowserEvent(NSString* method, NSDictionary* params) {
     }
     controller->ShowMediaRouterDialog(media_router::MediaRouterDialogActivationLocation::APP_MENU);
     return YES;
+  }
+  // Chrome's commands that reach for the window's side panel, on the Browser holding the page
+  // (drift_side_panel_ui.mm answers them): Chrome's own panels aren't Drift's, so they do nothing.
+  static constexpr struct {
+    const char* name;
+    int command;
+  } kPanelCommands[] = {
+      {"IDC_SHOW_BOOKMARK_SIDE_PANEL", IDC_SHOW_BOOKMARK_SIDE_PANEL},
+      {"IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL", IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL},
+      {"IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL", IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL},
+      {"IDC_SHOW_COMMENTS_SIDE_PANEL", IDC_SHOW_COMMENTS_SIDE_PANEL},
+      {"IDC_READING_LIST_MENU_SHOW_UI", IDC_READING_LIST_MENU_SHOW_UI},
+      {"IDC_READING_LIST_MENU_ADD_TAB", IDC_READING_LIST_MENU_ADD_TAB},
+  };
+  for (const auto& entry : kPanelCommands) {
+    if ([name isEqualToString:@(entry.name)]) {
+      tabs::TabInterface* tab = tabs::TabInterface::MaybeGetFromContents(contents);
+      BrowserWindowInterface* browser = tab ? tab->GetBrowserWindowInterface() : nullptr;
+      return browser && chrome::ExecuteCommand(browser, entry.command);
+    }
   }
   return NO;
 }

@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
+Date: Sat, 21 Nov 2026 23:50:54 -0800
+Subject: [PATCH] Drift: a toast in a Browser without BrowserView
+
+Drift's Browsers have no BrowserView, so a toast has no anchor there: Chrome
+skips it as it does in tests and WebUI browsers, instead of failing a
+CHECK_IS_TEST (adding a tab to the Reading List, for one).
+---
+ chrome/browser/ui/toasts/toast_controller.cc | 7 +++----
+ 1 file changed, 3 insertions(+), 4 deletions(-)
+
+diff --git a/chrome/browser/ui/toasts/toast_controller.cc b/chrome/browser/ui/toasts/toast_controller.cc
+index 77b520e599..cf29a2977f 100644
+--- a/chrome/browser/ui/toasts/toast_controller.cc
++++ b/chrome/browser/ui/toasts/toast_controller.cc
+@@ -334,11 +334,10 @@ void ToastController::CreateToast(ToastParams params,
+   // ToastController testability.
+   views::View* anchor_view = GetAnchorView(spec->is_global_scope());
+   if (!anchor_view) {
+-    // Don't actually create the toast in unit tests
++    // Don't actually create the toast in unit tests, in a WebUI browser or in
++    // Drift's Browsers, which have no BrowserView either
++    // (drift_browser_window.h).
+     // TODO(webium): show toast in webui browser.
+-    if (!webui_browser::IsWebUIBrowserEnabled()) {
+-      CHECK_IS_TEST();
+-    }
+     return;
+   }
+ 

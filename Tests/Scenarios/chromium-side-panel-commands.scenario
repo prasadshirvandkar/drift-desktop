@@ -1,0 +1,27 @@
+# Chrome's commands that reach for the window's side panel (Bookmarks, History, Tabs from Other
+# Devices, Comments, Reading List, and adding a tab to the Reading List, whose toast first asks
+# whether that panel shows) on Chromium's own engine (docs/chromium-engine.md, phase 4b). Chrome's
+# side panel UI comes with its BrowserView, so on Drift's Browsers there was none and each crashed
+# Drift; Drift's own (drift_side_panel_ui.mm) answers them now, and Chrome's own panels, which
+# Drift doesn't have, stay shut. Chromium only: CEF has no such commands.
+budget stalls50=100 maxstall=5000 launchstall=10000
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+drift://open?url=${PAGE}?n=panels
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 2
+drift://debug?chromeCommand=IDC_SHOW_BOOKMARK_SIDE_PANEL
+expect-log chrome command IDC_SHOW_BOOKMARK_SIDE_PANEL: ran=
+drift://debug?chromeCommand=IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL
+expect-log chrome command IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL: ran=
+drift://debug?chromeCommand=IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL
+expect-log chrome command IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL: ran=
+drift://debug?chromeCommand=IDC_SHOW_COMMENTS_SIDE_PANEL
+expect-log chrome command IDC_SHOW_COMMENTS_SIDE_PANEL: ran=
+drift://debug?chromeCommand=IDC_READING_LIST_MENU_SHOW_UI
+expect-log chrome command IDC_READING_LIST_MENU_SHOW_UI: ran=
+drift://debug?chromeCommand=IDC_READING_LIST_MENU_ADD_TAB
+expect-log chrome command IDC_READING_LIST_MENU_ADD_TAB: ran=
+wait 2
+# The page is still Drift's and still there.
+drift://debug?devToolsShown=after
+expect-log tab devtools after: windows=0 open=0

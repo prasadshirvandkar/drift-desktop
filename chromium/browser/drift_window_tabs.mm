@@ -28,8 +28,10 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "content/public/browser/web_contents.h"
 #include "url/gurl.h"
+#include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "drift/browser/drift_browser_window.h"
 #include "drift/browser/drift_engine_profile.h"
+#include "drift/browser/drift_side_panel_ui.h"
 #include "drift/browser/drift_windows.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "base/memory/weak_ptr.h"
@@ -167,6 +169,8 @@ class StripWatcher : public TabStripModelObserver {
   }
 
   raw_ptr<Browser> browser_;
+  // Chrome code asks a Browser for its side panel UI (drift_side_panel_ui.mm).
+  std::unique_ptr<SidePanelUI> side_panel_ui_ = MakeSidePanelUI(browser_);
   id __strong key_observer_ = nil;
   id __strong resign_observer_ = nil;
   base::WeakPtrFactory<StripWatcher> weak_factory_{this};

@@ -239,6 +239,12 @@ bool SidePanelRequested(content::WebContents* web_contents,
 
 }  // namespace
 
+bool RequestExtensionSidePanel(content::WebContents* web_contents,
+                               const std::string& extension_id,
+                               extensions::side_panel_util::DriftSidePanelRequest request) {
+  return SidePanelRequested(web_contents, extension_id, request);
+}
+
 void SetActionUpdatesEnabled(bool enabled) {
   g_enabled = enabled;
   if (!enabled) {

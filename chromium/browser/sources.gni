@@ -41,6 +41,8 @@ drift_browser_sources = [
   "//drift/browser/drift_runtime.h",
   "//drift/browser/drift_runtime.mm",
   "//drift/browser/drift_settings.mm",
+  "//drift/browser/drift_side_panel_ui.h",
+  "//drift/browser/drift_side_panel_ui.mm",
   "//drift/browser/drift_tab.cc",
   "//drift/browser/drift_tab.h",
   "//drift/browser/drift_web_store.h",

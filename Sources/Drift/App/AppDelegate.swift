@@ -1043,6 +1043,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             var dict: [String: String] = [:]
             for item in comps?.queryItems ?? [] { if let v = item.value { dict[item.name] = v } }
             if let js = dict["devtoolsjs"] { main.debugRunInDevTools(js) }
+            // chromeCommand=IDC_…: one of Chrome's commands on the visible page's Browser.
+            if let name = dict["chromeCommand"] {
+                DriftLog.note("chrome command \(name): ran=\(main.currentBrowser?.runChromeCommand(name) == true ? 1 : 0)")
+                return
+            }
             if dict["embedDump"] != nil { NSLog("%@", main.embeddedPagesDump()); return }
             if dict["pageInsets"] != nil { DriftLog.note(main.pageInsetsReadout()); return }
             if dict["chromiumDialogs"] != nil { DriftLog.note(ChromiumDialogs.readout()); return }
