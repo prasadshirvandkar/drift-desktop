@@ -20,6 +20,7 @@
 #include "drift/browser/drift_engine_profile.h"
 #include "drift/browser/drift_extensions.h"
 #include "drift/browser/drift_actions.h"
+#include "drift/browser/drift_devtools_frontend.h"
 #include "drift/browser/drift_extension_events.h"
 #include "drift/browser/drift_menu.h"
 #include "drift/browser/drift_windows.h"
@@ -232,6 +233,7 @@ void DriftBrowserMainExtraParts::TestBrowser(const std::string& urls) {
 
 void DriftBrowserMainExtraParts::PostMainMessageLoopRun() {
   ClosePopup();
+  CloseAllDockedDevTools();
   StopExtensionEvents();
   CloseAllPages();
   DropAllWindowBrowsers();

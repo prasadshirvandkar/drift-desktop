@@ -26,6 +26,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "drift/browser/drift_actions.h"
+#include "drift/browser/drift_devtools_frontend.h"
 #include "drift/browser/drift_devtools_events.h"
 #include "drift/browser/drift_extension_events.h"
 #include "drift/browser/drift_engine_profile.h"
@@ -44,6 +45,10 @@ namespace {
 
 // The frontend page of `inspected`'s DevTools, while they are open.
 content::WebContents* Frontend(content::WebContents* inspected) {
+  // Docked in Drift's card (drift_devtools_frontend.mm), else Chrome's DevToolsWindow.
+  if (content::WebContents* docked = drift::DockedDevToolsContents(inspected)) {
+    return docked;
+  }
   DevToolsWindow* window = inspected ? DevToolsWindow::GetInstanceForInspectedWebContents(inspected) : nullptr;
   if (!window) {
     return nullptr;
@@ -242,10 +247,14 @@ void EmitBrowserEvent(NSString* method, NSDictionary* params) {
 
 - (BOOL)hasDevTools {
   content::WebContents* contents = [self webContents];
-  return contents && DevToolsWindow::GetInstanceForInspectedWebContents(contents);
+  return contents &&
+         (drift::DockedDevToolsContents(contents) || DevToolsWindow::GetInstanceForInspectedWebContents(contents));
 }
 
 - (NSWindow*)devToolsWindow {
+  if (NSWindow* docked = drift::DockedDevToolsWindow([self webContents])) {
+    return docked;
+  }
   content::WebContents* frontend = Frontend([self webContents]);
   return frontend ? frontend->GetTopLevelNativeWindow().GetNativeNSWindow() : nil;
 }
@@ -256,13 +265,29 @@ void EmitBrowserEvent(NSString* method, NSDictionary* params) {
     return;
   }
   BOOL open = [self hasDevTools];
-  if (!NSEqualPoints(point, NSZeroPoint)) {
+  // Drift gives a dock beside the page (its card): Drift's own frontend there, as CEF's Alloy
+  // pages had it. Otherwise Chrome's DevTools window.
+  BOOL docked = drift::DockedDevToolsContents(contents) != nullptr;
+  if (!open && [self.delegate respondsToSelector:@selector(devToolsHostViewForBrowser:)]) {
+    if (NSView* host = [self.delegate devToolsHostViewForBrowser:self]) {
+      docked = drift::OpenDockedDevTools(self, contents, host);
+    }
+  }
+  if (docked) {
+    if (!NSEqualPoints(point, NSZeroPoint)) {
+      content::DevToolsAgentHost::GetOrCreateFor(contents)->InspectElement(contents->GetPrimaryMainFrame(),
+                                                                           (int)point.x, (int)point.y);
+    }
+    [drift::DockedDevToolsWindow(contents) makeKeyWindow];
+  } else if (!NSEqualPoints(point, NSZeroPoint)) {
     DevToolsWindow::InspectElement(contents->GetPrimaryMainFrame(), (int)point.x, (int)point.y);
   } else {
     DevToolsWindow::OpenDevToolsWindow(contents, DevToolsToggleAction::Show(),
                                        DevToolsOpenedByAction::kMainMenuOrMainShortcut);
   }
-  FrontendWatcher::Watch(Frontend(contents), self);
+  if (!docked) {
+    FrontendWatcher::Watch(Frontend(contents), self);
+  }
   // A frontend that was already up takes the action at once; a new one once it has loaded.
   [self runDevToolsActionWaiting:!open];
 }
@@ -288,6 +313,10 @@ void EmitBrowserEvent(NSString* method, NSDictionary* params) {
 }
 
 - (void)closeDevTools {
+  if (drift::DockedDevToolsContents([self webContents])) {
+    drift::CloseDockedDevTools([self webContents]);
+    return;
+  }
   if (content::WebContents* frontend = Frontend([self webContents])) {
     frontend->ClosePage();
   }

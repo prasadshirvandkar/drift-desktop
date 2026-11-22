@@ -65,7 +65,7 @@ CEF is three things for Drift: a C++ API over `//content` and `//chrome` (`CefBr
 | Navigation, title, URL, loading, favicon, theme colour, status | `CefLoadHandler`, `CefDisplayHandler` | `WebContentsObserver`, `WebContentsDelegate`, `favicon::FaviconDriver` |
 | New tabs, popups, Peek, split, handoff | `OnBeforePopup`, `OnOpenURLFromTab`, CEF chrome delegate patches | `WebContentsDelegate::AddNewContents` / `OpenURLFromTab` on Drift's Browser delegate |
 | CDP (`sendDevToolsMethod`, isolated worlds, the `Cra` domain) | `CefBrowserHost::SendDevToolsMessage` | `content::DevToolsAgentHost::GetOrCreateFor(contents)->AttachClient`; `Cra` domain as a `//chrome` protocol handler |
-| DevTools, docked and undocked | Chrome's `DevToolsWindow` inside the CEF window | `DevToolsWindow` with Drift's Browser; docking through `DevToolsContentsResizingStrategy` in the card |
+| DevTools, docked and undocked | Chrome's `DevToolsWindow` inside the CEF window | docked: Drift's frontend on `DevToolsUIBindings` in a window over the card's dock; undocked: `DevToolsWindow` |
 | Downloads | CEF download handler + patch for pages without a CEF browser | `DownloadManagerDelegate` from `//chrome` with Drift's destination callback |
 | Permissions, media capture | `CefPermissionHandler` | `permissions::PermissionRequestManager` with Drift's prompt (`PermissionPrompt::Delegate`) |
 | Find, zoom, print, mute, fullscreen | `CefBrowserHost` calls | `find_in_page::FindTabHelper`, `HostZoomMap`, `printing::PrintViewManager`, `WebContents::SetAudioMuted`, `ExclusiveAccessManager` |
@@ -297,9 +297,13 @@ Ported (1 stub left, `+spikeChromeWindowWithURL:handler:`, an old experiment; `e
   the page with the saved text, `/text`, `/save`, `/settings`, the per-launch token). On a
   navigation the factory blocks listed subframes, never a page's own load.
 - DevTools replies keep "/" as Chromium writes it (NSJSONSerialization escaped it as "\/").
-- **DevTools** (`browser/drift_devtools.mm`): a tab's inspector is Chrome's DevToolsWindow, for
-  now undocked in a window of its own (docking in Drift's card is to come: little-window-devtools
-  expects it). Inspect at a point, close, `devToolsWindow`, Drift's panel actions (console,
+- **DevTools** (`browser/drift_devtools.mm`, `browser/drift_devtools_frontend.mm`): a tab's
+  inspector is docked in Drift's card, as CEF's Alloy pages had it: Drift's own frontend page
+  (Chrome's DevTools app on Chrome's DevToolsUIBindings, attached to the tab) in a borderless
+  window that Drift hangs over the dock beside the page (`devToolsHostViewForBrowser:`,
+  `browser:didCreateDevToolsView:`). CEF's frontend hooks run in it: the close button (the dock
+  has no title bar) and the panel shown (`devToolsShowsPanel:`, read once Chromium 158's tab bar
+  settles). Pages Drift gives no dock get Chrome's DevToolsWindow. Inspect at a point, close, `devToolsWindow`, Drift's panel actions (console,
   network, elements, the element picker) and scripts in the frontend work as CEF's did. The
   **browser-level channel** (`+sendBrowserDevToolsMethod:`, the `sessionID` variant, the event
   handler) is a trusted client on Chrome's browser target, where CEF had a pipe on fds 3/4;
@@ -450,7 +454,7 @@ covered by the scenarios named (Tests/Scenarios), run on `DRIFT_APP=build/Drift-
 | Appearance for websites, theme data | website-appearance ✓, switch-appearance ✓, auto-theme ✓, arc-theme-data ○, colourless-theme ○ | ported |
 | Notes, Boosts, Easels' web parts, Page Chat, Ask on Page, Gmail and Calendar previews | notes-page ✓, page-chat ✓, page-chat-side-panel ○, ask-on-page ✗ (snapshot widths), boosts ○, easel ○, favorite-previews ○ | ported |
 | App links, MCP agents | external-app-links ✓, Tests/mcp_agent.py ✓, mcp_integration.py ✓, mcp_extended.py ✓ | ported |
-| DevTools, developer mode | chromium-devtools ✓, devtools-close-tab ✗ (two renderers left), little-window-devtools ✗ (not docked yet), dev-mode ○, developer-bar ○, debugger-infobar ○, localhost-developer-mode ○ | docking **to port** |
+| DevTools, developer mode | chromium-devtools ✓ (docked, panel, close button), page-console ✓, dev-mode ✓, devtools-close-tab ✗ (a renderer left), developer-bar ✗ and localhost-developer-mode ✗ (snapshot widths), debugger-infobar ✗ (the debugging infobar's insets aren't reported) | docked; the infobar insets **to port** |
 | Extensions: toolbar, popups, side panels, chrome.tabs, Web Store | quit-during-web-store-install ✓, extension-lifecycle ✓, extension-tabs-create ✓, extension-popup-download ✓, extension-popup-space ✓ (last run off-Space), extension-side-panel ✓, extension-dialogs ✓, manifest-v2-extensions ✓, unpacked-extension-copy ✓, site-controls-no-extensions ✓, chromium-extension-tabs ✓, toolbar-pinned-extensions ✗ (snapshot widths), chromium-extension-open-popup ◐, extension-popup-fullscreen ◐, extension-popup-own-fullscreen ◐ | ported (Web Store installs: `browser/drift_web_store.mm`) |
 | Profiles and Spaces' own Chromium profiles | space-profiles ✓, tear-off-profile ✓, open-in-space ✓ | ported: a space's profile loads when its first page needs it (pages wait), held and set up as the start-up one |
 | Protected media (DRM services in WebKit tabs) | webkit-drm-tabs ✓, page-history-webkit ✓ | ported: Drift's navigation throttle (`browser/drift_navigation.mm`, `patches/0021`) hands the page to WebKit before its request goes out |
@@ -460,7 +464,8 @@ covered by the scenarios named (Tests/Scenarios), run on `DRIFT_APP=build/Drift-
 Downloads, 5-Second Previews and AppleScript. Their scenarios (translate, music-notes,
 tidy-downloads, applescript) check features Drift no longer has and fail on either engine; the
 engine still answers `Drift.translatePage` and the rest (`patches/0020`) for Drift's translate
-service, which has no button now.
+service, which has no button now. Little Windows went earlier (links meant for one open as a
+tab), so little-window-devtools is stale the same way.
 
 **Drift's own UI: no engine calls of its own beyond the page; these only need the run.** The
 design (Liquid Glass, Drift's toolbar, sidebar and cards) is drawn by AppKit in Drift's windows and
@@ -489,10 +494,10 @@ Info.plist (Chromium's, macOS 13), which phase 5 replaces with Drift's.
    the new engine, in the table's order, each covered by the scenarios that cover it today.
 4. **Extensions** (2 weeks). TabStripModel-backed `chrome.tabs`, action popups and side panels in
    Drift's UI, the extension scenarios (`scripts/test-extension-*.sh`) passing.
-   **4b. The engine-level features still to port** (from the table above): DevTools docked in the
-   card (the five devTools* delegate calls, the only DriftBrowserDelegate methods the engine
-   doesn't make, with didCreateHostWindow:, which only CEF's page windows have), and a SidePanelUI
-   for Drift's Browsers. Drift's Swift code reads a page's own window (`hostWindow`) in 94 places,
+   **4b. The engine-level features still to port** (from the table above): a SidePanelUI for
+   Drift's Browsers, and the debugging infobar's page insets. DevTools are docked in the card
+   (done); of the delegate calls only `devToolsPageBounds:` and `devToolsDocked:` stay unmade,
+   which only Chrome-style frontends in CEF's page windows sent, with `didCreateHostWindow:`. Drift's Swift code reads a page's own window (`hostWindow`) in 94 places,
    written for CEF's page windows: on this engine and in WebKit tabs the page is a view in the
    card. Peek's geometry now falls back to that view (BrowserManager.Runtime.pageScreenFrame);
    the rest (captures, tooltips, media previews, Little Windows, page probes) are checked as

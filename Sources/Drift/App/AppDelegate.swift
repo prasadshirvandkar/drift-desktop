@@ -1377,7 +1377,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             }
             if let label = dict["devToolsShown"] {
                 for (i, l) in littleWindows.enumerated() { DriftLog.note("little devtools \(label): little\(i) \(l.debugDevTools)") }
-                DriftLog.note("tab devtools \(label): windows=\(littleWindows.count) open=\(main.currentBrowser?.hasDevTools == true ? 1 : 0)")
+                DriftLog.note("tab devtools \(label): windows=\(littleWindows.count) open=\(main.currentBrowser?.hasDevTools == true ? 1 : 0) docked=\(main.browsers.visibleDevToolsWindow.map { $0.parent === main.window } == true ? 1 : 0) panel=\(main.browsers.visibleRuntime?.devTools.panel ?? "-")")
                 return
             }
             if let label = dict["littleShown"] {

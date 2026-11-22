@@ -17,10 +17,29 @@ expect-log tab devtools before: windows=0 open=0
 drift://action/devTools
 wait 4
 drift://debug?devToolsShown=open
-expect-log tab devtools open: windows=0 open=1
+# Docked in the card: Drift's frontend window hangs on the main window over the dock area.
+expect-log tab devtools open: windows=0 open=1 docked=1
 drift://debug?bcdp=Target.getTargets
 expect-log bcdp Target.getTargets → .*"url":"devtools:
 
+# The frontend reports the panel it shows (CEF's hooks: Console and Network tell a switch from a
+# close), and its own close button closes it: docked, it has no title bar. (Scripts here are
+# percent-encoded: Drift reads each line as a URL.)
+expect-log tab devtools open: .* panel=elements
+drift://debug?devtoolsjs=DevToolsAPI.showPanel%28%27network%27%29
+wait 2
+drift://debug?devToolsShown=network
+expect-log tab devtools network: windows=0 open=1 docked=1 panel=network
+drift://debug?devtoolsjs=%28function%20f%28r%29%7Bvar%20b%3Dr.querySelector%28%27%23drift-close%27%29%3Bif%28b%29%7Bb.click%28%29%3Breturn%201%7Dfor%28var%20e%20of%20r.querySelectorAll%28%27%2A%27%29%29%7Bif%28e.shadowRoot%29%7Bif%28f%28e.shadowRoot%29%29return%201%7D%7Dreturn%200%7D%29%28document%29
+wait 3
+drift://debug?devToolsShown=closebutton
+expect-log tab devtools closebutton: windows=0 open=0 docked=0
+
+# ⌥⌘I opens and closes them again.
+drift://action/devTools
+wait 4
+drift://debug?devToolsShown=reopened
+expect-log tab devtools reopened: windows=0 open=1 docked=1
 drift://action/devTools
 wait 3
 drift://debug?devToolsShown=closed

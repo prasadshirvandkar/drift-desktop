@@ -12,6 +12,8 @@ drift_browser_sources = [
   "//drift/browser/drift_content_blocker.cc",
   "//drift/browser/drift_content_blocker.h",
   "//drift/browser/drift_devtools.mm",
+  "//drift/browser/drift_devtools_frontend.h",
+  "//drift/browser/drift_devtools_frontend.mm",
   "//drift/browser/drift_devtools_events.h",
   "//drift/browser/drift_dialogs.h",
   "//drift/browser/drift_dialogs.mm",
