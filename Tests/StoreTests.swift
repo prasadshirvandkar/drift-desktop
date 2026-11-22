@@ -341,7 +341,7 @@ enum StoreTests {
     /// Tabs rest on Arc 1.171's own numbers (#136): a page out of sight 30 minutes is voted to
     /// freeze, one out of sight 4 hours sleeps, and the 10 tabs used last are never touched.
     private static func tabRestTimes() {
-        expect(AppComposition.tabFreezeAfter == 30 * 60, "a hidden page is voted to freeze after 30 minutes, Arc's timeToFreezeTab")
+        expect(TabFreezePolicy.delay(.pluggedIn) == 30 * 60, "plugged in, a hidden page is voted to freeze after 30 minutes, Arc's timeToFreezeTab")
         expect(TabSleepPolicy.timer(AppSettings().tabSleepAfter).hiddenFor == 4 * 3600 && AppSettings().tabSleepTimerEnabled,
                "a hidden page sleeps after 4 hours, with no setting to turn on, Arc's timeToDiscardTab")
         expect(TabSleepPolicy.protectedRecentTabs == 10 && TabSleepPolicy.timer(AppSettings().tabSleepAfter).keepsRecentTabs,

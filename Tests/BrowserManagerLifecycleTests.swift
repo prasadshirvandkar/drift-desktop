@@ -1534,15 +1534,17 @@ enum BrowserManagerLifecycleTests {
         expect(rt.browser.loads.count == ExtensionPageRetry.attempts + 1, "a page that loaded starts counting again")
 
         let other = manager.ensureRuntime(for: store.createTab(url: url).id)!
+        // A new tab can take the spare page, which loads its address once: count from here.
+        let loadsBefore = other.browser.loads.count
         manager.browser(other.browser, didFailLoadingURL: url, errorCode: -20)
         other.browser.navigate(to: "https://example.test/")
         clock.advance(by: 1)
-        expect(other.browser.loads.isEmpty, "a tab that went elsewhere meanwhile stays there")
+        expect(other.browser.loads.count == loadsBefore, "a tab that went elsewhere meanwhile stays there")
         ExtensionStore.shared.entries = []
         other.browser.navigate(to: url)
         manager.browser(other.browser, didFailLoadingURL: url, errorCode: -20)
         clock.advance(by: 60)
-        expect(other.browser.loads.isEmpty, "an extension that is off in the tab's profile is not retried")
+        expect(other.browser.loads.count == loadsBefore, "an extension that is off in the tab's profile is not retried")
         manager.closeAll()
     }
 
