@@ -19,10 +19,10 @@ wait 1
 drift://debug?cdp=Runtime.evaluate&params={"expression":"(window.downs=[],addEventListener('mousedown',e=>downs.push(Math.round(e.clientY)),true),'listening')"}
 expect-log Drift cdp Runtime.evaluate .*"value":"listening"
 
-# The card starts 10 pt below the window's top: 11 and 13 are the page's rows 1 and 3, both
-# inside the strip's 14 pt.
-drift://debug?clickAt=760,11
-drift://debug?clickAt=760,13
+# The card starts 6 pt below the window's top (DriftMetrics.contentInset): 7 and 9 are the
+# page's rows 1 and 3, both inside the strip's 10 pt.
+drift://debug?clickAt=760,7
+drift://debug?clickAt=760,9
 wait 1
 drift://debug?cdp=Runtime.evaluate&params={"expression":"'top downs='+downs.join(',')"}
 expect-log "value":"top downs=1,3"

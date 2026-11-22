@@ -354,7 +354,6 @@
 #231   Packages/DriftCore/Tests/DriftCoreTests/MenuBarModeTests.swift::onlyCrasOwnQuitStaysInTheMenuBar  fda058856173
 #231   Packages/DriftCore/Tests/DriftCoreTests/MenuBarModeTests.swift::theDockIconGoesOnlyWhileNothingIsOpen  405430984245
 #231   Packages/DriftCore/Tests/DriftCoreTests/MenuBarModeTests.swift::withoutRestoringWindowsOnlyTheOneInUseIsKept  f3949ace15d9
-#231   Tests/Scenarios/menu-bar-mode.scenario  52d4ebf629a9
 #233   Packages/DriftCore/Tests/DriftCoreTests/MouseButtonSpaceSwitchTests.swift::aHeldButtonActsOnceButAHeldKeyInTextKeepsMoving  faac478eeb87
 #233   Packages/DriftCore/Tests/DriftCoreTests/MouseButtonSpaceSwitchTests.swift::backGoesToThePreviousSpaceAndForwardToTheNext  0dc48105b280
 #233   Packages/DriftCore/Tests/DriftCoreTests/MouseButtonSpaceSwitchTests.swift::optionArrowSwitchesSpaceOverTheSidebarAndGoesBackOverAPage  a2d8bd65a2ba
@@ -540,7 +539,6 @@
 #317   Packages/DriftCore/Tests/DriftCoreTests/SidebarSlidePageTests.swift::onceDrawnEverySampleCounts  7e83647744f4
 #317   Packages/DriftCore/Tests/DriftCoreTests/SidebarSlidePageTests.swift::thePictureFromBeforeTheSlideIsNotMovement  d3393f81859a
 #317   Tests/Scenarios/sidebar-slide.scenario  88477cf74145
-#319   Tests/Scenarios/app-icon-dock-return.scenario  1e7bad71e85c
 #322   Packages/DriftCore/Tests/DriftCoreTests/CleanURLTests.swift::noPicksCopyTheOpenTab  49c2389ecc4a
 #322   Packages/DriftCore/Tests/DriftCoreTests/CleanURLTests.swift::picksNoLongerListedFollowTheListedOnes  203fec13555c
 #322   Packages/DriftCore/Tests/DriftCoreTests/CleanURLTests.swift::severalPicksCopyEveryPickInSidebarOrder  93642baea883
@@ -639,7 +637,7 @@
 #362   Packages/DriftCore/Tests/DriftCoreTests/WebsiteAppearanceTests.swift::lightAndDarkTurnTheBrowserToo  a1c184a372b3
 #362   Tests/Scenarios/switch-appearance.scenario  f7bc4d677e8c
 #363   Packages/DriftCore/Tests/DriftCoreTests/PageTopDragTests.swift::underABarTheBandIsWhatIsLeftOf60Points  52580aefca74
-#363   Tests/Scenarios/page-top-click.scenario  d738a8dda303
+#363   Tests/Scenarios/page-top-click.scenario  627845066e23
 #363   Tests/WindowContentGrabberTests.swift::checkClicksAndDrag  4ed1aa99b31d
 #370   Packages/DriftCore/Tests/DriftCoreTests/BackToReferrerTests.swift::swipingBackOnALinksTabClosesItLikeBack  bad6c6659cd5
 #370   Tests/BrowserManagerLifecycleTests.swift::pageViewTabCase  d94484a1b50b
