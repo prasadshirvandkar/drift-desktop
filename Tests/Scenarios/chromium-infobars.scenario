@@ -1,0 +1,44 @@
+# Chrome's infobars on Chromium's own engine (docs/chromium-engine.md, phase 4b). An extension
+# attaches chrome.debugger, as the Playwright MCP bridge does, and Chrome adds its "<extension>
+# started debugging this browser" bar with Cancel to every tab. Chrome draws infobars in its
+# BrowserView, which Drift's Browsers don't have: nothing showed, so nobody heard an extension
+# was debugging. The engine draws the bar at the top of the page's card and the page sits below
+# it, also after a resize; when the extension lets go, Chrome closes the bar and the page fills
+# the card again. Chromium only: on CEF Chrome draws the bar itself (debugger-infobar).
+budget rss=900 stalls50=10 launchstall=10000
+extension ${FIXTURES}/DebuggerExtension
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+drift://debug?windowSize=1200x800
+wait 1
+drift://open?url=${PAGE}?n=plain
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1
+drift://debug?pageInsets=1
+expect-log page view insets 1: top=0 left=0 bottom=0 right=0; bars=0
+
+drift://open?url=${PAGE}?n=debugger
+wait 3
+drift://debug?pageInsets=1
+expect-log page view insets 2: top=36 left=0 bottom=0 right=0; bars=1 \[.*Drift Debugger Fixture.*\]
+drift://debug?windowSize=1000x700
+wait 1
+drift://debug?pageInsets=1
+expect-log page view insets 3: top=36 left=0 bottom=0 right=0; bars=1
+
+# Cancel takes the bar down at once and lets the debugger go; attaching again brings it back.
+drift://debug?pressInfoBar=Cancel
+expect-log infobar button Cancel: pressed=1
+wait 1
+drift://debug?pageInsets=1
+expect-log page view insets 4: top=0 left=0 bottom=0 right=0; bars=0
+drift://debug?cdp=Runtime.evaluate&params=%7B%22expression%22%3A%22location.reload%28%29%22%7D
+wait 3
+drift://debug?pageInsets=1
+expect-log page view insets 5: top=36 left=0 bottom=0 right=0; bars=1
+
+# Letting go (the same tab goes to n=detach): Chrome closes the bar five seconds later.
+drift://debug?cdp=Runtime.evaluate&params=%7B%22expression%22%3A%22location.href%3Dlocation.href.replace%28%27n%3Ddebugger%27%2C%27n%3Ddetach%27%29%22%7D
+wait 8
+drift://debug?pageInsets=1
+expect-log page view insets 6: top=0 left=0 bottom=0 right=0; bars=0
+reject-log fault:

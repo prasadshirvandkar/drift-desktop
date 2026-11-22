@@ -52,6 +52,7 @@
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "ui/base/window_open_disposition.h"
 #include "drift/browser/drift_engine_profile.h"
+#include "drift/browser/drift_infobars.h"
 #include "drift/browser/drift_page_methods.h"
 #include "drift/browser/drift_tab.h"
 #include "drift/browser/drift_menu.h"
@@ -760,6 +761,7 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
   std::unique_ptr<drift::PageHelpers> _helpers;
   std::unique_ptr<drift::DriftTab> _tab;
   std::unique_ptr<drift::PageDialogHost> _dialogHost;
+  std::unique_ptr<drift::PageInfoBars> _infoBars;
   NSString* _navigatingURL;
   BOOL _inPictureInPicture;
   BOOL _closedByPage;
@@ -987,6 +989,12 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
   page.frame = _containerView.bounds;
   page.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
   [_containerView addSubview:page];
+  // Chrome's infobars above the page (chrome.debugger's among them); agent pages and side panels
+  // show none.
+  _infoBars.reset();
+  if (!_isAgent && !_sidePanel) {
+    _infoBars = drift::ShowPageInfoBars(_contents.get(), _containerView);
+  }
   if (_containerView.window) {
     drift::PlacePageInWindow(self, _containerView.window);
   }
@@ -1355,6 +1363,7 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
     waiting[key](nil, @"page closed");
   }
   _events.reset();
+  _infoBars.reset();
   if (_contents && _dialogHost) {
     drift::ReattachPageDialogs(_contents.get(), nullptr);
   }

@@ -1566,6 +1566,19 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// that draws the page, after its card lays out again, and the insets Chromium gave it. While
     /// the debugger bar shows, both say the bar's height at the top (#241).
     func pageInsetsReadout() -> String {
+        // Chromium's own engine: the page is a view in its container, under the engine's bars.
+        if browsers.visibleRuntime?.hostWindow == nil, let container = currentBrowser?.containerView,
+           let page = EmbeddedPages.webContentsView(in: container) {
+            pageInsetsReadouts += 1
+            let c = container.bounds, p = page.frame
+            let top = container.isFlipped ? p.minY - c.minY : c.maxY - p.maxY
+            let bottom = container.isFlipped ? c.maxY - p.maxY : p.minY - c.minY
+            func bars(in v: NSView) -> [String] {
+                v.identifier?.rawValue == "DriftInfoBar" ? [v.accessibilityLabel() ?? ""] : v.subviews.flatMap(bars)
+            }
+            let shown = bars(in: container)
+            return "page view insets \(pageInsetsReadouts): top=\(Int(top)) left=\(Int(p.minX - c.minX)) bottom=\(Int(bottom)) right=\(Int(c.maxX - p.maxX)); bars=\(shown.count)\(shown.map { " [\($0)]" }.joined())"
+        }
         guard let host = browsers.visibleRuntime?.hostWindow, let views = EmbeddedPages.pageViews(of: host),
               let compositor = views.first, let page = views.last, let area = page.superview else { return "page view insets: no page" }
         pageInsetsReadouts += 1

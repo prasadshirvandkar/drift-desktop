@@ -1043,6 +1043,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             var dict: [String: String] = [:]
             for item in comps?.queryItems ?? [] { if let v = item.value { dict[item.name] = v } }
             if let js = dict["devtoolsjs"] { main.debugRunInDevTools(js) }
+            // pressInfoBar=<title>: presses that button on the visible page's infobar, in place (a
+            // click would bring Drift to the front).
+            if let title = dict["pressInfoBar"] {
+                func buttons(in v: NSView) -> [NSButton] { ((v as? NSButton).map { [$0] } ?? []) + v.subviews.flatMap(buttons) }
+                let bars = main.currentBrowser?.containerView.subviews.first { $0.identifier?.rawValue == "DriftInfoBars" }
+                let button = bars.map(buttons)?.first { $0.title == title }
+                button?.performClick(nil)
+                DriftLog.note("infobar button \(title): pressed=\(button == nil ? 0 : 1)")
+                return
+            }
             // chromeCommand=IDC_…: one of Chrome's commands on the visible page's Browser.
             if let name = dict["chromeCommand"] {
                 DriftLog.note("chrome command \(name): ran=\(main.currentBrowser?.runChromeCommand(name) == true ? 1 : 0)")

@@ -411,6 +411,13 @@ bundle, to look into with the bundle's Info.plist.
   panel as `patches/0016`'s requests do (that patch stays: it also covers a panel opened for a
   tab in the background); Chrome's own panels aren't Drift's and stay shut. New scenario
   chromium-side-panel-commands.
+- **Infobars** (`browser/drift_infobars.mm`): Chrome adds infobars to a tab's infobar manager and
+  draws them in its BrowserView, which Drift's Browsers don't have, so none showed: an extension
+  could debug the browser (chrome.debugger, the Playwright MCP bridge) without the user hearing.
+  The engine draws each confirm bar (icon, message, link, buttons, ✕) at the top of the page's
+  container and the page's view below them; a press does what Chrome's ConfirmInfoBar does.
+  Drift's `pageInsets` readout measures the page in its container and lists the bars, and
+  `pressInfoBar=<title>` presses a bar's button in place. New scenario chromium-infobars.
 - **Toolbar actions** (`browser/drift_actions.mm`): Drift's toolbar sends Extensions.triggerAction
   as with CEF, and the engine answers it (Chrome's own needs its toolbar): Chrome's
   ExtensionActionRunner on the tab (activeTab granted, chrome.action.onClicked), and the action's
@@ -459,7 +466,7 @@ covered by the scenarios named (Tests/Scenarios), run on `DRIFT_APP=build/Drift-
 | Appearance for websites, theme data | website-appearance ✓, switch-appearance ✓, auto-theme ✓, arc-theme-data ○, colourless-theme ○ | ported |
 | Notes, Boosts, Easels' web parts, Page Chat, Ask on Page, Gmail and Calendar previews | notes-page ✓, page-chat ✓, page-chat-side-panel ○, ask-on-page ✗ (snapshot widths), boosts ○, easel ○, favorite-previews ○ | ported |
 | App links, MCP agents | external-app-links ✓, Tests/mcp_agent.py ✓, mcp_integration.py ✓, mcp_extended.py ✓ | ported |
-| DevTools, developer mode | chromium-devtools ✓ (docked, panel, close button), page-console ✓, dev-mode ✓, devtools-close-tab ✗ (a renderer left), developer-bar ✗ and localhost-developer-mode ✗ (snapshot widths), debugger-infobar ✗ (Chrome's infobars have nowhere to show: no BrowserView) | docked; infobars **to port** |
+| DevTools, developer mode | chromium-devtools ✓ (docked, panel, close button), page-console ✓, dev-mode ✓, devtools-close-tab ✗ (a renderer left), developer-bar ✗ and localhost-developer-mode ✗ (snapshot widths), chromium-infobars ✓, debugger-infobar ✗ (CEF's page windows: Chromium only reads the card) | ported (infobars: `browser/drift_infobars.mm`) |
 | Extensions: toolbar, popups, side panels, chrome.tabs, Web Store | quit-during-web-store-install ✓, extension-lifecycle ✓, extension-tabs-create ✓, extension-popup-download ✓, extension-popup-space ✓ (last run off-Space), extension-side-panel ✓, extension-dialogs ✓, manifest-v2-extensions ✓, unpacked-extension-copy ✓, site-controls-no-extensions ✓, chromium-extension-tabs ✓, toolbar-pinned-extensions ✗ (snapshot widths), chromium-extension-open-popup ◐, extension-popup-fullscreen ◐, extension-popup-own-fullscreen ◐ | ported (Web Store installs: `browser/drift_web_store.mm`) |
 | Profiles and Spaces' own Chromium profiles | space-profiles ✓, tear-off-profile ✓, open-in-space ✓ | ported: a space's profile loads when its first page needs it (pages wait), held and set up as the start-up one |
 | Protected media (DRM services in WebKit tabs) | webkit-drm-tabs ✓, page-history-webkit ✓ | ported: Drift's navigation throttle (`browser/drift_navigation.mm`, `patches/0021`) hands the page to WebKit before its request goes out |
@@ -499,11 +506,11 @@ Info.plist (Chromium's, macOS 13), which phase 5 replaces with Drift's.
    the new engine, in the table's order, each covered by the scenarios that cover it today.
 4. **Extensions** (2 weeks). TabStripModel-backed `chrome.tabs`, action popups and side panels in
    Drift's UI, the extension scenarios (`scripts/test-extension-*.sh`) passing.
-   **4b. The engine-level features still to port** (from the table above): Chrome's infobars in
-   Drift's card (chrome.debugger's "started debugging this browser" with its Cancel, among
-   others): the engine watches each page's infobar manager and hands Drift the bar, which Drift
-   draws, as Chrome drew it in CEF's page windows. DevTools are docked in the card and Drift's
-   Browsers have a SidePanelUI (done); of the delegate calls only `devToolsPageBounds:` and `devToolsDocked:` stay unmade,
+   **4b. The engine-level features** (from the table above), all ported: DevTools docked in the
+   card, a SidePanelUI for Drift's Browsers, and Chrome's infobars (chrome.debugger's "started
+   debugging this browser" with its Cancel, and Chrome's other confirm bars), which the engine
+   draws at the top of the page's container, the page below them, as Chrome drew them in CEF's
+   page windows (`browser/drift_infobars.mm`, chromium-infobars); of the delegate calls only `devToolsPageBounds:` and `devToolsDocked:` stay unmade,
    which only Chrome-style frontends in CEF's page windows sent, with `didCreateHostWindow:`. Drift's Swift code reads a page's own window (`hostWindow`) in 94 places,
    written for CEF's page windows: on this engine and in WebKit tabs the page is a view in the
    card. Peek's geometry now falls back to that view (BrowserManager.Runtime.pageScreenFrame);
