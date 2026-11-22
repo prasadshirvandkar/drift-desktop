@@ -1069,8 +1069,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             LinkSummaryPreviewController.shared.linkHoverChanged(nil)
             return
         }
-        let pointerInPage = { (host: NSWindow) -> CGPoint? in
-            let f = host.frame, m = NSEvent.mouseLocation
+        let pointerInPage = { (f: NSRect) -> CGPoint? in
+            let m = NSEvent.mouseLocation
             return f.contains(m) ? CGPoint(x: (m.x - f.minX) / f.width, y: (f.maxY - m.y) / f.height) : nil
         }
         let site = LinkSummaryPolicy.autoSite(page: page)
@@ -1083,15 +1083,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
                 ?? FaviconKey.key(for: url.absoluteString).flatMap { app.favicons.image(forKey: FaviconKey.siteKey(of: $0)) },
             inspect: { [weak rt] done in
                 // The link under the pointer, its frame, and whether it is one of Arc's (LinkSummaryPolicy.hoverScript).
-                guard let rt, let host = rt.hostWindow, host.isVisible, let pointer = pointerInPage(host) else { done(nil); return }
+                guard let rt, let page = rt.pageScreenFrame, let pointer = pointerInPage(page) else { done(nil); return }
                 let params = (try? JSONSerialization.data(withJSONObject: [
                     "expression": LinkSummaryPolicy.hoverScript(pointer: pointer, site: site), "returnByValue": true]))
                     .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
-                rt.browser.evaluate(inIsolatedWorld: PageScript.world, params: params) { [weak host] result, _ in
+                rt.browser.evaluate(inIsolatedWorld: PageScript.world, params: params) { [weak rt] result, _ in
                     let value = PeekSource.value(result)
                     DispatchQueue.main.async {
-                        guard let host, let value else { done(nil); return }
-                        let rect = PeekLayout.fraction(fromScript: value).flatMap { PeekLayout.source(fraction: $0, in: host.frame) }
+                        guard let value, let page = rt?.pageScreenFrame else { done(nil); return }
+                        let rect = PeekLayout.fraction(fromScript: value).flatMap { PeekLayout.source(fraction: $0, in: page) }
                         done(.init(rect: rect, arcLink: value["arc"] as? Bool ?? false))
                     }
                 }
@@ -1644,7 +1644,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     private func releaseUnfocusedEmbeddedPage() {
         guard EmbeddedPages.isEnabled, let window, let responder = window.firstResponder as? NSView,
               NSStringFromClass(type(of: responder)) == "RenderWidgetHostViewCocoa" else { return }
-        let focused = browsers.visibleTabID.flatMap { browsers.runtime(for: $0)?.hostWindow }.flatMap(EmbeddedPages.pageViews(of:)) ?? []
+        let focused = browsers.visibleTabID.flatMap { browsers.runtime(for: $0)?.pageViews } ?? []
         // The extension side panel's page keeps the keys it has.
         let panel = sidePanel.isShowing ? sidePanel.embeddedViews : []
         if !(focused + panel).contains(where: { responder.isDescendant(of: $0) }) { window.makeFirstResponder(nil) }
@@ -1878,11 +1878,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// Each visible page's size against its view's, in pixels (BrowserManager.redrawIfSizeIsStale).
     private func redrawPagesAtStaleSizes() {
         for id in browsers.visibleTabIDs {
-            guard let rt = browsers.runtime(for: id) else { continue }
-            // CEF's page has a window of its own; Chromium's is a view in the card.
-            let page = rt.hostWindow.flatMap { EmbeddedPages.pageViews(of: $0)?.last }
-                ?? EmbeddedPages.webContentsView(in: rt.browser.containerView)
-            guard let page, let render = EmbeddedPages.renderView(in: page), let scale = render.window?.backingScaleFactor else { continue }
+            guard let page = browsers.runtime(for: id)?.pageViews.last, let render = EmbeddedPages.renderView(in: page), let scale = render.window?.backingScaleFactor else { continue }
             browsers.redrawIfSizeIsStale(id, pixels: CGSize(width: render.bounds.width * scale, height: render.bounds.height * scale))
         }
     }

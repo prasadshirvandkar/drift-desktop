@@ -68,6 +68,12 @@ final class TabRuntime {
         guard let window = view.window, window.isVisible, !view.isHiddenOrHasHiddenAncestor else { return nil }
         return window.convertToScreen(view.convert(view.bounds, to: nil))
     }
+    /// The page's views in Drift's window: those moved out of CEF's page window, or on Chromium's
+    /// engine the page's own view in the card.
+    var pageViews: [NSView] {
+        if let host = hostWindow { return EmbeddedPages.pageViews(of: host) ?? [] }
+        return EmbeddedPages.webContentsView(in: browser.containerView).map { [$0] } ?? []
+    }
     /// The Drift window the page shows in.
     var pageParentWindow: NSWindow? { hostWindow?.parent ?? browser.containerView.window }
     init(tabID: UUID, browser: DriftBrowser) {
