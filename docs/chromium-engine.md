@@ -516,6 +516,9 @@ bundle, to look into with the bundle's Info.plist.
   embedding, focus rules, the hidden-frame release of #195/#261). Two features had silently
   depended on them: an extension's side panel drew nothing (its page is now put in the panel), and
   ⌥⌘I in a Peek only opened DevTools. A layout pass also took the keys from a focused page.
+- **The screen scenarios** (22 Nov 2026, the Mac idle): all seven pass. An extension's popup window
+  opened over a full-screen Drift joins its Space (`browser/drift_windows.mm`); scenarios that take
+  over the screen now run Drift in front. The engine with it is engine-158.0.8127.37-drift2.
 - **The suite without CEF** (22 Nov 2026, build/Drift.app from scripts/build.sh): 110 pass, 7 need
   the whole screen, 6 fail. command-bar-notice and extension-popup-space pass alone (they failed while
   test builds ran beside them); settings-close-shortcut and start-on-new-tab need Drift's window to be
@@ -544,12 +547,12 @@ covered by the scenarios named (Tests/Scenarios), run on `DRIFT_APP=build/Drift-
 | Picture in Picture: the shortcut, Drift's own PiP window over full-screen apps, automatic PiP | pip-shortcut ✓, pip-drop-corner ✓, pip-leave-tab ✓, pip-never-key ✓, pip-title-strip ✓, background-player-scroll ✓, split-pinned-video ✓ | ported (automatic PiP: `patches/0019`) |
 | The media session (now playing, media keys) | background-player-scroll ✓ | ported (`Drift.mediaSession`) |
 | Ad and tracker blocking, cookie banners, fingerprinting protection, secure DNS, HTTPS-Only | content-blocking ✓, fingerprinting-protection ✓, fingerprinting-switch ✓, secure-dns-default ✓, cookie-banners ✓ | ported |
-| Passkeys: security keys and phones, Touch ID passkeys, iCloud Keychain passkeys | passkeys ✓ (a passkey made and used, through DevTools' virtual authenticator), passkey-dialog ◐ | ported: Chrome's passkey dialog hangs from the page (`browser/drift_modal_dialogs.mm`), Touch ID passkeys in Drift's keychain group (`patches/0018`); the entitlements are phase 5 |
+| Passkeys: security keys and phones, Touch ID passkeys, iCloud Keychain passkeys | passkeys ✓ (a passkey made and used, through DevTools' virtual authenticator), passkey-dialog ✓ | ported: Chrome's passkey dialog hangs from the page (`browser/drift_modal_dialogs.mm`), Touch ID passkeys in Drift's keychain group (`patches/0018`); the entitlements are phase 5 |
 | Appearance for websites, theme data | website-appearance ✓, switch-appearance ✓, auto-theme ✓, arc-theme-data ✓, colourless-theme ✓ | ported |
 | Notes, Boosts, Easels' web parts, Page Chat, Ask on Page, Gmail and Calendar previews | notes-page ✓, page-chat ✓, page-chat-side-panel ✓, ask-on-page ✓, favorite-previews ✓ | ported |
 | App links, MCP agents | external-app-links ✓, Tests/mcp_agent., mcp_integration., mcp_extended. | ported |
 | DevTools, developer mode | chromium-devtools ✓ (docked, panel, close button), page-console ✓, dev-mode ✓, devtools-close-tab ✓, developer-bar ✓ and localhost-developer-mode ✓, chromium-infobars ✓ | ported (infobars: `browser/drift_infobars.mm`) |
-| Extensions: toolbar, popups, side panels, chrome.tabs, Web Store | quit-during-web-store-install ✓, extension-lifecycle ✓, extension-tabs-create ✓, extension-popup-download ✓, extension-popup-space ✓ (passes alone; failed once under load), extension-side-panel ✓, extension-dialogs ✓, manifest-v2-extensions ✓, unpacked-extension-copy ✓, site-controls-no-extensions ✓, chromium-extension-tabs ✓, toolbar-pinned-extensions ✓, chromium-extension-open-popup ◐, extension-popup-fullscreen ◐, extension-popup-own-fullscreen ◐ | ported (Web Store installs: `browser/drift_web_store.mm`) |
+| Extensions: toolbar, popups, side panels, chrome.tabs, Web Store | quit-during-web-store-install ✓, extension-lifecycle ✓, extension-tabs-create ✓, extension-popup-download ✓, extension-popup-space ✓ (passes alone; failed once under load), extension-side-panel ✓, extension-dialogs ✓, manifest-v2-extensions ✓, unpacked-extension-copy ✓, site-controls-no-extensions ✓, chromium-extension-tabs ✓, toolbar-pinned-extensions ✓, chromium-extension-open-popup ✓, extension-popup-fullscreen ✓, extension-popup-own-fullscreen ✓ | ported (Web Store installs: `browser/drift_web_store.mm`) |
 | Profiles and Spaces' own Chromium profiles | space-profiles ✓, tear-off-profile ✓, open-in-space ✓ | ported: a space's profile loads when its first page needs it (pages wait), held and set up as the start-up one |
 | Protected media (DRM services in WebKit tabs) | webkit-drm-tabs ✓, page-history-webkit ✓ | ported: Drift's navigation throttle (`browser/drift_navigation.mm`, `patches/0021`) hands the page to WebKit before its request goes out |
 | Peek, Split View from links, Option-click (#298), activation requests | link-option-click-split ✓, expand-current-split ✓, peek-origin ✓ | ported: a clicked link, Shift-click or target=_blank asks Drift for a Peek; Chrome's split view and an Option-clicked link's download (Chrome's CanDownload, the page's last click) open a pane; window.focus() and an extension's chrome.tabs.update ask Drift to bring the tab forward |
@@ -578,7 +581,7 @@ judged in light mode.
 | Command bar | command-bar-notice ✓ (passes alone; failed once under load), command-bar-space-scope ✓ |
 | Little Windows and Peek | peek-origin ✓ |
 | Library, media, sharing | library-covers-sidebar ✓, library-keeps-page ✓, library-narrow-window ✓, library-width ✓ |
-| Windows, full screen, menu bar mode | fullscreen ◐, fullscreen-hidden-sidebar ◐, fullscreen-window-chrome ◐, blank-window ✓, stays-in-background ✓, restore-windows-off ✓, swipe-back ✓, page-top-click ✓, strip-toggle-burst ✓, sidebar-toggle-burst ✓ |
+| Windows, full screen, menu bar mode | fullscreen ✓, fullscreen-hidden-sidebar ✓, fullscreen-window-chrome ✓, blank-window ✓, stays-in-background ✓, restore-windows-off ✓, swipe-back ✓, page-top-click ✓, strip-toggle-burst ✓, sidebar-toggle-burst ✓ |
 | Settings, onboarding, menus, updates | settings-close-shortcut ✗ (flaky: needs the key window, fails while the Mac is in use; the 21 Nov build too), settings-on-startup ✓, start-on-new-tab ✗ (flaky: needs the key window, fails while the Mac is in use; the 21 Nov build too), onboarding-import ✓, arc-file-menu ✓, arc-parity-actions ✓, accept-languages ✓ |
 
 ## Phases
