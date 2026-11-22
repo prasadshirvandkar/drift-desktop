@@ -12,11 +12,13 @@ drift://debug?cdp=Runtime.evaluate&params={"expression":"setTimeout(()=>navigato
 expect-log Drift cdp Runtime.evaluate .*"value":"armed"
 drift://open?url=${PAGE}?n=front
 expect-log loaded 127\.0\.0\.1
-expect-log permission: 127\.0\.0\.1 wants microphone \(tab [0-9A-F]+, behind[^)]*\) → waits for its tab
-wait 2
-reject-log wants microphone → asks
+# CEF hands Drift the request at once and Drift holds it ("→ waits for its tab"); Chromium's own
+# engine holds it itself (PermissionRequestManager) and hands it over once its tab shows. Either
+# way nothing asks while the tab is behind, and it asks when the tab comes back.
+wait 6
+reject-log wants microphone.* → asks
 drift://action/previousTab
-expect-log permission: 127\.0\.0\.1 wants microphone → asks now
+expect-log permission: 127\.0\.0\.1 wants microphone.* → asks( now)?$
 # The page reloads while its sheet is up: Chromium drops the request, and the sheet goes with it.
 drift://action/reload
 expect-log permission: 127\.0\.0\.1 microphone: withdrawn by the page

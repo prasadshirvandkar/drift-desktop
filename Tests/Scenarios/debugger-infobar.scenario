@@ -6,6 +6,8 @@
 # resize, and a click on the bar's ✕ reaches Chrome's views: the bar goes and the page fills
 # the card again.
 # promise: #241
+# Chromium's own engine draws its bars above the page in Drift's window: chromium-infobars.
+requires cef
 budget rss=700 stalls50=5
 drift://debug?installExtension=${FIXTURES}/DebuggerExtension
 relaunch

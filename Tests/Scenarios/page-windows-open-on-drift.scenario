@@ -9,6 +9,8 @@
 # primary display. `away` counts the page and DevTools windows shown off every Drift window on
 # screen, `animated` the ones macOS animates in and out. The Spaces themselves take two displays:
 # docs/release-checklist.md.
+# Chromium's own engine draws every page in Drift's window, with no windows of its own to place.
+requires cef
 budget rss=700 stalls50=10
 drift://open?url=${PAGE}?n=first
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)

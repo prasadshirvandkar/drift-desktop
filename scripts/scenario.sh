@@ -41,6 +41,8 @@
 #   crash-report <file>         copied into the throwaway home's Library/Logs/DiagnosticReports
 #                               before launch, as macOS leaves one (needs home)
 #   requires screen
+#   requires cef                CEF's own architecture (its page windows, the views in them): Drift
+#                               on Chromium's own engine draws pages in its window, and skips it
 #   port <n>                    serve ${PAGE} on a fixed port (snapshots show the address)
 # ${FIXTURES}, ${ORIGIN} (that server's http://127.0.0.1:<port>, which also answers a POST with 204 (and
 # <path>/chat/completions with a streamed stub answer, for Page Chat),
@@ -82,6 +84,9 @@ FILE="Tests/Scenarios/$NAME.scenario"
 [ -x "$APP/Contents/MacOS/Drift" ] || { echo "No Drift at $APP (scripts/build.sh; budgets are a release build's)"; exit 2; }
 if grep -q '^requires screen' "$FILE" && [ "${DRIFT_SCENARIO_SCREEN:-}" != "1" ]; then
   echo "$NAME: skipped (takes over the screen; DRIFT_SCENARIO_SCREEN=1 runs it)"; exit 0
+fi
+if grep -q '^requires cef' "$FILE" && [ -d "$APP/Contents/Frameworks/Drift Framework.framework" ]; then
+  echo "$NAME: skipped (CEF's page windows; Chromium's own engine has none)"; exit 0
 fi
 
 OUT="$ROOT/build/scenarios/$NAME${DRIFT_FLAGS:+-${DRIFT_FLAGS//[^a-z]/}}"
