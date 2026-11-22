@@ -1,0 +1,52 @@
+# ⌘S pressed again and again faster than the sidebar's slide, as strip-toggle-burst does for the
+# horizontal tab strip: the sidebar ends where the last press put it and the page takes the whole
+# card, every time. Chromium could keep a size from partway through, cutting the page off until
+# Drift restarted; Drift now makes a page that kept an old size draw again
+# (BrowserManager.redrawIfSizeIsStale). 946 px wide beside the sidebar, 1268 without it.
+budget stalls50=60
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+drift://debug?windowSize=1280x800
+drift://open?url=${PAGE}?n=size
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1.5
+drift://debug?cdp=Runtime.evaluate&params={"expression":"'start-'+innerWidth"}
+expect-log "value":"start-946"
+# 7 presses, 0.05 s apart (a held key): hidden.
+drift://debug?toggleTabs=7&every=0.05
+wait 2
+drift://debug?cdp=Runtime.evaluate&params={"expression":"'b1-'+innerWidth"}
+expect-log "value":"b1-1268"
+# 9 more, 0.11 s apart (half a slide each): shown.
+drift://debug?toggleTabs=9&every=0.11
+wait 2
+drift://debug?cdp=Runtime.evaluate&params={"expression":"'b2-'+innerWidth"}
+expect-log "value":"b2-946"
+# 6 more, 0.03 s apart: still shown.
+drift://debug?toggleTabs=6&every=0.03
+wait 2
+drift://debug?cdp=Runtime.evaluate&params={"expression":"'b3-'+innerWidth"}
+expect-log "value":"b3-946"
+# Rounds of 5 presses, as someone hiding and showing the tabs again and again: hidden
+# after each odd round, shown after each even one.
+drift://debug?toggleTabs=5&every=0.04
+wait 1.5
+drift://debug?cdp=Runtime.evaluate&params={"expression":"'r1-'+innerWidth"}
+expect-log "value":"r1-1268"
+drift://debug?toggleTabs=5&every=0.04
+wait 1.5
+drift://debug?cdp=Runtime.evaluate&params={"expression":"'r2-'+innerWidth"}
+expect-log "value":"r2-946"
+drift://debug?toggleTabs=5&every=0.04
+wait 1.5
+drift://debug?cdp=Runtime.evaluate&params={"expression":"'r3-'+innerWidth"}
+expect-log "value":"r3-1268"
+drift://debug?toggleTabs=5&every=0.04
+wait 1.5
+drift://debug?cdp=Runtime.evaluate&params={"expression":"'r4-'+innerWidth"}
+expect-log "value":"r4-946"
+# A reload keeps the right size too (the old bug kept the wrong one through reloads).
+drift://debug?pageJS=location.reload()
+wait 2
+drift://debug?cdp=Runtime.evaluate&params={"expression":"'reload-'+innerWidth"}
+expect-log "value":"reload-946"
+reject-log after drawing it again
