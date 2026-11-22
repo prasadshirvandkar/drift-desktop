@@ -1878,8 +1878,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// Each visible page's size against its view's, in pixels (BrowserManager.redrawIfSizeIsStale).
     private func redrawPagesAtStaleSizes() {
         for id in browsers.visibleTabIDs {
-            guard let host = browsers.runtime(for: id)?.hostWindow, let page = EmbeddedPages.pageViews(of: host)?.last,
-                  let render = EmbeddedPages.renderView(in: page), let scale = render.window?.backingScaleFactor else { continue }
+            guard let rt = browsers.runtime(for: id) else { continue }
+            // CEF's page has a window of its own; Chromium's is a view in the card.
+            let page = rt.hostWindow.flatMap { EmbeddedPages.pageViews(of: $0)?.last }
+                ?? EmbeddedPages.webContentsView(in: rt.browser.containerView)
+            guard let page, let render = EmbeddedPages.renderView(in: page), let scale = render.window?.backingScaleFactor else { continue }
             browsers.redrawIfSizeIsStale(id, pixels: CGSize(width: render.bounds.width * scale, height: render.bounds.height * scale))
         }
     }
