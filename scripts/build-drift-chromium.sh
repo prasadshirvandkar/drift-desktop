@@ -7,6 +7,10 @@
 # reads added.
 #
 #   CHROMIUM_DIR          the checkout (default ~/chromium.noindex)
+#   DRIFT_ARCH            arm64 or x86_64 (default this Mac's): the engine from out/Drift for this
+#                         Mac's CPU, out/Drift-<arch> for the other (CHROMIUM_OUT overrides)
+#   DRIFT_CHROMIUM_APP    where the app goes (default build/Drift-Chromium.app; a release names
+#                         it Drift.app, which its packages are named after)
 #   DRIFT_VERSION, DRIFT_BUILD, DRIFT_BUNDLE_ID, DRIFT_SIGN_IDENTITY, DRIFT_PROVISIONING_PROFILE
 #                         as for scripts/build.sh (.signing.env too)
 set -euo pipefail
@@ -20,18 +24,26 @@ if [ -f "$ROOT/.signing.env" ]; then
   done < <(grep -E '^[A-Z_]+=' "$ROOT/.signing.env")
 fi
 CHROMIUM_DIR="${CHROMIUM_DIR:-$HOME/chromium.noindex}"
-ENGINE_APP="$CHROMIUM_DIR/src/out/Drift/Drift.app"
+ARCH="${DRIFT_ARCH:-$(uname -m)}"
+case "$ARCH" in arm64|x86_64) ;; *) echo "DRIFT_ARCH must be arm64 or x86_64, not $ARCH" >&2; exit 1 ;; esac
+if [ "$ARCH" = "$(uname -m)" ]; then DEFAULT_OUT=out/Drift; else DEFAULT_OUT="out/Drift-$ARCH"; fi
+ENGINE_APP="$CHROMIUM_DIR/src/${CHROMIUM_OUT:-$DEFAULT_OUT}/Drift.app"
 [ -d "$ENGINE_APP" ] || { echo "No $ENGINE_APP: run scripts/build-chromium.sh first (with Drift's branding)." >&2; exit 1; }
 VERSION="${DRIFT_VERSION:-0.0.0-dev}"
 BUILD_NUMBER="${DRIFT_BUILD:-$(date +%Y%m%d%H%M)}"
 
 export DRIFT_ENGINE=chromium DRIFT_CHROMIUM_FRAMEWORKS="$ENGINE_APP/Contents/Frameworks"
-SWIFT_ARGS=(-c "${CONFIGURATION:-release}" --product Drift --scratch-path "$ROOT/.build-chromium")
+if [ "$ARCH" = "$(uname -m)" ]; then
+  SWIFT_ARGS=(-c "${CONFIGURATION:-release}" --product Drift --scratch-path "$ROOT/.build-chromium")
+else
+  SWIFT_ARGS=(-c "${CONFIGURATION:-release}" --product Drift --arch "$ARCH" --scratch-path "$ROOT/.build-chromium-$ARCH")
+fi
 swift build "${SWIFT_ARGS[@]}"
 BIN="$(swift build "${SWIFT_ARGS[@]}" --show-bin-path)"
 
 STAGE="$(mktemp -d /tmp/drift-chromium-stage.XXXXXX)"
-APP="$ROOT/build/Drift-Chromium.app"
+APP="${DRIFT_CHROMIUM_APP:-$ROOT/build/Drift-Chromium.app}"
+mkdir -p "$(dirname "$APP")"
 rm -rf "$APP"
 ditto "$ENGINE_APP" "$APP"
 rm "$APP/Contents/MacOS/"*
@@ -87,6 +99,11 @@ for h in "$HELPERS"/*Alerts*.app; do
   /usr/libexec/PlistBuddy -c "Delete :CFBundleIconFile" "$h/Contents/Info.plist" 2>/dev/null || true
   /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Drift" -c "Add :CFBundleIconFile string AppIcon" "$h/Contents/Info.plist"
 done
+
+# Every executable must run on the CPU this build is for.
+while IFS= read -r -d '' exe; do
+  lipo "$exe" -verify_arch "$ARCH" || { echo "$exe has no $ARCH code: $(lipo -archs "$exe")" >&2; exit 1; }
+done < <(find "$APP/Contents/MacOS" "$HELPERS" -type f -perm -u+x -print0; printf '%s\0' "$FW/Versions/Current/Drift Framework")
 
 # Signing, innermost first: ad-hoc by default; with DRIFT_SIGN_IDENTITY, the hardened runtime,
 # timestamps and the entitlements Chromium's processes need (resources/DriftHelper.entitlements),

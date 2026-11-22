@@ -459,6 +459,12 @@ bundle, to look into with the bundle's Info.plist.
   `DRIFT_PROVISIONING_PROFILE` the profile embedded and its grants claimed: the Touch ID keychain
   group `<app id>.webauthn` (which `patches/0018` reads), iCloud Keychain passkeys once Apple
   approves the entitlement, iCloud sync. Both builds take that from `scripts/drift-entitlements.sh`.
+- **Releases** (`scripts/release.sh`): `DRIFT_ENGINE=chromium` builds each CPU's Drift.app with
+  `scripts/build-drift-chromium.sh` (`DRIFT_ARCH`, `DRIFT_CHROMIUM_APP`; Intel needs the engine
+  built in out/Drift-x86_64), then signs, notarizes and packages it as for CEF. Drift has had no
+  updater since 24b8c61, so the plan's Sparkle step is gone and releases write no appcast. An
+  ad-hoc release-shaped build verifies (also from its zip) and passes chromium-engine-smoke; the
+  DMG step wasn't run (dmgbuild isn't installed here).
 - Drift's executable carries the SDK it was built with, as `scripts/build.sh` stamps it, so AppKit
   draws today's controls (ask-on-page's Ask button differed by that alone). The toolbar
   snapshots that are 4 pt wider than their references (developer-bar, localhost-developer-mode,
