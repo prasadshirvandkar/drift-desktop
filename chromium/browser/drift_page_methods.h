@@ -1,4 +1,4 @@
-// Drift's own DevTools methods ("Drift.*", or "Cra.*" as the CEF patches name them), answered by
+// Drift's own DevTools methods ("Drift.*"), answered by
 // the engine instead of a page agent: a tab's back and forward list, discarding and loading.
 // Ported from scripts/cef-patches/freezing-vote.patch (docs/chromium-engine.md, phase 3).
 

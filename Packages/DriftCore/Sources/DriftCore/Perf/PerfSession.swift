@@ -18,7 +18,7 @@ public struct PerfSessionMarker: Codable, Equatable, Sendable {
         self.driftVersion = driftVersion
     }
 
-    private enum CodingKeys: String, CodingKey { case id, launch, startedAt, pid, driftVersion, craVersion }
+    private enum CodingKeys: String, CodingKey { case id, launch, startedAt, pid, driftVersion }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -26,8 +26,7 @@ public struct PerfSessionMarker: Codable, Equatable, Sendable {
         launch = try c.decode(Int.self, forKey: .launch)
         startedAt = try c.decode(Date.self, forKey: .startedAt)
         pid = try c.decode(Int32.self, forKey: .pid)
-        driftVersion = try c.decodeIfPresent(String.self, forKey: .driftVersion)
-            ?? c.decode(String.self, forKey: .craVersion)
+        driftVersion = try c.decode(String.self, forKey: .driftVersion)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -60,15 +59,14 @@ public struct PerfPreviousSession: Codable, Equatable, Sendable {
         self.endedAt = endedAt
     }
 
-    private enum CodingKeys: String, CodingKey { case id, launch, startedAt, driftVersion, craVersion, abnormal, endedAt }
+    private enum CodingKeys: String, CodingKey { case id, launch, startedAt, driftVersion, abnormal, endedAt }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
         launch = try c.decode(Int.self, forKey: .launch)
         startedAt = try c.decode(Date.self, forKey: .startedAt)
-        driftVersion = try c.decodeIfPresent(String.self, forKey: .driftVersion)
-            ?? c.decode(String.self, forKey: .craVersion)
+        driftVersion = try c.decode(String.self, forKey: .driftVersion)
         abnormal = try c.decode(Bool.self, forKey: .abnormal)
         endedAt = try c.decodeIfPresent(Date.self, forKey: .endedAt)
     }

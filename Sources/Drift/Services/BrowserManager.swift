@@ -596,7 +596,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
                             guard refusal.isEmpty else { return self.keepAwake(rt, url, refusal, pass) }
                             // Chromium knows about calls, devices and capture that the page's own
                             // world can't show; an older CEF without Drift's methods doesn't say.
-                            rt.browser.sendDevToolsMethod("Cra.getFreezingState", params: "{}") { [weak self, weak rt] result, _ in
+                            rt.browser.sendDevToolsMethod("Drift.getFreezingState", params: "{}") { [weak self, weak rt] result, _ in
                                 DispatchQueue.main.async {
                                     guard let self, let rt, self.stillSleepable(id, rt, url, navigationRevision, cutoff) else { return }
                                     let refusal = TabSleepPolicy.refusal(freezingReasons: Self.freezingReasons(result))
@@ -643,7 +643,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     /// Chrome's in-place discard (needs WebContentsDiscard). A CEF without it
     /// answers an error: the page closes instead, and its tab loads the URL again when shown.
     private func discard(_ id: UUID, _ rt: TabRuntime, _ url: String, _ policy: TabSleepPolicy, _ pass: SleepPass) {
-        rt.browser.sendDevToolsMethod("Cra.discard", params: "{}") { [weak self, weak rt] result, error in
+        rt.browser.sendDevToolsMethod("Drift.discard", params: "{}") { [weak self, weak rt] result, error in
             DispatchQueue.main.async {
                 guard let self, let rt, self.runtimes[id] === rt, !self.visibleTabIDs.contains(id) else { return }
                 let reply = error == nil ? Self.jsonObject(result) : nil
@@ -687,7 +687,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         if sleptTabs.remove(id) != nil { Perf.begin(.tabWake, id.uuidString) }
         explainReload(id)
         log(id, "loads its discarded page again")
-        rt.browser.sendDevToolsMethod("Cra.load", params: "{}") { _, _ in }
+        rt.browser.sendDevToolsMethod("Drift.load", params: "{}") { _, _ in }
     }
 
     private static func jsonObject(_ s: String?) -> [String: Any]? {
@@ -749,7 +749,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     private func setFreezingVote(_ rt: TabRuntime, _ vote: Bool) {
         rt.freezeVoted = vote
         log(rt.tabID, vote ? "votes to freeze its page" : "drops its freezing vote")
-        rt.browser.sendDevToolsMethod("Cra.setFreezingVote", params: vote ? #"{"vote":true}"# : #"{"vote":false}"#) { _, error in
+        rt.browser.sendDevToolsMethod("Drift.setFreezingVote", params: vote ? #"{"vote":true}"# : #"{"vote":false}"#) { _, error in
             guard let error, vote, !Self.loggedFreezingError else { return }
             Self.loggedFreezingError = true
             DispatchQueue.main.async { DriftLog.note("tab freezing unavailable: \(error)") }

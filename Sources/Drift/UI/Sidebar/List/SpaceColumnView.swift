@@ -638,7 +638,7 @@ final class FavoritesGridView: NSView {
         addSubview(strip)
         addSubview(card)
         addSubview(notesHost)
-        registerForDraggedTypes([.craSidebarItem])
+        registerForDraggedTypes([.driftSidebarItem])
         sync()
     }
 
@@ -893,7 +893,7 @@ final class FavoritesGridView: NSView {
     /// slot under the pointer, the others move aside, and letting go puts it there.
     private func dropSlot(_ info: NSDraggingInfo) -> Drop? {
         guard !order.isEmpty,
-              let data = info.draggingPasteboard.data(forType: .craSidebarItem),
+              let data = info.draggingPasteboard.data(forType: .driftSidebarItem),
               let id = (try? JSONDecoder().decode(SidebarDragItem.self, from: data))?.id,
               let item = store.item(id), item.isTab || item.isSplit,
               store.isIncognito(item: id) == store.isIncognito(space: spaceID), !store.isBlank(space: spaceID) else { return nil }
@@ -967,7 +967,7 @@ class FavoritesDropTarget: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        registerForDraggedTypes([.craSidebarItem])
+        registerForDraggedTypes([.driftSidebarItem])
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -975,7 +975,7 @@ class FavoritesDropTarget: NSView {
     func refresh() {}
 
     private func draggedID(_ info: NSDraggingInfo) -> UUID? {
-        guard let data = info.draggingPasteboard.data(forType: .craSidebarItem),
+        guard let data = info.draggingPasteboard.data(forType: .driftSidebarItem),
               let d = try? JSONDecoder().decode(SidebarDragItem.self, from: data), accepts(d.id) else { return nil }
         return d.id
     }
@@ -1499,7 +1499,7 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         press = nil
         grid.ui.draggingID = itemID
         let pb = NSPasteboardItem()
-        if let data = try? JSONEncoder().encode(SidebarDragItem(id: itemID)) { pb.setData(data, forType: .craSidebarItem) }
+        if let data = try? JSONEncoder().encode(SidebarDragItem(id: itemID)) { pb.setData(data, forType: .driftSidebarItem) }
         let item = NSDraggingItem(pasteboardWriter: pb)
         item.setDraggingFrame(bounds.insetBy(dx: -Self.dragShadow, dy: -Self.dragShadow), contents: dragImage())
         beginDraggingSession(with: [item], event: p, source: self)

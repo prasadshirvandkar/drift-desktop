@@ -5,8 +5,8 @@
 #      $(getconf DARWIN_USER_TEMP_DIR)/../X/<bundle id>.code_sign_clone and deletes the copy on
 #      a normal quit. A killed or crashed test copy leaves it (300 MB–1 GB each). Clones of any
 #      app (Chrome too) go, as long as no process has them open. macOS drops them at reboot anyway.
-#   2. per-bundle data of Drift test copies (bundle ids dev.drift.native*, dk.kildahl.test.*,
-#      app.crabrowser.*, dev.drift.*, app.drift.*): Caches, HTTPStorages, WebKit, Saved Application
+#   2. per-bundle data of Drift test copies (bundle ids dev.drift.native*, dev.drift.*,
+#      app.drift.*): Caches, HTTPStorages, WebKit, Saved Application
 #      State, Preferences and the per-user temp/cache folders. Never the installed Drift's own ids,
 #      never DriftClip (dev.drift.native.clip), never an app that is running.
 #   3. Claude Code scratchpads of this repo's finished sessions (main checkout and ../drift-wt-*
@@ -59,7 +59,7 @@ mkdir "$LOCK" 2>/dev/null || { echo "another cleanup is running"; exit 0; }
 trap 'rmdir "$LOCK" 2>/dev/null' EXIT
 
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-TEST_ID_RE='^(dk\.kildahl\.(drift|test\.)|app\.crabrowser\.|dev\.drift\.|app\.drift\.)'
+TEST_ID_RE='^(dev\.drift\.|app\.drift\.)'
 WORK="$(mktemp -d "$USER_TEMP/drift-clean.XXXXXX")"
 trap 'rmdir "$LOCK" 2>/dev/null; rm -rf "$WORK"' EXIT
 

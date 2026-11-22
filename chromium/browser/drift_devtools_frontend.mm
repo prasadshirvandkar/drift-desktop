@@ -61,7 +61,7 @@ constexpr char kHooks[] =
     "b.style.cssText='all:unset;box-sizing:border-box;cursor:pointer;width:26px;height:26px;margin:0 2px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;color:var(--icon-default,#9aa0a6)';"
     "b.innerHTML='<svg width=\"14\" height=\"14\" viewBox=\"0 0 14 14\"><path d=\"M2 2l10 10M12 2L2 12\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" fill=\"none\"/></svg>';"
     "b.onmouseenter=function(){b.style.background='var(--sys-color-state-hover-on-subtle,rgba(128,128,128,.25))';};"
-    "b.onmouseleave=function(){b.style.background='';};b.onclick=function(){console.log('__cra_devtools_close');};return b;}"
+    "b.onmouseleave=function(){b.style.background='';};b.onclick=function(){console.log('__drift_devtools_close');};return b;}"
     "var timer=null;"
     "function installClose(){if(timer)return;var n=0;timer=setInterval(function(){"
     "if(find(document,'#drift-close')){clearInterval(timer);timer=null;return;}"
@@ -69,33 +69,33 @@ constexpr char kHooks[] =
     "if(bar&&bar.parentNode){var b=make();b.style.alignSelf='center';b.style.margin='0 4px 0 2px';b.style.order='9999';bar.parentNode.appendChild(b);clearInterval(timer);timer=null;return;}"
     "if(++n>60){clearInterval(timer);timer=null;var f=make();f.style.position='fixed';f.style.top='1px';f.style.right='4px';f.style.zIndex='2147483647';document.body.appendChild(f);}},150);}"
     "function removeClose(){if(timer){clearInterval(timer);timer=null;}var b=find(document,'#drift-close');if(b)b.remove();}"
-    "h.closeWindow=function(){console.log('__cra_devtools_close');};"
+    "h.closeWindow=function(){console.log('__drift_devtools_close');};"
     // Chrome asks the frontend for a panel or the element picker once it reports loadCompleted
-    // (DevToolsWindow::DoAction); -runDevToolsAction queues on __craRun until then.
-    "var lc=h.loadCompleted;h.loadCompleted=function(){var r=lc&&lc.apply(h,arguments);h.__craLoaded=1;"
-    "var q=h.__craRun||[];h.__craRun=[];q.forEach(function(f){f();});return r;};"
+    // (DevToolsWindow::DoAction); -runDevToolsAction queues on __driftRun until then.
+    "var lc=h.loadCompleted;h.loadCompleted=function(){var r=lc&&lc.apply(h,arguments);h.__driftLoaded=1;"
+    "var q=h.__driftRun||[];h.__driftRun=[];q.forEach(function(f){f();});return r;};"
     // The panel on show, so Console and Network can tell a switch from a close (GitHub #138):
     // the main tab bar is the one with Elements; its selected tab is #tab-<panel>.
     "(function(){var now=null,n=0,w=setInterval(function(){var e=find(document,'#tab-elements'),tabs=e&&e.parentNode;"
     "if(tabs){clearInterval(w);var report=function(){var t=tabs.querySelector('.tabbed-pane-header-tab.selected');"
-    "var p=t&&t.id.indexOf('tab-')==0?t.id.slice(4):null;if(p&&p!==now){now=p;console.log('__cra_devtools_panel:'+p);}};"
+    "var p=t&&t.id.indexOf('tab-')==0?t.id.slice(4):null;if(p&&p!==now){now=p;console.log('__drift_devtools_panel:'+p);}};"
     "report();var later=0;new MutationObserver(function(){clearTimeout(later);later=setTimeout(report,50);})"
     ".observe(tabs,{attributes:true,childList:true,subtree:true,attributeFilter:['class']});return;}"
     "if(++n>200)clearInterval(w);},150);})();"
     "if(!/[?&]can_dock=/.test(location.search)){installClose();return;}"
     "var sent=false;"
-    "h.setInspectedPageBounds=function(b){sent=true;try{console.log('__cra_devtools_bounds:'+JSON.stringify({x:b.x,y:b.y,width:b.width,height:b.height}));}catch(e){}};"
+    "h.setInspectedPageBounds=function(b){sent=true;try{console.log('__drift_devtools_bounds:'+JSON.stringify({x:b.x,y:b.y,width:b.width,height:b.height}));}catch(e){}};"
     // Chrome never hears about docking: the shell owns the layout. The frontend only
     // needs its acknowledgement (DockController waits for it before relayout). Docked, the
     // frontend shows its own close button; undocked, the window's title bar has one.
-    "h.setIsDocked=function(d,cb){console.log('__cra_devtools_docked:'+(d?1:0));removeClose();"
+    "h.setIsDocked=function(d,cb){console.log('__drift_devtools_docked:'+(d?1:0));removeClose();"
     "if(cb)setTimeout(function(){cb();},0);};"
     // Docked frontends re-send the placeholder on resize; an undocked one stays silent.
     "window.dispatchEvent(new Event('resize'));"
-    "requestAnimationFrame(function(){requestAnimationFrame(function(){setTimeout(function(){if(!sent)console.log('__cra_devtools_docked:0');},80);});});"
+    "requestAnimationFrame(function(){requestAnimationFrame(function(){setTimeout(function(){if(!sent)console.log('__drift_devtools_docked:0');},80);});});"
     "})();";
-constexpr char kCloseMessage[] = "__cra_devtools_close";
-constexpr char kPanelMessage[] = "__cra_devtools_panel:";
+constexpr char kCloseMessage[] = "__drift_devtools_close";
+constexpr char kPanelMessage[] = "__drift_devtools_panel:";
 
 class Frontend;
 

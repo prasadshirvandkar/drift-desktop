@@ -1390,7 +1390,7 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
         addSubview(nameLabel)
         dot.actions = ["bounds": NSNull(), "position": NSNull(), "backgroundColor": NSNull(), "hidden": NSNull(), "cornerRadius": NSNull()]
         layer?.addSublayer(dot)
-        registerForDraggedTypes([.craSidebarItem])
+        registerForDraggedTypes([.driftSidebarItem])
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
     }
@@ -1509,7 +1509,7 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
     }
 
     private func draggedID(_ info: NSDraggingInfo) -> UUID? {
-        guard let data = info.draggingPasteboard.data(forType: .craSidebarItem),
+        guard let data = info.draggingPasteboard.data(forType: .driftSidebarItem),
               let d = try? JSONDecoder().decode(SidebarDragItem.self, from: data) else { return nil }
         return d.id
     }

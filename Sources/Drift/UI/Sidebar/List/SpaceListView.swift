@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension NSPasteboard.PasteboardType {
-    static let craSidebarItem = NSPasteboard.PasteboardType(UTType.craSidebarItem.identifier)
+    static let driftSidebarItem = NSPasteboard.PasteboardType(UTType.driftSidebarItem.identifier)
 }
 
 /// A space's pinned and Today list, drawn by AppKit like Arc's sidebar (an AppKit list of
@@ -148,7 +148,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         dropLine.zPosition = 5
         dropLine.opacity = 0
         document.layer?.addSublayer(dropLine)
-        document.registerForDraggedTypes([.craSidebarItem])
+        document.registerForDraggedTypes([.driftSidebarItem])
         autoscroller.anchor = document
         Self.all.add(self)
         sync()
@@ -930,7 +930,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         hoverAt(nil)
         ui.draggingID = id
         let pb = NSPasteboardItem()
-        if let data = try? JSONEncoder().encode(SidebarDragItem(id: id)) { pb.setData(data, forType: .craSidebarItem) }
+        if let data = try? JSONEncoder().encode(SidebarDragItem(id: id)) { pb.setData(data, forType: .driftSidebarItem) }
         let item = NSDraggingItem(pasteboardWriter: pb)
         item.setDraggingFrame(row.bounds, contents: dragImage(of: row))
         row.beginDraggingSession(with: [item], event: event, source: self)
@@ -998,7 +998,7 @@ final class SpaceListView: NSView, NSDraggingSource {
     func dragUpdated(_ info: NSDraggingInfo, entered: Bool) -> NSDragOperation {
         // Rows here set draggingID when the drag starts; a drag from another window only says
         // what it carries through the pasteboard.
-        if entered, let data = info.draggingPasteboard.data(forType: .craSidebarItem),
+        if entered, let data = info.draggingPasteboard.data(forType: .driftSidebarItem),
            let d = try? JSONDecoder().decode(SidebarDragItem.self, from: data), ui.draggingID != d.id {
             ui.draggingID = d.id
         }

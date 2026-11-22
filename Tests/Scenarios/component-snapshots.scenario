@@ -24,7 +24,7 @@ wait 1
 snapshot SpaceHeaderView space-header-collapsed
 drift://debug?collapsePinned=0
 wait 1
-# Drift has no updater: the command bar doesn't offer Check for Updates (Cra's did, X DM, 4 Nov).
+# Drift has no updater: the command bar doesn't offer Check for Updates.
 drift://debug?suggest=check%20for%20up
 expect-log Drift suggest check for up
 reject-log Drift suggest check for up .*command\("checkForUpdates"\)

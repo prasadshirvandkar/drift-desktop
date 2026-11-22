@@ -490,12 +490,12 @@ enum BrowserManagerLifecycleTests {
     @MainActor
     private static func finishSleep(_ browser: DriftBrowser, reasons: String = #"{"reasons":[]}"#,
                                     discard: String? = discardedReply, discardError: String? = nil) async {
-        if browser.replies.contains(where: { $0.method == "Cra.getFreezingState" }) {
-            browser.reply(to: "Cra.getFreezingState", with: reasons)
+        if browser.replies.contains(where: { $0.method == "Drift.getFreezingState" }) {
+            browser.reply(to: "Drift.getFreezingState", with: reasons)
             await drainMainQueue()
         }
-        if browser.replies.contains(where: { $0.method == "Cra.discard" }) {
-            if let discardError { browser.fail("Cra.discard", with: discardError) } else { browser.reply(to: "Cra.discard", with: discard) }
+        if browser.replies.contains(where: { $0.method == "Drift.discard" }) {
+            if let discardError { browser.fail("Drift.discard", with: discardError) } else { browser.reply(to: "Drift.discard", with: discard) }
             await drainMainQueue()
         }
     }
@@ -534,7 +534,7 @@ enum BrowserManagerLifecycleTests {
         let runtimes = ids.map { manager.ensureRuntime(for: $0)! }
         manager.show(ids[11], focus: false)
         for (n, rt) in runtimes.dropLast().enumerated() { rt.hiddenAt = Date(timeIntervalSince1970: Double(n)) }
-        let votes = { runtimes.map { rt in rt.browser.replies.filter { $0.method == "Cra.setFreezingVote" }.count } }
+        let votes = { runtimes.map { rt in rt.browser.replies.filter { $0.method == "Drift.setFreezingVote" }.count } }
         manager.freezeIdleTabs(hiddenLongerThan: 60)
         expect(votes() == [1, 1] + Array(repeating: 0, count: 10) && runtimes[0].freezeVoted && !runtimes[2].freezeVoted,
                "only pages beyond the 10 tabs used last are voted to freeze")
@@ -657,7 +657,7 @@ enum BrowserManagerLifecycleTests {
         manager.sleepIdleTabs(TabSleepPolicy(hiddenFor: 60))
         expect(!rt.browser.replies.contains { $0.method == isolatedProbe }, "a discarded page isn't asked again")
         manager.show(id, focus: false)
-        expect(!rt.discarded && !manager.sleptTabs.contains(id) && rt.browser.replies.contains { $0.method == "Cra.load" },
+        expect(!rt.discarded && !manager.sleptTabs.contains(id) && rt.browser.replies.contains { $0.method == "Drift.load" },
                "showing a discarded tab loads its page at once")
 
         let (call, callRT) = await sleepOne(#"{"reasons":["has an active WebRTC connection"],"connectedReasons":[]}"#)
@@ -666,7 +666,7 @@ enum BrowserManagerLifecycleTests {
         let (popup, popupRT) = await sleepOne(#"{"reasons":[],"connectedReasons":["connected to HID device"]}"#)
         expect(!popupRT.discarded && manager.runtime(for: popup) === popupRT && popupRT.sleepRefusal == "device",
                "a page whose connected page uses a device stays awake")
-        let (old, _) = await sleepOne(error: "'Cra.discard' wasn't found")
+        let (old, _) = await sleepOne(error: "'Drift.discard' wasn't found")
         expect(manager.runtime(for: old) == nil && manager.sleptTabs.contains(old), "a CEF without discard closes the page as before")
         let (busy, busyRT) = await sleepOne(discard: #"{"discarded":false}"#)
         expect(!busyRT.discarded && manager.runtime(for: busy) === busyRT && busyRT.sleepRefusal == "navigating",
@@ -1283,8 +1283,8 @@ enum BrowserManagerLifecycleTests {
         store.items[split.id] = split
         manager.show([copy.id, empty], focused: empty, focus: false)
         expect(!rp.browser.replies.contains { $0.method == "Runtime.evaluate" }, "the pinned tab's video doesn't open in Picture in Picture")
-        expect(rp.browser.replies.contains { $0.method == "Cra.discard" }, "the pinned tab the split copied goes to sleep")
-        rp.browser.reply(to: "Cra.discard", with: discardedReply)
+        expect(rp.browser.replies.contains { $0.method == "Drift.discard" }, "the pinned tab the split copied goes to sleep")
+        rp.browser.reply(to: "Drift.discard", with: discardedReply)
         await drainMainQueue()
         expect(manager.sleptTabs.contains(pinned), "the pinned tab is asleep, its page loads again when selected")
 
@@ -1294,7 +1294,7 @@ enum BrowserManagerLifecycleTests {
         manager.show(video, focus: false)
         manager.show(copy.id, focus: false)
         expect(rv.browser.replies.contains { $0.method.hasSuffix("Runtime.evaluate") }, "leaving another video tab still asks for Picture in Picture")
-        expect(!rv.browser.replies.contains { $0.method == "Cra.discard" }, "and doesn't put it to sleep")
+        expect(!rv.browser.replies.contains { $0.method == "Drift.discard" }, "and doesn't put it to sleep")
         manager.closeAll()
     }
 

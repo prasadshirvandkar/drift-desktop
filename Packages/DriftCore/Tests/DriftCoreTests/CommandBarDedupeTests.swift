@@ -13,10 +13,10 @@ struct CommandBarDedupeTests {
         #expect(CommandBarDedupe.comparableURL("https://www.youtube.com/watch?v=x") == "https://youtube.com/watch?v=x")
     }
 
-    /// Arc 1.171: "semrush" completes to semrush.com/projects, "umami" to umami.kildahl.dk/dashboard.
+    /// Arc 1.171: "semrush" completes to semrush.com/projects, "umami" to umami.example.com/dashboard.
     @Test func completionAddress() {
         #expect(CommandBarDedupe.completionAddress("https://www.semrush.com/projects/") == "semrush.com/projects")
-        #expect(CommandBarDedupe.completionAddress("https://umami.kildahl.dk/dashboard") == "umami.kildahl.dk/dashboard")
+        #expect(CommandBarDedupe.completionAddress("https://umami.example.com/dashboard") == "umami.example.com/dashboard")
         #expect(CommandBarDedupe.completionAddress("https://youtube.com") == "youtube.com")
     }
 

@@ -812,7 +812,7 @@ final class WebKitBrowser: DriftBrowser, WKNavigationDelegate, WKUIDelegate, WKD
                 web.configuration.websiteDataStore.removeData(ofTypes: types, modifiedSince: .distantPast) { [weak self] in
                     self?.reply(completion, "{}", nil)
                 }
-            case "Cra.setFreezingVote", "Cra.load":
+            case "Drift.setFreezingVote", "Drift.load":
                 // WebKit decides when a hidden page sleeps; tab sleeping closes the page instead.
                 reply(completion, "{}", nil)
             default:

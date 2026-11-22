@@ -1,6 +1,6 @@
 # Drift's page probes (theme and background colour, Picture in Picture) answer through Drift Helper,
-# never through the page's console: a site's DevTools showed __cra_bg:, __cra_theme: and
-# __cra_pip: lines on every load. The fixture counts console calls and sees the theme probe run.
+# never through the page's console: a site's DevTools showed __drift_bg:, __drift_theme: and
+# __drift_pip: lines on every load. The fixture counts console calls and sees the theme probe run.
 drift://open?url=file://${FIXTURES}/Pages/console.html
 expect-log loaded file:
 wait 3

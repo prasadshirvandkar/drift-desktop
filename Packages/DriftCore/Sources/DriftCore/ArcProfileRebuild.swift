@@ -44,10 +44,10 @@ public enum ArcProfileRebuild {
     /// one profile, or Drift on more than one space, says nothing about which is which: skipped.
     public static func moves(drift: [DriftSpace], arc: [ArcSpace]) -> [Move] {
         let arcByTitle = Dictionary(grouping: arc) { $0.title.lowercased() }
-        let craCount = Dictionary(grouping: drift) { $0.title.lowercased() }.mapValues(\.count)
+        let driftCount = Dictionary(grouping: drift) { $0.title.lowercased() }.mapValues(\.count)
         return drift.compactMap { space in
             let key = space.title.lowercased()
-            guard space.movable, craCount[key] == 1, let matches = arcByTitle[key],
+            guard space.movable, driftCount[key] == 1, let matches = arcByTitle[key],
                   Set(matches.map(\.folder)).count == 1, let match = matches.first, let folder = match.folder else { return nil }
             return Move(spaceID: space.id, spaceTitle: space.title, folder: folder, profileName: match.name)
         }

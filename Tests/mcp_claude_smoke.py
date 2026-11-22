@@ -13,7 +13,7 @@ parser.add_argument("--claude", default=shutil.which("claude") or "claude")
 options = parser.parse_args()
 folder = Path(tempfile.mkdtemp(prefix="drift-claude-smoke-", dir="/tmp"))
 names = {"tabs_list", "tab_open", "tab_show", "tab_close", "page_read", "page_snapshot", "page_navigate", "page_history", "page_wait", "page_screenshot", "page_pdf", "page_evaluate", "page_click", "page_hover", "page_scroll", "page_type", "page_fill", "page_press", "page_select", "page_drag", "page_upload", "page_download", "download_status", "download_cancel"}
-allowed = ["mcp__cra__" + name for name in sorted(names)]
+allowed = ["mcp__drift__" + name for name in sorted(names)]
 prompt = '''Test the 24 core Drift MCP tools against the isolated synthetic local playground. These actions are authorized. Only localhost 127.0.0.1, no remote sites. Never use JavaScript to click, scroll, focus, select or change fields. All interactions must use the native input tools. Use tools sequentially on each tab, do not replay unconfirmed input.
 1. tabs_list. Read the existing local playground using page_read, then tab_open a NEW tab at the same local origin /. Keep the original open. tab_show the new tab, page_wait for MCP integration, page_snapshot. Find the textbox ref whose label is Your name (possibly uppercase).
 2. page_fill that ref with "Claude native". page_press End. page_type " ✓" into the same ref. page_hover #go then page_click #go.

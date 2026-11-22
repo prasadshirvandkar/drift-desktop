@@ -7,7 +7,7 @@ name: Release
 # Secrets (Settings → Secrets and variables → Actions):
 #   MACOS_CERTIFICATE_P12        base64 of the Developer ID Application .p12
 #   MACOS_CERTIFICATE_PASSWORD   password of that .p12
-#   MACOS_SIGN_IDENTITY          e.g. "Developer ID Application: Victor Kildahl (TEAMID)"
+#   MACOS_SIGN_IDENTITY          e.g. "Developer ID Application: <Your Name> (TEAMID)"
 #   APPLE_ID                     Apple ID used for notarization
 #   APPLE_TEAM_ID                10-character team id
 #   APPLE_APP_PASSWORD           app-specific password for that Apple ID

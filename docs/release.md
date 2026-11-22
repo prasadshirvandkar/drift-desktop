@@ -321,21 +321,24 @@ version. Each stable update is a new tag: fetch it, rebase `chromium/patches`, b
 ## Homebrew
 
 ```sh
-brew install --cask victorkildahl/tap/drift
+brew install --cask prasadshirvandkar/tap/drift
 ```
 
-The cask lives in [VictorKildahl/homebrew-tap](https://github.com/VictorKildahl/homebrew-tap)
-(`Casks/drift.rb`). It installs `Drift.dmg` from the tagged release, so it depends on the
-asset names in [Cutting a release](#cutting-a-release) and on `SHA256SUMS.txt`; it should
-declare `depends_on arch: :arm64`. Naming the tap in full makes Homebrew trust it, so
-there's no `brew trust` step.
+Drift's cask is `packaging/homebrew/drift.rb` in this repository: Apple silicon only
+(`depends_on arch: :arm64`), macOS 14 or later, installing `Drift.dmg` from the tagged release.
+It goes in a tap of Drift's own, [prasadshirvandkar/homebrew-tap](https://github.com/prasadshirvandkar/homebrew-tap)
+as `Casks/drift.rb`; naming the tap in full makes Homebrew trust it, so there's no `brew trust`
+step. Two things come first:
 
-A release needs nothing extra. The tap's `bump-drift.yml` runs every hour, and when
-`releases/latest` has a newer tag it reads that release's `SHA256SUMS.txt`, rewrites the
-version and both checksums and commits. Run it at once with
-`gh workflow run bump-drift.yml -R VictorKildahl/homebrew-tap`. The cask says
-`auto_updates true`, so `brew upgrade` leaves installed copies to Sparkle. Check a cask edit
-with `brew style` and `brew audit --cask --strict --online victorkildahl/tap/drift`.
+- **The tap repository** doesn't exist yet: create it (public) and copy the cask in.
+- **Public release downloads.** This repository is private, and Homebrew downloads without
+  credentials, so the cask's URL answers 404 until releases are published somewhere public (the
+  repository made public, or a public repository the release workflow uploads to).
+
+Each release then needs the cask's `version` and `sha256` set from the release's
+`SHA256SUMS.txt` (by hand, or a workflow in the tap that reads `releases/latest`). Drift has
+no updater, so the cask doesn't say `auto_updates`: `brew upgrade` updates it. Check an edit
+with `brew style` and `brew audit --cask --strict --online prasadshirvandkar/tap/drift`.
 
 Someone who installed from the DMG first gets "there is already an App at
 '/Applications/Drift.app'"; `--adopt` takes that copy over when it's the same version.
@@ -343,6 +346,6 @@ Someone who installed from the DMG first gets "there is already an App at
 **Homebrew's own list.** `brew install --cask drift` needs the cask in
 [Homebrew/homebrew-cask](https://github.com/Homebrew/homebrew-cask). Its audit
 (`brew audit --cask --new --online`) wants the repository to be 30 days old, which
-Drift meets the star bar for a Homebrew cask its own author
+the cask's repository has to meet first, along with the star bar for a cask its own author
 sends (225). Once that's merged, Homebrew's autobump follows the `livecheck` block, the
 tap's workflow can go, and the docs switch to `brew install --cask drift`.

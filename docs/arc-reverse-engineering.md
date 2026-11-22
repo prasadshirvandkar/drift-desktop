@@ -1172,7 +1172,7 @@ Drift does the same with CEF 154, which only offers DevTools as an undockable po
 
 - The Chrome-style DevTools popup is reloaded once with `can_dock=true` (DriftCEF `DevToolsClient::Prepare`).
 - `setInspectedPageBounds` and `setIsDocked` are mirrored to the shell as console messages
-  (`__cra_devtools_bounds:` / `__cra_devtools_docked:`); `setIsDocked` is acknowledged in JS and never
+  (`__drift_devtools_bounds:` / `__drift_devtools_docked:`); `setIsDocked` is acknowledged in JS and never
   reaches Chrome, so Chrome does not try to move the contents itself.
 - The DevTools window spans the card body under the page; the page window is laid over the reported
   placeholder (`MainWindowController.pageRect(forBody:tab:)`), which keeps the placeholder's edge
@@ -3190,7 +3190,7 @@ Reported on #233: in Arc a mouse's back and forward buttons over the sidebar swi
   imported space uses goes to Default, as everything did before.
 - `--load-extension` installs in every profile (`ExtensionService::Init` runs it per profile, and command-line
   installs are never restored from prefs). `extension-profiles.patch` (CEF codecs9) adds
-  `--cra-load-extension-profiles`: for each `--load-extension` path, in order, the profile folders that load it
+  `--drift-load-extension-profiles`: for each `--load-extension` path, in order, the profile folders that load it
   ("Default|Profile <id>") or `*`. An imported extension loads only in the Drift profiles of the Arc profiles that
   had it turned on (extension-profiles.json); one every profile had, or one from an import that bound no profiles,
   still loads everywhere. CDP's `Extensions.loadUnpacked`/`uninstall` only reach the default profile, and a

@@ -191,7 +191,7 @@ public struct PerfSessionInfo: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, launch, startedAt, uptimeSeconds, asleepSeconds, driftVersion, craVersion
+        case id, launch, startedAt, uptimeSeconds, asleepSeconds, driftVersion
         case chromiumVersion, onboarding, firstLaunchAt, previous, writesFiles
     }
 
@@ -202,8 +202,7 @@ public struct PerfSessionInfo: Codable, Equatable, Sendable {
         startedAt = try c.decode(Date.self, forKey: .startedAt)
         uptimeSeconds = try c.decode(Double.self, forKey: .uptimeSeconds)
         asleepSeconds = try c.decodeIfPresent(Double.self, forKey: .asleepSeconds) ?? 0
-        driftVersion = try c.decodeIfPresent(String.self, forKey: .driftVersion)
-            ?? c.decode(String.self, forKey: .craVersion)
+        driftVersion = try c.decode(String.self, forKey: .driftVersion)
         chromiumVersion = try c.decode(String.self, forKey: .chromiumVersion)
         onboarding = try c.decode(Bool.self, forKey: .onboarding)
         firstLaunchAt = try c.decodeIfPresent(Date.self, forKey: .firstLaunchAt)

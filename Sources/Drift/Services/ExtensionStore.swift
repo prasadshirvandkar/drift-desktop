@@ -528,7 +528,7 @@ final class ExtensionStore {
 
     private func savePinned() {
         try? JSONEncoder().encode(pinned).write(to: Self.pinnedFile, options: .atomic)
-        NotificationCenter.default.post(name: .craPinnedExtensionsChanged, object: self)
+        NotificationCenter.default.post(name: .driftPinnedExtensionsChanged, object: self)
     }
 
     // MARK: Toolbar icons (GitHub #9: a pinned extension's button in Drift's monochrome ink)
@@ -813,7 +813,7 @@ final class ExtensionStore {
 }
 
 extension Notification.Name {
-    static let craPinnedExtensionsChanged = Notification.Name("craPinnedExtensionsChanged")
+    static let driftPinnedExtensionsChanged = Notification.Name("driftPinnedExtensionsChanged")
 }
 
 extension ExtensionBadge.RGBA {

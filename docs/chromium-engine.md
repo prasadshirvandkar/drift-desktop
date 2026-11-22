@@ -64,7 +64,7 @@ CEF is three things for Drift: a C++ API over `//content` and `//chrome` (`CefBr
 | Page creation, hosting | `CefBrowserView` + `CefWindow` per tab, views moved into the card | `WebContents::Create`, native view in the card; Browser per Drift window |
 | Navigation, title, URL, loading, favicon, theme colour, status | `CefLoadHandler`, `CefDisplayHandler` | `WebContentsObserver`, `WebContentsDelegate`, `favicon::FaviconDriver` |
 | New tabs, popups, Peek, split, handoff | `OnBeforePopup`, `OnOpenURLFromTab`, CEF chrome delegate patches | `WebContentsDelegate::AddNewContents` / `OpenURLFromTab` on Drift's Browser delegate |
-| CDP (`sendDevToolsMethod`, isolated worlds, the `Cra` domain) | `CefBrowserHost::SendDevToolsMessage` | `content::DevToolsAgentHost::GetOrCreateFor(contents)->AttachClient`; `Cra` domain as a `//chrome` protocol handler |
+| CDP (`sendDevToolsMethod`, isolated worlds, the `Drift` domain) | `CefBrowserHost::SendDevToolsMessage` | `content::DevToolsAgentHost::GetOrCreateFor(contents)->AttachClient`; `Drift` domain as a `//chrome` protocol handler |
 | DevTools, docked and undocked | Chrome's `DevToolsWindow` inside the CEF window | docked: Drift's frontend on `DevToolsUIBindings` in a window over the card's dock; undocked: `DevToolsWindow` |
 | Downloads | CEF download handler + patch for pages without a CEF browser | `DownloadManagerDelegate` from `//chrome` with Drift's destination callback |
 | Permissions, media capture | `CefPermissionHandler` | `permissions::PermissionRequestManager` with Drift's prompt (`PermissionPrompt::Delegate`) |
@@ -85,7 +85,7 @@ CEF is three things for Drift: a C++ API over `//content` and `//chrome` (`CefBr
   `extensions-normal-windows`, `extension-popup-no-popout-wait`, `context-menu-embedded-view`.
 - **Move into Drift's own code (5)**, now that Drift is in Chromium's tree and can implement the
   interfaces instead of patching around CEF: `blocked-popups` (popup blocker observer),
-  `freezing-vote` (the `Cra` CDP domain, a protocol handler), `extensions-action-updates`
+  `freezing-vote` (the `Drift` CDP domain, a protocol handler), `extensions-action-updates`
   (Drift's extension UI reads `ExtensionActionManager` directly, no CDP), `extension-side-panels`,
   `speech-on-device`. Translate's bar, the Chrome half of `translate-ui`, goes the same way.
 - **Stay as patches to Chromium (11)**: `fingerprinting-protection`, `extensions-manifest-v2`,
@@ -219,7 +219,7 @@ they should add little here.
 Ported (1 stub left, `+spikeChromeWindowWithURL:handler:`, an old experiment; `engine/generate_stubs.py` lists them):
 - **DevTools messages** (`-sendDevToolsMethod:`): each page's own DevTools session, trusted as
   CEF's client is; replies to their callers, events to `devToolsEventHandler`. Drift's own
-  `Drift.*` / `Cra.*` methods are answered by the engine (`browser/drift_page_methods.cc`, from
+  `Drift.*` methods are answered by the engine (`browser/drift_page_methods.cc`, from
   `scripts/cef-patches/freezing-vote.patch`): `getHistory`, `restoreHistory`, `load`, `discard`.
   Freezing waits for Chrome's tab helpers on Drift's pages.
 - **Tab history across a relaunch**: a page made with a saved back and forward list restores it

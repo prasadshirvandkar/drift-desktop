@@ -282,7 +282,7 @@ extension EnvironmentValues {
 }
 
 extension UTType {
-    static let craSidebarItem = UTType(exportedAs: "dev.drift.native.sidebar-item")
+    static let driftSidebarItem = UTType(exportedAs: "dev.drift.native.sidebar-item")
 }
 
 struct SidebarDragItem: Codable, Transferable {
@@ -296,6 +296,6 @@ struct SidebarDragItem: Codable, Transferable {
     }
 
     static var transferRepresentation: some TransferRepresentation {
-        CodableRepresentation(contentType: .craSidebarItem)
+        CodableRepresentation(contentType: .driftSidebarItem)
     }
 }

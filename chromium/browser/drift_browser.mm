@@ -1142,7 +1142,7 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
     return;
   }
   // Drift's own methods are answered here (drift_page_methods.h), as the CEF patches answer them.
-  for (NSString* domain in @[ @"Drift.", @"Cra." ]) {
+  for (NSString* domain in @[ @"Drift." ]) {
     if (![method hasPrefix:domain]) {
       continue;
     }
