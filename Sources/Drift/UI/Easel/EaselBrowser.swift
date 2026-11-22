@@ -59,7 +59,6 @@ final class EaselBrowser: DriftBrowser, NativePage {
     }
 
     override var containerView: NSView { container }
-    override var hostWindow: NSWindow? { nil }
     override var currentURL: String { address }
     override var currentTitle: String { MainActor.assumeIsolated { canvas.document.title } }
     override var isLoading: Bool { false }

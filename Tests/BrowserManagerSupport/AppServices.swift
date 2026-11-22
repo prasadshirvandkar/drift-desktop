@@ -105,9 +105,7 @@ enum BrowsingDataClear {
 enum TabSwitcherMetrics { static let thumbnail = NSSize(width: 320, height: 200) }
 enum HitchMonitor { static func mark(_ event: String) {} }
 enum EmbeddedPages {
-    static var viewsByHost: [ObjectIdentifier: [NSView]] = [:]
-    static func isHost(_ window: NSWindow) -> Bool { viewsByHost[ObjectIdentifier(window)] != nil }
-    static func pageViews(of window: NSWindow) -> [NSView]? { viewsByHost[ObjectIdentifier(window)] }
+    static func webContentsView(in root: NSView) -> NSView? { root.subviews.first }
 }
 final class LiveFolderManager {
     static let shared = LiveFolderManager()

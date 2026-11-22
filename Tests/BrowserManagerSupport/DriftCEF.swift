@@ -19,7 +19,6 @@ public final class DriftDownloadInfo {}
 open class DriftBrowser {
     public weak var delegate: DriftBrowserDelegate?
     public let containerView: NSView
-    public var hostWindow: NSWindow?
     public var currentURL: String
     public var currentTitle = ""
     public var isCreated = true
@@ -58,6 +57,7 @@ open class DriftBrowser {
     }
 
     public func close() { closeRequested = true; onClose?() }
+    public func prepareSpare() {}
     public func finishClose() { isClosed = true; delegate?.browserDidClose(self) }
     /// "show" / "close" / "apply <action>", in the order Drift asked.
     public var devToolsRequests: [String] = []

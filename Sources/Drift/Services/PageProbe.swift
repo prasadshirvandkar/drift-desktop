@@ -58,25 +58,17 @@ enum PageProbe {
 
     /// Where Drift put the page: its view's size and whether anything hides it.
     static func viewState(_ rt: TabRuntime) -> String {
-        var views = [rt.browser.containerView]
-        if let host = rt.hostWindow {
-            views = EmbeddedPages.pageViews(of: host) ?? [host.contentView].compactMap { $0 }
-        }
+        let views = [rt.browser.containerView]
         let shown = views.map { v -> String in
             let hidden = sequence(first: v, next: \.superview).contains { $0.isHidden }
             return "\(Int(v.frame.width))x\(Int(v.frame.height))\(hidden ? " hidden" : "")\(v.window == nil ? " no-window" : "")"
         }
         var s = "view=\(shown.joined(separator: ","))"
-        if let host = rt.hostWindow {
-            s += " pageWindow=\(host.isVisible ? "visible" : "not visible")\(EmbeddedPages.isHost(host) ? " embedded" : "") alpha=\(host.alphaValue)"
-        }
         // Chromium reports a page in a covered window as hidden (visibility=hidden), which is
         // fine; hidden in a window on screen is not.
         if let w = views.first?.window {
             s += " window=\(w.occlusionState.contains(.visible) ? "on screen" : "covered")\(NSApp.isActive ? "" : " app=inactive")"
-            // Chromium times the page's frames to the display its own window is on.
             s += " display=\(refreshRate(w.screen))"
-            if let host = rt.hostWindow, host.screen != w.screen { s += " pageDisplay=\(refreshRate(host.screen))" }
         }
         return s
     }

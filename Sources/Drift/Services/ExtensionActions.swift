@@ -61,7 +61,7 @@ final class ExtensionActions {
             HitchMonitor.mark("extension trigger \(extensionID)")
             _ = try await call("Extensions.triggerAction", ["id": extensionID, "targetId": tab])
             HitchMonitor.mark("extension trigger-replied \(extensionID)")
-            placePopup(appearingAfter: before, anchor: anchor, sourceHost: browser.hostWindow)
+            placePopup(appearingAfter: before, anchor: anchor)
             return true
         } catch {
             placingOwnPopup = false

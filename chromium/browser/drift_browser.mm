@@ -1069,9 +1069,8 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
 
 // A spare page: its WebContents with nothing loaded, so the tab that takes it only loads its
 // address and its Back list starts there. No window of its own to wait for.
-- (BOOL)prepareSpare {
+- (void)prepareSpare {
   _spareWaiting = ![self ensureContents] && _waitingForProfile;
-  return YES;
 }
 
 - (BOOL)ensureContents {
@@ -1285,7 +1284,6 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
 }
 
 - (NSView*)containerView { return _containerView; }
-- (NSWindow*)hostWindow { return nil; }
 - (BOOL)isCreated { return _contents.get() != nullptr; }
 - (BOOL)isIncognito { return _incognito; }
 - (NSString*)profilePath { return _profilePath; }

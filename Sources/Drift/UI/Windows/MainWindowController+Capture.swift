@@ -64,33 +64,30 @@ extension MainWindowController {
         if captureOverlay?.parentWindow === window { captureOverlay?.close() }
     }
 
-    /// The focused page on screen, whether its view is embedded in the card or in its own window.
+    /// The focused page on screen.
     private func captureSource(in peek: LittleWindowController?) -> (browser: DriftBrowser, window: NSWindow, rect: NSRect)? {
         let browser: DriftBrowser
         let window: NSWindow
-        let host: NSWindow?
         if let peek {
             guard peek.canCapturePage, let b = peek.browser, let w = peek.window else { return nil }
             browser = b
             window = w
-            host = b.hostWindow
         } else {
             guard let rt = browsers.visibleRuntime, let w = self.window else { return nil }
             browser = rt.browser
             window = w
-            host = rt.hostWindow
         }
         guard browser.isCreated, !browser.isClosed else { return nil }
-        guard let rect = pageScreenRect(browser: browser, host: host) else { return nil }
+        guard let rect = pageScreenRect(browser: browser) else { return nil }
         return (browser, window, rect)
     }
 
     func pageScreenRect(_ rt: TabRuntime) -> NSRect? {
-        pageScreenRect(browser: rt.browser, host: rt.hostWindow)
+        pageScreenRect(browser: rt.browser)
     }
 
-    private func pageScreenRect(browser: DriftBrowser, host: NSWindow?) -> NSRect? {
-        let view = host.flatMap { EmbeddedPages.pageViews(of: $0)?.last } ?? browser.containerView
+    private func pageScreenRect(browser: DriftBrowser) -> NSRect? {
+        let view = browser.containerView
         guard let w = view.window, !view.isHiddenOrHasHiddenAncestor, view.bounds.width > 1, view.bounds.height > 1 else { return nil }
         return w.convertToScreen(view.convert(view.bounds, to: nil))
     }

@@ -27,23 +27,14 @@ enum BrowserManagerLifecycleTests {
     }
 
     /// A two-finger swipe back over a page asks for the tab its view belongs to (#370): the page's
-    /// own Alloy container, its Chrome window, or the views moved out of that window into a card.
+    /// view in the tab's container.
     // promise: #370
     @MainActor
     private static func pageViewTabCase(_ manager: BrowserManager, _ runtime: TabRuntime, tab: UUID) {
         let inContainer = NSView()
         runtime.browser.containerView.addSubview(inContainer)
-        let host = NSWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: true)
-        let inPage = NSView()
-        host.contentView?.addSubview(inPage)
-        runtime.browser.hostWindow = host
-        defer {
-            inContainer.removeFromSuperview()
-            runtime.browser.hostWindow = nil
-            inPage.removeFromSuperview()
-        }
-        expect(manager.visibleTabID(ofPageView: inContainer) == tab && manager.visibleTabID(ofPageView: inPage) == tab,
-               "a page view in the tab's container, or in its Chrome window, is the tab's")
+        defer { inContainer.removeFromSuperview() }
+        expect(manager.visibleTabID(ofPageView: inContainer) == tab, "a page view in the tab's container is the tab's")
         expect(manager.visibleTabID(ofPageView: NSView()) == nil, "a view of no page on screen is no tab's")
     }
 
@@ -365,43 +356,25 @@ enum BrowserManagerLifecycleTests {
 
     // promise: #2 #4
     /// A tab open in another window moves its page over without reloading it (#2), and back to the
-    /// first window when that one is used again (#4): the same runtime, its views reattached.
+    /// first window when that one is used again (#4): the same runtime, its view moved across.
     @MainActor
     private static func embeddedPageHandoffCase() {
-        _ = NSApplication.shared
-        NSApp.setActivationPolicy(.prohibited)
-        let host = NSWindow(contentRect: NSRect(x: -10000, y: -10000, width: 20, height: 20),
-                            styleMask: .borderless, backing: .buffered, defer: true)
-        host.isReleasedWhenClosed = false
-        defer { EmbeddedPages.viewsByHost[ObjectIdentifier(host)] = nil; host.close() }
-        let sourcePane = NSView(), destinationPane = NSView()
-        let compositor = NSView(), input = NSView()
-        sourcePane.addSubview(compositor)
-        host.contentView!.addSubview(input)
-        EmbeddedPages.viewsByHost[ObjectIdentifier(host)] = [compositor, input]
         let store = SidebarStore()
         let id = store.createTab(url: "https://example.test/handoff").id
-        let source = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
-        let runtime = source.ensureRuntime(for: id)!
-        runtime.browser.hostWindow = host
+        let sourceContainer = NSView(), destinationContainer = NSView()
+        let source = BrowserManager(store: store, favicons: FaviconCache(), container: sourceContainer)
+        source.show(id, focus: false)
+        let runtime = source.runtime(for: id)!
+        let page = runtime.browser.containerView
+        expect(page.superview === sourceContainer, "the page's view is in the window showing it")
         let released = source.release(id)!
-        expect(compositor.superview == nil, "release detaches moved-out compositor/input views before CEF closes")
-        expect(input.superview === host.contentView, "release preserves views already in their native host")
-        expect(EmbeddedPages.isHost(host) && EmbeddedPages.pageViews(of: host)?.first === compositor,
-               "release preserves embedded host and cached view identity")
-        let destination = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
-        let observer = Observer()
-        observer.onPageWindowsChanged = {
-            // Model the existing shell callback: reattach cached views to the new pane.
-            guard destination.runtime(for: id) === runtime else { return }
-            for view in EmbeddedPages.pageViews(of: host) ?? [] { destinationPane.addSubview(view) }
-        }
-        destination.delegate = observer
+        expect(page.superview == nil, "release takes the page's view out of the window it leaves")
+        let destination = BrowserManager(store: store, favicons: FaviconCache(), container: destinationContainer)
         destination.takeRuntimeFromOtherWindow = { _ in released }
-        expect(destination.ensureRuntime(for: id) === runtime && compositor.superview === destinationPane
-               && input.superview === destinationPane, "a handoff reuses the same runtime and reattaches its cached views")
+        destination.show(id, focus: false)
+        expect(destination.runtime(for: id) === runtime && page.superview === destinationContainer,
+               "a handoff reuses the same runtime and its view joins the other window")
         destination.unload(id)
-        expect(compositor.superview == nil && input.superview == nil, "unload immediately removes both moved-out drawing and hit-test views")
         runtime.browser.finishClose()
     }
 

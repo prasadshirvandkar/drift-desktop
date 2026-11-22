@@ -122,7 +122,6 @@ final class ExtensionSidePanelController: NSObject, @preconcurrency DriftBrowser
     /// The page's area in window coordinates, nil while the shell shows no panel.
     private var bodyRect: NSRect?
     /// Page windows already made borderless and adopted (weakly keyed by identity; one per browser).
-    private var attachedOnce: Set<ObjectIdentifier> = []
 
     private static let widthKey = "extensionSidePanelWidth"
     static var savedWidth: CGFloat {
@@ -173,7 +172,7 @@ final class ExtensionSidePanelController: NSObject, @preconcurrency DriftBrowser
             let b = DriftBrowser(frame: NSRect(x: 0, y: 0, width: ExtensionSidePanelWidth.initial, height: 600),
                                extensionSidePanelURL: wanted.url, delegate: self, profilePath: profilePath)
             browser = b
-            if let host = b.hostWindow { attach(host) }
+            attach(b)
             Task { [weak self] in await self?.resolvePageTarget(of: b) }
         }
         shell.sidePanelWidth = Self.savedWidth
@@ -189,14 +188,9 @@ final class ExtensionSidePanelController: NSObject, @preconcurrency DriftBrowser
 
     private func closeBrowser() {
         pageTarget = nil
-        attachedOnce.removeAll()
         guard let b = browser else { return }
         browser = nil
-        if let host = b.hostWindow {
-            if let views = EmbeddedPages.pageViews(of: host) { for v in views { v.removeFromSuperview() } }
-            host.parent?.removeChildWindow(host)
-            host.orderOut(nil)
-        }
+        b.containerView.removeFromSuperview()
         b.close()
     }
 
@@ -235,66 +229,27 @@ final class ExtensionSidePanelController: NSObject, @preconcurrency DriftBrowser
 
     // MARK: Page placement
 
-    /// Like a tab's page (MainWindowController.browserManagerPageWindowsChanged): Chrome's window
-    /// stays, borderless and empty, over the panel; its page views move into the card.
-    private func attach(_ host: NSWindow) {
-        guard let mainWindow, attachedOnce.insert(ObjectIdentifier(host)).inserted else { return }
-        host.styleMask.remove([.titled, .resizable])
-        host.styleMask.insert(.fullSizeContentView)
-        ChromiumWindowCorners.setSquare(true, for: host)
-        ChromiumChildHover.setDocked(true, for: host)
-        host.titlebarAppearsTransparent = true
-        host.titleVisibility = .hidden
-        host.isMovable = false
-        host.hasShadow = false
-        host.isOpaque = false
-        host.backgroundColor = .clear
-        if let cv = host.contentView {
-            cv.wantsLayer = true
-            cv.layer?.cornerRadius = DriftMetrics.contentCornerRadius
-            cv.layer?.cornerCurve = .continuous
-            cv.layer?.maskedCorners = cv.isFlipped ? [.layerMinXMaxYCorner, .layerMaxXMaxYCorner] : [.layerMinXMinYCorner, .layerMaxXMinYCorner]
-            cv.layer?.masksToBounds = true
-        }
-        mainWindow.addChildWindow(host, ordered: .above)
-        // Shown and raised under the overlay panels there, or ordered out while the panel has no room.
+    /// The panel page's view goes into the panel, as a tab's page goes into its card.
+    private func attach(_ b: DriftBrowser) {
+        let v = b.containerView
+        v.autoresizingMask = [.width, .height]
+        shell.sidePanel.pageArea.addSubview(v)
         place(bodyRect)
-        if host.isVisible { owner?.sidePanelPageAttached() }
+        owner?.sidePanelPageAttached()
     }
 
     private func place(_ rect: NSRect?) {
         bodyRect = rect
-        guard let mainWindow, let host = browser?.hostWindow, attachedOnce.contains(ObjectIdentifier(host)) else { return }
-        guard let rect else {
-            // The panel does not fit (a narrow window, a page in full screen): out of sight, as
-            // a hidden tab's window is. Left on screen it stayed where the panel was, outside
-            // a window that had just shrunk.
-            host.contentView?.isHidden = true
-            if let views = EmbeddedPages.pageViews(of: host) { for v in views { v.removeFromSuperview() } }
-            if host.isVisible { host.orderOut(nil) }
-            return
-        }
-        // Back from hidden: ordering out can take a child window off its parent.
-        if host.parent !== mainWindow { mainWindow.addChildWindow(host, ordered: .above) }
-        let target = mainWindow.convertToScreen(rect)
-        if host.frame != target { host.setFrame(target, display: false) }
-        if let cv = host.contentView, cv.frame.size != target.size { cv.frame = NSRect(origin: .zero, size: target.size) }
-        host.contentView?.isHidden = false
-        if !host.isVisible {
-            host.orderFront(nil)
-            owner?.sidePanelPageAttached()
-        }
-        guard EmbeddedPages.isEnabled, let views = EmbeddedPages.pageViews(of: host) else { return }
-        EmbeddedPages.markHost(host)
-        let area = shell.sidePanel.pageArea
-        if views.contains(where: { $0.superview !== area }) { for v in views { area.addSubview(v) } }
-        EmbeddedPages.place(views, in: area.bounds)
+        guard let v = browser?.containerView, v.superview === shell.sidePanel.pageArea else { return }
+        // The panel does not fit (a narrow window, a page in full screen): hidden, as a hidden tab's
+        // page is, so Chromium treats it as one.
+        v.isHidden = rect == nil
+        if rect != nil { v.frame = shell.sidePanel.pageArea.bounds }
     }
 
-    /// The panel page's views (embedded in the card), so the window keeps its focus there.
+    /// The panel page's views, so the window keeps its focus there.
     var embeddedViews: [NSView] {
-        guard let host = browser?.hostWindow else { return [] }
-        return EmbeddedPages.pageViews(of: host) ?? []
+        browser.map { [$0.containerView] } ?? []
     }
 
     // MARK: DriftBrowserDelegate
@@ -323,10 +278,6 @@ final class ExtensionSidePanelController: NSObject, @preconcurrency DriftBrowser
     func devToolsHostView(for browser: DriftBrowser) -> NSView? { nil }
     func browser(_ browser: DriftBrowser, didCreateDevToolsView view: NSView) {}
     func browserDidCloseDevTools(_ browser: DriftBrowser) {}
-    func browser(_ browser: DriftBrowser, didCreateHostWindow window: NSWindow) {
-        guard self.browser === browser else { return }
-        attach(window)
-    }
     func browser(_ browser: DriftBrowser, devToolsPageBounds bounds: NSRect) {}
     func browser(_ browser: DriftBrowser, devToolsDocked docked: Bool) {}
     func browser(_ browser: DriftBrowser, handleKeyEvent event: NSEvent) -> Bool { app.handleReservedKey(event) }
@@ -343,11 +294,7 @@ final class ExtensionSidePanelController: NSObject, @preconcurrency DriftBrowser
         self.browser = nil
         state = nil
         pageTarget = nil
-        attachedOnce.removeAll()
-        if let host = browser.hostWindow {
-            if let views = EmbeddedPages.pageViews(of: host) { for v in views { v.removeFromSuperview() } }
-            host.parent?.removeChildWindow(host)
-        }
+        browser.containerView.removeFromSuperview()
         shell.sidePanelWidth = 0
     }
 }

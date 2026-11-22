@@ -1,9 +1,9 @@
 # Tests that pin what a closed issue shipped (scripts/promises.py). Each line: issue, test, hash
 # of its code. Change a test here only when the promise changes on purpose: name the issue and why
 # in the commit, and tell its reporter. Regenerate with scripts/promises.py --update.
-#2     Tests/BrowserManagerLifecycleTests.swift::embeddedPageHandoffCase  81c5bd4fc4f4
+#2     Tests/BrowserManagerLifecycleTests.swift::embeddedPageHandoffCase  54d3f49a7cac
 #2     Tests/StoreTests.swift::windowsShareTheSidebar  9d351f248862
-#4     Tests/BrowserManagerLifecycleTests.swift::embeddedPageHandoffCase  81c5bd4fc4f4
+#4     Tests/BrowserManagerLifecycleTests.swift::embeddedPageHandoffCase  54d3f49a7cac
 #4     Tests/StoreTests.swift::windowsShareTheSidebar  9d351f248862
 #12    Packages/DriftCore/Tests/DriftCoreTests/FavoritesLayoutTests.swift::fourFavoritesMatchArc  cc7c6ee73ef4
 #21    Tests/StoreTests.swift::reopenClosedTabs  1b97b17bcf25
@@ -293,10 +293,6 @@
 #195   Packages/DriftCore/Tests/DriftCoreTests/GlobalShortcutTests.swift::aChordThatTypesIsNeverTakenFromOtherApps  bd3745166304
 #195   Packages/DriftCore/Tests/DriftCoreTests/GlobalShortcutTests.swift::modifiersInCarbonBits  b7cf348a61c2
 #195   Packages/DriftCore/Tests/DriftCoreTests/GlobalShortcutTests.swift::theFirstChordIsTakenWhileTheSettingIsOn  3ccfb2172d01
-#195   Packages/DriftCore/Tests/DriftCoreTests/HiddenFrameReleaseTests.swift::eachHidingReleasesOnce  ad417df96205
-#195   Packages/DriftCore/Tests/DriftCoreTests/HiddenFrameReleaseTests.swift::recentTabsWithinTheCapKeepTheirFrames  4f28f62fe30d
-#195   Packages/DriftCore/Tests/DriftCoreTests/HiddenFrameReleaseTests.swift::tabsHiddenLongerThanTheCullAreDue  736e208e003a
-#195   Packages/DriftCore/Tests/DriftCoreTests/HiddenFrameReleaseTests.swift::tabsPastTheCapAreDueOldestFirst  24718cb8a9fb
 #198   Tests/BrowserManagerLifecycleTests.swift::callPictureInPictureCase  1f8a1bae5ade
 #203   Packages/DriftCore/Tests/DriftCoreTests/WebStoreInstallsTests.swift::folderStopsLoadingWhereTheStoreHasIt  256252fbb56e
 #203   Packages/DriftCore/Tests/DriftCoreTests/WebStoreInstallsTests.swift::onlyStoreCopiesNamedAfterTheirID  7a171bc94ade
@@ -409,8 +405,6 @@
 #260   Packages/DriftCore/Tests/DriftCoreTests/PageDetentHapticsTests.swift::outAndBackTicksAtEachCrossing  a7782ec9fa05
 #260   Packages/DriftCore/Tests/DriftCoreTests/PageDetentHapticsTests.swift::theLibraryIsAPage  2899e52674d0
 #260   Packages/DriftCore/Tests/DriftCoreTests/PageDetentHapticsTests.swift::theRubberBandIsSilent  0876e8fa44de
-#261   Packages/DriftCore/Tests/DriftCoreTests/HiddenFrameReleaseTests.swift::aTabShownWhileDrawingComesBackOpaqueAndOnItsOwn  101e7bb05a05
-#261   Packages/DriftCore/Tests/DriftCoreTests/HiddenFrameReleaseTests.swift::aWindowDrawingForAReleaseIsNeverSeen  06fe8f99e52e
 #262   Packages/DriftCore/Tests/DriftCoreTests/PictureInPictureLayoutTests.swift::centreControlsGrowWithArcsSizeClasses  a12484d4b461
 #262   Tests/Scenarios/pip-never-key.scenario  04a1a31d4b0a
 #264   Packages/DriftCore/Tests/DriftCoreTests/FavoriteClickTests.swift::doubleClickAwayFromItsPageGoesBack  75c285766c80
@@ -640,5 +634,5 @@
 #363   Tests/Scenarios/page-top-click.scenario  627845066e23
 #363   Tests/WindowContentGrabberTests.swift::checkClicksAndDrag  4ed1aa99b31d
 #370   Packages/DriftCore/Tests/DriftCoreTests/BackToReferrerTests.swift::swipingBackOnALinksTabClosesItLikeBack  bad6c6659cd5
-#370   Tests/BrowserManagerLifecycleTests.swift::pageViewTabCase  d94484a1b50b
+#370   Tests/BrowserManagerLifecycleTests.swift::pageViewTabCase  40701a11ff66
 #370   Tests/Scenarios/swipe-back.scenario  076db0cb3472

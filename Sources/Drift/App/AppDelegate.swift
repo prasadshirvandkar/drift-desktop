@@ -62,7 +62,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         SystemAppearance.shared.start()
         installURLEventHandler()
         PerfCEF.install(app: self)
-        DriftCEFRuntime.setChromeHosting(store.settings.chromeEngine)
         DriftCEFRuntime.setDocumentStartScript(PageScript.mainWorld, isolatedScript: PageScript.isolatedWorld, world: PageScript.world)
         DriftCEFRuntime.setNotesPage(NotesPage.html, file: NotesPage.fileURL.path)
         startContentBlocking()
@@ -342,7 +341,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let settings = store.settings
         freezeIdleTabs()
         for w in mainWindows {
-            w.releaseHiddenFrames(now: composition.clock.now)
             if settings.tabSleepTimerEnabled { w.browsers.sleepIdleTabs(.timer(settings.tabSleepAfter)) }
         }
         let pressure = PerfSystemSample.pressure(level: PerfSystemSampler.pressureLevel())
@@ -1176,8 +1174,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 DriftLog.note("today \(label): " + today.joined(separator: " "))
                 return
             }
-            // releaseFrames: hidden tabs' page windows release Chromium's evicted frames now (#195).
-            if dict["releaseFrames"] != nil { for w in mainWindows { w.releaseHiddenFrames(now: composition.clock.now) }; return }
             // A main-thread stall of this many milliseconds, for the performance recorder's tests.
             if let ms = dict["stall"].flatMap(Double.init) { usleep(useconds_t(min(max(ms, 0), 30_000) * 1000)); return }
             if let path = dict["perfReport"] {
@@ -1617,7 +1613,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             // before a swipe back starts, and with go=1 what it does at the end (#370).
             if let label = dict["swipeBack"] {
                 let rt = main.browsers.visibleRuntime
-                let root = rt?.hostWindow.flatMap { EmbeddedPages.pageViews(of: $0)?.last ?? $0.contentView } ?? rt?.browser.containerView
+                let root = rt?.browser.containerView
                 DriftLog.note("swipe back \(label): \(root.map { ChromiumHistorySwipe.debugSwipeBack(in: $0, perform: dict["go"] == "1") } ?? "no tab")")
                 return
             }
@@ -1835,21 +1831,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 store.setSearchEngine(keyword, forSpace: store.focusedSpaceID)
                 return
             }
-            if let spikeURL = dict["chromeSpike"] {
-                DriftCEFRuntime.spikeChromeWindow(withURL: spikeURL) { [weak self] w in
-                    guard let self, let host = self.main.window else { return }
-                    w.styleMask.insert(.fullSizeContentView)
-                    w.titlebarAppearsTransparent = true
-                    w.titleVisibility = .hidden
-                    w.isMovable = false
-                    w.hasShadow = false
-                    host.addChildWindow(w, ordered: .above)
-                    let rect = self.main.shell.webContainer.convert(self.main.shell.webContainer.bounds, to: nil)
-                    w.setFrame(host.convertToScreen(rect), display: true)
-                    w.orderFront(nil)
-                }
-                return
-            }
             // browserWindows=<label>: each browser window's kind, space, tabs (URLs), open tab and frame (#219, #220).
             if let label = dict["browserWindows"] {
                 DriftLog.note("browser windows \(label): count=\(mainWindows.filter { $0.window?.isVisible == true }.count)")
@@ -1932,7 +1913,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                     NSLog("%@", line)
                 }
                 NSLog("Drift windows: liveBrowsers=%ld", DriftCEFRuntime.liveBrowserCount())
-                let summary = "Drift windows: little=\(littleWindows.count) tabs=\(store.allTabs().count) runtimes=\(main.browsers.runtimes.count) hosts=\(main.browsers.runtimes.values.map { $0.browser.hostWindow.map { NSStringFromRect($0.frame) } ?? "nil" })"
+                let summary = "Drift windows: little=\(littleWindows.count) tabs=\(store.allTabs().count) runtimes=\(main.browsers.runtimes.count)"
                 NSLog("%@", summary)
                 return
             }

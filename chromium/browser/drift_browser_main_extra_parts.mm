@@ -223,8 +223,7 @@ void DriftBrowserMainExtraParts::TestBrowser(const std::string& urls) {
   browser.containerView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
   [window.contentView addSubview:browser.containerView];
   [window makeKeyAndOrderFront:nil];
-  LOG(WARNING) << "Drift engine browser: created=" << browser.isCreated
-               << " hostWindow=" << (browser.hostWindow ? "yes" : "none");
+  LOG(WARNING) << "Drift engine browser: created=" << browser.isCreated;
   [browser loadURL:list[0]];
   window_->window = window;
   window_->browser = browser;

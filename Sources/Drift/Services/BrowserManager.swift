@@ -29,8 +29,6 @@ final class TabRuntime {
     var freezeVoted = false
     /// When the page last went off screen (nil while shown); tab sleeping counts from here.
     var hiddenAt: Date?
-    /// The `hiddenAt` its page window last drew for, so Chromium's evicted frame let go (HiddenFrameRelease, #195).
-    var hiddenFrameReleasedFor: Date?
     /// When the page last started or stopped playing sound; tab sleeping waits as long after it.
     var audibleAt: Date?
     /// Immediate sound state for music notes; the speaker's audible state has a 2 s hold.
@@ -58,24 +56,18 @@ final class TabRuntime {
     var translation: PageTranslation?
     /// Pop-ups Chromium's blocker held back on the page (#357), for the blocked pop-ups button.
     var blockedPopups = BlockedPopups()
-    /// Chrome-style hosting: the page's own window (nil until created, or for Alloy).
-    var hostWindow: NSWindow? { browser.hostWindow }
-    /// The page on screen: its own window's frame (Chrome-style hosting), else its view in the card
-    /// (Chromium's own engine, WebKit, Alloy); nil while it isn't showing.
+    /// The page on screen: its view in the card; nil while it isn't showing.
     var pageScreenFrame: NSRect? {
-        if let host = hostWindow { return host.isVisible ? host.frame : nil }
         let view = browser.containerView
         guard let window = view.window, window.isVisible, !view.isHiddenOrHasHiddenAncestor else { return nil }
         return window.convertToScreen(view.convert(view.bounds, to: nil))
     }
-    /// The page's views in Drift's window: those moved out of CEF's page window, or on Chromium's
-    /// engine the page's own view in the card.
+    /// The page's own view in the card (Chromium's WebContentsView).
     var pageViews: [NSView] {
-        if let host = hostWindow { return EmbeddedPages.pageViews(of: host) ?? [] }
-        return EmbeddedPages.webContentsView(in: browser.containerView).map { [$0] } ?? []
+        EmbeddedPages.webContentsView(in: browser.containerView).map { [$0] } ?? []
     }
     /// The Drift window the page shows in.
-    var pageParentWindow: NSWindow? { hostWindow?.parent ?? browser.containerView.window }
+    var pageParentWindow: NSWindow? { browser.containerView.window }
     init(tabID: UUID, browser: DriftBrowser) {
         self.tabID = tabID
         self.browser = browser
@@ -264,7 +256,6 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     /// to a tab): it keeps its history, scroll position and page state.
     @discardableResult
     func adopt(_ browser: DriftBrowser, for tabID: UUID, from origin: String = "a Little Window's") -> TabRuntime {
-        if let host = browser.hostWindow, let parent = host.parent { parent.removeChildWindow(host) }
         browser.containerView.removeFromSuperview()
         browser.delegate = self
         let rt = register(browser: browser, tabID: tabID)
@@ -304,9 +295,6 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         container.addSubview(v)
         runtimes[rt.tabID] = rt
         byBrowser[ObjectIdentifier(rt.browser)] = rt.tabID
-        // CEF creates the page window inside DriftBrowser's init, before the tab is known here,
-        // so didCreateHostWindow could not place it: a background tab's window stayed shown.
-        if rt.browser.hostWindow != nil { delegate?.browserManagerPageWindowsChanged(focus: false) }
     }
 
     /// Gives up a tab's live page so another window can show it. Its DevTools close:
@@ -329,15 +317,6 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         if visibleTabID == tabID { visibleTabID = nil }
         visibleTabIDs.removeAll { $0 == tabID }
         handOffPermissions(of: tabID, browser: rt.browser)
-        if let host = rt.hostWindow {
-            // Embedded page views live in the pane card, outside their host window.
-            // Detach them now; their cached identity remains available for a handoff.
-            if EmbeddedPages.isHost(host), let views = EmbeddedPages.pageViews(of: host) {
-                for view in views where view.superview !== host.contentView { view.removeFromSuperview() }
-            }
-            host.parent?.removeChildWindow(host)
-            host.orderOut(nil)
-        }
         rt.browser.containerView.removeFromSuperview()
         delegate?.browserManagerDevToolsChanged()
         return rt
@@ -380,10 +359,8 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
             rt.sleepProbeAfter = nil
             if rt.freezeVoted { setFreezingVote(rt, false) }
             let v = rt.browser.containerView
-            // Alloy hosting only: the Chromium view moves into its pane. Chrome-style
-            // pages live in their own windows; re-parenting their view makes Chrome
-            // spawn stock windows.
-            if rt.browser.hostWindow == nil, let host = paneHost?(id), v.superview !== host {
+            // The page's view moves into its pane.
+            if let host = paneHost?(id), v.superview !== host {
                 v.removeFromSuperview()
                 host.addSubview(v)
             }
@@ -393,7 +370,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         }
         for (id, other) in runtimes where !newSet.contains(id) {
             other.browser.containerView.isHidden = true
-            if other.browser.hostWindow == nil, other.browser.containerView.superview !== container {
+            if other.browser.containerView.superview !== container {
                 other.browser.containerView.removeFromSuperview()
                 container.addSubview(other.browser.containerView)
             }
@@ -555,10 +532,6 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         ctx.interpolationQuality = .high
         ctx.draw(crop, in: CGRect(x: 0, y: 0, width: outW, height: outH))
         return ctx.makeImage().map { NSImage(cgImage: $0, size: NSSize(width: outW, height: outH)) }
-    }
-
-    func browser(_ browser: DriftBrowser, didCreateHostWindow window: NSWindow) {
-        delegate?.browserManagerPageWindowsChanged(focus: tabID(of: browser) == visibleTabID)
     }
 
     func unload(_ tabID: UUID) {
@@ -879,15 +852,9 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         return id
     }
 
-    /// The tab on screen whose page `view` (Chromium's page view or one inside it) belongs to:
-    /// in its pane's card (EmbeddedPages), in its own Chrome window, or in its Alloy container.
+    /// The tab on screen whose page `view` (Chromium's page view or one inside it) belongs to.
     func visibleTabID(ofPageView view: NSView) -> UUID? {
-        visibleTabIDs.first { id in
-            guard let rt = runtimes[id] else { return false }
-            if view.isDescendant(of: rt.browser.containerView) { return true }
-            guard let host = rt.hostWindow else { return false }
-            return view.window === host || (EmbeddedPages.pageViews(of: host)?.contains { view.isDescendant(of: $0) } ?? false)
-        }
+        visibleTabIDs.first { id in runtimes[id].map { view.isDescendant(of: $0.browser.containerView) } ?? false }
     }
 
     // MARK: Delete browsing data
@@ -1684,16 +1651,10 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     /// CEF's window for the visible tab's DevTools, if any.
     var visibleDevToolsWindow: NSWindow? { visibleTabID.flatMap { devToolsViews[$0]?.window } }
 
-    /// DevTools windows on screen, by tab: every pane's Chrome-style frontend (it docks
-    /// inside its own pane), and an Alloy frontend only for the focused tab (the shell
-    /// has one dock).
+    /// The focused tab's DevTools window on screen (the shell has one dock).
     var visibleDevToolsWindows: [UUID: NSWindow] {
-        var out: [UUID: NSWindow] = [:]
-        for id in visibleTabIDs {
-            guard let w = devToolsViews[id]?.window else { continue }
-            if id == visibleTabID || runtimes[id]?.hostWindow != nil { out[id] = w }
-        }
-        return out
+        guard let id = visibleTabID, let w = devToolsViews[id]?.window else { return [:] }
+        return [id: w]
     }
 
     private func syncDevToolsVisibility() {

@@ -325,7 +325,6 @@ final class ExtensionPageWindow: NSWindow, NSWindowDelegate, @preconcurrency Dri
         v.frame = pageRect
         v.autoresizingMask = [.width, .height]
         contentView?.addSubview(v)
-        if let host = b.hostWindow { attach(host) }
         makeKeyAndOrderFront(nil)
         // Show it even if the page never reports a size.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.alphaValue = 1 }
@@ -366,46 +365,7 @@ final class ExtensionPageWindow: NSWindow, NSWindowDelegate, @preconcurrency Dri
         if let old = pageSize, abs(old.width - size.width) < 1, abs(old.height - size.height) < 1 { return }
         pageSize = size
         setFrame(frame(for: size), display: true)
-        positionHost()
         alphaValue = 1
-    }
-
-    private func attach(_ host: NSWindow) {
-        guard host.parent !== self else { return }
-        // As MainWindowController does for tabs: borderless (a titled window keeps a title
-        // bar strip above the page), the bottom corners following the frame's.
-        host.styleMask.remove([.titled, .resizable])
-        host.styleMask.insert(.fullSizeContentView)
-        ChromiumWindowCorners.setSquare(true, for: host)
-        ChromiumChildHover.setDocked(true, for: host)
-        host.titlebarAppearsTransparent = true
-        host.titleVisibility = .hidden
-        host.isMovable = false
-        host.hasShadow = false
-        host.isOpaque = false
-        host.backgroundColor = .clear
-        if let cv = host.contentView {
-            cv.isHidden = false
-            cv.wantsLayer = true
-            cv.layer?.cornerRadius = 12
-            cv.layer?.cornerCurve = .continuous
-            cv.layer?.maskedCorners = cv.isFlipped ? [.layerMinXMaxYCorner, .layerMaxXMaxYCorner] : [.layerMinXMinYCorner, .layerMaxXMinYCorner]
-            cv.layer?.masksToBounds = true
-        }
-        addChildWindow(host, ordered: .above)
-        positionHost()
-        host.orderFront(nil)
-        host.makeKey()
-        browser?.setFocused(true)
-    }
-
-    private func positionHost() {
-        guard let host = browser?.hostWindow, host.parent === self else { return }
-        let onScreen = convertToScreen(pageRect)
-        if host.frame != onScreen { host.setFrame(onScreen, display: true) }
-        // Chrome leaves its content view where the title bar used to end (22 pt down).
-        let full = NSRect(origin: .zero, size: onScreen.size)
-        if let cv = host.contentView, cv.frame != full { cv.frame = full }
     }
 
     // MARK: Window
@@ -414,15 +374,14 @@ final class ExtensionPageWindow: NSWindow, NSWindowDelegate, @preconcurrency Dri
         topRight = NSPoint(x: frame.maxX, y: frame.maxY)
     }
 
-    /// Like a popup: clicking anywhere else closes it (the page's own window is a child,
-    /// so focus moving into it is not "elsewhere").
+    /// Like a popup: clicking anywhere else closes it.
     func windowDidResignKey(_ notification: Notification) { closeIfFocusLeft() }
 
     private func closeIfFocusLeft() {
         DispatchQueue.main.async { [weak self] in
             guard let self, !self.closing else { return }
             let key = NSApp.keyWindow
-            if key === self || (key != nil && key === self.browser?.hostWindow) { return }
+            if key === self { return }
             self.close()
         }
     }
@@ -431,7 +390,6 @@ final class ExtensionPageWindow: NSWindow, NSWindowDelegate, @preconcurrency Dri
         guard !closing else { return }
         closing = true
         measureTimer?.invalidate()
-        if let host = browser?.hostWindow { removeChildWindow(host); host.orderOut(nil) }
         browser?.close()
         browser = nil
         super.close()
@@ -463,7 +421,6 @@ final class ExtensionPageWindow: NSWindow, NSWindowDelegate, @preconcurrency Dri
     func devToolsHostView(for browser: DriftBrowser) -> NSView? { nil }
     func browser(_ browser: DriftBrowser, didCreateDevToolsView view: NSView) {}
     func browserDidCloseDevTools(_ browser: DriftBrowser) {}
-    func browser(_ browser: DriftBrowser, didCreateHostWindow window: NSWindow) { attach(window) }
     func browser(_ browser: DriftBrowser, devToolsPageBounds bounds: NSRect) {}
     func browser(_ browser: DriftBrowser, devToolsDocked docked: Bool) {}
     func browser(_ browser: DriftBrowser, handleKeyEvent event: NSEvent) -> Bool {

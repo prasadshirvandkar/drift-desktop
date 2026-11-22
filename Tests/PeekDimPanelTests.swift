@@ -39,7 +39,6 @@ enum PeekDimPanelTests {
         }
         expect(dismissed == 2, "both left and right background clicks dismiss Peek")
         checkSidebar(parent, panel)
-        checkPageFocus(parent)
         parent.removeChildWindow(panel)
         panel.close()
         parent.close()
@@ -60,29 +59,6 @@ enum PeekDimPanelTests {
         panel.reposition(covering: PeekLayout.dismissArea(covering: frame, contentMinX: 0), of: parent)
         expect(panel.frame.contains(NSPoint(x: frame.minX + 114, y: frame.midY)), "with the sidebar hidden the page fills the window")
         expect(panel.contentView?.layer?.maskedCorners.contains(.layerMinXMaxYCorner) == true, "all four corners round with the sidebar hidden")
-    }
-
-    @MainActor
-    private static func checkPageFocus(_ parent: NSWindow) {
-        let peek = NSPanel(contentRect: parent.frame.insetBy(dx: 100, dy: 100), styleMask: [.borderless], backing: .buffered, defer: false)
-        let page: NSWindow = FocusTestPage(contentRect: peek.frame, styleMask: [.borderless], backing: .buffered, defer: false)
-        let other: NSWindow = FocusTestPage(contentRect: peek.frame, styleMask: [.borderless], backing: .buffered, defer: false)
-        for window in [peek, page, other] { window.isReleasedWhenClosed = false }
-        parent.addChildWindow(peek, ordered: .above)
-        peek.addChildWindow(page, ordered: .above)
-        ChromiumChildFocus.attach(page)
-        expect(page.canBecomeKey, "the page in Peek keeps keyboard focus")
-        expect(!page.canBecomeMain, "the page in Peek must not take the parent's main-window status and shadow")
-        expect(other.canBecomeMain, "unregistered Chromium windows keep their original focus rules")
-        ChromiumChildFocus.attach(page)
-        expect(!page.canBecomeMain, "reattaching keeps the page from becoming main")
-        peek.removeChildWindow(page)
-        expect(page.canBecomeMain, "a detached page regains its original main-window eligibility")
-        parent.addChildWindow(page, ordered: .above)
-        expect(!page.canBecomeMain, "a page promoted from Peek still belongs to its browser window")
-        parent.removeChildWindow(page)
-        parent.removeChildWindow(peek)
-        for window in [page, other, peek] { window.close() }
     }
 
     @MainActor
@@ -112,9 +88,4 @@ enum PeekDimPanelTests {
 
 enum LittleWindow {
     static func cornerRadius(of window: NSWindow) -> CGFloat { 16 }
-}
-
-final class FocusTestPage: NSWindow {
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { true }
 }

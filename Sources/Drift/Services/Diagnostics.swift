@@ -167,8 +167,7 @@ enum Diagnostics {
             "Reduce transparency: \(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency ? "on" : "off"), increase contrast: \(NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? "on" : "off")",
             "Running from: \(Bundle.main.bundlePath)",
             "Up for: \(Int(ProcessInfo.processInfo.systemUptime / 60)) min (Mac), \(Int(-(NSRunningApplication.current.launchDate ?? Date()).timeIntervalSinceNow / 60)) min (Drift)",
-            "Embedded pages: \(EmbeddedPages.isEnabled), Chrome-style hosting: \(DriftCEFRuntime.chromeHosting())",
-            "Secure DNS: \(DriftCEFRuntime.secureDNSMode().map { SecureDNS(mode: $0, templates: DriftCEFRuntime.secureDNSTemplates() ?? "").line } ?? "unknown")",
+                        "Secure DNS: \(DriftCEFRuntime.secureDNSMode().map { SecureDNS(mode: $0, templates: DriftCEFRuntime.secureDNSTemplates() ?? "").line } ?? "unknown")",
             "",
             "Spaces: \(store.spaces.count), profiles: \(store.profiles.count), tabs: \(store.allTabs().count)",
         ]

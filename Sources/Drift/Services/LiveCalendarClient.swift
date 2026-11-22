@@ -123,7 +123,6 @@ private final class HiddenPage: NSObject, @preconcurrency DriftBrowserDelegate {
         self.answer = answer
         super.init()
         browser = DriftBrowser(frame: NSRect(x: 0, y: 0, width: 800, height: 600), url: url, delegate: self, incognito: false, profilePath: profilePath)
-        if let w = browser?.hostWindow { hide(w) }
         let started = Date()
         let t = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -162,15 +161,8 @@ private final class HiddenPage: NSObject, @preconcurrency DriftBrowserDelegate {
         poll?.invalidate()
         poll = nil
         answer = nil
-        if let w = browser?.hostWindow { w.orderOut(nil) }
         browser?.close()
         browser = nil
-    }
-
-    private func hide(_ w: NSWindow) {
-        w.alphaValue = 0
-        w.ignoresMouseEvents = true
-        w.orderOut(nil)
     }
 
     func browser(_ browser: DriftBrowser, didChangeTitle title: String) {}
@@ -187,7 +179,6 @@ private final class HiddenPage: NSObject, @preconcurrency DriftBrowserDelegate {
     func devToolsHostView(for browser: DriftBrowser) -> NSView? { nil }
     func browser(_ browser: DriftBrowser, didCreateDevToolsView view: NSView) {}
     func browserDidCloseDevTools(_ browser: DriftBrowser) {}
-    func browser(_ browser: DriftBrowser, didCreateHostWindow window: NSWindow) { hide(window) }
     func browser(_ browser: DriftBrowser, devToolsPageBounds bounds: NSRect) {}
     func browser(_ browser: DriftBrowser, devToolsDocked docked: Bool) {}
     func browser(_ browser: DriftBrowser, handleKeyEvent event: NSEvent) -> Bool { false }

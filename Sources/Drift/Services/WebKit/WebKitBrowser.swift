@@ -8,7 +8,7 @@ import WebKit
 ///
 /// It is a DriftBrowser, so BrowserManager, split view, Little Windows, Peek, tab sleeping, the
 /// tab switcher, the sidebar player and Picture in Picture drive it exactly like a Chromium page:
-/// it hosts like Alloy (its view in `containerView`, no `hostWindow`), sends the same delegate
+/// it hosts its view in `containerView` as Chromium's pages do, sends the same delegate
 /// callbacks, and answers the few DevTools Protocol methods Drift calls (`sendDevToolsMethod`) from
 /// WebKit's own API. What WebKit can't do answers an error, and each caller already has a path
 /// for that (a page Chromium can't discard closes instead, for one).
@@ -230,7 +230,6 @@ final class WebKitBrowser: DriftBrowser, WKNavigationDelegate, WKUIDelegate, WKD
     // MARK: State
 
     override var containerView: NSView { container }
-    override var hostWindow: NSWindow? { nil }
     override var currentURL: String {
         MainActor.assumeIsolated { failedURL ?? webView?.url?.absoluteString ?? pendingURL }
     }
