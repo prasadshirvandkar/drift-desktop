@@ -35,6 +35,9 @@ jobs:
       # Release, as users run it: the scenario budgets (the recorder's 0.1 % of a core above all)
       # are a release build's. A debug build's recorder alone costs 0.16–0.22 %.
       - name: Build (release, ad-hoc signed)
+        # The engine is a release asset of this private repository (scripts/fetch-engine.sh).
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: scripts/build.sh
 
       - name: Scenarios

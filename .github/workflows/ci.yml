@@ -68,6 +68,9 @@ jobs:
           key: engine-arm64-${{ hashFiles('scripts/fetch-engine.sh') }}
 
       - name: Build (debug, ad-hoc signed)
+        # The engine is a release asset of this private repository (scripts/fetch-engine.sh).
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: scripts/build.sh debug
 
       - name: Verify bundle

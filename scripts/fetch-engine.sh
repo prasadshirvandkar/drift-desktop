@@ -16,7 +16,7 @@ ENGINE_RELEASE="${ENGINE_RELEASE:-engine-${ENGINE_VERSION}-drift1}"
 # Apple silicon only.
 ARCH=arm64
 # scripts/publish-engine.sh fills these in.
-ENGINE_SHA256_arm64=""
+ENGINE_SHA256_arm64="0236d9c7ced6518180504b6f5e3ac8f5e1fe4368078bdd22b8abb1b7df93ab8d"
 ASSET="drift-engine-${ARCH}.tar.gz"
 ENGINE_ASSET_BASE="${ENGINE_ASSET_BASE:-https://github.com/prasadshirvandkar/drift-desktop/releases/download}"
 URL="${ENGINE_URL:-${ENGINE_ASSET_BASE}/${ENGINE_RELEASE}/${ASSET}}"
@@ -32,8 +32,15 @@ want="$ENGINE_SHA256_arm64"
 echo "Downloading $ASSET from $ENGINE_RELEASE..."
 rm -rf "$DIR-download"
 mkdir -p "$DIR-download"
-curl --fail --location --retry 2 --connect-timeout 15 --silent --show-error \
-  --output "$DIR-download/$ASSET" "$URL"
+# The repository is private: gh downloads with its login (GH_TOKEN in CI), plain curl only works
+# for a public copy or ENGINE_URL.
+if [ -z "${ENGINE_URL:-}" ] && command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
+  gh release download "$ENGINE_RELEASE" --repo "${ENGINE_REPO:-prasadshirvandkar/drift-desktop}" \
+    --pattern "$ASSET" --dir "$DIR-download" --clobber
+else
+  curl --fail --location --retry 2 --connect-timeout 15 --silent --show-error \
+    --output "$DIR-download/$ASSET" "$URL"
+fi
 if [ -n "$want" ]; then
   have="$(shasum -a 256 "$DIR-download/$ASSET" | awk '{print $1}')"
   [ "$have" = "$want" ] || { echo "$ASSET: SHA-256 $have, expected $want" >&2; rm -rf "$DIR-download"; exit 1; }

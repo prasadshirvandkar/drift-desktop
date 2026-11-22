@@ -82,6 +82,8 @@ jobs:
 
       - name: Build, sign, notarize, package
         env:
+          # The engine is a release asset of this private repository (scripts/fetch-engine.sh).
+          GH_TOKEN: ${{ github.token }}
           DRIFT_SIGN_IDENTITY: ${{ steps.cert.outputs.signed == 'true' && secrets.MACOS_SIGN_IDENTITY || '' }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
