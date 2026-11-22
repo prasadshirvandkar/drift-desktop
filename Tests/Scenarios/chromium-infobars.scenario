@@ -1,3 +1,4 @@
+# promise: #241
 # Chrome's infobars on Chromium's own engine (docs/chromium-engine.md, phase 4b). An extension
 # attaches chrome.debugger, as the Playwright MCP bridge does, and Chrome adds its "<extension>
 # started debugging this browser" bar with Cancel to every tab. Chrome draws infobars in its

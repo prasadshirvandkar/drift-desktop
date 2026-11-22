@@ -367,7 +367,7 @@
 #239   Packages/DriftCore/Tests/DriftCoreTests/TabActivationRaiseTests.swift::anExtensionRaisesItsWindowWhenNoOtherBrowserWindowIsInUse  84c7dd450dcf
 #241   Packages/DriftCore/Tests/DriftCoreTests/PageViewInsetsTests.swift::placesTheViewBelowTheBarInTheCard  48a325a3dcb3
 #241   Packages/DriftCore/Tests/DriftCoreTests/PageViewInsetsTests.swift::readsTheBarAboveThePageInEitherSuperview  931098964feb
-#241   Tests/Scenarios/debugger-infobar.scenario  e03c1dea7263
+#241   Tests/Scenarios/chromium-infobars.scenario  6e15b4891670
 #242   Packages/DriftCore/Tests/DriftCoreTests/PeekLayoutTests.swift::aClickOnTheSidebarIsTheSidebars  b85d0fdbe53e
 #242   Packages/DriftCore/Tests/DriftCoreTests/PeekPresenceTests.swift::aPeekGoesWithItsTab  fb3c57b6481b
 #242   Packages/DriftCore/Tests/DriftCoreTests/PeekPresenceTests.swift::aPeekWaitsWhileAnotherTabIsOpenAndComesBackWithItsTab  4d658e9dce94
@@ -605,7 +605,6 @@
 #350   Tests/FloatingSidebarTests.swift::thePanelsStayInsideTheWindow  73d72ca99e68
 #350   Tests/FloatingSidebarTests.swift::theRevealSwingsPastItsEdge  9009fb6ed80f
 #354   Packages/DriftCore/Tests/DriftCoreTests/PageWindowStartTests.swift::aNewPageWindowStartsOnTheWindowInUseNotOnThePrimaryDisplay  383e67250302
-#354   Tests/Scenarios/page-windows-open-on-drift.scenario  a36b6054e6f3
 #356   Packages/DriftCore/Tests/DriftCoreTests/PickedTabsMenuTests.swift::aPinnedRowHasNoArchiveTabsBelow  3669c3a39c8f
 #356   Packages/DriftCore/Tests/DriftCoreTests/PickedTabsMenuTests.swift::anEaselLeavesOutTheTabOnlyRows  7410a015abd9
 #356   Packages/DriftCore/Tests/DriftCoreTests/PickedTabsMenuTests.swift::splitViewIsDimmedPastFourPicks  4195cea97882
