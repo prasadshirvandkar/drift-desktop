@@ -1,0 +1,17 @@
+# Chrome's passkey dialog (docs/chromium-engine.md phase 4b): with no authenticator to answer, a
+# page's request shows Chrome's dialog asking how to sign in, hung from the page in Drift's card (on
+# Chromium's engine Drift hosts Chrome's tab-modal dialogs itself), and it goes when the page
+# withdraws the request. Chrome holds a request until its page is focused: it needs Drift in front.
+requires screen
+budget rss=800 stalls50=10
+drift://open?url=${PAGE}?n=passkeys
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+drift://debug?cdp=Runtime.evaluate&params={"expression":"location.href=location.href.replace('127.0.0.1','localhost');'moving'"}
+wait 3
+drift://debug?cdp=WebAuthn.disable&params={}
+drift://debug?cdp=Runtime.evaluate&params={"expression":"window.ask=new AbortController();navigator.credentials.get({publicKey:{rpId:'localhost',challenge:new Uint8Array(32)},signal:ask.signal}).catch(e=>window.answer=e.name);'asking'"}
+wait 2
+drift://debug?windows=1
+expect-log Drift windows: .*visible=true .*class=NativeWidgetMacNSWindow
+drift://debug?cdp=Runtime.evaluate&params={"expression":"ask.abort();'withdrawn'"}
+wait 1

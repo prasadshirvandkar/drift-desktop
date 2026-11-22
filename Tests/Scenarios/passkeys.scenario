@@ -1,0 +1,17 @@
+# Passkeys (docs/release.md, docs/chromium-engine.md phase 4b). A page makes a passkey and signs
+# in with it, through Chrome's DevTools virtual authenticator, which stands in for Touch ID or a
+# security key (passkey-dialog checks Chrome's own dialog, which needs the page focused). A passkey
+# needs a domain: the page moves from 127.0.0.1 to localhost first.
+budget rss=800 stalls50=10
+drift://open?url=${PAGE}?n=passkeys
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+drift://debug?cdp=Runtime.evaluate&params={"expression":"location.href=location.href.replace('127.0.0.1','localhost');'moving'"}
+wait 3
+drift://debug?cdp=WebAuthn.enable&params={}
+drift://debug?cdp=WebAuthn.addVirtualAuthenticator&params={"options":{"protocol":"ctap2","transport":"internal","hasResidentKey":true,"hasUserVerification":true,"isUserVerified":true}}
+expect-log Drift cdp WebAuthn.addVirtualAuthenticator → .*authenticatorId
+drift://debug?cdp=Runtime.evaluate&params={"expression":"navigator.credentials.create({publicKey:{rp:{name:'Drift',id:'localhost'},user:{id:new Uint8Array([1,2,3,4]),name:'drift',displayName:'Drift'},challenge:new Uint8Array(32),pubKeyCredParams:[{type:'public-key',alg:-7}],authenticatorSelection:{residentKey:'required',userVerification:'required'}}}).then(c=>'passkey:created '+c.type,e=>'passkey:failed '+e.name+' '+e.message)","awaitPromise":true}
+expect-log Drift cdp Runtime.evaluate .*"value":"passkey:created public-key"
+drift://debug?cdp=Runtime.evaluate&params={"expression":"navigator.credentials.get({publicKey:{rpId:'localhost',challenge:new Uint8Array(32),userVerification:'required'}}).then(c=>'passkey:signed-in '+c.type,e=>'passkey:failed '+e.name+' '+e.message)","awaitPromise":true}
+expect-log Drift cdp Runtime.evaluate .*"value":"passkey:signed-in public-key"
+

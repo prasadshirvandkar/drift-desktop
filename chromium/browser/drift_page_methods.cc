@@ -26,6 +26,16 @@
 #include "content/public/browser/restore_type.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
+#include "chrome/browser/picture_in_picture/auto_picture_in_picture_tab_helper.h"
+#include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
+#include "chrome/browser/translate/chrome_translate_client.h"
+#include "components/translate/core/browser/language_state.h"
+#include "components/translate/core/browser/translate_download_manager.h"
+#include "components/translate/core/browser/translate_manager.h"
+#include "components/translate/core/browser/translate_prefs.h"
+#include "content/browser/media/session/media_session_impl.h"
+#include "content/public/browser/media_session.h"
+#include "services/media_session/public/mojom/media_session.mojom.h"
 
 namespace drift {
 
@@ -187,6 +197,141 @@ void Discard(content::WebContents* contents, base::DictValue* result, std::strin
 
 }  // namespace
 
+// The page's media session as Chromium routes it (the frame whose navigator.mediaSession handlers
+// answer), like Arc's media actions (CEF's freezing-vote patch). No params: {"actions":[names],
+// "pictureInPicture":bool}; {"action":name}: runs the page's handler, "handled" false when it has
+// none.
+struct MediaActionName {
+  media_session::mojom::MediaSessionAction action;
+  const char* name;
+};
+constexpr MediaActionName kMediaActions[] = {
+    {media_session::mojom::MediaSessionAction::kPlay, "play"},
+    {media_session::mojom::MediaSessionAction::kPause, "pause"},
+    {media_session::mojom::MediaSessionAction::kPreviousTrack, "previoustrack"},
+    {media_session::mojom::MediaSessionAction::kNextTrack, "nexttrack"},
+    {media_session::mojom::MediaSessionAction::kSeekBackward, "seekbackward"},
+    {media_session::mojom::MediaSessionAction::kSeekForward, "seekforward"},
+    {media_session::mojom::MediaSessionAction::kSkipAd, "skipad"},
+    {media_session::mojom::MediaSessionAction::kStop, "stop"},
+    {media_session::mojom::MediaSessionAction::kToggleMicrophone, "togglemicrophone"},
+    {media_session::mojom::MediaSessionAction::kToggleCamera, "togglecamera"},
+    {media_session::mojom::MediaSessionAction::kHangUp, "hangup"},
+    {media_session::mojom::MediaSessionAction::kPreviousSlide, "previousslide"},
+    {media_session::mojom::MediaSessionAction::kNextSlide, "nextslide"},
+};
+
+void MediaSession(content::WebContents* contents,
+                  const base::DictValue* params,
+                  base::DictValue* result,
+                  std::string* error) {
+  auto* session = static_cast<content::MediaSessionImpl*>(content::MediaSession::GetIfExists(contents));
+  result->Set("pictureInPicture", PictureInPictureWindowManager::GetInstance()->GetWebContents() == contents);
+  const std::string* name = params ? params->FindString("action") : nullptr;
+  if (!name) {
+    base::ListValue actions;
+    for (const auto& entry : kMediaActions) {
+      if (session && session->ShouldRouteAction(entry.action)) {
+        actions.Append(entry.name);
+      }
+    }
+    result->Set("actions", std::move(actions));
+    return;
+  }
+  const MediaActionName* found = nullptr;
+  for (const auto& entry : kMediaActions) {
+    if (*name == entry.name) {
+      found = &entry;
+    }
+  }
+  if (!found) {
+    *error = "unknown media session action";
+    return;
+  }
+  const bool routed = session && session->ShouldRouteAction(found->action);
+  if (routed) {
+    session->DidReceiveAction(found->action);
+  }
+  result->Set("handled", routed);
+}
+
+// Chrome's automatic Picture in Picture (AutoPictureInPictureTabHelper, patches/0019), which Drift
+// drives as its tabs hide and show: {"tab":"hidden"} asks a page in a call to open its window
+// ({"asked":bool}); {"tab":"shown"} closes the window it opened.
+void AutoPictureInPicture(content::WebContents* contents,
+                          const base::DictValue* params,
+                          base::DictValue* result,
+                          std::string* error) {
+  auto* helper = AutoPictureInPictureTabHelper::FromWebContents(contents);
+  const std::string* tab = params ? params->FindString("tab") : nullptr;
+  if (!helper) {
+    *error = "no automatic Picture in Picture for this page";
+    return;
+  }
+  if (tab && *tab == "shown") {
+    helper->OnTabBecameActive();
+    return;
+  }
+  if (!tab || *tab != "hidden") {
+    *error = "tab must be hidden or shown";
+    return;
+  }
+  result->Set("pictureInPicture", PictureInPictureWindowManager::GetInstance()->GetWebContents() == contents);
+  result->Set("asked", helper->DriftOnTabHidden());
+}
+
+// Arc's translate UI, which Drift draws (patches/0020): each method replies with the page's state;
+// getTranslateState adds the languages Chrome translates to; translatePage translates to
+// params.target or the language Chrome picks; neverTranslateSite puts the site on Chrome's
+// never-translate list, or takes it off with params.never false.
+void Translate(content::WebContents* contents,
+               const std::string& method,
+               const base::DictValue* params,
+               base::DictValue* result,
+               std::string* error) {
+  ChromeTranslateClient* client = ChromeTranslateClient::FromWebContents(contents);
+  translate::TranslateManager* manager = client ? client->GetTranslateManager() : nullptr;
+  if (!manager) {
+    *error = "the page has no translate client";
+    return;
+  }
+  if (method == "translatePage") {
+    const std::string* target = params ? params->FindString("target") : nullptr;
+    std::optional<std::string> target_code;
+    if (target && !target->empty()) {
+      target_code = *target;
+    }
+    manager->ShowTranslateUI(std::nullopt, target_code, /*auto_translate=*/true, /*triggered_from_menu=*/true);
+  } else if (method == "revertTranslation") {
+    if (client->GetLanguageState().IsPageTranslated()) {
+      manager->RevertTranslation();
+    }
+  } else if (method == "neverTranslateSite") {
+    const GURL& url = contents->GetLastCommittedURL();
+    if (!url.has_host()) {
+      *error = "the page has no site";
+      return;
+    }
+    std::optional<bool> never = params ? params->FindBool("never") : std::nullopt;
+    std::unique_ptr<translate::TranslatePrefs> prefs = client->GetTranslatePrefs();
+    if (never.value_or(true)) {
+      prefs->AddSiteToNeverPromptList(url.host());
+    } else {
+      prefs->RemoveSiteFromNeverPromptList(url.host());
+    }
+  }
+  *result = client->DriftTranslateState();
+  if (method == "getTranslateState") {
+    std::vector<std::string> codes;
+    translate::TranslateDownloadManager::GetSupportedLanguages(/*translate_allowed=*/true, &codes);
+    base::ListValue languages;
+    for (const std::string& code : codes) {
+      languages.Append(code);
+    }
+    result->Set("languages", std::move(languages));
+  }
+}
+
 bool HandlePageMethod(content::WebContents* contents,
                       const std::string& method,
                       const base::DictValue* params,
@@ -205,6 +350,13 @@ bool HandlePageMethod(content::WebContents* contents,
     SetFreezingVote(contents, params, error);
   } else if (method == "getFreezingState") {
     GetFreezingState(contents, result);
+  } else if (method == "mediaSession") {
+    MediaSession(contents, params, result, error);
+  } else if (method == "autoPictureInPicture") {
+    AutoPictureInPicture(contents, params, result, error);
+  } else if (method == "getTranslateState" || method == "translatePage" || method == "revertTranslation" ||
+             method == "neverTranslateSite") {
+    Translate(contents, method, params, result, error);
   } else {
     return false;
   }

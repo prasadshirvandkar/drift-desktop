@@ -55,6 +55,9 @@
 #include "drift/browser/drift_tab.h"
 #include "drift/browser/drift_menu.h"
 #include "drift/browser/drift_window_tabs.h"
+#include "drift/browser/drift_modal_dialogs.h"
+#include "drift/browser/drift_web_store.h"
+#include "chrome/browser/translate/chrome_translate_client.h"
 #include "drift/browser/drift_dialogs.h"
 #include "chrome/browser/file_select_helper.h"
 #include "chrome/browser/ui/prefs/prefs_tab_helper.h"
@@ -597,6 +600,25 @@ void drift::WatchBlockedPopups() {
   }));
 }
 
+// A page's translate steps and state (patches/0020) to its delegate, which draws Arc's translate
+// UI; a page that isn't Drift's keeps Chrome's.
+static bool TranslateStateChanged(content::WebContents* contents, const std::string& json) {
+  DriftBrowser* browser = drift::BrowserForContents(contents);
+  id<DriftBrowserDelegate> delegate = browser.delegate;
+  if (!browser || ![delegate respondsToSelector:@selector(browser:didChangeTranslateState:)]) {
+    return false;
+  }
+  NSString* state = base::SysUTF8ToNSString(json);
+  dispatch_async(dispatch_get_main_queue(), ^{
+    [delegate browser:browser didChangeTranslateState:state];
+  });
+  return true;
+}
+
+void drift::WatchTranslateStates() {
+  ChromeTranslateClient::SetDriftTranslateStateHandler(&TranslateStateChanged);
+}
+
 bool drift::IsAgentPage(content::WebContents* contents) {
   return BrowserForContents(contents).isAgent;
 }
@@ -654,6 +676,7 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
   std::unique_ptr<drift::DevToolsChannel> _devTools;
   std::unique_ptr<drift::PageHelpers> _helpers;
   std::unique_ptr<drift::DriftTab> _tab;
+  std::unique_ptr<drift::PageDialogHost> _dialogHost;
   NSString* _navigatingURL;
   BOOL _inPictureInPicture;
   BOOL _closedByPage;
@@ -822,6 +845,10 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
     _tab = std::make_unique<drift::DriftTab>(_contents.get());
   }
   _helpers = std::make_unique<drift::PageHelpers>(_contents.get(), self);
+  // Chrome's web-modal dialogs (passkeys, HTTP sign-in) over the page; agent pages show none.
+  if (!_isAgent) {
+    _dialogHost = drift::HostPageDialogs(_contents.get(), _containerView);
+  }
   if (_isAgent) {
     // No permission manager: Chrome turns the page's requests down without asking anyone.
     _agentCapture = _contents->IncrementCapturerCount(gfx::Size(1280, 800), /*stay_hidden=*/true,
@@ -878,11 +905,13 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
 // The Browser made itself the page's delegate: Drift's comes back.
 - (void)joinedStrip {
   _contents->SetDelegate(_events.get());
+  drift::ReattachPageDialogs(_contents.get(), _dialogHost.get());
 }
 
 - (void)takeBackFromStrip:(std::unique_ptr<content::WebContents>)contents {
   _contents.ReturnFromStrip(std::move(contents));
   _contents->SetDelegate(_events.get());
+  drift::ReattachPageDialogs(_contents.get(), _dialogHost.get());
   if (!_isClosed && !_sidePanel) {
     _tab = std::make_unique<drift::DriftTab>(_contents.get());
   }
@@ -934,6 +963,21 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
     base::DictValue result;
     std::string error;
     std::string name = base::SysNSStringToUTF8([method substringFromIndex:domain.length]);
+    // A Web Store install replies once it's over (drift_web_store.mm).
+    if (name == "installFromWebStore") {
+      void (^done)(NSString*, NSString*) = [completion copy];
+      drift::InstallFromWebStore(_contents.get(), parsed ? &*parsed : nullptr,
+                                 base::BindOnce(
+                                     [](void (^reply)(NSString*, NSString*), base::DictValue result, std::string error) {
+                                       if (error.empty()) {
+                                         reply(base::SysUTF8ToNSString(base::WriteJson(result).value_or("{}")), nil);
+                                       } else {
+                                         reply(nil, [NSString stringWithFormat:@"{\"message\":\"%s\"}", error.c_str()]);
+                                       }
+                                     },
+                                     done));
+      return;
+    }
     if (!drift::HandlePageMethod(_contents.get(), name, parsed ? &*parsed : nullptr, &result, &error)) {
       drift::Unported([@"DevTools method " stringByAppendingString:method]);
       error = "not available on this engine yet";
@@ -1174,6 +1218,10 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
     waiting[key](nil, @"page closed");
   }
   _events.reset();
+  if (_contents && _dialogHost) {
+    drift::ReattachPageDialogs(_contents.get(), nullptr);
+  }
+  _dialogHost.reset();
   if (_contents) {
     [_contents->GetNativeView().GetNativeNSView() removeFromSuperview];
     _contents.reset();

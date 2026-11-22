@@ -1,0 +1,190 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
+Date: Sat, 21 Nov 2026 18:05:28 -0800
+Subject: [PATCH] Drift: a page's translate steps and state go to Drift's
+ handler
+
+Drift draws Arc's translate UI itself (CEF's translate-ui patch, with a
+handler in place of CEF's browser delegate).
+---
+ .../translate/chrome_translate_client.cc      | 99 +++++++++++++++++++
+ .../translate/chrome_translate_client.h       | 19 ++++
+ 2 files changed, 118 insertions(+)
+
+diff --git a/chrome/browser/translate/chrome_translate_client.cc b/chrome/browser/translate/chrome_translate_client.cc
+index 82d52651f2..afe1f7634b 100644
+--- a/chrome/browser/translate/chrome_translate_client.cc
++++ b/chrome/browser/translate/chrome_translate_client.cc
+@@ -8,6 +8,8 @@
+ #include <vector>
+ 
+ #include "base/check.h"
++#include "base/json/json_writer.h"
++#include "base/memory/raw_ptr.h"
+ #include "base/command_line.h"
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
+@@ -265,6 +267,93 @@ bool ChromeTranslateClient::IsReadingModeOpen() const {
+   return false;
+ }
+ 
++namespace {
++
++// Drift: see SetDriftTranslateStateHandler.
++ChromeTranslateClient::DriftTranslateStateHandler g_drift_translate_handler =
++    nullptr;
++
++const char* DriftTranslateStepName(translate::TranslateStep step) {
++  switch (step) {
++    case translate::TRANSLATE_STEP_BEFORE_TRANSLATE:
++      return "offer";
++    case translate::TRANSLATE_STEP_TRANSLATING:
++      return "translating";
++    case translate::TRANSLATE_STEP_AFTER_TRANSLATE:
++      return "translated";
++    case translate::TRANSLATE_STEP_AFTER_UNDO:
++      return "reverted";
++    case translate::TRANSLATE_STEP_TRANSLATE_ERROR:
++      return "error";
++  }
++  return "";
++}
++
++class DriftTranslationObserver
++    : public translate::ContentTranslateDriver::TranslationObserver {
++ public:
++  explicit DriftTranslationObserver(ChromeTranslateClient* client)
++      : client_(client) {}
++
++  void OnIsPageTranslatedChanged(content::WebContents* source) override {
++    client_->DriftSendTranslateState("", translate::TranslateErrors::NONE,
++                                     false);
++  }
++  void OnTranslateEnabledChanged(content::WebContents* source) override {
++    client_->DriftSendTranslateState("", translate::TranslateErrors::NONE,
++                                     false);
++  }
++
++ private:
++  raw_ptr<ChromeTranslateClient> client_;
++};
++
++}  // namespace
++
++// static
++void ChromeTranslateClient::SetDriftTranslateStateHandler(
++    DriftTranslateStateHandler handler) {
++  g_drift_translate_handler = handler;
++}
++
++// Sends the state, with `step` empty for a plain state change. False when no
++// handler takes the page, which then keeps Chrome's bubble.
++bool ChromeTranslateClient::DriftSendTranslateState(
++    std::string_view step,
++    translate::TranslateErrors error,
++    bool user_gesture) {
++  if (!g_drift_translate_handler || !web_contents()) {
++    return false;
++  }
++  base::DictValue state = DriftTranslateState();
++  state.Set("step", step);
++  state.Set("error", static_cast<int>(error));
++  state.Set("userGesture", user_gesture);
++  return g_drift_translate_handler(web_contents(),
++                                   base::WriteJson(state).value_or("{}"));
++}
++
++base::DictValue ChromeTranslateClient::DriftTranslateState() {
++  base::DictValue state;
++  if (!translate_manager_ || !web_contents()) {
++    return state;
++  }
++  const translate::LanguageState& language = GetLanguageState();
++  std::string source, target;
++  GetTranslateLanguages(web_contents(), &source, &target,
++                        /*for_display=*/false);
++  const GURL& url = web_contents()->GetLastCommittedURL();
++  state.Set("url", url.spec());
++  state.Set("source", source);
++  state.Set("current", language.current_language());
++  state.Set("target", target);
++  state.Set("available", language.translate_enabled());
++  state.Set("translated", language.IsPageTranslated());
++  state.Set("pending", language.translation_pending());
++  state.Set("neverSite", url.has_host() && GetTranslatePrefs()->IsSiteOnNeverPromptList(url.host()));
++  return state;
++}
++
+ ChromeTranslateClient::ChromeTranslateClient(content::WebContents* web_contents)
+     : content::WebContentsObserver(web_contents),
+       content::WebContentsUserData<ChromeTranslateClient>(*web_contents),
+@@ -286,9 +375,13 @@ ChromeTranslateClient::ChromeTranslateClient(content::WebContents* web_contents)
+               ->GetPrimaryModel())) {
+   translate_driver_->AddLanguageDetectionObserver(this);
+   translate_driver_->set_translate_manager(translate_manager_.get());
++  drift_translation_observer_ = std::make_unique<DriftTranslationObserver>(this);
++  translate_driver_->AddTranslationObserver(drift_translation_observer_.get());
+ }
+ 
+ ChromeTranslateClient::~ChromeTranslateClient() {
++  translate_driver_->RemoveTranslationObserver(
++      drift_translation_observer_.get());
+   translate_driver_->RemoveLanguageDetectionObserver(this);
+   translate_driver_->set_translate_manager(nullptr);
+ #if !BUILDFLAG(IS_ANDROID)
+@@ -432,6 +525,12 @@ bool ChromeTranslateClient::ShowTranslateUI(
+     return false;
+   }
+ 
++  // Drift: its own translate UI.
++  if (DriftSendTranslateState(DriftTranslateStepName(step), error_type,
++                              triggered_from_menu)) {
++    return true;
++  }
++
+   ShowTranslateBubbleResult result = ShowBubble(
+       step, source_language, target_language, error_type, triggered_from_menu);
+   if (result != ShowTranslateBubbleResult::kSuccess &&
+diff --git a/chrome/browser/translate/chrome_translate_client.h b/chrome/browser/translate/chrome_translate_client.h
+index 4a0f5fc95a..673b599cb4 100644
+--- a/chrome/browser/translate/chrome_translate_client.h
++++ b/chrome/browser/translate/chrome_translate_client.h
+@@ -12,6 +12,7 @@
+ #include "base/gtest_prod_util.h"
+ #include "base/i18n/language_tag.h"
+ #include "base/memory/weak_ptr.h"
++#include "base/values.h"
+ #include "build/build_config.h"
+ #include "components/language/core/browser/accept_languages_service.h"
+ #include "components/language/core/browser/url_language_histogram.h"
+@@ -138,12 +139,30 @@ class ChromeTranslateClient
+   // bubble.
+   void UndoTranslate();
+ 
++  // Drift: it draws Arc's translate UI itself. While a handler is set, the
++  // page's translate steps and state go to it as JSON (DriftTranslateState()
++  // with "step", "error" and "userGesture") instead of Chrome's bubble; it
++  // returns false to leave a page to Chrome.
++  using DriftTranslateStateHandler = bool (*)(content::WebContents* contents,
++                                              const std::string& json);
++  static void SetDriftTranslateStateHandler(DriftTranslateStateHandler handler);
++  // The page's languages, whether translation is offered or done, and whether
++  // its site is on the never-translate list.
++  base::DictValue DriftTranslateState();
++  bool DriftSendTranslateState(std::string_view step,
++                               translate::TranslateErrors error,
++                               bool user_gesture);
++
+   // TranslateDriver::LanguageDetectionObserver implementation.
+   void OnLanguageDetermined(
+       const translate::LanguageDetectionDetails& details) override;
+ 
+  private:
+   explicit ChromeTranslateClient(content::WebContents* web_contents);
++
++  // Drift: tells Drift's handler when the translate state changes.
++  std::unique_ptr<translate::ContentTranslateDriver::TranslationObserver>
++      drift_translation_observer_;
+   friend class content::WebContentsUserData<ChromeTranslateClient>;
+   FRIEND_TEST_ALL_PREFIXES(ChromeTranslateClientTest,
+                            LanguageEventShouldRecord);

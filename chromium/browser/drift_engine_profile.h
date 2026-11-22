@@ -43,6 +43,9 @@ void ApplySettings(Profile* profile);
 // How many of Drift's pages have a WebContents.
 long LivePageCount();
 
+// A page's translate state changes go to its delegate (didChangeTranslateState:).
+void WatchTranslateStates();
+
 // An MCP client's windowless page (no ad blocking, prompts or menus).
 bool IsAgentPage(content::WebContents* contents);
 
