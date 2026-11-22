@@ -527,10 +527,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
     }
 
-    func openExternalURL(_ url: String) {
-        // A link from another app soon after starting on a new tab: its tab is what the window
-        // shows, so the bar that was waiting for a new tab goes.
+    /// A link from another app soon after starting on a new tab: its tab is what the window shows,
+    /// so the bar that was waiting for a new tab goes (a plain link, or drift://open).
+    private func closeLaunchCommandBar() {
         if store.settings.startOnNewTab, let m = main, m.commandBar.isOpen, m.selectedTab == nil { m.commandBar.close() }
+    }
+
+    func openExternalURL(_ url: String) {
+        closeLaunchCommandBar()
         if let u = URL(string: url), u.scheme?.lowercased() == "drift" {
             if Self.isUserFacing(u) || UserDefaults.standard.bool(forKey: "scriptingURLs") {
                 handleInternalURL(u)
@@ -994,6 +998,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if let url = q("url") { main.loadInSelectedTab(url) }
         case "open":
             guard let url = q("url") else { break }
+            closeLaunchCommandBar()
             // space=<id> (#168): a real, normal space, as Air Traffic Control routes to; an unknown
             // or incognito one opens where it did before, in the space in use.
             let space = openableSpace(q("space").flatMap(UUID.init(uuidString:)))
