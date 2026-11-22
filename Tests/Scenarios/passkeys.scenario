@@ -5,6 +5,9 @@
 budget rss=800 stalls50=10
 # Scenarios send localhost to WebKit (DRIFT_WEBKIT_HOSTS); a passkey needs Chromium's WebAuthn.
 env DRIFT_WEBKIT_HOSTS=webkit.invalid
+# WebAuthn asks for a visible page, and scenarios run with Drift's window covered: Chromium's own
+# browser tests' switch counts an occluded page as visible (CEF never reported occlusion).
+arg --disable-backgrounding-occluded-windows
 drift://open?url=${PAGE}?n=passkeys
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 drift://debug?cdp=Runtime.evaluate&params={"expression":"location.href=location.href.replace('127.0.0.1','localhost');'moving'"}
