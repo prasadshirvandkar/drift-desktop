@@ -524,7 +524,7 @@
 #315   Packages/DriftCore/Tests/DriftCoreTests/CardFillTests.swift::theInsetStaysElsewhere  0792bf098f82
 #315   Tests/FloatingSidebarTests.swift::noStandInLightsInFullScreen  5cc2f110a378
 #315   Tests/FloatingSidebarTests.swift::revealsOverAFullscreenPage  5fbe0fb46aab
-#315   Tests/Scenarios/fullscreen-hidden-sidebar.scenario  fc9b07f19d54
+#315   Tests/Scenarios/fullscreen-hidden-sidebar.scenario  642db59fec7c
 #316   Packages/DriftCore/Tests/DriftCoreTests/LittleWindowTargetTests.swift::aDeletedSpaceIsForgotten  71824b29401a
 #316   Packages/DriftCore/Tests/DriftCoreTests/LittleWindowTargetTests.swift::aPickedSpaceStaysInItsWindowOnly  5eafb19fe38a
 #316   Packages/DriftCore/Tests/DriftCoreTests/PictureInPictureLayoutTests.swift::followsTheDisplayWhenItIsRearranged  75868ed0986e
