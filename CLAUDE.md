@@ -12,12 +12,11 @@ SwiftUI, tests that fail without the fix) and how. This file holds the layer rul
 |---|---|---|
 | Core | `Packages/DriftCore` | Foundation, CoreGraphics, Observation |
 | App | `Sources/Drift` | DriftCore, AppKit, SwiftUI, DriftCEF |
-| Bridge | `Sources/DriftCEF` | CEF (Objective-C++, seen by Swift through `include/`) |
-| Helper | `Sources/DriftHelper` | CEF (the Chromium subprocess) |
+| Engine interface | `Sources/DriftEngineChromium` | `DriftCEF.h`, implemented in Chromium (`chromium/`, docs/chromium-engine.md) |
 
 DriftCore never imports AppKit, Cocoa, SwiftUI, UIKit or DriftCEF. `scripts/lint.py`
 (`core-platform-import`) fails the build when it does. DriftCore is a package of its own, so
-`swift test --package-path Packages/DriftCore` runs without `vendor/cef`. Every app file sees it
+`swift test --package-path Packages/DriftCore` runs without the engine. Every app file sees it
 through `Sources/Drift/App/DriftCoreExports.swift`.
 
 1. **Decisions go in DriftCore.** Code that decides something without a window or a page (a

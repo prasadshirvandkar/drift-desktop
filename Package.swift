@@ -1,77 +1,42 @@
 // swift-tools-version:5.10
 import PackageDescription
 
-// CEF (Chromium Embedded Framework) lives in vendor/cef, fetched by
-// scripts/fetch-cef.sh, with its C++ wrapper built by CMake into
-// vendor/cef/build/libcef_dll_wrapper. A build for the other CPU (scripts/build.sh with
-// DRIFT_ARCH) points DRIFT_CEF_DIR at that CPU's copy, vendor/cef-<arch>.
-let cefRoot = Context.environment["DRIFT_CEF_DIR"] ?? "\(Context.packageDirectory)/vendor/cef"
+import Foundation
 
-// Same flags CEF uses for its own wrapper (vendor/cef/cmake/cef_variables.cmake),
-// so the ABI of the wrapper classes matches.
-let cefCXXFlags: [String] = [
-    "-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics",
-    "-fobjc-call-cxx-cdtors", "-fno-strict-aliasing",
-    "-Wno-unused-parameter", "-Wno-deprecated-declarations",
-    "-I", cefRoot,
-]
-
-let cefLinkerFlags: [String] = [
-    "-L\(cefRoot)/build/libcef_dll_wrapper",
-]
-
-
-// DRIFT_ENGINE=chromium (scripts/build-drift-chromium.sh, docs/chromium-engine.md): the DriftCEF module
-// is DriftCEF.h alone, its classes in Chromium's own framework instead of CEF's bridge.
-let chromiumEngine = Context.environment["DRIFT_ENGINE"] == "chromium"
-let chromiumFrameworks = Context.environment["DRIFT_CHROMIUM_FRAMEWORKS"] ?? ""
-
-let bridgeTarget: Target = chromiumEngine
-    ? .target(
-        name: "DriftCEF",
-        path: "Sources/DriftEngineChromium",
-        publicHeadersPath: "include",
-        linkerSettings: [
-            .unsafeFlags(["-F", chromiumFrameworks, "-framework", "Drift Framework"]),
-            .linkedFramework("AppKit"),
-        ])
-    : .target(
-        name: "DriftCEF",
-        path: "Sources/DriftCEF",
-        publicHeadersPath: "include",
-        cxxSettings: [.unsafeFlags(cefCXXFlags + ["-fobjc-arc"])],
-        linkerSettings: [
-            .unsafeFlags(cefLinkerFlags),
-            .linkedLibrary("cef_dll_wrapper"),
-            .linkedFramework("AppKit"),
-            .linkedFramework("IOSurface"),
-        ])
+// Drift runs on Chromium's own engine (docs/chromium-engine.md): the DriftCEF module is DriftCEF.h
+// alone, its classes in the engine's "Drift Framework". DRIFT_CHROMIUM_FRAMEWORKS names the
+// engine's Frameworks folder (scripts/build-drift-chromium.sh sets it); without it, the Chromium
+// checkout's build, or the published engine scripts/fetch-engine.sh put in vendor/engine-<arch>.
+func defaultEngineFrameworks() -> String {
+    #if arch(arm64)
+    let arch = "arm64"
+    #else
+    let arch = "x86_64"
+    #endif
+    let checkout = "\(NSHomeDirectory())/chromium.noindex/src/out/Drift/Drift.app/Contents/Frameworks"
+    if FileManager.default.fileExists(atPath: checkout) { return checkout }
+    return "\(Context.packageDirectory)/vendor/engine-\(arch)/Drift.app/Contents/Frameworks"
+}
+let engineFrameworks = Context.environment["DRIFT_CHROMIUM_FRAMEWORKS"] ?? defaultEngineFrameworks()
 
 let package = Package(
     name: "Drift",
     platforms: [.macOS(.v14)],
     products: [
         .executable(name: "Drift", targets: ["Drift"]),
-        .executable(name: "DriftHelper", targets: ["DriftHelper"]),
     ],
-    // Models and decisions that need no AppKit or CEF, with tests that run without vendor/cef.
+    // Models and decisions that need no AppKit or the engine, with tests that run without it.
     dependencies: [.package(path: "Packages/DriftCore")],
     targets: [
-        // Objective-C++ bridge between Swift and CEF, or DriftCEF.h alone on Chromium's engine.
-        bridgeTarget,
-        // Subprocess executable (renderer, GPU, utility...). Bundled five
-        // times as "Drift Helper*.app" inside Drift.app/Contents/Frameworks.
-        .executableTarget(
-            name: "DriftHelper",
-            path: "Sources/DriftHelper",
-            cxxSettings: [.unsafeFlags(cefCXXFlags)],
+        // The engine's Objective-C interface (DriftCEF.h), implemented in Drift Framework.
+        .target(
+            name: "DriftCEF",
+            path: "Sources/DriftEngineChromium",
+            publicHeadersPath: "include",
             linkerSettings: [
-                .unsafeFlags(cefLinkerFlags),
-                .linkedLibrary("cef_dll_wrapper"),
+                .unsafeFlags(["-F", engineFrameworks, "-framework", "Drift Framework"]),
                 .linkedFramework("AppKit"),
-                .linkedFramework("IOSurface"),
-            ]
-        ),
+            ]),
         // The browser itself: AppKit window, SwiftUI sidebar and command bar.
         .executableTarget(
             name: "Drift",
@@ -81,6 +46,5 @@ let package = Package(
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
     ],
-    swiftLanguageVersions: [.v5],
-    cxxLanguageStandard: .cxx20
+    swiftLanguageVersions: [.v5]
 )

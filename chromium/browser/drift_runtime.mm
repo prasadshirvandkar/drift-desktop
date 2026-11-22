@@ -323,6 +323,12 @@ id<NSApplicationDelegate> EmbedderAppDelegate() {
       command_line->AppendSwitchASCII(name, value);
     }
   }
+  // Safe Browsing's key (docs/release.md): scripts/build.sh writes it to Info.plist, and Chromium
+  // reads it from the environment, as CEF's bridge set it.
+  NSString* api_key = [NSBundle.mainBundle objectForInfoDictionaryKey:@"DriftGoogleAPIKey"];
+  if ([api_key isKindOfClass:NSString.class] && api_key.length) {
+    setenv("GOOGLE_API_KEY", api_key.UTF8String, 1);
+  }
   std::vector<const char*> argv;
   for (const std::string& a : args) {
     argv.push_back(a.c_str());
@@ -352,14 +358,6 @@ id<NSApplicationDelegate> EmbedderAppDelegate() {
 }
 
 + (BOOL)anotherInstanceWasNotified {
-  return NO;
-}
-
-+ (void)setChromeHosting:(BOOL)enabled {
-}
-
-// Pages are WebContents in Drift's own views: never Chrome-style windows.
-+ (BOOL)chromeHosting {
   return NO;
 }
 

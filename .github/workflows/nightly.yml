@@ -25,15 +25,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Read pinned CEF version
-        id: cef
-        run: echo "version=$(sed -n 's/^CEF_VERSION="${CEF_VERSION:-\(.*\)}"$/\1/p' scripts/fetch-cef.sh)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache CEF
+      # The engine scripts/publish-engine.sh published: Chromium can't build on a hosted runner.
+      - name: Cache the engine
         uses: actions/cache@v6
         with:
-          path: vendor/cef
-          key: cef-${{ runner.arch }}-${{ steps.cef.outputs.version }}-${{ hashFiles('scripts/fetch-cef.sh') }}
+          path: vendor/engine-arm64
+          key: engine-arm64-${{ hashFiles('scripts/fetch-engine.sh') }}
 
       # Release, as users run it: the scenario budgets (the recorder's 0.1 % of a core above all)
       # are a release build's. A debug build's recorder alone costs 0.16–0.22 %.
@@ -54,7 +51,7 @@ jobs:
             echo "| Scenario | Result | Longest stall / over 50 ms | Memory | Problems |"
             echo "|---|---|---|---|---|"
           } >> "$GITHUB_STEP_SUMMARY"
-          # A fresh runner's first Drift launch pages CEF in from disk on the main thread (1.1–2.7 s
+          # A fresh runner's first Drift launch pages the engine in from disk on the main thread (1.1–2.7 s
           # at start-up, 3–6 Nov) whatever the scenario; one throwaway run first, so the start-up
           # budget measures Drift, not the runner's cold disk.
           scripts/scenario.sh solid-spaces > /dev/null 2>&1 || true

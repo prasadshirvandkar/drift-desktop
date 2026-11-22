@@ -6,7 +6,7 @@
 
 <p align="center">
   A lightweight macOS browser with a sidebar instead of a tab strip.<br>
-  Native Swift and AppKit, on Chromium (CEF), with Chrome extensions.
+  Native Swift and AppKit, on Chromium's own engine, with Chrome extensions.
 </p>
 
 **Drift** is a native Arc-style browser for macOS: sidebar, Spaces, pinned tabs,
@@ -20,7 +20,7 @@ Performance pane) are intentionally out of scope here.
 
 ## Build from source
 
-    scripts/build.sh          # fetches CEF on first run, builds build/Drift.app
+    scripts/build.sh          # builds build/Drift.app (the engine: scripts/build-chromium.sh, or fetched)
     scripts/run.sh            # build if needed, then open
     scripts/dev.sh            # dev loop: debug DriftDev.app, rebuilds + relaunches on save
     scripts/test.sh           # the test suites

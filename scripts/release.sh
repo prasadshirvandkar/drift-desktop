@@ -4,9 +4,9 @@
 # Every release ships Apple silicon (Drift.dmg, Drift.zip) and Intel (Drift-Intel.dmg,
 # Drift-Intel.zip). DRIFT_ARCHS="arm64" (or "x86_64") builds one; the Release workflow runs one
 # per job and merges them. (Drift has no updater since 24b8c61: no appcast.)
-# DRIFT_ENGINE=chromium releases Drift on Chromium's own engine (docs/chromium-engine.md,
-# scripts/build-drift-chromium.sh), from the engine built in ~/chromium.noindex: out/Drift for
-# this Mac's CPU, out/Drift-<arch> for the other.
+# Drift runs on Chromium's own engine (docs/chromium-engine.md): the one built in
+# ~/chromium.noindex (out/Drift for this Mac's CPU, out/Drift-<arch> for the other), or without
+# a checkout the published one (scripts/fetch-engine.sh).
 # Without DRIFT_SIGN_IDENTITY it still produces an ad-hoc build and packages, so
 # the pipeline can be exercised before certificates exist.
 set -euo pipefail
@@ -17,24 +17,11 @@ export DRIFT_BUILD="${DRIFT_BUILD:-$(date +%Y%m%d%H%M)}"
 IDENTITY="${DRIFT_SIGN_IDENTITY:--}"
 ARCHS="${DRIFT_ARCHS:-arm64 x86_64}"
 
-# A release ships the newest stable CEF: Chromium fixes security bugs only in its newest
-# version. DRIFT_ALLOW_OLD_CEF=1 ships the pinned one anyway (an urgent fix while the new CEF
-# is still building); say so in the release notes.
-if [ "${DRIFT_ENGINE:-}" != chromium ] && [ "${DRIFT_ALLOW_OLD_CEF:-}" != 1 ]; then
-  scripts/check-cef-update.sh --check ||
-    { echo "Release stopped: CEF is behind (DRIFT_ALLOW_OLD_CEF=1 to ship it anyway)" >&2; exit 1; }
-fi
-
 rm -rf build/dist
 for ARCH in $ARCHS; do
-  if [ "${DRIFT_ENGINE:-}" = chromium ]; then
-    APP="build/release-chromium/$ARCH/Drift.app"
-    DRIFT_ARCH="$ARCH" DRIFT_CHROMIUM_APP="$PWD/$APP" scripts/build-drift-chromium.sh
-  else
-    DRIFT_ARCH="$ARCH" scripts/build.sh release
-    # build.sh's rule: the host CPU builds build/Drift.app, the other one build/<arch>/Drift.app.
-    if [ "$ARCH" = "$(uname -m)" ]; then APP="build/Drift.app"; else APP="build/$ARCH/Drift.app"; fi
-  fi
+  DRIFT_ARCH="$ARCH" scripts/build.sh release
+  # build.sh's rule: the host CPU builds build/Drift.app, the other one build/<arch>/Drift.app.
+  if [ "$ARCH" = "$(uname -m)" ]; then APP="build/Drift.app"; else APP="build/$ARCH/Drift.app"; fi
   SUFFIX="$(scripts/asset-suffix.sh "$APP")"
 
   if [ "$IDENTITY" != "-" ]; then

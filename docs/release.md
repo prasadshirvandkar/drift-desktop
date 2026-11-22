@@ -129,14 +129,13 @@ scripts/release.sh
 ```
 
 `scripts/release.sh` does this once per CPU (`DRIFT_ARCHS`, default `arm64 x86_64`): it runs
-`build.sh` (sign, innermost first, with the CEF entitlements), notarizes and staples the
+`build.sh` (sign, innermost first, with the engine's entitlements), notarizes and staples the
 app, runs `package.sh` (zip, DMG with an Applications link, checksums), then notarizes and
 staples the DMG, checks it with `spctl` and writes that CPU's appcast. Both CPUs share one
 build number. Without `DRIFT_SIGN_IDENTITY` it produces an ad-hoc build and skips notarization.
 
-`DRIFT_ARCH=x86_64 scripts/build.sh` builds the other CPU on its own: the host CPU keeps
-`vendor/cef` and `build/Drift.app`, the other one gets `vendor/cef-<arch>` (that CPU's CEF,
-read by `Package.swift` through `DRIFT_CEF_DIR`), `build/swiftpm-<arch>` and
+`DRIFT_ARCH=x86_64 scripts/build.sh` builds the other CPU on its own, from that CPU's engine
+(`out/Drift-<arch>` in the Chromium checkout, or `vendor/engine-<arch>`), into
 `build/<arch>/Drift.app`. `build.sh` stops if any executable in the bundle lacks that CPU's
 code. An Intel build runs on Apple silicon under Rosetta, which is enough for a launch
 check; Intel-only problems still need a real Intel Mac.
@@ -169,10 +168,8 @@ The entitlements are the hardened-runtime exceptions Chromium needs (JIT, unsign
 executable memory, library validation off, dyld environment variables), plus camera,
 microphone and location so sites can ask for them.
 
-The helpers run in Chromium's own macOS sandbox (seatbelt): `DriftHelper` enters it through
-`CefScopedSandboxContext` (which loads the framework's `Libraries/libcef_sandbox.dylib`)
-before loading CEF, and `CefSettings.no_sandbox` is off. Renderer, GPU, network, storage
-and audio processes are sandboxed, video capture is not (Chrome's choice too).
+The helpers run in Chromium's own macOS sandbox (seatbelt), as Chrome's do: renderer, GPU,
+network, storage and audio processes are sandboxed, video capture is not (Chrome's choice too).
 
 ## Passkeys
 
@@ -182,7 +179,7 @@ with a provisioning profile, the way Chrome, Arc and Dia ship:
 
 | Entitlement | Turns on |
 |---|---|
-| `keychain-access-groups` = `<team>.dev.drift.native.webauthn` | Chromium's Touch ID passkeys, stored in Drift's keychain group. `scripts/cef-patches/webauthn-keychain-access-group.patch` derives the group from the app's `application-identifier` (Chromium's branding has no team ID). |
+| `keychain-access-groups` = `<team>.dev.drift.native.webauthn` | Chromium's Touch ID passkeys, stored in Drift's keychain group. `chromium/patches/0018` derives the group from the app's `application-identifier` (Chromium's branding has no team ID). |
 | `com.apple.developer.web-browser.public-key-credential` | iCloud Keychain passkeys (Passwords app), through Chromium's own iCloud Keychain code. Managed: Apple must approve it. |
 
 One-time setup, as the Account Holder:
@@ -269,13 +266,13 @@ without a warning.
 2. Locally: `DRIFT_GOOGLE_API_KEY=<key>` next to `DRIFT_SIGN_IDENTITY`. In CI: the
    `DRIFT_GOOGLE_API_KEY` secret. Never commit it.
 
-`build.sh` writes it to Info.plist as `DriftGoogleAPIKey`, and DriftCEF sets
-`GOOGLE_API_KEY` from it before Chromium starts.
+`build.sh` writes it to Info.plist as `DriftGoogleAPIKey`, and the engine sets
+`GOOGLE_API_KEY` from it before Chromium starts (`chromium/browser/drift_runtime.mm`).
 
 The key lives in the Google Cloud project `drift-browser`, restricted to the Safe Browsing
 API. Every install shares its quota: 10,000 list updates and 10,000 lookups a day. A
 running Drift fetches list updates 1–5 minutes after launch and then once a day
-(`scripts/cef-patches/safe-browsing-update-interval.patch`; Chrome uses Google's ~30
+(`chromium/patches/0026`; Chrome uses Google's ~30
 minutes), plus a full-hash lookup when a URL matches a list: about 1–3 updates per
 install per day. An alert policy in the project emails at 7,000 a day; ask for more on
 the API's Quotas page in the Cloud console (the Cloud Quotas API can't). Once the quota
@@ -314,63 +311,26 @@ are the controls. Details and Arc's original are in `docs/arc-reverse-engineerin
   the automatic restart) against a local appcast made with `DRIFT_UPDATE_URL=… scripts/appcast.sh`.
 - Copies from before the updater (0.1.0, 0.1.1) update once by hand: rerun the install line.
 
-## The Chromium engine (CEF)
+## The engine
 
-Drift ships its own CEF build, not Spotify's prebuilt one: Spotify builds leave out
-H.264/AAC, so MP4 and HLS video (X, Instagram, Reddit, news sites) never plays. Codecs
-are a compile-time switch and FFmpeg is linked into the framework, so there is no way
-around building it.
+Drift runs on Chromium's own engine with Drift's code in its tree (`chromium/`,
+[chromium-engine.md](chromium-engine.md)). It is built on a Mac, not in CI: hosted runners can't
+build Chromium in reasonable time.
 
-    scripts/build-cef.sh      # ~80 GB free, several hours; resumes where it stopped
-    scripts/publish-cef.sh    # uploads the archive as pre-release cef-<version>-codecsN
+    scripts/build-chromium.sh     # ~80 GB free, several hours the first time; ninja then rebuilds what changed
+    scripts/publish-engine.sh     # uploads it as pre-release engine-<version>-driftN, pins its SHA-256
+    DRIFT_ARCH=x86_64 scripts/publish-engine.sh   # the Intel engine (out/Drift-x86_64), same release
 
-`build-cef.sh` checks out the same CEF commit `fetch-cef.sh` pins, applies
-`scripts/cef-patches/*.patch` on top of CEF's own patches, and builds an official
-release with `proprietary_codecs=true ffmpeg_branding=Chrome`. `fetch-cef.sh` (and CI,
-keyed on its hash) downloads the published archive into `vendor/cef`, replacing a copy
-from a different source. To change the build without a CEF version bump, bump the
-`codecsN` suffix of `CEF_RELEASE` and publish again. Needs Xcode's Metal toolchain
-(`xcodebuild -downloadComponent MetalToolchain`).
+`build-chromium.sh` applies `chromium/patches` to the checkout in `~/chromium.noindex` (H.264/AAC
+included) and builds `out/Drift`. `scripts/fetch-engine.sh` (and CI, keyed on its hash)
+downloads the published engine into `vendor/engine-<arch>` and checks its SHA-256; `build.sh` uses
+it when there's no checkout. To change the engine without a Chromium version bump, bump the
+`driftN` suffix of `ENGINE_RELEASE` and publish again; commit `fetch-engine.sh` with the new
+checksums.
 
-**Patch rounds and Intel.** Once `build-cef.sh` has built a version, a new or changed
-patch goes through `rebuild-cef.sh`, which builds from that checkout for both CPUs
-(minutes each) and never reruns CEF's patcher (rerunning it compiles Web Push out). The
-Intel (`macosx64`) build is cross-compiled on the same Mac from the same sources, in its
-own `out/Release_GN_x64` (~12 GB; the first one compiles everything):
-
-    scripts/rebuild-cef.sh [arm64] [x64]           # both when no CPU is given
-    scripts/publish-cef.sh                         # arm64 asset
-    CEF_ARCH=macosx64 scripts/publish-cef.sh       # Intel asset, same release
-
-**Staying current.** Chromium only ships security fixes for its newest version. The
-"CEF updates" workflow (`.github/workflows/cef-updates.yml`, daily, free Linux runner)
-runs `scripts/check-cef-update.sh`: when Spotify's index lists a newer stable CEF for
-macOS arm64, it opens one "Chromium engine update available" issue, assigned to the repo
-owner, with the exact command. The build itself runs on the Mac, because GitHub's free
-macOS runners are too small (3 cores, 14 GB disk, 6 hour jobs) and larger ones are billed:
-
-    scripts/update-cef.sh <cef_version>   # build + publish arm64 and x64, pin, rebuild Drift
-
-A same-major update reuses the checkout: `build-cef.sh` moves it to the new Chromium tag
-itself, and ninja recompiles nearly everything (about 2½ hours on the M2 Max). A new Chromium
-major needs a fresh checkout as well. Then test `build/Drift.app`, commit `scripts/fetch-cef.sh`, close the
-issue and tag a release.
-
-**A release ships the newest CEF.** Pushing a `vX.Y.Z` tag from Claude Code runs
-`scripts/check-cef-release-hook.sh` (in `.claude/settings.json`), and `scripts/release.sh` (so the
-Release workflow too) runs `scripts/check-cef-update.sh --check` before it builds. Both stop the
-release when Spotify's index lists a newer stable CEF than `fetch-cef.sh` pins; the hook also
-stops it when the pinned `CEF_RELEASE` lacks the arm64 or the Intel archive. The Chromium version
-decides first: a CEF on a newer Chromium is an update whatever its own number, and a later CEF on
-the same Chromium is one too. A later CEF on an *older* Chromium is not, since building it would take
-Chromium back. That happens when Drift pins CEF's branch head on a newer Chromium patch than Spotify
-built (156.0.27 on .96, while Spotify's 156.0.28 is on .88, #355). For such a CEF, look at its
-CEF-only commits with `gh api repos/chromiumembedded/cef/compare/<ours>...<theirs>`.
-`DRIFT_ALLOW_OLD_CEF=1` ships the pinned CEF anyway, for an urgent fix while the new one builds.
-In CI that's the repository variable `DRIFT_ALLOW_OLD_CEF` = `1` (Settings → Secrets and variables →
-Actions → Variables, or `gh variable set DRIFT_ALLOW_OLD_CEF --body 1`), which the Release workflow
-passes to `release.sh`. Delete it once the release is out, so the next one is checked again. It also
-fits a newer CEF on the same Chromium that changes nothing on macOS (check the compare above).
+**A release ships the newest stable Chromium**: Chromium fixes security bugs only in its newest
+version. Each stable update is a new tag: fetch it, rebase `chromium/patches`, build, test
+`build/Drift.app` (the scenarios), publish both CPUs' engines and release.
 
 ## Homebrew
 

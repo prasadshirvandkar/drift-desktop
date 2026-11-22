@@ -10,11 +10,10 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 default:
     @{{just_executable()}} --justfile {{quote(justfile())}} --list --unsorted
 
-# Downloads the pinned CEF and Sparkle into vendor/ (build does this too)
+# Downloads the published engine into vendor/engine-<arch> (build does this without a Chromium checkout)
 [group('build')]
 fetch:
-    scripts/fetch-cef.sh
-    scripts/fetch-sparkle.sh
+    scripts/fetch-engine.sh
 
 # Builds build/Drift.app; `debug` for a debug build
 [group('build')]
@@ -31,7 +30,7 @@ run *args:
 dev *args:
     scripts/dev.sh "$@"
 
-# What CI runs on every pull request, in seconds, no CEF needed; `core` for DriftCore only
+# What CI runs on every pull request, in seconds, no engine needed; `core` for DriftCore only
 [group('test')]
 test *args:
     scripts/test.sh "$@"
@@ -86,22 +85,12 @@ appcast *args:
 release version:
     DRIFT_VERSION="$1" scripts/release.sh
 
-# Is a newer stable CEF out? Prints only; the daily workflow opens the issue
-[group('cef')]
-check-cef-update:
-    scripts/check-cef-update.sh --dry-run
+# Builds Chromium with Drift's patches into ~/chromium.noindex (~80 GB, hours; ninja then rebuilds what changed)
+[group('engine')]
+build-engine:
+    scripts/build-chromium.sh
 
-# Builds the pinned CEF from source with H.264/AAC and scripts/cef-patches (~80 GB, hours)
-[group('cef')]
-build-cef:
-    scripts/build-cef.sh
-
-# Uploads that build as the pre-release cef-<version>-codecsN
-[group('cef')]
-publish-cef:
-    scripts/publish-cef.sh
-
-# Moves Drift to <cef_version>: build, publish, pin, rebuild
-[group('cef')]
-update-cef cef_version:
-    scripts/update-cef.sh "$1"
+# Uploads that build as the pre-release engine-<version>-driftN and pins its SHA-256 in fetch-engine.sh
+[group('engine')]
+publish-engine:
+    scripts/publish-engine.sh

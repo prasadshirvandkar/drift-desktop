@@ -1,12 +1,12 @@
 #!/bin/bash
 # Drift on Chromium's own engine (docs/chromium-engine.md): build/Drift-Chromium.app.
 # Needs the engine built first (scripts/build-chromium.sh), with Drift's branding
-# (chromium/patches/0023): Chromium builds Drift.app, Drift Framework.framework and the
+# (chromium/patches/0023), or without a checkout the published one (scripts/fetch-engine.sh): Chromium builds Drift.app, Drift Framework.framework and the
 # Drift Helper (…).app helpers, dev.drift.native and dev.drift.native.helper…. The bundle is
 # that app with Drift's executable and resources, and Drift's Info.plist with the keys Chrome
 # reads added.
 #
-#   CHROMIUM_DIR          the checkout (default ~/chromium.noindex)
+#   CHROMIUM_DIR          the checkout (default ~/chromium.noindex; without one, vendor/engine-<arch>)
 #   DRIFT_ARCH            arm64 or x86_64 (default this Mac's): the engine from out/Drift for this
 #                         Mac's CPU, out/Drift-<arch> for the other (CHROMIUM_OUT overrides)
 #   DRIFT_CHROMIUM_APP    where the app goes (default build/Drift-Chromium.app; a release names
@@ -28,11 +28,16 @@ ARCH="${DRIFT_ARCH:-$(uname -m)}"
 case "$ARCH" in arm64|x86_64) ;; *) echo "DRIFT_ARCH must be arm64 or x86_64, not $ARCH" >&2; exit 1 ;; esac
 if [ "$ARCH" = "$(uname -m)" ]; then DEFAULT_OUT=out/Drift; else DEFAULT_OUT="out/Drift-$ARCH"; fi
 ENGINE_APP="$CHROMIUM_DIR/src/${CHROMIUM_OUT:-$DEFAULT_OUT}/Drift.app"
+# Without a checkout, the published engine (scripts/fetch-engine.sh), as CI builds.
+if [ ! -d "$ENGINE_APP" ] && [ -z "${CHROMIUM_OUT:-}" ]; then
+  DRIFT_ARCH="$ARCH" "$ROOT/scripts/fetch-engine.sh"
+  ENGINE_APP="$ROOT/vendor/engine-$ARCH/Drift.app"
+fi
 [ -d "$ENGINE_APP" ] || { echo "No $ENGINE_APP: run scripts/build-chromium.sh first (with Drift's branding)." >&2; exit 1; }
 VERSION="${DRIFT_VERSION:-0.0.0-dev}"
 BUILD_NUMBER="${DRIFT_BUILD:-$(date +%Y%m%d%H%M)}"
 
-export DRIFT_ENGINE=chromium DRIFT_CHROMIUM_FRAMEWORKS="$ENGINE_APP/Contents/Frameworks"
+export DRIFT_CHROMIUM_FRAMEWORKS="$ENGINE_APP/Contents/Frameworks"
 if [ "$ARCH" = "$(uname -m)" ]; then
   SWIFT_ARGS=(-c "${CONFIGURATION:-release}" --product Drift --scratch-path "$ROOT/.build-chromium")
 else

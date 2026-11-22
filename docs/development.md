@@ -6,7 +6,7 @@ Notes for working on the code. How to send a change is in
 
 ## Build
 
-    scripts/build.sh          # fetches CEF on first run, builds build/Drift.app
+    scripts/build.sh          # builds build/Drift.app around the engine
     scripts/build.sh debug    # debug build
     scripts/run.sh            # build if needed, then open; --rebuild [debug] forces a build
     scripts/dev.sh            # dev loop: debug DriftDev.app, rebuilds + relaunches on save (~4 s)
@@ -17,26 +17,22 @@ Notes for working on the code. How to send a change is in
 `just build debug` runs `scripts/build.sh debug`. CI calls the scripts directly, and so can
 you.
 
-Requirements: macOS 14+ on Apple silicon, Xcode 16+, CMake (`brew install cmake`), about
-1 GB of disk for CEF and the build products. `DRIFT_ARCH=x86_64 scripts/build.sh` cross-compiles the
-Intel app into `build/x86_64/Drift.app` (another ~1 GB); every release ships both.
-
-`scripts/fetch-cef.sh` pins the CEF version and downloads it into `vendor/cef` (not
-committed). It fetches Drift's own CEF build, made by `scripts/build-cef.sh` with H.264/AAC
-and the patches in `scripts/cef-patches` and published as a `cef-*` release by
-`scripts/publish-cef.sh`; `CEF_URL` points it at Spotify's stock build instead. A daily workflow (`.github/workflows/cef-updates.yml`) opens an
-issue when a newer stable CEF is out; `scripts/update-cef.sh` moves the pin.
-If the release download fails, `scripts/download-cef.py` retrieves the same Drift asset
-through GitHub's public API and verifies its published SHA-256 before unpacking.
-Custom `CEF_URL` downloads never fall back to a different Drift build.
+Requirements: macOS 14+ on Apple silicon, Xcode 16+, and the engine: Chromium with Drift's
+patches ([chromium-engine.md](chromium-engine.md)). `scripts/build-chromium.sh` builds it in
+`~/chromium.noindex` (several hours and about 80 GB the first time; ninja then rebuilds what
+changed). Without that checkout, `scripts/fetch-engine.sh` downloads the published one into
+`vendor/engine-<arch>` (not committed) and checks its SHA-256; `scripts/build.sh` does so itself.
+`scripts/publish-engine.sh` publishes a new engine build as an `engine-*` release and pins it.
+`DRIFT_ARCH=x86_64 scripts/build.sh` builds the Intel app into `build/x86_64/Drift.app` from that
+CPU's engine; every release ships both.
 
 ## Layout
 
 - `Sources/Drift` — the app: `App` (delegate, key bindings), `Services` (sidebar store,
   persistence, import, updates, extensions, live folders), `UI` (sidebar, command bar, split
   view, windows, settings, onboarding)
-- `Sources/DriftCEF` — Objective-C++ bridge between Swift and CEF
-- `Sources/DriftHelper` — Chromium subprocess executable
+- `Sources/DriftEngineChromium` — `DriftCEF.h`, the engine's interface to Swift; Chromium implements it
+- `chromium/` — Drift's code inside Chromium (`//drift`) and its patches
 - `Sources/Drift/Services/WebKit` — the WebKit page that DRM services open in
   ([protected-media.md](protected-media.md))
 - `Packages/DriftCore` — models and decisions with no AppKit or Chromium (the sidebar model,
@@ -45,10 +41,10 @@ Custom `CEF_URL` downloads never fall back to a different Drift build.
   The layer rules are in [CLAUDE.md](../CLAUDE.md)
 - `Tests/` — the harnesses that compile production files against fakes, and the smoke test
 - `resources/` — app icon, brand PNGs, the ad and tracker blocklist with its licence notices
-- `scripts/` — build, release, CEF and test tooling; `scripts/clips` records release clips
+- `scripts/` — build, release, engine and test tooling; `scripts/clips` records release clips
 - `docs/arc-reverse-engineering.md` — what was learned from Arc and how
 - `docs/release.md` — signing, notarization and the release workflow
-- `vendor/cef` — CEF binary distribution (fetched, not committed)
+- `vendor/engine-<arch>` — the published engine (fetched, not committed)
 
 Data lives in `~/Library/Application Support/Drift`: the sidebar and archive as JSON,
 `keybindings.json`, each tab's back and forward list in `PageHistory/`, cached favicons, the logs
@@ -94,12 +90,12 @@ the save panel.
 
 [testing.md](testing.md) has the rules, the layers, the gates and how to write a scenario.
 
-CI runs the same tests on every pull request and push to main (no CEF download), once, through
+CI runs the same tests on every pull request and push to main (no engine download), once, through
 `scripts/coverage.py` plus `scripts/lint.py`, and the smoke test on the app it builds. A change
 to Markdown or `docs/` alone runs nothing.
 
 - `Packages/DriftCore` (`swift test --package-path Packages/DriftCore`): a package of its own, so
-  its tests build without `vendor/cef`. Code that decides something without a window or a
+  its tests build without the engine. Code that decides something without a window or a
   page belongs here, with a test: a layout rule, a mapping from Arc's or Chromium's files,
   a policy. Expected values for anything copied from Arc come from Arc's measurements in
   `docs/arc-reverse-engineering.md`; fixtures hold Arc's own JSON, trimmed to what is read.
@@ -116,7 +112,7 @@ to Markdown or `docs/` alone runs nothing.
   (`ExtensionLaunch`, `DevToolsToggle`, `FeatureFlags`).
 - `scripts/test-folder-glyph.sh`: the standalone folder component's real AppKit layers and image
   pixels: emblems follow the front panel's perspective, keep their colors and proportions, and
-  update at 1x/Retina. No CEF or visible window; coverage uses the same harness as `scripts/test.sh`.
+  update at 1x/Retina. No engine or visible window; coverage uses the same harness as `scripts/test.sh`.
 - `scripts/test-window-content-grabber.sh`: the page-top grabber on AppKit windows:
   clicks reach the page immediately, non-arrow cursors keep the gesture, native resize edges and rounded corners stay free,
   a child page's drag starts in its browser window's coordinates, and the page stays outside WindowServer's native drag region.
@@ -126,7 +122,7 @@ to Markdown or `docs/` alone runs nothing.
 - `scripts/test-link-summary-panel.sh`: 5-Second Previews' card window (`LinkSummaryPanel`) off screen with
   a stub service: the loading card, the answer growing in under the link, the small card above its link, closing.
 - `scripts/test-music-notes.sh`: the production note sprites over fixed white and black backgrounds
-  at 1x and 2x, checking light-theme contrast and the dark-theme tint without CEF or a visible window.
+  at 1x and 2x, checking light-theme contrast and the dark-theme tint without the engine or a visible window.
 - `scripts/test-live-folder-plugins.sh`: the real `DriftPluginHost` (sandboxed JavaScriptCore) and
   the bundled GitHub, GitLab and Jira providers in `resources/live-folder-plugins`, through
   `LiveFolderPluginProcess` with made-up session responses: permissions, timeouts, and each
@@ -145,8 +141,6 @@ to Markdown or `docs/` alone runs nothing.
 - `scripts/test-perf.sh`: the performance recorder on a real main run loop: injected stalls,
   hang files with a `sample` stack, the session marker, ownership, the recording switch
   ([performance.md](performance.md)).
-- `python3 Tests/test_cef_download.py`: offline checks for direct downloads, API fallback,
-  checksum and metadata failures, and custom URLs; included in `scripts/test.sh`.
 - `scripts/lint.py`: Drift's own rules (testing.md), checked by `scripts/test.sh`.
 - `Tests/smoke-launch.sh [app]`: starts the app on a throwaway data folder with no pages,
   with a page opened, then with it restored, and quits it like ⌘Q after a settings write.
@@ -175,19 +169,16 @@ on stdout; `&label=` tells checks apart).
 
 ## Running a test instance
 
-`scripts/dev.sh` builds a separate `DriftDev.app`, including Sparkle, without a production
-update feed or URL registrations. The script runs it on `build/dev-data` (set `DRIFT_DATA_DIR`
+`scripts/dev.sh` builds a separate `DriftDev.app` without URL registrations. The script runs it on `build/dev-data` (set `DRIFT_DATA_DIR`
 for another profile); opened directly from Finder, DriftDev uses `~/Library/Application
 Support/DriftDev`, never the installed Drift's profile. Ad-hoc development builds use a mock
 encryption key for fresh profiles; use test data and do not copy a daily browser profile
 or real credentials into them.
 
-The dev bundle records the CEF download source and Sparkle version. Changing either
-pin refreshes the bundled frameworks, including an engine rebuild with the same CEF
-version but a new release suffix. The watcher notices changes to both fetch scripts.
+The dev bundle is made again when the engine changes (a new build or a newly fetched one).
 Compilation happens before the running dev instance stops; bundle replacement happens
 only after it has quit. Quit any separately launched DriftDev before starting another dev
-script, so it cannot overwrite a framework still in use.
+script, so it cannot overwrite an app still in use.
 
 Drift is single-instance and the installed copy receives every `drift://` URL, so test a
 build next to your daily Drift with its own data folder and a command file:

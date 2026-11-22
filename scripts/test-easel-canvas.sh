@@ -15,7 +15,7 @@ xcrun swiftc -swift-version 5 -parse-as-library ${DRIFT_TEST_SWIFTC_FLAGS:-} \
 
 mkdir -p "$TEST_DIR/bridge"
 cp Tests/EaselCanvasSupport/BrowserBridge.h "$TEST_DIR/bridge/"
-cp Sources/DriftCEF/include/DriftCEF.h "$TEST_DIR/bridge/"
+cp Sources/DriftEngineChromium/include/DriftCEF.h "$TEST_DIR/bridge/"
 printf 'module DriftCEF { header "BrowserBridge.h" export * }\n' > "$TEST_DIR/bridge/module.modulemap"
 xcrun clang -fobjc-arc -Wno-incomplete-implementation -Wno-protocol -Wno-objc-property-implementation \
   -I "$TEST_DIR/bridge" -c Tests/EaselCanvasSupport/BrowserBridge.m -o "$TEST_DIR/bridge.o"

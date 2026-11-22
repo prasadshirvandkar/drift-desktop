@@ -1,5 +1,19 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
+Date: Sun, 22 Nov 2026 08:49:49 -0800
+Subject: [PATCH 27/27] Drift: a --load-extension extension reloads as what it
+ was
+
+Prefs keep no manifest for a command-line extension, so a reload goes
+through the unpacked installer, which made it kUnpacked.
+---
+ .../chrome_extension_registrar_delegate.cc         |  6 ++++++
+ extensions/browser/unpacked_installer.cc           | 14 +++++++++++++-
+ extensions/browser/unpacked_installer.h            |  8 ++++++++
+ 3 files changed, 27 insertions(+), 1 deletion(-)
+
 diff --git a/chrome/browser/extensions/chrome_extension_registrar_delegate.cc b/chrome/browser/extensions/chrome_extension_registrar_delegate.cc
-index 7ff5fb3095..63b6de5564 100644
+index 7ff5fb3095..86f496092c 100644
 --- a/chrome/browser/extensions/chrome_extension_registrar_delegate.cc
 +++ b/chrome/browser/extensions/chrome_extension_registrar_delegate.cc
 @@ -289,6 +289,12 @@ void ChromeExtensionRegistrarDelegate::DoLoadExtensionForReload(
@@ -16,7 +30,7 @@ index 7ff5fb3095..63b6de5564 100644
    }
  }
 diff --git a/extensions/browser/unpacked_installer.cc b/extensions/browser/unpacked_installer.cc
-index c3626959e7..b2d1a88fa0 100644
+index 642115f8e6..35c751bb9b 100644
 --- a/extensions/browser/unpacked_installer.cc
 +++ b/extensions/browser/unpacked_installer.cc
 @@ -24,6 +24,7 @@
@@ -27,7 +41,7 @@ index c3626959e7..b2d1a88fa0 100644
  #include "extensions/browser/event_router_factory.h"
  #include "extensions/browser/extension_file_task_runner.h"
  #include "extensions/browser/extension_management_client.h"
-@@ -406,7 +407,7 @@ void UnpackedInstaller::CheckExtensionFileAccess() {
+@@ -399,7 +400,7 @@ void UnpackedInstaller::CheckExtensionFileAccess() {
  
  void UnpackedInstaller::LoadWithFileAccessOnFileThread(int flags) {
    std::u16string error;
@@ -36,7 +50,7 @@ index c3626959e7..b2d1a88fa0 100644
      // Set priority explicitly to avoid unwanted task priority inheritance.
      content::GetUIThreadTaskRunner({base::TaskPriority::USER_BLOCKING})
          ->PostTask(FROM_HERE,
-@@ -445,6 +446,17 @@ void UnpackedInstaller::InstallExtension() {
+@@ -438,6 +439,17 @@ void UnpackedInstaller::InstallExtension() {
    // Force file access and/or incognito state and set install param if
    // requested.
    ExtensionPrefs* prefs = ExtensionPrefs::Get(browser_context_);
@@ -55,7 +69,7 @@ index c3626959e7..b2d1a88fa0 100644
      prefs->SetAllowFileAccess(extension()->id(), *allow_file_access_);
    }
 diff --git a/extensions/browser/unpacked_installer.h b/extensions/browser/unpacked_installer.h
-index 723fcd2407..56ad8fa4a6 100644
+index 723fcd2407..13545ab579 100644
 --- a/extensions/browser/unpacked_installer.h
 +++ b/extensions/browser/unpacked_installer.h
 @@ -103,6 +103,11 @@ class UnpackedInstaller : public base::RefCountedThreadSafe<
