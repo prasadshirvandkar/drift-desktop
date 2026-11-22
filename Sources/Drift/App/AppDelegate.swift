@@ -1195,7 +1195,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 if let e = ExtensionStore.shared.entries.first(where: { $0.extensionID == id }) { ExtensionStore.shared.remove(e) }
                 return
             }
-            if let v = dict["fullscreen"], let w = main.window, (v == "1") != w.styleMask.contains(.fullScreen) { w.toggleFullScreen(nil); return }
+            // fullscreen=1|0: as the green button does, so from Drift in front (macOS moves to the new
+            // Space only for the active app); a background test copy stays behind.
+            if let v = dict["fullscreen"], let w = main.window, (v == "1") != w.styleMask.contains(.fullScreen) {
+                if !HitchMonitor.background { NSApp.activate(ignoringOtherApps: true); w.makeKeyAndOrderFront(nil) }
+                w.toggleFullScreen(nil)
+                return
+            }
             if let spec = dict["snapshot"], let out = dict["out"] { ViewSnapshot.write(spec, in: main.window, to: out); return }
             // hover=TabRowView,1: that sidebar row hovered as if the pointer were on it (snapshots of
             // hover-only controls, #243) until the pointer moves or the sidebar changes. The URL pill

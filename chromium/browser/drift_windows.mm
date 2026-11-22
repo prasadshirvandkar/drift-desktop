@@ -181,6 +181,24 @@ class WindowWatcher : public BrowserCollectionObserver {
         }
         break;
       }
+      case BrowserWindowInterface::TYPE_POPUP:
+      case BrowserWindowInterface::TYPE_APP_POPUP: {
+        // An extension's popup window (a wallet's unlock window) opened over a full-screen Drift
+        // joins that Space instead of taking one of its own. Over a windowed Drift it stays a
+        // primary window: an auxiliary one can't go full screen itself (chrome.windows.update with
+        // state 'fullscreen', a popped-out video), and Chromium waited for that for good.
+        BOOL over_full_screen = NO;
+        for (NSWindow* other in NSApp.windows) {
+          if (other != window && other.isVisible && (other.styleMask & NSWindowStyleMaskFullScreen)) {
+            over_full_screen = YES;
+          }
+        }
+        if (window && over_full_screen) {
+          window.collectionBehavior = NSWindowCollectionBehaviorFullScreenAuxiliary |
+                                      NSWindowCollectionBehaviorMoveToActiveSpace;
+        }
+        break;
+      }
       default:
         break;
     }

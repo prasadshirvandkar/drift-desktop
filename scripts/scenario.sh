@@ -228,7 +228,11 @@ for i in "${!app_env[@]}"; do app_env[$i]="$(expand "${app_env[$i]}")"; done
 
 # Light, whatever the Mac shows (it may switch with the time of day), so snapshots are drawn as their
 # references were; `env DRIFT_APPEARANCE=dark` for a scenario whose reference is dark.
-DRIFT_DATA_DIR="$DATA" DRIFT_COMMAND_FILE="$CMD" DRIFT_HITCH_LOG="$HITCH" DRIFT_TEST_BACKGROUND=1 DRIFT_WEBKIT_HOSTS=localhost \
+# A test copy stays behind other apps (DRIFT_TEST_BACKGROUND), except in a scenario that takes over the
+# screen: full screen and Chrome's "active window" need Drift in front, wherever other apps are.
+background=1
+grep -q '^requires screen' "$FILE" && background=0
+DRIFT_DATA_DIR="$DATA" DRIFT_COMMAND_FILE="$CMD" DRIFT_HITCH_LOG="$HITCH" DRIFT_TEST_BACKGROUND=$background DRIFT_WEBKIT_HOSTS=localhost \
   DRIFT_APPEARANCE=light \
   DRIFT_ARC_DIR="$FIXTURES/Arc" DRIFT_FLAGS="${DRIFT_FLAGS:-}" \
   "${app_env[@]}" "$APP/Contents/MacOS/Drift" ${app_args[@]+"${app_args[@]}"} >"$OUT/stdout.log" 2>&1 &
