@@ -58,6 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func bootstrapIfNeeded() {
         guard !bootstrapped else { return }
         bootstrapped = true
+        installQuitEventHandler()
         NSApp.setActivationPolicy(.regular)
         SystemAppearance.shared.start()
         installURLEventHandler()
@@ -429,6 +430,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private func installURLEventHandler() {
         NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(handleGetURLEvent(_:reply:)),
                                                      forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))
+        installQuitEventHandler()
+    }
+
+    /// The Dock's Quit, logging out and restarting send a quit Apple Event. AppKit's own handler
+    /// (_handleAEQuit) waits in _shouldTerminate for an answer Chrome's AppController never gives,
+    /// so Drift never quit that way: it takes the event and quits as ⌘Q does (DriftCrApplication's
+    /// -terminate:, Drift's applicationShouldTerminate, then Chrome's shutdown).
+    private func installQuitEventHandler() {
+        NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(handleQuitEvent(_:reply:)),
+                                                     forEventClass: AEEventClass(kCoreEventClass), andEventID: AEEventID(kAEQuitApplication))
+    }
+
+    @objc private func handleQuitEvent(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
+        NSApp.terminate(nil)
     }
 
     func applicationDidBecomeActive(_ notification: Notification) { installURLEventHandler() }
