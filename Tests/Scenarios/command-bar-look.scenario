@@ -1,5 +1,7 @@
 # The command bar's look: ⌘L over a page, the bar with its one row (the page's address) selected.
 # Its corners and the selected row's fill are Drift's own (CommandBarView.corner, selectionFill).
+# The address shows the server's port: the one the reference was drawn with.
+port 56270
 drift://open?url=${PAGE}?n=first
 wait 3
 drift://action/editURL
