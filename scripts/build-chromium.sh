@@ -41,6 +41,9 @@ chrome_pgo_phase = 0
 # No strip or dSYM steps: the link of libEGL.dylib failed in them (Xcode 27); a test build needs neither.
 enable_stripping = false
 enable_dsyms = false
+# Chromium's own builds apply testing/variations/fieldtrial_testing_config.json, Chrome's experiments
+# under test, at every launch (Chrome's branded builds never do): Drift runs Chromium's defaults.
+disable_fieldtrial_testing_config = true
 target_cpu = "$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64)"
 ARGS
 gn gen "$OUT"

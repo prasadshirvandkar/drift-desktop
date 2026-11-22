@@ -188,16 +188,16 @@ class Frontend : public content::WebContentsDelegate,
       return;
     }
     closing_ = true;
+    // The inspected page may be gone by then (its tab closing closes DevTools): its address is only
+    // the key, so a block takes it rather than a bound raw pointer Chromium would call dangling.
     content::WebContents* key = inspected_;
     DriftBrowser* page = page_;
-    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(
-                                                                               [](content::WebContents* key, DriftBrowser* page) {
-                                                                                 Frontends().erase(key);
-                                                                                 if ([page.delegate respondsToSelector:@selector(browserDidCloseDevTools:)]) {
-                                                                                   [page.delegate browserDidCloseDevTools:page];
-                                                                                 }
-                                                                               },
-                                                                               key, page));
+    dispatch_async(dispatch_get_main_queue(), ^{
+      Frontends().erase(key);
+      if ([page.delegate respondsToSelector:@selector(browserDidCloseDevTools:)]) {
+        [page.delegate browserDidCloseDevTools:page];
+      }
+    });
   }
 
   content::WebContents* inspected() { return inspected_; }
