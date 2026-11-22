@@ -2671,6 +2671,11 @@ class DriftDevToolsObserver : public CefDevToolsMessageObserver {
     return [self initWithFrame:frame url:url delegate:delegate incognito:incognito profilePath:profilePath history:nil];
 }
 
+// CEF makes the spare's page and window by itself (SparePage waits for the window).
+- (BOOL)prepareSpare {
+  return NO;
+}
+
 - (instancetype)initAgentWithURL:(NSString*)url profilePath:(NSString*)profilePath {
     return [self initWithFrame:NSMakeRect(0, 0, 1280, 800) url:url sidePanelURL:nil history:nil delegate:nil incognito:NO profilePath:profilePath agent:YES];
 }

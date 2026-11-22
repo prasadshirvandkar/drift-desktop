@@ -209,6 +209,10 @@ DRIFT_ENGINE_EXPORT
 @property (nonatomic, readonly) BOOL canGoBack;
 @property (nonatomic, readonly) BOOL canGoForward;
 @property (nonatomic, readonly) BOOL isCreated;
+/// A spare page (SparePage): makes the page with nothing loaded. YES when it needs no window of its
+/// own (Chromium's engine, once the profile is loaded: isCreated then says it's ready); NO on CEF,
+/// which makes its page and window by itself.
+- (BOOL)prepareSpare;
 @property (nonatomic, readonly) BOOL isClosed;
 /// YES once the page closed itself (window.close()) rather than through -close.
 @property (nonatomic, readonly) BOOL closedByPage;

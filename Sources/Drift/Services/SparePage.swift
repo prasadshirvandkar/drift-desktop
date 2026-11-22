@@ -9,17 +9,20 @@ import DriftCEF
 final class SparePage: NSObject, @preconcurrency DriftBrowserDelegate {
     let browser: DriftBrowser
     let profilePath: String?
+    /// Chromium's own engine: the page has no window of its own to wait for.
+    private let windowless: Bool
 
     init(frame: NSRect, profilePath: String?) {
         self.profilePath = profilePath
         browser = DriftBrowser(frame: frame, url: "", delegate: nil, incognito: false, profilePath: profilePath)
+        windowless = browser.prepareSpare()
         super.init()
         browser.delegate = self
         if let w = browser.hostWindow { hide(w) }
     }
 
     /// Ready to take: Chromium made the page.
-    var isReady: Bool { browser.isCreated && browser.hostWindow != nil }
+    var isReady: Bool { browser.isCreated && (windowless || browser.hostWindow != nil) }
 
     func close() {
         browser.hostWindow?.orderOut(nil)

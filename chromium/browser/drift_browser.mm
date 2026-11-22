@@ -784,6 +784,7 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
   NSString* _pendingURL;
   NSDictionary<NSString*, id>* _pendingHistory;
   BOOL _waitingForProfile;
+  BOOL _spareWaiting;  // a spare whose profile is still loading
   BOOL _sidePanel;
   BOOL _isAgent;
   BOOL _suppressesContextMenu;
@@ -1036,6 +1037,13 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
   }
 }
 
+// A spare page: its WebContents with nothing loaded, so the tab that takes it only loads its
+// address and its Back list starts there. No window of its own to wait for.
+- (BOOL)prepareSpare {
+  _spareWaiting = ![self ensureContents] && _waitingForProfile;
+  return YES;
+}
+
 - (BOOL)ensureContents {
   if (_contents) {
     return YES;
@@ -1075,6 +1083,9 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
   } else if (NSString* url = _pendingURL) {
     _pendingURL = nil;
     [self loadURL:url];
+  } else if (_spareWaiting) {
+    _spareWaiting = NO;
+    [self ensureContents];
   }
 }
 
