@@ -31,6 +31,8 @@
 #include "extensions/browser/extension_action.h"
 #include "extensions/browser/extension_action_manager.h"
 #include "extensions/browser/extension_registry.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "drift/browser/drift_browser_window.h"
 #include "drift/browser/drift_engine_profile.h"
 #include "ui/gfx/native_ui_types.h"
 
@@ -64,6 +66,8 @@ class Popup : public extensions::ExtensionView {
   }
 
   content::WebContents* contents() const { return host_->host_contents(); }
+  // chrome.action.openPopup()'s answer: the host once its page has loaded, null if it closes first.
+  void set_on_shown(ShowPopupCallback callback) { on_shown_ = std::move(callback); }
   DriftBrowser* tab() const { return tab_; }
 
   static std::unique_ptr<Popup>& Current() {
@@ -72,6 +76,9 @@ class Popup : public extensions::ExtensionView {
   }
 
   ~Popup() override {
+    if (on_shown_) {
+      std::move(on_shown_).Run(nullptr);
+    }
     [[NSNotificationCenter defaultCenter] removeObserver:close_observer_];
     window_.contentView = nil;
     [window_ orderOut:nil];
@@ -105,6 +112,9 @@ class Popup : public extensions::ExtensionView {
   // never reports (an empty page) shows at its size so far.
   void OnLoaded() override {
     SizeFromPage();
+    if (on_shown_) {
+      std::move(on_shown_).Run(host_.get());
+    }
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
         FROM_HERE, base::BindOnce([] {
           if (Popup* popup = Current().get(); popup && !popup->shown_) {
@@ -166,7 +176,27 @@ class Popup : public extensions::ExtensionView {
   id __strong close_observer_ = nil;
   bool shown_ = false;
   __weak DriftBrowser* tab_ = nil;
+  ShowPopupCallback on_shown_;
 };
+
+// chrome.action.openPopup() in a Drift window (patches/0017): the popup over its active tab.
+bool OpenPopupForAPI(BrowserWindowInterface& browser, const extensions::Extension& extension, ShowPopupCallback callback) {
+  if (!DriftBrowserWindow::IsDriftWindow(browser.GetWindow())) {
+    return false;
+  }
+  content::WebContents* contents = browser.GetTabStripModel()->GetActiveWebContents();
+  Profile* profile = browser.GetProfile();
+  extensions::ExtensionAction* action = extensions::ExtensionActionManager::Get(profile)->GetExtensionAction(extension);
+  GURL url = action && contents ? action->GetPopupUrl(extensions::ExtensionTabUtil::GetTabId(contents)) : GURL();
+  NSWindow* window = contents ? contents->GetTopLevelNativeWindow().GetNativeNSWindow() : nil;
+  if (!url.is_valid() || !window) {
+    return false;
+  }
+  Popup::Show(extensions::ExtensionViewHostFactory::CreatePopupHost(extension, url, &browser), window,
+              BrowserForContents(contents));
+  Popup::Current()->set_on_shown(std::move(callback));
+  return true;
+}
 
 NSString* Error(const std::string& message) {
   return [NSString stringWithFormat:@"{\"code\":-32000,\"message\":\"%s\"}", message.c_str()];
@@ -229,7 +259,12 @@ DriftBrowser* TabForPopup(content::WebContents* contents) {
   return popup && popup->contents() == contents ? popup->tab() : nil;
 }
 
+void WatchOpenPopup() {
+  SetDriftOpenPopupHandler(&OpenPopupForAPI);
+}
+
 void ClosePopup() {
+  SetDriftOpenPopupHandler(nullptr);
   Popup::Current().reset();
 }
 

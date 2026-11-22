@@ -1,0 +1,15 @@
+# chrome.action.openPopup() on Chromium's own engine (docs/chromium-engine.md, phase 4): an
+# extension opens its own popup (1Password's inline menu does), and it shows in Drift's popup
+# window over the tab rather than under Chrome's toolbar, which Drift's windows don't have.
+# Chrome only opens it for the window in front, so this one opens the popup from its options page
+# with that window key: it needs Drift in front (DRIFT_SCENARIO_SCREEN=1).
+requires screen
+budget rss=900 stalls50=10
+extension ${FIXTURES}/Extension
+drift://open?url=chrome-extension://${EXTENSION_ID}/options.html
+wait 3
+drift://debug?cdp=Runtime.evaluate&params={"expression":"chrome.action.openPopup().then(()=>'popup:opened',e=>'popup:failed '+e.message)","awaitPromise":true}
+expect-log Drift cdp Runtime.evaluate .*"value":"popup:opened"
+wait 1
+drift://debug?windows=1
+expect-log Drift windows: .*visible=true .*class=DriftExtensionPopupWindow

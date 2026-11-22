@@ -21,6 +21,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_manager_service.h"
+#include "chrome/browser/ui/browser_active_state_manager/browser_active_state_manager.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -70,8 +71,33 @@ std::map<content::WebContents*, Browser*>& Holders() {
 // with no host for it, its address goes to the stray page handler and the tab closes.
 class StripWatcher : public TabStripModelObserver {
  public:
-  explicit StripWatcher(Browser* browser) : browser_(browser) { browser->GetTabStripModel()->AddObserver(this); }
-  ~StripWatcher() override { browser_->GetTabStripModel()->RemoveObserver(this); }
+  StripWatcher(Browser* browser, NSWindow* window) : browser_(browser) {
+    browser->GetTabStripModel()->AddObserver(this);
+    // Chrome's window code tells a Browser when its window comes to the front and leaves it, which
+    // chrome.action.openPopup() and "the current window" go by; Drift's window does here.
+    BrowserActiveStateManager* state = BrowserActiveStateManager::From(browser);
+    NSNotificationCenter* center = NSNotificationCenter.defaultCenter;
+    key_observer_ = [center addObserverForName:NSWindowDidBecomeKeyNotification
+                                        object:window
+                                         queue:nil
+                                    usingBlock:^(NSNotification*) {
+                                      state->DidBecomeActive();
+                                    }];
+    resign_observer_ = [center addObserverForName:NSWindowDidResignKeyNotification
+                                           object:window
+                                            queue:nil
+                                       usingBlock:^(NSNotification*) {
+                                         state->DidBecomeInactive();
+                                       }];
+    if (window.isKeyWindow) {
+      state->DidBecomeActive();
+    }
+  }
+  ~StripWatcher() override {
+    [NSNotificationCenter.defaultCenter removeObserver:key_observer_];
+    [NSNotificationCenter.defaultCenter removeObserver:resign_observer_];
+    browser_->GetTabStripModel()->RemoveObserver(this);
+  }
 
   void OnTabStripModelChanged(TabStripModel*, const TabStripModelChange& change, const TabStripSelectionChange&) override {
     if (change.type() != TabStripModelChange::kInserted) {
@@ -123,6 +149,8 @@ class StripWatcher : public TabStripModelObserver {
   }
 
   raw_ptr<Browser> browser_;
+  id __strong key_observer_ = nil;
+  id __strong resign_observer_ = nil;
   base::WeakPtrFactory<StripWatcher> weak_factory_{this};
 };
 
@@ -172,7 +200,7 @@ Browser* BrowserFor(NSWindow* window, Profile* profile) {
   params.should_trigger_session_restore = false;
   Browser* browser = static_cast<Browser*>(CreateBrowserWindow(std::move(params)));
   Browsers()[key] = browser;
-  Watchers()[browser] = std::make_unique<StripWatcher>(browser);
+  Watchers()[browser] = std::make_unique<StripWatcher>(browser, window);
   return browser;
 }
 

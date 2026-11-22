@@ -103,6 +103,7 @@ void DriftBrowserMainExtraParts::PostProfileInit(Profile* profile,
     WatchExtensionSettings(profile);
     SetUpPageMenus();
     WatchChromeWindows();
+    WatchOpenPopup();
   }
 }
 

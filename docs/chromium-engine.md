@@ -416,7 +416,14 @@ bundle, to look into with the bundle's Info.plist.
   or close (`patches/0016`, CEF's extension-side-panels patch, hooks Chrome's side panel
   utilities), with the panel's page for that tab. A side panel action toggles its panel, as
   Chrome's toolbar does. extension-side-panel passes.
-- To come: chrome.action.openPopup() (an extension opening its own popup); a SidePanelUI for
+- **chrome.action.openPopup()** (an extension opening its own popup, 1Password's inline menu):
+  `patches/0017` gives Drift's handler the request first, and the engine shows the popup over the
+  window's active tab in its popup window. Drift's windows tell their Browsers when they come to
+  the front and leave it (BrowserActiveStateManager), which "the current window" goes by. Chrome
+  only opens it for the window in front, so chromium-extension-open-popup needs the screen and
+  hasn't run; posting Drift's window's key and main notifications from lldb showed Chrome's
+  AppController copes with a Drift Browser becoming main.
+- To come: a SidePanelUI for
   Drift's Browsers, so the Chrome code that wants one stops needing patches;
   toolbar-pinned-extensions differs only by its snapshot widths.
 

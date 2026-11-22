@@ -32,6 +32,9 @@ NS_ASSUME_NONNULL_END
 
 namespace drift {
 
+// From start-up on: chrome.action.openPopup() in a Drift window shows its popup over the tab.
+void WatchOpenPopup();
+
 // At shutdown: the open popup goes.
 void ClosePopup();
 

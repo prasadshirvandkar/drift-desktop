@@ -1,0 +1,75 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
+Date: Sat, 21 Nov 2026 17:39:16 -0800
+Subject: [PATCH] Drift: chrome.action.openPopup() goes to Drift's handler
+ first
+
+Drift shows extensions' popups in its own window, over its own toolbar;
+Chrome's would need its toolbar's extensions container.
+---
+ .../extension_action/extension_action_api.cc   | 18 ++++++++++++++++++
+ .../ui/extensions/extension_popup_types.h      | 12 ++++++++++++
+ 2 files changed, 30 insertions(+)
+
+diff --git a/chrome/browser/extensions/api/extension_action/extension_action_api.cc b/chrome/browser/extensions/api/extension_action/extension_action_api.cc
+index 6a06fde237..001fc69808 100644
+--- a/chrome/browser/extensions/api/extension_action/extension_action_api.cc
++++ b/chrome/browser/extensions/api/extension_action/extension_action_api.cc
+@@ -140,6 +140,11 @@ bool OpenPopupInBrowser(BrowserWindowInterface& browser,
+                         const Extension& extension,
+                         std::string* error,
+                         ShowPopupCallback callback) {
++  // Drift: its own popup window, over its own toolbar.
++  if (DriftOpenPopupHandler drift = GetDriftOpenPopupHandler();
++      drift && drift(browser, extension, std::move(callback))) {
++    return true;
++  }
+ #if !BUILDFLAG(IS_ANDROID)
+   // On Android, the extension toolbar exists if and only if ExtensionsContainer
+   // exists, so the check below is sufficient.
+@@ -678,3 +683,16 @@ void BrowserActionOpenPopupFunction::OnExtensionHostCompletedFirstLoad(
+ }
+ 
+ }  // namespace extensions
++
++// Drift: see SetDriftOpenPopupHandler.
++namespace {
++DriftOpenPopupHandler g_drift_open_popup_handler = nullptr;
++}  // namespace
++
++void SetDriftOpenPopupHandler(DriftOpenPopupHandler handler) {
++  g_drift_open_popup_handler = handler;
++}
++
++DriftOpenPopupHandler GetDriftOpenPopupHandler() {
++  return g_drift_open_popup_handler;
++}
+diff --git a/chrome/browser/ui/extensions/extension_popup_types.h b/chrome/browser/ui/extensions/extension_popup_types.h
+index de502fe707..347e0498b4 100644
+--- a/chrome/browser/ui/extensions/extension_popup_types.h
++++ b/chrome/browser/ui/extensions/extension_popup_types.h
+@@ -8,7 +8,10 @@
+ #include "base/functional/callback_forward.h"
+ #include "ui/gfx/geometry/size.h"
+ 
++class BrowserWindowInterface;
++
+ namespace extensions {
++class Extension;
+ class ExtensionHost;
+ 
+ inline constexpr gfx::Size kExtensionPopupMinSize = {25, 25};
+@@ -27,4 +30,13 @@ enum class PopupShowAction {
+ using ShowPopupCallback =
+     base::OnceCallback<void(extensions::ExtensionHost* popup_host)>;
+ 
++// Drift: it shows extensions' popups in its own window. While a handler is set,
++// chrome.action.openPopup() asks it first, for `browser`'s active tab; it
++// returns true when it took the request (and then runs `callback`).
++using DriftOpenPopupHandler = bool (*)(BrowserWindowInterface& browser,
++                                       const extensions::Extension& extension,
++                                       ShowPopupCallback callback);
++void SetDriftOpenPopupHandler(DriftOpenPopupHandler handler);
++DriftOpenPopupHandler GetDriftOpenPopupHandler();
++
+ #endif  // CHROME_BROWSER_UI_EXTENSIONS_EXTENSION_POPUP_TYPES_H_
