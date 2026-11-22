@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
+Date: Sun, 22 Nov 2026 00:42:15 -0800
+Subject: [PATCH] Drift: Drift's branding for the engine's bundle
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Chromium's own branding names the app, its framework and helper apps, and
+their bundle identifiers. Drift ships the engine under its own: Drift.app,
+Drift Framework.framework, Drift Helper (…).app, dev.drift.native and
+dev.drift.native.helper…, as its CEF build named them.
+---
+ chrome/app/theme/chromium/BRANDING | 16 ++++++++--------
+ 1 file changed, 8 insertions(+), 8 deletions(-)
+
+diff --git a/chrome/app/theme/chromium/BRANDING b/chrome/app/theme/chromium/BRANDING
+index f8363d5b29..cf372231c9 100644
+--- a/chrome/app/theme/chromium/BRANDING
++++ b/chrome/app/theme/chromium/BRANDING
+@@ -1,10 +1,10 @@
+-COMPANY_FULLNAME=The Chromium Authors
+-COMPANY_SHORTNAME=The Chromium Authors
+-PRODUCT_FULLNAME=Chromium
+-PRODUCT_SHORTNAME=Chromium
+-PRODUCT_INSTALLER_FULLNAME=Chromium Installer
+-PRODUCT_INSTALLER_SHORTNAME=Chromium Installer
++COMPANY_FULLNAME=Drift
++COMPANY_SHORTNAME=Drift
++PRODUCT_FULLNAME=Drift
++PRODUCT_SHORTNAME=Drift
++PRODUCT_INSTALLER_FULLNAME=Drift Installer
++PRODUCT_INSTALLER_SHORTNAME=Drift Installer
+ COPYRIGHT=Copyright @LASTCHANGE_YEAR@ The Chromium Authors. All rights reserved.
+-MAC_BUNDLE_ID=org.chromium.Chromium
+-MAC_CREATOR_CODE=Cr24
++MAC_BUNDLE_ID=dev.drift.native
++MAC_CREATOR_CODE=Drft
+ MAC_TEAM_ID=

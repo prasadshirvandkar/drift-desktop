@@ -32,7 +32,7 @@ let bridgeTarget: Target = chromiumEngine
         path: "Sources/DriftEngineChromium",
         publicHeadersPath: "include",
         linkerSettings: [
-            .unsafeFlags(["-F", chromiumFrameworks, "-framework", "Chromium Framework"]),
+            .unsafeFlags(["-F", chromiumFrameworks, "-framework", "Drift Framework"]),
             .linkedFramework("AppKit"),
         ])
     : .target(

@@ -443,6 +443,28 @@ bundle, to look into with the bundle's Info.plist.
   AppController copes with a Drift Browser becoming main.
 - toolbar-pinned-extensions differs only by its snapshot widths.
 
+## Phase 5 progress
+
+- **Drift's identity** (`patches/0023`, `scripts/build-drift-chromium.sh`): Chromium builds under
+  Drift's branding, so the engine is Drift.app with Drift Framework.framework and the
+  Drift Helper (…).app helpers (Chrome finds them by those names, compiled in), identified as
+  dev.drift.native and dev.drift.native.helper… as the CEF build's are. The bundle carries
+  Drift's own Info.plist (name, version, usage strings, link and file types, its principal
+  class) with the keys Chrome's adds for the engine (the allocator's `LSEnvironment`, the GPU's
+  eject policy, download quarantine, App Transport Security, web authentication sessions,
+  Bonjour); the Alerts helpers show as Drift in Notifications. `DRIFT_BUNDLE_ID` moves the app
+  and its helpers to one's own App ID.
+- **Signing and passkeys**: ad-hoc by default; with `DRIFT_SIGN_IDENTITY` the hardened runtime,
+  timestamps and Chromium's process entitlements on the helpers, and with
+  `DRIFT_PROVISIONING_PROFILE` the profile embedded and its grants claimed: the Touch ID keychain
+  group `<app id>.webauthn` (which `patches/0018` reads), iCloud Keychain passkeys once Apple
+  approves the entitlement, iCloud sync. Both builds take that from `scripts/drift-entitlements.sh`.
+- Drift's executable carries the SDK it was built with, as `scripts/build.sh` stamps it, so AppKit
+  draws today's controls (ask-on-page's Ask button differed by that alone). The toolbar
+  snapshots that are 4 pt wider than their references (developer-bar, localhost-developer-mode,
+  toolbar-pinned-extensions) are the same on CEF: Drift's layout moved since they were recorded
+  on 11 Nov, not the engine.
+
 ## Drift's features on the new engine
 
 The move swaps the web engine under Drift; Drift's own features are its Swift code and come along
