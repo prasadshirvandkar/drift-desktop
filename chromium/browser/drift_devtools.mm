@@ -26,6 +26,8 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "drift/browser/drift_actions.h"
+#include "drift/browser/drift_devtools_events.h"
+#include "drift/browser/drift_extension_events.h"
 #include "drift/browser/drift_engine_profile.h"
 #include "ui/gfx/native_ui_types.h"
 
@@ -147,6 +149,19 @@ class BrowserChannel : public content::DevToolsAgentHostClient {
 
   void SetEventHandler(void (^handler)(NSString*, NSString*, NSString*)) { event_handler_ = [handler copy]; }
 
+  // An event of the engine's own, as Chrome's go: on the main queue, after the current call.
+  void Emit(NSString* method, NSDictionary* params) {
+    void (^handler)(NSString*, NSString*, NSString*) = event_handler_;
+    NSData* json = params ? [NSJSONSerialization dataWithJSONObject:params options:0 error:nil] : nil;
+    if (!handler || !json) {
+      return;
+    }
+    NSString* body = [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding];
+    dispatch_async(dispatch_get_main_queue(), ^{
+      handler(method, body, nil);
+    });
+  }
+
   // DevToolsAgentHostClient:
   void DispatchProtocolMessage(content::DevToolsAgentHost*, base::span<const uint8_t> bytes) override {
     NSData* data = [NSData dataWithBytes:bytes.data() length:bytes.size()];
@@ -213,6 +228,12 @@ class BrowserChannel : public content::DevToolsAgentHostClient {
 };
 
 }  // namespace
+
+namespace drift {
+void EmitBrowserEvent(NSString* method, NSDictionary* params) {
+  BrowserChannel::Get().Emit(method, params);
+}
+}  // namespace drift
 
 @interface DriftBrowser (DriftEngineDevTools)
 @end
@@ -335,6 +356,17 @@ class BrowserChannel : public content::DevToolsAgentHostClient {
                        completion:(void (^)(NSString* _Nullable, NSString* _Nullable))completion {
   if (!drift::EngineProfile(false)) {
     completion(nil, @"no DevTools session yet");
+    return;
+  }
+  // Extensions' live actions and side panel requests (drift_extension_events.mm), as CEF's patch
+  // added them to Chrome's Extensions domain.
+  if (!sessionID.length && [method isEqualToString:@"Extensions.setActionUpdatesEnabled"]) {
+    NSDictionary* p = [NSJSONSerialization JSONObjectWithData:[params dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+    drift::SetActionUpdatesEnabled([p isKindOfClass:NSDictionary.class] && [p[@"enabled"] boolValue]);
+    void (^done)(NSString*, NSString*) = [completion copy];
+    dispatch_async(dispatch_get_main_queue(), ^{
+      done(@"{}", nil);
+    });
     return;
   }
   // Chrome's own answer needs its toolbar; the engine runs the action (drift_actions.mm).

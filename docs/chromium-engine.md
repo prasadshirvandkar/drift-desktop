@@ -409,9 +409,16 @@ bundle, to look into with the bundle's Info.plist.
   (windows.create type popup). extension-lifecycle, extension-tabs-create,
   extension-popup-download and extension-popup-space pass; the popup fullscreen ones need the
   whole screen and haven't run.
-- To come: chrome.action.openPopup() (an extension opening its own popup); side panels in Drift's
-  panel, with a SidePanelUI for Drift's Browsers; toolbar-pinned-extensions differs only by its
-  snapshot widths.
+- **Side panels and live actions** (`browser/drift_extension_events.mm`): Drift turns on
+  Extensions.setActionUpdatesEnabled as with CEF, and the engine answers it: Extensions.actionUpdated
+  carries an extension's own icon, title and badge for every tab or one (#106, from CEF's
+  extensions-action-updates patch), and Extensions.sidePanelRequested each side panel open, toggle
+  or close (`patches/0016`, CEF's extension-side-panels patch, hooks Chrome's side panel
+  utilities), with the panel's page for that tab. A side panel action toggles its panel, as
+  Chrome's toolbar does. extension-side-panel passes.
+- To come: chrome.action.openPopup() (an extension opening its own popup); a SidePanelUI for
+  Drift's Browsers, so the Chrome code that wants one stops needing patches;
+  toolbar-pinned-extensions differs only by its snapshot widths.
 
 ## Phases
 

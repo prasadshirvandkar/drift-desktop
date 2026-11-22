@@ -24,6 +24,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/extensions/extension_popup_types.h"
+#include "chrome/browser/ui/extensions/extension_side_panel_utils.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
@@ -215,6 +216,10 @@ void TriggerAction(NSString* params, void (^completion)(NSString* _Nullable, NSS
       Popup::Show(extensions::ExtensionViewHostFactory::CreatePopupHost(*extension, url, browser), window,
                   BrowserForContents(contents));
     }
+  }
+  // As Chrome's toolbar does: a side panel action toggles its panel (Drift's, patches/0016).
+  if (action == extensions::ExtensionAction::ShowAction::kToggleSidePanel) {
+    extensions::side_panel_util::ToggleExtensionSidePanel(browser, extension->id());
   }
   completion(@"{}", nil);
 }

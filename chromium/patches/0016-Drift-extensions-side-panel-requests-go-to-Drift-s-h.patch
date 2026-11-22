@@ -1,0 +1,119 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
+Date: Sat, 21 Nov 2026 16:46:38 -0800
+Subject: [PATCH] Drift: extensions' side panel requests go to Drift's handler
+ first
+
+Drift shows them in its own panel (CEF's extension-side-panels patch).
+---
+ .../extensions/extension_side_panel_utils.cc  | 42 +++++++++++++++++++
+ .../extensions/extension_side_panel_utils.h   | 10 +++++
+ 2 files changed, 52 insertions(+)
+
+diff --git a/chrome/browser/ui/extensions/extension_side_panel_utils.cc b/chrome/browser/ui/extensions/extension_side_panel_utils.cc
+index 10ca06c607..42eb7fbc13 100644
+--- a/chrome/browser/ui/extensions/extension_side_panel_utils.cc
++++ b/chrome/browser/ui/extensions/extension_side_panel_utils.cc
+@@ -54,11 +54,37 @@ bool IsKeyActiveInRegistry(SidePanelRegistry* registry,
+   return entry.has_value() && entry.value()->key() == key;
+ }
+ 
++// Drift: see SetDriftSidePanelHandler.
++DriftSidePanelHandler g_drift_side_panel_handler = nullptr;
++
++bool ForwardToDrift(BrowserWindowInterface* browser_window,
++                    content::WebContents* web_contents,
++                    const ExtensionId& extension_id,
++                    DriftSidePanelRequest request) {
++  if (!g_drift_side_panel_handler) {
++    return false;
++  }
++  if (!web_contents) {
++    tabs::TabInterface* tab = GetActiveTab(browser_window);
++    web_contents = tab ? tab->GetContents() : nullptr;
++  }
++  return web_contents &&
++         g_drift_side_panel_handler(web_contents, extension_id, request);
++}
++
+ }  // namespace
+ 
++void SetDriftSidePanelHandler(DriftSidePanelHandler handler) {
++  g_drift_side_panel_handler = handler;
++}
++
+ // Defined in extension_side_panel_utils.h
+ void ToggleExtensionSidePanel(BrowserWindowInterface* browser_window,
+                               const ExtensionId& extension_id) {
++  if (ForwardToDrift(browser_window, nullptr, extension_id,
++                     DriftSidePanelRequest::kToggle)) {
++    return;
++  }
+   if (!browser_window) {
+     return;
+   }
+@@ -88,6 +114,10 @@ void ToggleExtensionSidePanel(BrowserWindowInterface* browser_window,
+ void OpenGlobalExtensionSidePanel(BrowserWindowInterface& browser_window,
+                                   content::WebContents* web_contents,
+                                   const ExtensionId& extension_id) {
++  if (ForwardToDrift(&browser_window, web_contents, extension_id,
++                     DriftSidePanelRequest::kOpen)) {
++    return;
++  }
+ #if BUILDFLAG(ENABLE_EXTENSIONS)
+   auto* organizer_controller =
+       organizer_panel::IsShowExtensionsSidePanelUiInOrganizerPanelEnabled()
+@@ -172,6 +202,10 @@ void OpenGlobalExtensionSidePanel(BrowserWindowInterface& browser_window,
+ void OpenContextualExtensionSidePanel(BrowserWindowInterface& browser_window,
+                                       content::WebContents& web_contents,
+                                       const ExtensionId& extension_id) {
++  if (ForwardToDrift(&browser_window, &web_contents, extension_id,
++                     DriftSidePanelRequest::kOpen)) {
++    return;
++  }
+ #if BUILDFLAG(ENABLE_EXTENSIONS)
+   auto* organizer_controller =
+       organizer_panel::IsShowExtensionsSidePanelUiInOrganizerPanelEnabled()
+@@ -210,6 +244,10 @@ void OpenContextualExtensionSidePanel(BrowserWindowInterface& browser_window,
+ // Declared in extension_side_panel_utils.h
+ void CloseGlobalExtensionSidePanel(BrowserWindowInterface* browser_window,
+                                    const ExtensionId& extension_id) {
++  if (ForwardToDrift(browser_window, nullptr, extension_id,
++                     DriftSidePanelRequest::kClose)) {
++    return;
++  }
+   if (!browser_window) {
+     return;
+   }
+@@ -258,6 +296,10 @@ void CloseGlobalExtensionSidePanel(BrowserWindowInterface* browser_window,
+ void CloseContextualExtensionSidePanel(BrowserWindowInterface* browser_window,
+                                        content::WebContents* web_contents,
+                                        const ExtensionId& extension_id) {
++  if (ForwardToDrift(browser_window, web_contents, extension_id,
++                     DriftSidePanelRequest::kClose)) {
++    return;
++  }
+   if (!browser_window || !web_contents) {
+     return;
+   }
+diff --git a/chrome/browser/ui/extensions/extension_side_panel_utils.h b/chrome/browser/ui/extensions/extension_side_panel_utils.h
+index 7e9cf5118b..0b7c175830 100644
+--- a/chrome/browser/ui/extensions/extension_side_panel_utils.h
++++ b/chrome/browser/ui/extensions/extension_side_panel_utils.h
+@@ -17,6 +17,16 @@ class WebContents;
+ 
+ namespace extensions::side_panel_util {
+ 
++// Drift: it shows extensions' side panels in its own panel. While a handler is
++// set, each request below goes to it first, with the tab's page (the window's
++// active one when the request names none); it returns false to leave the
++// request to Chrome.
++enum class DriftSidePanelRequest { kToggle, kOpen, kClose };
++using DriftSidePanelHandler = bool (*)(content::WebContents* web_contents,
++                                       const ExtensionId& extension_id,
++                                       DriftSidePanelRequest request);
++void SetDriftSidePanelHandler(DriftSidePanelHandler handler);
++
+ // Toggles the side panel for the given `extension_id` in `browser_window`,
+ // opening the panel if it is closed and closing it if it is open.
+ void ToggleExtensionSidePanel(BrowserWindowInterface* browser_window,
