@@ -2,6 +2,8 @@
 # read in part, the parts closest to the question; the answer quotes the page, and Find on Page
 # finds the quote. A follow-up keeps the card; closing the find bar clears it.
 env DRIFT_TIDY_FAKE_MODEL=1
+# Its reference (ask-card) is drawn in dark mode.
+env DRIFT_APPEARANCE=dark
 budget rss=700 stalls50=10
 drift://open?url=${PAGE}/../ask.html
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
