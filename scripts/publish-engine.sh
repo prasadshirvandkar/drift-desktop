@@ -10,6 +10,8 @@ cd "$(dirname "$0")/.."
 
 CHROMIUM_DIR="${CHROMIUM_DIR:-$HOME/chromium.noindex}"
 eval "$(grep -E '^(ENGINE_VERSION|ENGINE_RELEASE)=' scripts/fetch-engine.sh)"
+# The repository fetch-engine.sh downloads from, never gh's guess (this checkout has an upstream remote).
+REPO="${ENGINE_REPO:-prasadshirvandkar/drift-desktop}"
 ARCH="${DRIFT_ARCH:-$(uname -m)}"
 if [ "$ARCH" = "$(uname -m)" ]; then OUT=out/Drift; else OUT="out/Drift-$ARCH"; fi
 ENGINE_APP="$CHROMIUM_DIR/src/$OUT/Drift.app"
@@ -22,10 +24,10 @@ ASSET="$STAGE/drift-engine-${ARCH}.tar.gz"
 tar -C "$(dirname "$ENGINE_APP")" -czf "$ASSET" Drift.app
 SHA="$(shasum -a 256 "$ASSET" | awk '{print $1}')"
 NOTES="Chromium ${ENGINE_VERSION} with Drift's patches (chromium/patches), one asset per CPU (arm64, x86_64), built by scripts/build-chromium.sh. Downloaded by scripts/fetch-engine.sh; not a Drift release."
-if gh release view "$ENGINE_RELEASE" >/dev/null 2>&1; then
-  gh release upload "$ENGINE_RELEASE" "$ASSET" --clobber
+if gh release view "$ENGINE_RELEASE" --repo "$REPO" >/dev/null 2>&1; then
+  gh release upload "$ENGINE_RELEASE" --repo "$REPO" "$ASSET" --clobber
 else
-  gh release create "$ENGINE_RELEASE" "$ASSET" --prerelease --latest=false --title "Drift engine ${ENGINE_VERSION}" --notes "$NOTES"
+  gh release create "$ENGINE_RELEASE" "$ASSET" --repo "$REPO" --target chromium-engine --prerelease --latest=false --title "Drift engine ${ENGINE_VERSION}" --notes "$NOTES"
 fi
 sed -i '' "s/^ENGINE_SHA256_${ARCH}=.*/ENGINE_SHA256_${ARCH}=\"$SHA\"/" scripts/fetch-engine.sh
 rm -rf "$STAGE"
