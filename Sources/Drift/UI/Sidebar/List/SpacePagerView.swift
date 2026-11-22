@@ -173,7 +173,8 @@ final class SpacePagerView: NSView {
         pendingVelocity = 0
         place(index: index, offset: x)
         ownSettle = ui.beginSpaceSettle()
-        guard window != nil else { finishSpring(); return }
+        // The display link only ticks while the window shows on a screen: a covered one lands at once.
+        guard let window, window.occlusionState.contains(.visible) else { finishSpring(); return }
         if link == nil {
             let l = displayLink(target: self, selector: #selector(step))
             l.add(to: .main, forMode: .common)
