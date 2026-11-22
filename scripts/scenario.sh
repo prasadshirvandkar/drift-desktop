@@ -231,7 +231,10 @@ while read -r _ f; do mkdir -p "$DATA/Extensions" && cp -R "$(expand "$f")" "$DA
 while read -r _ f; do mkdir -p "$DATA/home/Library/Logs/DiagnosticReports" && cp "$(expand "$f")" "$DATA/home/Library/Logs/DiagnosticReports/"; done < <(grep '^crash-report ' "$FILE")
 for i in "${!app_env[@]}"; do app_env[$i]="$(expand "${app_env[$i]}")"; done
 
+# Light, whatever the Mac shows (it may switch with the time of day), so snapshots are drawn as their
+# references were; `env DRIFT_APPEARANCE=dark` for a scenario whose reference is dark.
 DRIFT_DATA_DIR="$DATA" DRIFT_COMMAND_FILE="$CMD" DRIFT_HITCH_LOG="$HITCH" DRIFT_TEST_BACKGROUND=1 DRIFT_WEBKIT_HOSTS=localhost \
+  DRIFT_APPEARANCE=light \
   DRIFT_ARC_DIR="$FIXTURES/Arc" DRIFT_FLAGS="${DRIFT_FLAGS:-}" \
   "${app_env[@]}" "$APP/Contents/MacOS/Drift" ${app_args[@]+"${app_args[@]}"} >"$OUT/stdout.log" 2>&1 &
 PID=$!

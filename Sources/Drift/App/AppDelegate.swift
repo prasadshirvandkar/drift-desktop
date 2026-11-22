@@ -47,6 +47,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     // MARK: Lifecycle
 
+    /// DRIFT_APPEARANCE=light|dark stands for macOS' own appearance, which may switch with the time
+    /// of day: the scenarios' snapshots are drawn in one whatever the Mac's.
+    private static let testAppearance: NSAppearance? = ProcessInfo.processInfo.environment["DRIFT_APPEARANCE"]
+        .flatMap { ["light": NSAppearance.Name.aqua, "dark": .darkAqua][$0] }
+        .flatMap { NSAppearance(named: $0) }
+
     func applicationDidFinishLaunching(_ notification: Notification) { bootstrapIfNeeded() }
 
     func bootstrapIfNeeded() {
@@ -256,7 +262,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // and Auto space themes follow NSApp's appearance), before the first window is made (#362).
         observeChanges(of: { [store] in store.settings.websiteAppearance }) { appearance in
             DriftCEFRuntime.setWebsiteAppearance(appearance.chromiumMode)
-            NSApp.appearance = appearance.forcesDark.flatMap { NSAppearance(named: $0 ? .darkAqua : .aqua) }
+            NSApp.appearance = appearance.forcesDark.flatMap { NSAppearance(named: $0 ? .darkAqua : .aqua) } ?? Self.testAppearance
         }
         observeChanges(of: { [store] in store.settings.soundEffects }) { CaptureSound.enabled = $0 }
         observeLinkMenu()
@@ -1352,7 +1358,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             // macOS' appearance as the app sees it (light, dark, or system to undo): Auto space
             // themes switch halves without changing the Mac's own setting (#155).
             if let v = dict["systemAppearance"] {
-                NSApp.appearance = v == "system" ? nil : NSAppearance(named: v == "dark" ? .darkAqua : .aqua)
+                NSApp.appearance = v == "system" ? Self.testAppearance : NSAppearance(named: v == "dark" ? .darkAqua : .aqua)
                 return
             }
             // externalURL=<url>: a link as another app hands it over (Air Traffic Control, #258);
