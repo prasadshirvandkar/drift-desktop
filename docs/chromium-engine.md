@@ -459,9 +459,9 @@ bundle, to look into with the bundle's Info.plist.
   `DRIFT_PROVISIONING_PROFILE` the profile embedded and its grants claimed: the Touch ID keychain
   group `<app id>.webauthn` (which `patches/0018` reads), iCloud Keychain passkeys once Apple
   approves the entitlement, iCloud sync. Both builds take that from `scripts/drift-entitlements.sh`.
-- **Releases** (`scripts/release.sh`): `DRIFT_ENGINE=chromium` builds each CPU's Drift.app with
-  `scripts/build-drift-chromium.sh` (`DRIFT_ARCH`, `DRIFT_CHROMIUM_APP`; Intel needs the engine
-  built in out/Drift-x86_64), then signs, notarizes and packages it as for CEF. Drift has had no
+- **Releases** (`scripts/release.sh`): each CPU's Drift.app comes from `scripts/build.sh`, which
+  builds it around the engine with `scripts/build-drift-chromium.sh`, then signs, notarizes and
+  packages it. Drift is Apple silicon only (22 Nov 2026): no Intel engine or release. Drift has had no
   updater since 24b8c61, so the plan's Sparkle step is gone and releases write no appcast. An
   ad-hoc release-shaped build verifies (also from its zip) and passes chromium-engine-smoke; the
   DMG step wasn't run (dmgbuild isn't installed here).
@@ -498,6 +498,32 @@ bundle, to look into with the bundle's Info.plist.
     `--disable-backgrounding-occluded-windows`. Someone signing in sees the page, so it is visible.
   - The rerun: 101 pass, 10 need the whole screen or are CEF's, 40 fail, every one also on CEF
     (removed features' scenarios, stale snapshots, Drift-side timing) except strip-toggle-burst.
+    Their triage is below (Drift's own UI).
+
+- **CEF removed** (22 Nov 2026): `Package.swift` builds Drift against the engine's Drift Framework
+  only; the CEF bridge (`Sources/DriftCEF`, 3,938 lines), its helper, CEF's scripts, its 28 patches
+  and the CEF update workflow are gone. `scripts/build.sh` and `scripts/dev.sh` build around the
+  engine: the Chromium checkout's, or without one the published engine (`scripts/fetch-engine.sh`
+  into `vendor/engine-arm64`, its SHA-256 checked), which `scripts/publish-engine.sh` uploads as an
+  `engine-*` pre-release; CI caches it. Of the 11 CEF patches meant to stay, three hadn't come
+  along: Drift's own keychain item for the profile's encryption key (`patches/0025`; stock
+  Chromium's is every Chromium-based app's, and a profile from the CEF build would have lost its
+  cookies and passwords), Safe Browsing's daily list updates (`patches/0026`, with
+  `GOOGLE_API_KEY` set from Info.plist) and a command-line extension's reload (`patches/0027`);
+  `gcm-enabled` only undid CEF's own stub, and the DevTools null checks are upstream in 158.
+- **No page windows**: `hostWindow`, `-browser:didCreateHostWindow:` and Chrome-style hosting left
+  the engine's interface, and with them Drift's code for CEF's page windows (placement, corners,
+  embedding, focus rules, the hidden-frame release of #195/#261). Two features had silently
+  depended on them: an extension's side panel drew nothing (its page is now put in the panel), and
+  ⌥⌘I in a Peek only opened DevTools. A layout pass also took the keys from a focused page.
+- **The suite without CEF** (22 Nov 2026, build/Drift.app from scripts/build.sh): 110 pass, 7 need
+  the whole screen, 6 fail. command-bar-notice and extension-popup-space pass alone (they failed while
+  test builds ran beside them); settings-close-shortcut and start-on-new-tab need Drift's window to be
+  key, and fail the same way on the 21 Nov build while the Mac is in use; sidebar-parity's dark icons
+  and toolbar-chrome's sidebar button are known flaky snapshots. `scripts/test.sh` passes.
+- **Hiding and showing tabs quickly** (sidebar-toggle-burst, strip-toggle-burst): each burst leaves
+  Chromium at a width from partway through the slide; Drift's stale-size check, which never ran on
+  this engine until it found the page's view in the card, makes the page draw at its size again.
 
 ## Drift's features on the new engine
 
@@ -513,44 +539,47 @@ covered by the scenarios named (Tests/Scenarios), run on `DRIFT_APP=build/Drift-
 | Pages, tabs, history across relaunch, popups, new tabs | chromium-engine-smoke ✓, page-history-relaunch ✓, blocked-popups ✓, new-tab-spare ✓, back-to-referrer ✓, page-history-webkit ✓, page-history-webui ✓, slow-first-response ✓, strip-page-size ✓ | ported |
 | Tab sleep and freezing, memory | tab-sleep-probe ✓, battery-freeze ✓, silent-media-sleeps ✓, sleep-tabs ✓, memory-stages ✓, fifty-tabs ✓, mem-20-tabs (measured) | ported |
 | Find in page, view source, right-click menus | find-selection ✓, view-source-page-menu ✓, view-source ✓, page-console ✓ | ported |
-| Downloads (the save panel) | download-actions ✓, app-icon-download ✗ (stale: a removed feature, on CEF too) | ported |
+| Downloads (the save panel) | download-actions ✓ | ported |
 | JavaScript dialogs, file pickers, permissions | page-dialogs ✓, permission-waits-for-its-tab ✓ | ported; file pickers not seen on screen |
-| Picture in Picture: the shortcut, Drift's own PiP window over full-screen apps, automatic PiP | pip-shortcut ✓, pip-drop-corner ✗ (on CEF too), pip-leave-tab ✓, pip-never-key ✓, pip-title-strip ✓, background-player-scroll ✓, split-pinned-video ✓ | ported (automatic PiP: `patches/0019`) |
+| Picture in Picture: the shortcut, Drift's own PiP window over full-screen apps, automatic PiP | pip-shortcut ✓, pip-drop-corner ✓, pip-leave-tab ✓, pip-never-key ✓, pip-title-strip ✓, background-player-scroll ✓, split-pinned-video ✓ | ported (automatic PiP: `patches/0019`) |
 | The media session (now playing, media keys) | background-player-scroll ✓ | ported (`Drift.mediaSession`) |
 | Ad and tracker blocking, cookie banners, fingerprinting protection, secure DNS, HTTPS-Only | content-blocking ✓, fingerprinting-protection ✓, fingerprinting-switch ✓, secure-dns-default ✓, cookie-banners ✓ | ported |
 | Passkeys: security keys and phones, Touch ID passkeys, iCloud Keychain passkeys | passkeys ✓ (a passkey made and used, through DevTools' virtual authenticator), passkey-dialog ◐ | ported: Chrome's passkey dialog hangs from the page (`browser/drift_modal_dialogs.mm`), Touch ID passkeys in Drift's keychain group (`patches/0018`); the entitlements are phase 5 |
 | Appearance for websites, theme data | website-appearance ✓, switch-appearance ✓, auto-theme ✓, arc-theme-data ✓, colourless-theme ✓ | ported |
-| Notes, Boosts, Easels' web parts, Page Chat, Ask on Page, Gmail and Calendar previews | notes-page ✓, page-chat ✓, page-chat-side-panel ✓, ask-on-page ✓, boosts ✗ (stale: a removed feature, on CEF too), easel ✗ (stale: a removed feature, on CEF too), favorite-previews ✓ | ported |
-| App links, MCP agents | external-app-links ✓, Tests/mcp_agent.py ✓, mcp_integration.py ✓, mcp_extended.py ✓ | ported |
-| DevTools, developer mode | chromium-devtools ✓ (docked, panel, close button), page-console ✓, dev-mode ✓, devtools-close-tab ✓, developer-bar ✗ (snapshot widths, on CEF too) and localhost-developer-mode ✗ (snapshot widths, on CEF too), chromium-infobars ✓, debugger-infobar – (CEF only: this engine has no page windows) | ported (infobars: `browser/drift_infobars.mm`) |
-| Extensions: toolbar, popups, side panels, chrome.tabs, Web Store | quit-during-web-store-install ✓, extension-lifecycle ✓, extension-tabs-create ✓, extension-popup-download ✓, extension-popup-space ✓ (last run off-Space), extension-side-panel ✓, extension-dialogs ✓, manifest-v2-extensions ✓, unpacked-extension-copy ✓, site-controls-no-extensions ✓, chromium-extension-tabs ✓, toolbar-pinned-extensions ✗ (snapshot widths, on CEF too), chromium-extension-open-popup ◐, extension-popup-fullscreen ◐, extension-popup-own-fullscreen ◐ | ported (Web Store installs: `browser/drift_web_store.mm`) |
+| Notes, Boosts, Easels' web parts, Page Chat, Ask on Page, Gmail and Calendar previews | notes-page ✓, page-chat ✓, page-chat-side-panel ✓, ask-on-page ✓, favorite-previews ✓ | ported |
+| App links, MCP agents | external-app-links ✓, Tests/mcp_agent., mcp_integration., mcp_extended. | ported |
+| DevTools, developer mode | chromium-devtools ✓ (docked, panel, close button), page-console ✓, dev-mode ✓, devtools-close-tab ✓, developer-bar ✓ and localhost-developer-mode ✓, chromium-infobars ✓ | ported (infobars: `browser/drift_infobars.mm`) |
+| Extensions: toolbar, popups, side panels, chrome.tabs, Web Store | quit-during-web-store-install ✓, extension-lifecycle ✓, extension-tabs-create ✓, extension-popup-download ✓, extension-popup-space ✓ (passes alone; failed once under load), extension-side-panel ✓, extension-dialogs ✓, manifest-v2-extensions ✓, unpacked-extension-copy ✓, site-controls-no-extensions ✓, chromium-extension-tabs ✓, toolbar-pinned-extensions ✓, chromium-extension-open-popup ◐, extension-popup-fullscreen ◐, extension-popup-own-fullscreen ◐ | ported (Web Store installs: `browser/drift_web_store.mm`) |
 | Profiles and Spaces' own Chromium profiles | space-profiles ✓, tear-off-profile ✓, open-in-space ✓ | ported: a space's profile loads when its first page needs it (pages wait), held and set up as the start-up one |
 | Protected media (DRM services in WebKit tabs) | webkit-drm-tabs ✓, page-history-webkit ✓ | ported: Drift's navigation throttle (`browser/drift_navigation.mm`, `patches/0021`) hands the page to WebKit before its request goes out |
-| Peek, Split View from links, Option-click (#298), activation requests | link-option-click-split ✓, expand-current-split ✓, peek-origin ✓, peek-per-tab ✗ (on CEF too), peek-backdrop ✗ (on CEF too), peek-hidden-sidebar ✗ (on CEF too) | ported: a clicked link, Shift-click or target=_blank asks Drift for a Peek; Chrome's split view and an Option-clicked link's download (Chrome's CanDownload, the page's last click) open a pane; window.focus() and an extension's chrome.tabs.update ask Drift to bring the tab forward |
+| Peek, Split View from links, Option-click (#298), activation requests | link-option-click-split ✓, expand-current-split ✓, peek-origin ✓ | ported: a clicked link, Shift-click or target=_blank asks Drift for a Peek; Chrome's split view and an Option-clicked link's download (Chrome's CanDownload, the page's last click) open a pane; window.focus() and an extension's chrome.tabs.update ask Drift to bring the tab forward |
 
-**Removed from Drift itself** (97c0cff, the slim-down): Translate's button, music notes, Tidy
-Downloads, 5-Second Previews and AppleScript. Their scenarios (translate, music-notes,
-tidy-downloads, applescript) check features Drift no longer has and fail on either engine; the
-engine still answers `Drift.translatePage` and the rest (`patches/0020`) for Drift's translate
-service, which has no button now. Little Windows went earlier (links meant for one open as a
-tab), so little-window-devtools is stale the same way.
+**Removed from Drift itself** (the slim-down of 11 Nov: 785daff, 24b8c61, 97c0cff, 2f72748):
+Easels, Capture, Boosts, Little Window, Peek's card, menu bar mode, the updater, usage stats and
+share links, the Dock tile picker, Translate's button, music notes, Tidy Downloads and AppleScript.
+Their 27 scenarios went with them (0c404c2, 6a504d3); arc-file-menu no longer lists their rows.
+The engine still answers `Drift.translatePage` and the rest (`patches/0020`) for Drift's translate
+service, which has no button now.
 
 **Drift's own UI: no engine calls of its own beyond the page; these only need the run.** The
 design (Liquid Glass, Drift's toolbar, sidebar and cards) is drawn by AppKit in Drift's windows and
-is checked by the snapshot scenarios. Every one that fails here fails the same way on CEF: the
-toolbar snapshots are 4–8 pt wider than their 11 Nov references, and component-snapshots'
-Favorites reference predates Arc's empty card. They need recording again against Arc, not engine
-work.
+is checked by the snapshot scenarios. The toolbar references are recorded again at the 6 pt
+margin and with page names in the address (the same drawing otherwise); command-bar-look keeps
+its reference's port. A covered window's display links don't tick, so the space pager, the
+Library's slide and a dropped Picture in Picture window now land at once there, as the sidebar's
+slide already did: scenarios caught them part-way (component-snapshots, sidebar-parity,
+library-keeps-page, pip-drop-corner). The snapshots follow the Mac's appearance, so they are
+judged in light mode.
 
 | Feature | Scenarios |
 |---|---|
-| The design: Liquid Glass, toolbar, command bar, components | component-snapshots ✗ (a reference older than the empty Favorites card, on CEF too), command-bar-look ✗ (on CEF too), toolbar-chrome ✗ (snapshot widths, on CEF too), solid-spaces ✓, sidebar-parity ✗ (on CEF too) |
+| The design: Liquid Glass, toolbar, command bar, components | component-snapshots ✓, command-bar-look ✓, toolbar-chrome ✗ (flaky: the sidebar button 1 px off one run in three), solid-spaces ✓, sidebar-parity ✗ (flaky: the dark space's icons, about 0.5 %) |
 | Sidebar, Spaces, pinned tabs, folders, tab groups | horizontal-tabs ✓, copy-picked-links ✓, app-shortcuts ✓, auto-group ✓, space-dots ✓, space-dots-hover ✓, space-search-engine ✓, pinned-icons ✓, pinned-icon-double-click ✓, favorite-double-click ✓, picked-tabs-menu ✓, sidebar-slide ✓, sidebar-address-edit-in-place ✓, sidebar-address-opens-command-bar ✓, mouse-buttons-switch-spaces ✓, long-auto-archive ✓, expand-current-split ✓, link-option-click-split ✓ |
-| Command bar | command-bar-notice ✓, command-bar-space-scope ✓ |
-| Little Windows and Peek | little-window-address ✗ (stale: a removed feature, on CEF too), little-window-card ✗ (stale: a removed feature, on CEF too), little-window-fullscreen ◐, little-window-menu-actions ✗ (stale: a removed feature, on CEF too), little-window-one-space ✗ (stale: a removed feature, on CEF too), little-window-open-in-menu ✗ (stale: a removed feature, on CEF too), little-window-open-in-row ✗ (stale: a removed feature, on CEF too), little-window-route ✗ (stale: a removed feature, on CEF too), little-window-space-pick ✗ (stale: a removed feature, on CEF too), peek-backdrop ✗ (on CEF too), peek-hidden-sidebar ✗ (on CEF too), peek-origin ✓, peek-per-tab ✗ (on CEF too) |
-| Library, media, sharing | library-covers-sidebar ✓, library-keeps-page ✗ (on CEF too), library-narrow-window ✓, library-width ✓, sharing ✗ (stale: a removed feature, on CEF too), sharing-card ✗ (stale: a removed feature, on CEF too), sharing-turned-on ✗ (stale: a removed feature, on CEF too) |
-| Windows, full screen, menu bar mode | fullscreen ◐, fullscreen-hidden-sidebar ◐, fullscreen-window-chrome ◐, blank-window ✓, menu-bar-mode ✗ (on CEF too), stays-in-background ✓, restore-windows-off ✓, swipe-back ✓, page-top-click ✗ (on CEF too), screenshot-window-pick ✗ (stale: a removed feature, on CEF too), strip-toggle-burst ✗ (behind other apps only), page-windows-open-on-drift – (CEF only: this engine has no page windows) |
-| Settings, onboarding, menus, updates | settings-close-shortcut ✓, settings-on-startup ✓, start-on-new-tab ✗ (on CEF too), onboarding-import ✓, arc-file-menu ✗ (stale: a removed feature, on CEF too), arc-parity-actions ✓, accept-languages ✓, update-toast ✗ (stale: a removed feature, on CEF too), app-icon-dock-return ✗ (on CEF too) |
+| Command bar | command-bar-notice ✓ (passes alone; failed once under load), command-bar-space-scope ✓ |
+| Little Windows and Peek | peek-origin ✓ |
+| Library, media, sharing | library-covers-sidebar ✓, library-keeps-page ✓, library-narrow-window ✓, library-width ✓ |
+| Windows, full screen, menu bar mode | fullscreen ◐, fullscreen-hidden-sidebar ◐, fullscreen-window-chrome ◐, blank-window ✓, stays-in-background ✓, restore-windows-off ✓, swipe-back ✓, page-top-click ✓, strip-toggle-burst ✓, sidebar-toggle-burst ✓ |
+| Settings, onboarding, menus, updates | settings-close-shortcut ✗ (flaky: needs the key window, fails while the Mac is in use; the 21 Nov build too), settings-on-startup ✓, start-on-new-tab ✗ (flaky: needs the key window, fails while the Mac is in use; the 21 Nov build too), onboarding-import ✓, arc-file-menu ✓, arc-parity-actions ✓, accept-languages ✓ |
 
 ## Phases
 
