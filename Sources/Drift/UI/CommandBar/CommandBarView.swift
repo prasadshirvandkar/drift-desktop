@@ -174,10 +174,12 @@ final class CommandBarView: NSView {
             scopeChanged(color: site?.color.map { NSColor(hex: $0) })
         }
         shownScope = c.isOpen ? scope : nil
-        // A site's brand colour; the tabs scope and Chromium's other keywords take the space's, the
-        // colour of its rows (Arc's rows take theirs from the theme's palette, CommandBar.SuggestionsView).
+        // A site's brand colour; the tabs scope and Chromium's other keywords take the space's own
+        // colour (CommandBarTones.highlight), or on a neutral space its palette's focus colour.
         let highlight: NSColor
-        if case .site(let site) = scope, let hex = site.color { highlight = NSColor(hex: hex) } else { highlight = Self.selectionFill(tones.selection) }
+        if case .site(let site) = scope, let hex = site.color { highlight = NSColor(hex: hex) }
+        else if let h = tones.highlight { highlight = NSColor(srgbRed: h.r, green: h.g, blue: h.b, alpha: 1) }
+        else { highlight = Self.selectionFill(tones.selection) }
         divider.isHidden = items.isEmpty && !c.showsNoticeBanner
         pill.isHidden = scope == nil
         if let scope {

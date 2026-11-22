@@ -26,4 +26,37 @@ struct CommandBarTonesTests {
         #expect(Self.gap(Self.gold.badge, (17, 13, 0)) <= 1)
         #expect(Self.gap(Self.arcDefault.badge, (5, 6, 39)) <= 1)
     }
+
+    static func theme(_ colors: [String], accent: String? = nil, appearance: String = "dark") -> SpaceTheme {
+        var t = SpaceTheme(colors: colors, intensity: 0.8, noise: 0, appearance: appearance)
+        t.accent = accent
+        return t
+    }
+
+    @Test func theHighlightIsTheSpacesOwnColour() {
+        let ember = CommandBarTones.highlight(for: Self.theme(["#2A1A14", "#A2481D"]))!
+        let moss = CommandBarTones.highlight(for: Self.theme(["#0F2420", "#2F6F5E"]))!
+        #expect(ember.r > ember.g && ember.r > ember.b, "ember stays orange-red: \(ember)")
+        #expect(moss.g > moss.r, "moss stays green: \(moss)")
+        #expect(ember != moss, "two themes, two highlights")
+    }
+
+    @Test func theAccentWinsWhenItIsColourful() {
+        let h = CommandBarTones.highlight(for: Self.theme(["#2B2734", "#2B2734"], accent: "#8389FF"))!
+        #expect(h.b > h.r && h.b > h.g, "the blue accent: \(h)")
+    }
+
+    @Test func whiteTextReadsOnEveryHighlight() {
+        for colors in [["#F8D558", "#F2C46B"], ["#8389FF"], ["#010220"], ["#A2481D"], ["#FFFF00"], ["#00FFFF"]] {
+            let h = CommandBarTones.highlight(for: Self.theme(colors))!
+            #expect(CommandBarTones.contrastWithWhite(h) >= 4.5, "\(colors): \(h)")
+            #expect(SpaceTheme.hsb(h.r, h.g, h.b).v >= 0.3, "\(colors) shows on a dark bar: \(h)")
+        }
+    }
+
+    @Test func aNeutralSpaceKeepsTheFocusColour() {
+        #expect(CommandBarTones.highlight(for: Self.theme(["#181818", "#262626"])) == nil)
+        #expect(CommandBarTones.highlight(for: Self.theme(["#F4F4F4"], appearance: "light")) == nil)
+        #expect(CommandBarTones(theme: Self.theme(["#181818"]), dark: true).highlight == nil)
+    }
 }
