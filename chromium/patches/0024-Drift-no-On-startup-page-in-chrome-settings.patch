@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
+Date: Sun, 22 Nov 2026 04:00:14 -0800
+Subject: [PATCH] Drift: no On startup page in chrome://settings
+
+As in Arc (its settings bundle sets onStartup:false), and as Drift on CEF:
+Drift's sidebar restores its own tabs, so the page's choice would do
+nothing. Every key is listed because the menu hides a row whose key is
+missing.
+---
+ .../resources/settings/page_visibility.ts     | 31 ++++++++++++++++++-
+ 1 file changed, 30 insertions(+), 1 deletion(-)
+
+diff --git a/chrome/browser/resources/settings/page_visibility.ts b/chrome/browser/resources/settings/page_visibility.ts
+index feff9bdf64..1b09bdbf53 100644
+--- a/chrome/browser/resources/settings/page_visibility.ts
++++ b/chrome/browser/resources/settings/page_visibility.ts
+@@ -44,7 +44,36 @@ export interface PrivacyPageVisibility {
+ 
+ function createPageVisibility(): PageVisibility|undefined {
+   if (!loadTimeData.getBoolean('isGuest')) {
+-    return undefined;
++    // Drift: no On startup page, as in Arc. Every key is listed because the menu
++    // hides a row whose key is missing.
++    return {
++      a11y: true,
++      ai: true,
++      appearance: {
++        bookmarksBar: true,
++        homeButton: true,
++        hoverCard: true,
++        pageZoom: true,
++        setTheme: true,
++        sidePanel: true,
++      },
++      autofill: true,
++      defaultBrowser: true,
++      downloads: true,
++      extensions: true,
++      languages: true,
++      onStartup: false,
++      people: true,
++      performance: true,
++      privacy: {
++        networkPrediction: true,
++        searchPrediction: true,
++      },
++      reset: true,
++      safetyHub: true,
++      system: true,
++      yourSavedInfo: true,
++    };
+   }
+ 
+   // <if expr="not is_chromeos">

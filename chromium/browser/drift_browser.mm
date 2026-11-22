@@ -10,6 +10,8 @@
 #include "base/logging.h"
 #include "base/files/file_path.h"
 #include "base/strings/sys_string_conversions.h"
+#include "chrome/browser/ui/autofill/autofill_client_provider.h"
+#include "chrome/browser/ui/autofill/autofill_client_provider_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
@@ -497,6 +499,12 @@ class PageHelpers : public find_in_page::FindResultObserver,
                     public MediaStreamCaptureIndicator::Observer {
  public:
   PageHelpers(content::WebContents* contents, DriftBrowser* owner) : owner_(owner) {
+    // Chrome's autofill client, which Chrome's tabs get from TabFeatures and extension popups
+    // from ExtensionViewHost: chrome://settings reads it while it builds its WebUI, and a page
+    // without one crashed there (accept-languages, settings-on-startup, page-history-webui).
+    autofill::AutofillClientProviderFactory::GetForProfile(
+        Profile::FromBrowserContext(contents->GetBrowserContext()))
+        .CreateClientForWebContents(contents);
     find_in_page::FindTabHelper::CreateForWebContents(contents);
     find_ = find_in_page::FindTabHelper::FromWebContents(contents);
     find_->AddObserver(this);
