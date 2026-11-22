@@ -516,6 +516,12 @@ bundle, to look into with the bundle's Info.plist.
   embedding, focus rules, the hidden-frame release of #195/#261). Two features had silently
   depended on them: an extension's side panel drew nothing (its page is now put in the panel), and
   ⌥⌘I in a Peek only opened DevTools. A layout pass also took the keys from a focused page.
+- **Seen on screen** (22 Nov 2026): the CEF-free build, a test copy on a scratch profile, captured
+  from its window: the sidebar, toolbar and window draw as designed, a page draws in front, and an
+  extension's side panel shows its page (it drew nothing before 4366cea). A page in a window covered
+  by other apps draws nothing until shown, as Chrome's do. Not checked: Picture in Picture over a
+  full-screen app by eye (its scenarios pass), and a profile from the CEF build (cookies and
+  passwords under DriftSafeStorage, patches/0025), left unverified at the owner's choice.
 - **The screen scenarios** (22 Nov 2026, the Mac idle): all seven pass. An extension's popup window
   opened over a full-screen Drift joins its Space (`browser/drift_windows.mm`); scenarios that take
   over the screen now run Drift in front. The engine with it is engine-158.0.8127.37-drift2.
