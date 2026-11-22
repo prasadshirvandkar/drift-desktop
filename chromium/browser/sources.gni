@@ -22,6 +22,8 @@ drift_browser_sources = [
   "//drift/browser/drift_menu.h",
   "//drift/browser/drift_modal_dialogs.h",
   "//drift/browser/drift_modal_dialogs.mm",
+  "//drift/browser/drift_navigation.h",
+  "//drift/browser/drift_navigation.mm",
   "//drift/browser/drift_menu.mm",
   "//drift/browser/drift_engine_profile.h",
   "//drift/browser/drift_engine_unported.h",

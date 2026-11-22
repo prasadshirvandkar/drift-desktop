@@ -60,6 +60,16 @@ final class TabRuntime {
     var blockedPopups = BlockedPopups()
     /// Chrome-style hosting: the page's own window (nil until created, or for Alloy).
     var hostWindow: NSWindow? { browser.hostWindow }
+    /// The page on screen: its own window's frame (Chrome-style hosting), else its view in the card
+    /// (Chromium's own engine, WebKit, Alloy); nil while it isn't showing.
+    var pageScreenFrame: NSRect? {
+        if let host = hostWindow { return host.isVisible ? host.frame : nil }
+        let view = browser.containerView
+        guard let window = view.window, window.isVisible, !view.isHiddenOrHasHiddenAncestor else { return nil }
+        return window.convertToScreen(view.convert(view.bounds, to: nil))
+    }
+    /// The Drift window the page shows in.
+    var pageParentWindow: NSWindow? { hostWindow?.parent ?? browser.containerView.window }
     init(tabID: UUID, browser: DriftBrowser) {
         self.tabID = tabID
         self.browser = browser

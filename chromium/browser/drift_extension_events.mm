@@ -248,7 +248,7 @@ void SetActionUpdatesEnabled(bool enabled) {
     return;
   }
   extensions::side_panel_util::SetDriftSidePanelHandler(&SidePanelRequested);
-  if (Profile* profile = EngineProfile(false)) {
+  for (Profile* profile : LoadedProfiles()) {
     WatchProfile(profile);
   }
 }

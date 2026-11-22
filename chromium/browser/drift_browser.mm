@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "base/logging.h"
+#include "base/files/file_path.h"
 #include "base/strings/sys_string_conversions.h"
 #include "chrome/browser/profiles/profile.h"
 #include "base/json/json_reader.h"
@@ -54,6 +55,7 @@
 #include "drift/browser/drift_page_methods.h"
 #include "drift/browser/drift_tab.h"
 #include "drift/browser/drift_menu.h"
+#include "drift/browser/drift_runtime.h"
 #include "drift/browser/drift_window_tabs.h"
 #include "drift/browser/drift_modal_dialogs.h"
 #include "drift/browser/drift_web_store.h"
@@ -371,9 +373,75 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
         [owner_ pageAppLink:base::SysUTF8ToNSString(params.url.spec()) userGesture:params.user_gesture]) {
       return nullptr;
     }
+    if (OpensSplitPane(params.url, params.disposition, params.user_gesture)) {
+      return nullptr;
+    }
+    // Option-click: Chrome saves the link; Arc opens it in Split View (#298).
+    if (params.disposition == WindowOpenDisposition::kSaveToDisk && params.user_gesture &&
+        [owner_.delegate respondsToSelector:@selector(browser:opensSplitForDownloadURL:clickModifiers:clickAge:)] &&
+        [owner_.delegate browser:owner_
+              opensSplitForDownloadURL:base::SysUTF8ToNSString(params.url.spec())
+                        clickModifiers:NSEventModifierFlagOption
+                              clickAge:0]) {
+      return nullptr;
+    }
+    // Shift-click (Chrome: a new window) may open in a Peek.
+    id<DriftBrowserDelegate> delegate = owner_.delegate;
+    if (params.user_gesture && params.disposition == WindowOpenDisposition::kNewWindow &&
+        [delegate respondsToSelector:@selector(browser:opensPeekForURL:shiftClick:newTab:)] &&
+        [delegate browser:owner_ opensPeekForURL:base::SysUTF8ToNSString(params.url.spec()) shiftClick:YES newTab:NO]) {
+      return nullptr;
+    }
     [owner_ pageOpensTab:base::SysUTF8ToNSString(params.url.spec())
               background:params.disposition == WindowOpenDisposition::kNewBackgroundTab];
     return nullptr;
+  }
+
+  // Chromium makes an Option-clicked link a download of it; Arc opens it in Split View (#298). The
+  // click that asked is the last one in this page, a moment ago.
+  void CanDownload(const GURL& url, const std::string&, base::OnceCallback<void(bool)> callback) override {
+    DriftBrowser* page = owner_;
+    id<DriftBrowserDelegate> delegate = page.delegate;
+    if ([delegate respondsToSelector:@selector(browser:opensSplitForDownloadURL:clickModifiers:clickAge:)]) {
+      NSUInteger modifiers = 0;
+      NSTimeInterval age = -1;
+      drift::TakeLastPressIn(page.containerView, &modifiers, &age);
+      if ([delegate browser:page
+              opensSplitForDownloadURL:base::SysUTF8ToNSString(url.spec())
+                        clickModifiers:modifiers
+                              clickAge:age]) {
+        drift::ForgetLastPress();
+        std::move(callback).Run(false);
+        return;
+      }
+    }
+    std::move(callback).Run(true);
+  }
+
+  // window.focus(), or clients.focus() from a notification click: the page asks for its tab.
+  void ActivateContents(content::WebContents*) override {
+    DriftBrowser* page = owner_;
+    if ([page.delegate respondsToSelector:@selector(browserRequestsActivation:byPage:)]) {
+      dispatch_async(dispatch_get_main_queue(), ^{
+        [page.delegate browserRequestsActivation:page byPage:YES];
+      });
+    }
+  }
+
+  // A link opened in Split View (Chrome's split view): Drift's split pane, for web pages.
+  bool OpensSplitPane(const GURL& url, WindowOpenDisposition disposition, bool user_gesture) {
+    id<DriftBrowserDelegate> delegate = owner_.delegate;
+    if (!user_gesture || disposition != WindowOpenDisposition::kNewSplitView || !url.SchemeIsHTTPOrHTTPS() ||
+        ![delegate respondsToSelector:@selector(browser:requestsSplitPaneWithURL:)]) {
+      return false;
+    }
+    __weak DriftBrowser* page = owner_;
+    NSString* address = base::SysUTF8ToNSString(url.spec());
+    dispatch_async(dispatch_get_main_queue(), ^{
+      DriftBrowser* b = page;
+      [b.delegate browser:b requestsSplitPaneWithURL:address];
+    });
+    return true;
   }
 
   // window.open and target=_blank: the page Chromium made goes to the popup host Drift gives.
@@ -387,6 +455,21 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
     // Another app's address (spotify:): Drift's "Open <app>?" takes it, before any tab (#207).
     if (!target_url.SchemeIsHTTPOrHTTPS() && !target_url.SchemeIsFile() && !target_url.IsAboutBlank() &&
         [owner_ pageAppLink:base::SysUTF8ToNSString(target_url.spec()) userGesture:user_gesture]) {
+      return nullptr;
+    }
+    if (OpensSplitPane(target_url, disposition, user_gesture)) {
+      return nullptr;
+    }
+    // A target=_blank link the user clicked (Shift-clicked: a new window) may open in a Peek; a
+    // window.open with features (a sign-in pop-up) is kNewPopup and stays one.
+    id<DriftBrowserDelegate> delegate = owner_.delegate;
+    if (user_gesture &&
+        (disposition == WindowOpenDisposition::kNewForegroundTab || disposition == WindowOpenDisposition::kNewWindow) &&
+        [delegate respondsToSelector:@selector(browser:opensPeekForURL:shiftClick:newTab:)] &&
+        [delegate browser:owner_
+              opensPeekForURL:base::SysUTF8ToNSString(target_url.spec())
+                   shiftClick:disposition == WindowOpenDisposition::kNewWindow
+                       newTab:disposition == WindowOpenDisposition::kNewForegroundTab]) {
       return nullptr;
     }
     DriftBrowser* host = [owner_ pagePopupHost:base::SysUTF8ToNSString(target_url.spec())
@@ -687,6 +770,10 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
   NSView* _containerView;
   BOOL _incognito;
   NSString* _profilePath;
+  // While a space's own profile loads: what the page opens once it has.
+  NSString* _pendingURL;
+  NSDictionary<NSString*, id>* _pendingHistory;
+  BOOL _waitingForProfile;
   BOOL _sidePanel;
   BOOL _isAgent;
   BOOL _suppressesContextMenu;
@@ -733,7 +820,24 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
     return [self initWithFrame:frame url:url delegate:delegate incognito:incognito profilePath:profilePath];
   }
   self = [self initWithFrame:frame url:nil delegate:delegate incognito:incognito profilePath:profilePath];
-  if (self && [self ensureContents]) {
+  if (self) {
+    _pendingHistory = [history copy];
+    _pendingURL = [url copy];
+    [self restorePendingHistory];
+  }
+  return self;
+}
+
+// The saved list goes in once the page has its profile (a space's own may still be loading).
+- (void)restorePendingHistory {
+  NSDictionary<NSString*, id>* history = _pendingHistory;
+  NSString* url = _pendingURL;
+  if (!history || ![self ensureContents]) {
+    return;
+  }
+  _pendingHistory = nil;
+  _pendingURL = nil;
+  {
     base::DictValue params;
     params.Set("history", base::SysNSStringToUTF8([history[@"history"] description]));
     params.Set("index", [history[@"index"] intValue]);
@@ -756,7 +860,6 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
       }
     });
   }
-  return self;
 }
 
 - (instancetype)initWithFrame:(NSRect)frame url:(NSString*)url delegate:(id<DriftBrowserDelegate>)delegate {
@@ -921,12 +1024,42 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
   if (_contents) {
     return YES;
   }
-  Profile* profile = _isClosed ? nullptr : drift::EngineProfile(_incognito);
+  Profile* profile = _isClosed ? nullptr : [self pageProfile];
   if (!profile) {
     return NO;
   }
   [self takeContents:content::WebContents::Create(content::WebContents::CreateParams(profile)).release()];
   return YES;
+}
+
+// Off the record, the start-up profile, or a space's own (its folder): null while that one loads,
+// and the page opens what it was asked for once it has.
+- (Profile*)pageProfile {
+  if (_incognito || !_profilePath.length) {
+    return drift::EngineProfile(_incognito);
+  }
+  if (_waitingForProfile) {
+    return nullptr;
+  }
+  __weak DriftBrowser* weakSelf = self;
+  Profile* profile = drift::ProfileAt(base::FilePath(base::SysNSStringToUTF8(_profilePath)), base::BindOnce(^{
+                                        [weakSelf profileLoaded];
+                                      }));
+  _waitingForProfile = profile == nullptr;
+  return profile;
+}
+
+- (void)profileLoaded {
+  _waitingForProfile = NO;
+  if (_isClosed) {
+    return;
+  }
+  if (_pendingHistory) {
+    [self restorePendingHistory];
+  } else if (NSString* url = _pendingURL) {
+    _pendingURL = nil;
+    [self loadURL:url];
+  }
 }
 
 // A popup host takes the page Chromium made for a window.open or target=_blank link: the opener
@@ -1119,6 +1252,10 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
 
 - (void)loadURL:(NSString*)url {
   if (![self ensureContents]) {
+    // Its profile is loading: the address goes in once it has.
+    if (_waitingForProfile) {
+      _pendingURL = [url copy];
+    }
     return;
   }
   GURL gurl(base::SysNSStringToUTF8(url));

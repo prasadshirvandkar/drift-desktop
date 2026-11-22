@@ -45,6 +45,47 @@ ScopedKeepAlive* g_keep_alive = nullptr;
 void (^__strong g_relaunch_handler)(NSArray<NSString*>*);
 }  // namespace
 
+// The last click (left mouse-up) or Return in any window, for the download Chromium makes of an
+// Option-clicked link (#298): where it landed and the keys held. Set in -sendEvent:.
+namespace {
+NSWindow* __weak g_last_press_window;
+NSView* __weak g_last_press_view;
+NSEventModifierFlags g_last_press_modifiers = 0;
+NSTimeInterval g_last_press_time = -1;
+
+void NoteLastPress(NSEvent* event) {
+  BOOL click = event.type == NSEventTypeLeftMouseUp;
+  BOOL enter = event.type == NSEventTypeKeyDown && (event.keyCode == 36 || event.keyCode == 76);  // Return, Enter
+  if (!click && !enter) {
+    return;
+  }
+  NSWindow* window = event.window;
+  NSView* view = nil;
+  if (click) {
+    NSView* root = window.contentView.superview ?: window.contentView;
+    view = [root hitTest:event.locationInWindow];
+  } else if ([window.firstResponder isKindOfClass:[NSView class]]) {
+    view = (NSView*)window.firstResponder;
+  }
+  g_last_press_window = window;
+  g_last_press_view = view;
+  g_last_press_modifiers = event.modifierFlags;
+  g_last_press_time = event.timestamp;
+}
+}  // namespace
+
+bool TakeLastPressIn(NSView* page, NSUInteger* modifiers, NSTimeInterval* age) {
+  NSView* view = g_last_press_view;
+  BOOL in_page = view && page && [view isDescendantOf:page];
+  *modifiers = in_page ? g_last_press_modifiers : 0;
+  *age = in_page && g_last_press_time >= 0 ? NSProcessInfo.processInfo.systemUptime - g_last_press_time : -1;
+  return in_page;
+}
+
+void ForgetLastPress() {
+  g_last_press_time = -1;  // one click, one pane
+}
+
 bool HandleRelaunch(const base::CommandLine& command_line) {
   if (!g_relaunch_handler) {
     return false;
@@ -127,6 +168,11 @@ id<NSApplicationDelegate> EmbedderAppDelegate() {
 // Chrome wants NSApp.delegate empty until its AppController takes it, and finds the controller
 // there; Drift's AppDelegate (set by main.swift before ChromeMain) is kept beside it, and the
 // controller hands it the calls Drift handles (chromium/patches/0003).
+- (void)sendEvent:(NSEvent*)event {
+  drift::NoteLastPress(event);
+  [super sendEvent:event];
+}
+
 - (void)setDelegate:(id<NSApplicationDelegate>)delegate {
   if (delegate && ![delegate isKindOfClass:[AppController class]]) {
     drift::g_app_delegate = delegate;

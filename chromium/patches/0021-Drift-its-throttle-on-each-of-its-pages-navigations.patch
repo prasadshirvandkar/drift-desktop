@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
+Date: Sat, 21 Nov 2026 18:34:32 -0800
+Subject: [PATCH] Drift: its throttle on each of its pages' navigations
+
+Peek and the hand-over to WebKit decide before a request goes out (CEF's
+OnBeforeBrowse).
+---
+ chrome/browser/chrome_content_browser_client.cc | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
+index c353c4efaa..f95e8fcfbd 100644
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/chrome_content_browser_client.h"
+ 
++#include "drift/browser/drift_navigation.h"
+ #include "drift/browser/drift_content_blocker.h"
+ 
+ #include <algorithm>
+@@ -5806,6 +5807,8 @@ void ChromeContentBrowserClient::RemovePresentationObserver(
+ void ChromeContentBrowserClient::CreateThrottlesForNavigation(
+     content::NavigationThrottleRegistry& registry) {
+   CreateAndAddChromeThrottlesForNavigation(registry);
++  // Drift: Peek and the hand-over to WebKit for its pages' main frames.
++  drift::CreateNavigationThrottles(registry);
+ }
+ 
+ void ChromeContentBrowserClient::CreateThrottlesForCommitWithoutUrlLoader(

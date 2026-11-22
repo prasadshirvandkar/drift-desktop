@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/auto_reset.h"
 #include "base/no_destructor.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
@@ -53,6 +54,9 @@ using Key = std::pair<void*, Profile*>;  // the Drift NSWindow, the page's profi
 // Set once Drift quits: Chrome's close of its Browsers would wait on the tabs' beforeunload, which
 // goes to Drift's delegate, so Drift drops them first and makes no more.
 bool g_quitting = false;
+
+// While Drift itself sets the active tab (the page it shows), or inserts a showing page.
+bool g_activating = false;
 
 // Owned by their profile's BrowserManagerService, as every Browser is.
 std::map<Key, Browser*>& Browsers() {
@@ -99,7 +103,21 @@ class StripWatcher : public TabStripModelObserver {
     browser_->GetTabStripModel()->RemoveObserver(this);
   }
 
-  void OnTabStripModelChanged(TabStripModel*, const TabStripModelChange& change, const TabStripSelectionChange&) override {
+  void OnTabStripModelChanged(TabStripModel*, const TabStripModelChange& change,
+                              const TabStripSelectionChange& selection) override {
+    // An extension made another tab active (chrome.tabs.update): Drift brings it to the front.
+    // Drift's own changes (ActivatePage) are no request.
+    // Only a plain selection change: a tab Drift moves or closes makes Chrome pick another.
+    if (change.type() == TabStripModelChange::kSelectionOnly && selection.active_tab_changed() && !g_activating &&
+        selection.new_contents) {
+      if (DriftBrowser* page = BrowserForContents(selection.new_contents)) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+          if ([page.delegate respondsToSelector:@selector(browserRequestsActivation:byPage:)]) {
+            [page.delegate browserRequestsActivation:page byPage:NO];
+          }
+        });
+      }
+    }
     if (change.type() != TabStripModelChange::kInserted) {
       return;
     }
@@ -231,7 +249,10 @@ void PlacePageInWindow(DriftBrowser* page, NSWindow* window) {
   TabStripModel* to = target->GetTabStripModel();
   // The page showing in its window is the strip's active tab.
   bool showing = contents->GetVisibility() == content::Visibility::VISIBLE;
-  to->InsertWebContentsAt(to->count(), std::move(owned), showing ? AddTabTypes::ADD_ACTIVE : AddTabTypes::ADD_NONE);
+  {
+    base::AutoReset<bool> ours(&g_activating, true);
+    to->InsertWebContentsAt(to->count(), std::move(owned), showing ? AddTabTypes::ADD_ACTIVE : AddTabTypes::ADD_NONE);
+  }
   Holders()[contents] = target;
   [page joinedStrip];
 }
@@ -244,6 +265,7 @@ void ActivatePage(DriftBrowser* page) {
   TabStripModel* tabs = held->second->GetTabStripModel();
   int index = tabs->GetIndexOfWebContents(held->first);
   if (index != TabStripModel::kNoTab && index != tabs->active_index()) {
+    base::AutoReset<bool> ours(&g_activating, true);
     tabs->ActivateTabAt(index);
   }
 }

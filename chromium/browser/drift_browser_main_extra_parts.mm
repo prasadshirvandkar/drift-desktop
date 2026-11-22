@@ -105,6 +105,12 @@ void DriftBrowserMainExtraParts::PostProfileInit(Profile* profile,
     WatchChromeWindows();
     WatchOpenPopup();
     WatchTranslateStates();
+  } else if (!profile->IsOffTheRecord()) {
+    // A space's own profile, loaded when its first page needed it: set up as the start-up one.
+    WatchDownloads(profile);
+    ApplySettings(profile);
+    WatchExtensionSettings(profile);
+    WatchActionsInProfile(profile);
   }
 }
 

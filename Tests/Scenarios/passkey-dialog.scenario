@@ -4,6 +4,8 @@
 # withdraws the request. Chrome holds a request until its page is focused: it needs Drift in front.
 requires screen
 budget rss=800 stalls50=10
+# Scenarios send localhost to WebKit (DRIFT_WEBKIT_HOSTS); a passkey needs Chromium's WebAuthn.
+env DRIFT_WEBKIT_HOSTS=webkit.invalid
 drift://open?url=${PAGE}?n=passkeys
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 drift://debug?cdp=Runtime.evaluate&params={"expression":"location.href=location.href.replace('127.0.0.1','localhost');'moving'"}

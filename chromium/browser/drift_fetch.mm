@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 
+#include "base/files/file_path.h"
 #include "base/strings/sys_string_conversions.h"
 #include "chrome/browser/profiles/profile.h"
 #include "content/public/browser/storage_partition.h"
@@ -33,7 +34,7 @@ void Fetch(NSString* url,
            void (^completion)(NSInteger, NSString*, NSString*, NSString*)) {
   void (^done)(NSInteger, NSString*, NSString*, NSString*) = [completion copy];
   // A space's own profile is still to come on this engine: only the start-up profile fetches.
-  Profile* profile = profilePath.length ? nullptr : drift::EngineProfile(false);
+  Profile* profile = drift::LoadedProfile(base::FilePath(base::SysNSStringToUTF8(profilePath ?: @"")));
   GURL gurl(base::SysNSStringToUTF8(url));
   if (!profile || !gurl.is_valid()) {
     dispatch_async(dispatch_get_main_queue(), ^{

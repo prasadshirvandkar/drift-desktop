@@ -452,8 +452,9 @@ covered by the scenarios named (Tests/Scenarios), run on `DRIFT_APP=build/Drift-
 | App links, MCP agents | external-app-links ✓, Tests/mcp_agent.py ✓, mcp_integration.py ✓, mcp_extended.py ✓ | ported |
 | DevTools, developer mode | chromium-devtools ✓, devtools-close-tab ✗ (two renderers left), little-window-devtools ✗ (not docked yet), dev-mode ○, developer-bar ○, debugger-infobar ○, localhost-developer-mode ○ | docking **to port** |
 | Extensions: toolbar, popups, side panels, chrome.tabs, Web Store | quit-during-web-store-install ✓, extension-lifecycle ✓, extension-tabs-create ✓, extension-popup-download ✓, extension-popup-space ✓ (last run off-Space), extension-side-panel ✓, extension-dialogs ✓, manifest-v2-extensions ✓, unpacked-extension-copy ✓, site-controls-no-extensions ✓, chromium-extension-tabs ✓, toolbar-pinned-extensions ✗ (snapshot widths), chromium-extension-open-popup ◐, extension-popup-fullscreen ◐, extension-popup-own-fullscreen ◐ | ported (Web Store installs: `browser/drift_web_store.mm`) |
-| Profiles and Spaces' own Chromium profiles | space-profiles ○, tear-off-profile ○, open-in-space ○ | profiles other than Default **to port** (phase 2a opened only the start-up one) |
-| Protected media (DRM services in WebKit tabs) | webkit-drm-tabs ○ | WebKit, unchanged |
+| Profiles and Spaces' own Chromium profiles | space-profiles ✓, tear-off-profile ✓, open-in-space ✓ | ported: a space's profile loads when its first page needs it (pages wait), held and set up as the start-up one |
+| Protected media (DRM services in WebKit tabs) | webkit-drm-tabs ✓, page-history-webkit ✓ | ported: Drift's navigation throttle (`browser/drift_navigation.mm`, `patches/0021`) hands the page to WebKit before its request goes out |
+| Peek, Split View from links, Option-click (#298), activation requests | link-option-click-split ✓, expand-current-split ✓, peek-origin ✓, peek-per-tab ✗ (on CEF too), peek-backdrop ✗ (on CEF too), peek-hidden-sidebar ✗ (on CEF too) | ported: a clicked link, Shift-click or target=_blank asks Drift for a Peek; Chrome's split view and an Option-clicked link's download (Chrome's CanDownload, the page's last click) open a pane; window.focus() and an extension's chrome.tabs.update ask Drift to bring the tab forward |
 
 **Removed from Drift itself** (97c0cff, the slim-down): Translate's button, music notes, Tidy
 Downloads, 5-Second Previews and AppleScript. Their scenarios (translate, music-notes,
@@ -489,8 +490,13 @@ Info.plist (Chromium's, macOS 13), which phase 5 replaces with Drift's.
 4. **Extensions** (2 weeks). TabStripModel-backed `chrome.tabs`, action popups and side panels in
    Drift's UI, the extension scenarios (`scripts/test-extension-*.sh`) passing.
    **4b. The engine-level features still to port** (from the table above): DevTools docked in the
-   card, profiles other than Default (a space's own profile: its pages open in Default for now),
-   and a SidePanelUI for Drift's Browsers. Passkeys, Web Store installs, automatic Picture in
+   card (the five devTools* delegate calls, the only DriftBrowserDelegate methods the engine
+   doesn't make, with didCreateHostWindow:, which only CEF's page windows have), and a SidePanelUI
+   for Drift's Browsers. Drift's Swift code reads a page's own window (`hostWindow`) in 94 places,
+   written for CEF's page windows: on this engine and in WebKit tabs the page is a view in the
+   card. Peek's geometry now falls back to that view (BrowserManager.Runtime.pageScreenFrame);
+   the rest (captures, tooltips, media previews, Little Windows, page probes) are checked as
+   phase 5 runs their scenarios. Passkeys, Web Store installs, automatic Picture in
    Picture and the media session are done; Chrome's tab-modal dialogs hang from the page.
 5. **Patches and release** (1–2 weeks). The patches that stay, rebased on 158; packaging, signing,
    helpers, Sparkle, Drift's own bundle identifier and Info.plist; passkeys' entitlements (the

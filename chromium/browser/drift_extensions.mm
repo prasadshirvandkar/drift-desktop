@@ -13,6 +13,7 @@
 #include "base/functional/bind.h"
 #include "base/json/json_writer.h"
 #include "base/no_destructor.h"
+#include "base/files/file_path.h"
 #include "base/strings/sys_string_conversions.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/prefs/pref_change_registrar.h"
@@ -54,13 +55,13 @@ void SettingsChanged() {
   });
 }
 
-// Drift's profile folder names: nil and "Default" are the start-up profile, the only one this
-// engine opens yet (phase 2a).
+// A profile as Drift names it: nil or "Default" is the start-up one, else a space's own folder
+// (nil until it has loaded).
 Profile* ProfileNamed(NSString* profilePath) {
-  if (profilePath.length && ![profilePath isEqualToString:@"Default"]) {
-    return nullptr;
+  if (!profilePath.length || [profilePath isEqualToString:@"Default"]) {
+    return EngineProfile(false);
   }
-  return EngineProfile(false);
+  return LoadedProfile(base::FilePath(base::SysNSStringToUTF8(profilePath)));
 }
 
 }  // namespace

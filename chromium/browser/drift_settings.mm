@@ -5,6 +5,7 @@
 
 #import "drift/engine/DriftCEF.h"
 
+#include "base/files/file_path.h"
 #include "base/strings/sys_string_conversions.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
@@ -78,21 +79,21 @@ void ApplySettings(Profile* profile) {
 
 + (void)setHttpsOnlyModeEnabled:(BOOL)enabled {
   drift::g_https_only = enabled;
-  if (Profile* p = drift::EngineProfile(false)) {
+  for (Profile* p : drift::LoadedProfiles()) {
     drift::ApplyToProfile(p);
   }
 }
 
 + (void)setFingerprintingProtectionEnabled:(BOOL)enabled {
   drift::g_fingerprinting = enabled;
-  if (Profile* p = drift::EngineProfile(false)) {
+  for (Profile* p : drift::LoadedProfiles()) {
     drift::ApplyToProfile(p);
   }
 }
 
 + (void)setWebsiteAppearance:(NSInteger)mode {
   drift::g_appearance = MAX(0, MIN(2, mode));
-  if (Profile* p = drift::EngineProfile(false)) {
+  for (Profile* p : drift::LoadedProfiles()) {
     drift::ApplyToProfile(p);
   }
 }
@@ -182,7 +183,7 @@ void ApplySettings(Profile* profile) {
 
 // A preference of the start-up profile, as JSON (a space's own profile is still to come: nil).
 + (NSString*)preference:(NSString*)name forProfile:(NSString*)profilePath {
-  Profile* profile = profilePath.length ? nullptr : drift::EngineProfile(false);
+  Profile* profile = drift::LoadedProfile(base::FilePath(base::SysNSStringToUTF8(profilePath ?: @"")));
   const PrefService::Preference* pref =
       profile ? profile->GetPrefs()->FindPreference(base::SysNSStringToUTF8(name)) : nullptr;
   if (!pref || !pref->GetValue()) {
@@ -193,7 +194,7 @@ void ApplySettings(Profile* profile) {
 }
 
 + (BOOL)setPreference:(NSString*)name json:(NSString*)json forProfile:(NSString*)profilePath {
-  Profile* profile = profilePath.length ? nullptr : drift::EngineProfile(false);
+  Profile* profile = drift::LoadedProfile(base::FilePath(base::SysNSStringToUTF8(profilePath ?: @"")));
   std::string path = base::SysNSStringToUTF8(name);
   const PrefService::Preference* pref = profile ? profile->GetPrefs()->FindPreference(path) : nullptr;
   std::optional<base::Value> value = base::JSONReader::Read(base::SysNSStringToUTF8(json), base::JSON_PARSE_RFC);
