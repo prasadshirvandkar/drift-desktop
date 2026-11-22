@@ -121,6 +121,9 @@ final class PaneToolbarView: NSView {
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let hoverArea { removeTrackingArea(hoverArea) }
+        // A test copy (DRIFT_TEST_BACKGROUND) ignores the real pointer, which sits wherever the Mac's
+        // user left it: its scenarios hover with drift://debug hooks.
+        guard !HitchMonitor.background else { return }
         let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
         addTrackingArea(area)
         hoverArea = area
@@ -703,6 +706,7 @@ final class ToolbarGlyphButton: NSView {
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         for t in trackingAreas where t.owner === self { removeTrackingArea(t) }
+        guard !HitchMonitor.background else { return }   // the real pointer: see PaneToolbarView
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self, userInfo: nil))
     }
 
@@ -951,6 +955,7 @@ final class ToolbarURLButton: NSView, NSTextFieldDelegate {
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         for t in trackingAreas where t.owner === self { removeTrackingArea(t) }
+        guard !HitchMonitor.background else { return }   // the real pointer: see PaneToolbarView
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect], owner: self, userInfo: nil))
     }
 

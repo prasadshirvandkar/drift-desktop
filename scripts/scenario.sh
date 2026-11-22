@@ -28,7 +28,8 @@
 #   expect-log <regex>          a line Drift logged (drift.log or stdout)
 #   reject-log <regex>          no such line logged so far
 #   snapshot <View[,n]> <name>  the nth visible view of that class drawn to PNG and compared with
-#                               Tests/Snapshots/<name>.png (DRIFT_SNAPSHOT_RECORD=1 records it)
+#                               Tests/Snapshots/<name>.png (DRIFT_SNAPSHOT_RECORD=1 records it), or
+#                               <name>.inactive.png, its drawing while Drift isn't the active app
 #   fresh                       no seeded settings: onboarding shows, as on a new Mac
 #   seed <file> <json>          that data-folder file before launch (a seeded settings.json
 #                               replaces the default one)
@@ -336,7 +337,18 @@ while IFS= read -r raw || [ -n "$raw" ]; do
       elif [ ! -f "$ref" ]; then problem "no reference Tests/Snapshots/$3.png (DRIFT_SNAPSHOT_RECORD=1 records one)"
       else
         [ -x "$OUT/compare-png" ] || xcrun swiftc -O "$ROOT/scripts/compare-png.swift" -o "$OUT/compare-png" 2>"$OUT/compare-png.log"
-        verdict=$("$OUT/compare-png" "$ref" "$shot" "$OUT/snapshots/$3.diff.png" 2>&1) || budget_problem "snapshot $3: $verdict"
+        # A test copy runs behind other apps, and macOS still makes it the active app now and then
+        # (whatever else is in front decides): views AppKit draws by the window's state (a focused
+        # field's caret, an accent button, template tints) then have a second drawing,
+        # Tests/Snapshots/<name>.inactive.png. The snapshot must match one of the two.
+        alt="${ref%.png}.inactive.png"
+        if ! verdict=$("$OUT/compare-png" "$ref" "$shot" "$OUT/snapshots/$3.diff.png" 2>&1); then
+          if [ -f "$alt" ] && "$OUT/compare-png" "$alt" "$shot" "$OUT/snapshots/$3.inactive.diff.png" >/dev/null 2>&1; then
+            echo "  snapshot $3: matches its inactive-window reference"
+          else
+            budget_problem "snapshot $3: $verdict"
+          fi
+        fi
       fi ;;
     fresh|requires|port|seed|env|arg|extension|home|crash-report) ;;
     *) problem "unknown scenario line: $line" ;;

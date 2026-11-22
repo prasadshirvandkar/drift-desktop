@@ -144,6 +144,16 @@ A reference is Drift's own drawing, so it can only be as right as Drift was when
 Before recording one again (`DRIFT_SNAPSHOT_RECORD=1 scripts/scenario.sh component-snapshots`),
 compare that view with Arc 1:1 on screen, and put both in the PR.
 
+A scenario's Drift is a test copy behind other apps (`DRIFT_TEST_BACKGROUND=1`): it never takes
+the focus, ignores the real pointer, and keeps transient UI (the command bar, the site control
+center) open while other apps get events. macOS still makes it the active app now and then,
+depending on what else is in front, and AppKit draws a few views by the window's state (a focused
+field's caret, an accent-coloured button, template tints). Such a view keeps that second drawing as
+`Tests/Snapshots/<name>.inactive.png`; a snapshot passes on either. With another app full screen in
+front, Drift's windows sit on another Space: popovers can't show there (site-controls-no-extensions),
+so run the suite from an ordinary desktop. Scenarios that take over the screen (`requires screen`)
+run Drift in front instead.
+
 ## Nightly
 
 `.github/workflows/nightly.yml`: every scenario on both backdrop paths, the harnesses under

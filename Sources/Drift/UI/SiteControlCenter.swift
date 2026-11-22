@@ -749,7 +749,9 @@ final class SiteControlCenterPopover: NSObject, NSPopoverDelegate {
         if !toggleChecked, closesInstead() { return }
         if let popover, popover.isShown { popover.performClose(nil) }
         let p = NSPopover()
-        p.behavior = .transient
+        // Closes on a click outside, as Arc's does. A test copy runs behind other apps
+        // (DRIFT_TEST_BACKGROUND), where a transient popover closed at once on their events.
+        p.behavior = HitchMonitor.background ? .applicationDefined : .transient
         p.animates = true
         p.delegate = self
         p.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
@@ -785,7 +787,7 @@ final class SiteControlCenterPopover: NSObject, NSPopoverDelegate {
 
     /// While the share list is up the popover only closes when Drift closes it: a transient one
     /// can go when a menu opens over it.
-    func holdOpen(_ hold: Bool) { popover?.behavior = hold ? .applicationDefined : .transient }
+    func holdOpen(_ hold: Bool) { popover?.behavior = hold || HitchMonitor.background ? .applicationDefined : .transient }
 
     func popoverWillClose(_ notification: Notification) {
         if let e = NSApp.currentEvent, e.type == .leftMouseDown { closingClick = e.timestamp }

@@ -1457,7 +1457,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                         + "onTop=\(flag(w.level == .floating)) sheet=\(flag(w.attachedSheet != nil))")
                 }
                 if let w = settingsWindow {
-                    DriftLog.note("window state \(label): settings visible=\(flag(w.isVisible)) front=\(flag(settingsInFront))")
+                    let order = NSApp.orderedWindows.filter { $0.isVisible && !($0 is NSPanel) }.map { $0 === w ? "settings" : $0 === main.window ? "main" : "other" }
+                    DriftLog.note("window state \(label): settings visible=\(flag(w.isVisible)) front=\(flag(settingsInFront)) "
+                        + "key=\(flag(w.isKeyWindow)) appKey=\(NSApp.keyWindow === w ? "settings" : NSApp.keyWindow == nil ? "none" : "other") "
+                        + "active=\(flag(NSApp.isActive)) onSpace=\(flag(w.isOnActiveSpace)) order=\(order.joined(separator: ","))")
                 }
                 for (i, w) in NSApp.windows.filter({ DriftCEFRuntime.isExtensionWindow($0) }).enumerated() {
                     DriftLog.note("window state \(label): extension\(i) visible=\(flag(w.isVisible)) onSpace=\(flag(w.isOnActiveSpace)) "
@@ -2448,8 +2451,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     /// Settings is the window in front: the key window, or the frontmost one while Drift isn't
     /// active (as keyLittleWindow reads it). A sheet on Settings (an open panel) counts as Settings.
+    /// A test copy behind other apps (DRIFT_TEST_BACKGROUND) is never active, and AppKit doesn't
+    /// reorder an inactive app's windows: there Settings is in front while it's open.
     var settingsInFront: Bool {
         guard let settings = settingsWindow, settings.isVisible else { return false }
+        if NSApp.keyWindow == nil, HitchMonitor.background { return true }
         let front = NSApp.keyWindow ?? NSApp.orderedWindows.first { $0.isVisible && !($0 is NSPanel) }
         return front === settings || front?.sheetParent === settings
     }
