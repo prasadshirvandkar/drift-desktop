@@ -4143,6 +4143,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         func d(_ r: NSRect) -> String { "\(Int((h - r.maxY).rounded())),\(Int(r.height.rounded()))" }
         let page = pageRect(forBody: body, tab: tab)
         var out = "pane=\(d(page))"
+        // Chromium's own engine: the page's container, its WebContentsView and the render view in it.
+        if rt.hostWindow == nil, let container = currentBrowser?.containerView, container.window === window,
+           let view = EmbeddedPages.webContentsView(in: container) {
+            out += " window=\(d(container.convert(container.bounds, to: nil))) view=\(d(view.convert(view.bounds, to: nil)))"
+            if let render = EmbeddedPages.renderView(in: view) {
+                let r = d(render.convert(render.bounds, to: nil))
+                out += " input=\(r) render=\(r)"
+            }
+            return out
+        }
         if let host = rt.hostWindow { out += " window=\(d(window.convertFromScreen(host.frame)))" }
         if let views = rt.hostWindow.flatMap({ EmbeddedPages.pageViews(of: $0) }), let v = views.first, v.window === window {
             out += " view=\(d(v.convert(v.bounds, to: nil)))"

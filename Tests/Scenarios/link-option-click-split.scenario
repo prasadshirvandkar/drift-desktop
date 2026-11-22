@@ -12,7 +12,9 @@ seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true,
 drift://debug?windowSize=1200x800
 drift://open?url=${PAGE}?n=source
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
-wait 1
+# Chromium's own engine takes a page's input once its first frame is drawn, or 4 s after the
+# navigation: a window behind others, as here, draws none.
+wait 4.5
 # A link over the whole page, so a click anywhere on it lands on the link.
 drift://debug?cdp=Runtime.evaluate&params={"expression":"(a=>(a.href='${PAGE}?n=optionLink',a.textContent='link',a.style.cssText='position:fixed;inset:0;z-index:9;background:pink',document.body.append(a),'placed'))(document.createElement('a'))"}
 expect-log Drift cdp Runtime.evaluate .*"value":"placed"
@@ -23,7 +25,7 @@ expect-log split option: panes=\S+n=source \| \S+n=optionLink selected=\S+n=opti
 
 # target=_blank, in a tab of its own.
 drift://open?url=${PAGE}?n=blankSource
-wait 1.5
+wait 4.5
 drift://debug?cdp=Runtime.evaluate&params={"expression":"(a=>(a.href='${PAGE}?n=blankLink',a.target='_blank',a.textContent='link',a.style.cssText='position:fixed;inset:0;z-index:9;background:pink',document.body.append(a),'placed'))(document.createElement('a'))"}
 expect-log Drift cdp Runtime.evaluate .*"value":"placed"
 drift://debug?clickAt=760,400&mods=524288
@@ -33,7 +35,7 @@ expect-log split blank: panes=\S+n=blankSource \| \S+n=blankLink selected=\S+n=b
 
 # ⌘⌥-click.
 drift://open?url=${PAGE}?n=commandSource
-wait 1.5
+wait 4.5
 drift://debug?cdp=Runtime.evaluate&params={"expression":"(a=>(a.href='${PAGE}?n=commandLink',a.textContent='link',a.style.cssText='position:fixed;inset:0;z-index:9;background:pink',document.body.append(a),'placed'))(document.createElement('a'))"}
 expect-log Drift cdp Runtime.evaluate .*"value":"placed"
 drift://debug?clickAt=760,400&mods=1572864

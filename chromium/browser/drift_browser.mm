@@ -159,12 +159,39 @@ class OwnedPage {
 @property(nonatomic, weak) DriftBrowser* page;
 @end
 
+// content's WebContentsOcclusionCheckerMac, by name (it isn't in content's public API).
+@protocol DriftOcclusionChecker <NSObject>
++ (id<DriftOcclusionChecker>)sharedInstance;
+- (void)scheduleOcclusionStateUpdates;
+@end
+
+namespace {
+
+// Chromium works out whether a window is covered only when a window moves, reorders or macOS
+// reports a change, and until then calls each of its pages visible: a page put in a window that
+// is already covered (Drift opened behind other apps, a tab made while the window was) stayed
+// "visible" without drawing a frame, so it took no input for 4 s after loading (paint holding)
+// and no new size. A pass over the windows makes it occluded, then hidden, as Chrome's tabs are.
+void UpdatePageOcclusion() {
+  Class checker = NSClassFromString(@"WebContentsOcclusionCheckerMac");
+  if (![checker respondsToSelector:@selector(sharedInstance)]) {
+    return;
+  }
+  id<DriftOcclusionChecker> shared = [(id<DriftOcclusionChecker>)checker sharedInstance];
+  if ([shared respondsToSelector:@selector(scheduleOcclusionStateUpdates)]) {
+    [shared scheduleOcclusionStateUpdates];
+  }
+}
+
+}  // namespace
+
 @implementation DriftPageContainerView
 @synthesize page = _page;
 - (void)viewDidMoveToWindow {
   [super viewDidMoveToWindow];
   if (self.window && self.page) {
     drift::PlacePageInWindow(self.page, self.window);
+    UpdatePageOcclusion();
   }
 }
 @end
@@ -998,6 +1025,9 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
   page.frame = _containerView.bounds;
   page.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
   [_containerView addSubview:page];
+  if (_containerView.window) {
+    UpdatePageOcclusion();
+  }
   // Chrome's infobars above the page (chrome.debugger's among them); agent pages and side panels
   // show none.
   _infoBars.reset();
