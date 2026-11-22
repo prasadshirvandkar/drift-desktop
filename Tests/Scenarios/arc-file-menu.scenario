@@ -1,6 +1,6 @@
 # promise: #279
-# The menu bar's File menu has Arc 1.172.1's rows and dividers (#279): Share… heads the
-# Capture section, New Profile sits with New Easel, Open Command Bar has a section of its own,
+# The menu bar's File menu has Arc 1.172.1's rows and dividers (#279), less the features Drift
+# removed (Little Window, Easels, Capture): Open Command Bar has a section of its own,
 # and Close Tab shows only while a tab is selected. New Space… moves to Spaces and New Folder…
 # to Tabs, where Arc keeps them. Each step reads the menu as it draws (menuRows).
 budget rss=600 stalls50=10
@@ -8,11 +8,11 @@ drift://open?url=${PAGE}
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1
 drift://debug?menuRows=File
-expect-log menu rows File: New Tab…\|New Window\|Blank Window\|New Incognito Window\|New Little Window\|Restore Last Closed Tab\|──\|Open Command Bar\|──\|New Profile\|New Easel\|──\|Close Window\|Close Tab\|──\|Share…\|Capture…\|Capture Full Page\|Capture in Portrait Mode\|Save Page As\|Print$
+expect-log menu rows File: New Tab…\|New Window\|Blank Window\|New Incognito Window\|Restore Last Closed Tab\|──\|Open Command Bar\|──\|New Profile\|──\|Close Window\|Close Tab\|──\|Share…\|Save Page As\|Print$
 drift://action/closeTab
 wait 1
 drift://debug?menuRows=File&label=no-tab
-expect-log menu rows no-tab: .*\|New Easel\|──\|Close Window\|──\|Share…\|Capture…
+expect-log menu rows no-tab: .*\|New Profile\|──\|Close Window\|──\|Share…\|Save Page As
 # A tab selected again brings the row back.
 drift://open?url=${PAGE}?n=again
 wait 2
