@@ -144,13 +144,17 @@ final class PageChatController {
         guard !question.isEmpty, task == nil else { return }
         let history = entries.filter { !$0.failed && !$0.pending && !$0.text.isEmpty }.map { PageChat.Message(role: $0.role, text: $0.text) }
         entries.append(PageChatEntry(role: .user, text: question))
-        entries.append(PageChatEntry(role: .assistant, text: "", pending: true))
+        entries.append(PageChatEntry(role: .assistant, text: "", pending: true, arriving: true))
         render()
         let provider = AIProviderStore.shared.selected
         let started = Date()
         task = Task { @MainActor [weak self] in
             guard let self else { return }
-            defer { self.task = nil; self.render() }
+            defer {
+                self.task = nil
+                if !self.entries.isEmpty { self.entries[self.entries.count - 1].arriving = false }
+                self.render()
+            }
             let page = await self.readPage(question: question, onDevice: provider == nil)
             if provider == nil, !PageChatService.appleModelAvailable {
                 self.fail(PageChatService.Failure.unavailable.errorDescription ?? "")
@@ -186,6 +190,7 @@ final class PageChatController {
         task?.cancel()
         task = nil
         if let last = entries.last, last.pending { entries.removeLast() }
+        if !entries.isEmpty { entries[entries.count - 1].arriving = false }
         render()
     }
 

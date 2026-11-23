@@ -6,6 +6,8 @@ struct PageChatEntry: Equatable {
     var text: String
     var pending = false
     var failed = false
+    /// The answer is still arriving: it reveals as it comes, with a caret at its end.
+    var arriving = false
 }
 
 /// Page Chat in the side panel's card (PageChatController): a bar with New Chat, the model and
@@ -187,6 +189,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
         while bubbles.count < new.count {
             let b = PageChatBubble()
             b.onOpenLink = { [weak self] url in self?.onOpenLink(url) }
+            b.onResize = { [weak self] in self?.messagesResized() }
             b.refreshColors(dark: dark)
             content.addSubview(b)
             bubbles.append(b)
@@ -200,6 +203,13 @@ final class PageChatView: NSView, NSTextViewDelegate {
     }
 
     func focusField() { window?.makeFirstResponder(field) }
+
+    /// An answer grew as it revealed: the list makes room, following it down if it was at the bottom.
+    private func messagesResized() {
+        let wasAtBottom = isScrolledToBottom
+        layoutMessages()
+        if wasAtBottom { scrollToBottom() }
+    }
 
     private var isScrolledToBottom: Bool {
         let visible = scroll.contentView.bounds
@@ -426,6 +436,16 @@ final class PageChatBubble: NSView {
     private let copyButton = NSButton()
     private var dark = false
     var onOpenLink: (URL) -> Void = { _ in } { didSet { answer.onOpenLink = onOpenLink } }
+    /// The answer's height changed while it revealed.
+    var onResize: () -> Void = {}
+    private var reveal = PageChatReveal()
+    /// Whether this answer was seen arriving: one that was already done shows whole at once.
+    private var animatesReveal = false
+    private var revealLink: CADisplayLink?
+    private var lastTick: CFTimeInterval = 0
+    private var shownText: String?
+    private var shownFade = 0
+    private let caret = NSView()
 
     var entry = PageChatEntry(role: .user, text: "") { didSet { if entry != oldValue { render() } } }
 
@@ -441,6 +461,10 @@ final class PageChatBubble: NSView {
         label.font = .systemFont(ofSize: 13)
         addSubview(label)
         addSubview(answer)
+        caret.wantsLayer = true
+        caret.layer?.cornerRadius = 1
+        caret.isHidden = true
+        addSubview(caret)
         copyButton.isBordered = false
         copyButton.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: "Copy")?
             .withSymbolConfiguration(.init(pointSize: 11, weight: .regular))
@@ -472,11 +496,15 @@ final class PageChatBubble: NSView {
         let user = entry.role == .user
         background.isHidden = !user
         background.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(dark ? 0.35 : 0.14).cgColor
-        copyButton.isHidden = user || entry.pending || entry.failed || entry.text.isEmpty
+        copyButton.isHidden = user || entry.pending || entry.failed || entry.arriving || entry.text.isEmpty
         answer.isHidden = !showsMarkdown
         label.isHidden = showsMarkdown
         if showsMarkdown {
-            answer.set(blocks: PageChatMarkdown.parse(entry.text, streaming: entry.pending))
+            if entry.arriving { animatesReveal = true }
+            reveal.receive(entry.text.count, finished: !entry.arriving)
+            if !animatesReveal || Self.reduceMotion { reveal.catchUp() }
+            showRevealed()
+            if !reveal.caughtUp || reveal.fading > 0 { startRevealing() }
         } else if entry.pending {
             label.attributedStringValue = NSAttributedString(string: "Reading the page…", attributes: [
                 .font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.secondaryLabelColor])
@@ -489,6 +517,72 @@ final class PageChatBubble: NSView {
         }
         needsLayout = true
         superview?.needsLayout = true
+    }
+
+    private static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    /// What has revealed so far, read as Markdown still arriving until it's all shown.
+    private func showRevealed() {
+        let text = reveal.count >= entry.text.count ? entry.text : String(entry.text.prefix(reveal.count))
+        let fade = Self.reduceMotion ? 0 : reveal.fading
+        if text != shownText || fade != shownFade {
+            let arriving = entry.arriving || !reveal.caughtUp
+            answer.set(blocks: PageChatMarkdown.parse(text, streaming: arriving), fadeTail: fade)
+            shownText = text
+            shownFade = fade
+            needsLayout = true
+            onResize()
+        }
+        placeCaret()
+    }
+
+    private func startRevealing() {
+        guard revealLink == nil, window != nil else { return }
+        lastTick = 0
+        let link = displayLink(target: self, selector: #selector(stepReveal(_:)))
+        link.add(to: .main, forMode: .common)
+        revealLink = link
+    }
+
+    private func stopRevealing() {
+        revealLink?.invalidate()
+        revealLink = nil
+    }
+
+    @objc private func stepReveal(_ link: CADisplayLink) {
+        let now = link.targetTimestamp
+        let dt = lastTick == 0 ? 1 / 60.0 : min(0.05, now - lastTick)
+        lastTick = now
+        reveal.step(dt)
+        showRevealed()
+        if reveal.caughtUp, reveal.fading == 0 { stopRevealing() }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil { stopRevealing() } else if !reveal.caughtUp || reveal.fading > 0 { startRevealing() }
+    }
+
+    /// The caret at the end of an answer arriving, blinking unless the Mac asks for less motion.
+    private func placeCaret() {
+        guard showsMarkdown, entry.arriving, let r = answer.endCaretRect() else {
+            caret.isHidden = true
+            caret.layer?.removeAnimation(forKey: "blink")
+            return
+        }
+        caret.frame = answer.convert(r, to: self)
+        caret.layer?.backgroundColor = NSColor.controlAccentColor.cgColor
+        caret.isHidden = false
+        if caret.layer?.animation(forKey: "blink") == nil, !Self.reduceMotion {
+            let blink = CABasicAnimation(keyPath: "opacity")
+            blink.fromValue = 1
+            blink.toValue = 0.15
+            blink.duration = PageChatReveal.caretBlink / 2
+            blink.autoreverses = true
+            blink.repeatCount = .infinity
+            blink.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            caret.layer?.add(blink, forKey: "blink")
+        }
     }
 
     private func labelSize(width: CGFloat) -> NSSize {
@@ -520,6 +614,7 @@ final class PageChatBubble: NSView {
             label.frame = NSRect(x: 0, y: 0, width: b.width, height: h)
             answer.frame = NSRect(x: 0, y: 0, width: b.width, height: h)
             copyButton.frame = NSRect(x: -2, y: h + 4, width: 18, height: 16)
+            placeCaret()
         }
     }
 }

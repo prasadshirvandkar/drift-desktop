@@ -40,11 +40,14 @@ final class PageChatMarkdownView: NSView, NSTextViewDelegate {
     /// The answer's text as shown, for drift://debug and VoiceOver.
     var renderedText: String { storage.string }
 
-    func set(blocks new: [PageChatMarkdown.Block]) {
+    /// `fadeTail`: the last characters fade in, the newest nearly clear (an answer arriving).
+    func set(blocks new: [PageChatMarkdown.Block], fadeTail: Int = 0) {
         blocks = new
         let built = PageChatMarkdownRenderer.attributed(new)
         codeBlocks = built.code
-        storage.setAttributedString(built.text)
+        let text = NSMutableAttributedString(attributedString: built.text)
+        PageChatMarkdownRenderer.fade(text, tail: fadeTail)
+        storage.setAttributedString(text)
         syncCodeButtons()
         needsLayout = true
     }
@@ -54,6 +57,19 @@ final class PageChatMarkdownView: NSView, NSTextViewDelegate {
         if container.size.width != width { container.size = NSSize(width: width, height: .greatestFiniteMagnitude) }
         layoutManager.ensureLayout(for: container)
         return ceil(layoutManager.usedRect(for: container).height)
+    }
+
+    /// The end of the text, in this view: where the caret sits while an answer arrives.
+    func endCaretRect() -> NSRect? {
+        let n = layoutManager.numberOfGlyphs
+        guard n > 0 else { return nil }
+        layoutManager.ensureLayout(for: container)
+        let last = n - 1
+        let line = layoutManager.lineFragmentUsedRect(forGlyphAt: last, effectiveRange: nil)
+        let glyph = layoutManager.boundingRect(forGlyphRange: NSRange(location: last, length: 1), in: container)
+        let font = (storage.attribute(.font, at: max(0, storage.length - 1), effectiveRange: nil) as? NSFont) ?? .systemFont(ofSize: 13)
+        let h = ceil(font.ascender - font.descender)
+        return NSRect(x: glyph.maxX + 2, y: line.maxY - h - 1, width: 2, height: h)
     }
 
     override func layout() {
@@ -222,6 +238,21 @@ enum PageChatMarkdownRenderer {
         // The last paragraph's newline and spacing would only add height under the answer.
         if out.string.hasSuffix("\n") { out.deleteCharacters(in: NSRange(location: out.length - 1, length: 1)) }
         return Built(text: out, code: code)
+    }
+
+    /// The last `tail` characters fade in: the newest is nearly clear, older ones solid.
+    static func fade(_ text: NSMutableAttributedString, tail: Int) {
+        guard tail > 0, text.length > 0 else { return }
+        let n = min(tail, text.length)
+        let ns = text.string as NSString
+        for k in 0..<n {
+            let i = text.length - 1 - k
+            if ns.character(at: i) == 10 { continue }
+            let alpha = CGFloat(k + 1) / CGFloat(n + 1)
+            let color = (text.attribute(.foregroundColor, at: i, effectiveRange: nil) as? NSColor) ?? .labelColor
+            text.addAttribute(.foregroundColor, value: color.withAlphaComponent(color.alphaComponent * alpha),
+                              range: NSRange(location: i, length: 1))
+        }
     }
 
     private static func paragraph(_ c: Context, spacing: CGFloat? = nil, head: CGFloat? = nil) -> NSMutableParagraphStyle {
