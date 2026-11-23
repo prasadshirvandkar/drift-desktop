@@ -8,13 +8,6 @@ import Testing
 /// PictureInPictureGestureTests (#134), ToolbarCompositionTests and ToolbarRoomTests (#178),
 /// ConnectionSecurityTests (#90).
 struct ShippedWindowsTests {
-    /// Drift has no Little Window, so ⌥⌘N from any app stays off whatever a settings file says.
-    @Test(arguments: ["settings.json", "settings-legacy.json", "settings-empty.json", "settings-bad-routes.json"])
-    func noLittleWindowShortcutFromOtherApps(name: String) throws {
-        #expect(!AppSettings().littleWindowShortcutEverywhere)
-        #expect(try !ModelFixtureTests.loadSettings(name).loaded.littleWindowShortcutEverywhere)
-    }
-
     /// The ring round the focused split pane is the space's shadedDark (#178). An Auto space's
     /// ring is the same in both halves: it comes from the light half's colour, whatever macOS
     /// shows and whatever colour the dark half has.

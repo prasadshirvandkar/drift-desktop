@@ -179,8 +179,6 @@ struct TabNavState: Equatable {
     /// The service a WebKit page plays ("Spotify"; docs/protected-media.md), nil for Chromium's:
     /// its extension buttons dim and the Site Control Center says why.
     var protectedMedia: String?
-    /// Chromium's translate state for the page (#310): Arc's translate button and popover.
-    var translation: PageTranslation?
     /// Pop-ups Chromium blocked on the page and not opened yet (#357): the blocked pop-ups button.
     var blockedPopups = 0
 }
@@ -251,8 +249,6 @@ final class SidebarActions {
     var runExtension: (String) -> Void = { _ in }
     /// Toolbar Extensions button: the extensions menu, under the pointer.
     var showExtensionsMenu: () -> Void = {}
-    /// Arc's translate popover for a tab (#310), hung under its button (screen rect).
-    var showTranslate: (UUID, NSRect?) -> Void = { _, _ in }
     /// The blocked pop-ups menu for a tab, hung from the button's frame on screen (#357).
     var showBlockedPopups: (UUID, NSRect?) -> Void = { _, _ in }
     /// Split view: a pane's pinned extension or Extensions button. The pane takes the focus

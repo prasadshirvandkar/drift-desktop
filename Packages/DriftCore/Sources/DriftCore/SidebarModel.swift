@@ -513,7 +513,6 @@ public struct AppSettings: Codable, Equatable {
     /// Drift 0.1.15–0.1.23 saved the New Tab row below Today for everyone; settings without
     /// this mark move it back above, where Arc has it, once.
     public var newTabButtonDefaultMigrated: Bool = true
-    public var showStatusBar: Bool = true
     /// Arc's toolbar above the page (URL, copy link, DevTools). ⇧⌘D toggles. Off by
     /// default like Arc, which keeps the URL at the top of the sidebar.
     public var showToolbar: Bool = false
@@ -549,9 +548,6 @@ public struct AppSettings: Codable, Equatable {
     /// Arc's "Open a Peek window when clicking on links with Shift held"
     /// (shiftClickModalEntryPointEnabled).
     public var peekOnShiftClick: Bool = false
-    /// Arc's "Open Little Arc when I press ⌥⌘N" (globalLittleBrowserHotkeyEnabled, on by default):
-    /// New Little Window's shortcut works from every app, full-screen ones too (GitHub #195).
-    public var littleWindowShortcutEverywhere: Bool = false
     /// A page's "Open Link in New Tab" switches to the tab it opens (LinkMenu). Off as in Arc, whose
     /// item leaves the page in front and the tab loading behind it (GitHub #276). A new key: #183's
     /// openLinksInBackground was off (switch) in every settings.json that never turned it on.
@@ -605,8 +601,6 @@ public struct AppSettings: Codable, Equatable {
     public var shareThemeWithWebsites: Bool = true
     /// Arc's Settings ▸ General "Block Cookie Banners" (CookieBanners), off by default as in Arc.
     public var blockCookieBanners: Bool = false
-    /// Arc's View ▸ Developer ▸ "Allow JavaScript from Apple Events": AppleScript's `execute`, off by default.
-    public var allowAppleEventsJavaScript: Bool = false
     /// Arc's Settings ▸ Advanced "Allow window dragging from the top of webpages" (PageTopDrag), on by default.
     public var pageTopWindowDrag: Bool = true
     /// Drift's addition (PR #267, Dia-like): the open favorite's rim takes its logo's colours.
@@ -843,7 +837,6 @@ extension AppSettings {
         if try c.decodeIfPresent(Bool.self, forKey: .newTabButtonDefaultMigrated) == true {
             newTabButtonAtTop = try c.decodeIfPresent(Bool.self, forKey: .newTabButtonAtTop) ?? true
         }
-        showStatusBar = try c.decodeIfPresent(Bool.self, forKey: .showStatusBar) ?? true
         // Without the mark, `showToolbar` waits for migrateToolbarDefault(arcShowsToolbar:).
         toolbarDefaultMigrated = try c.decodeIfPresent(Bool.self, forKey: .toolbarDefaultMigrated) == true
         if toolbarDefaultMigrated {
@@ -869,7 +862,6 @@ extension AppSettings {
         peekLinksToOtherSites = false
         peekInEveryTab = false
         peekOnShiftClick = false
-        littleWindowShortcutEverywhere = false
         if defaultLinkDestination.isLittleWindow { defaultLinkDestination = .mostRecentSpace }
         openLinksInForeground = try c.decodeIfPresent(Bool.self, forKey: .openLinksInForeground) ?? false
         folderPreviews = try c.decodeIfPresent(Bool.self, forKey: .folderPreviews) ?? true
@@ -888,7 +880,6 @@ extension AppSettings {
         startOnNewTab = try c.decodeIfPresent(Bool.self, forKey: .startOnNewTab) ?? false
         shareThemeWithWebsites = try c.decodeIfPresent(Bool.self, forKey: .shareThemeWithWebsites) ?? true
         blockCookieBanners = try c.decodeIfPresent(Bool.self, forKey: .blockCookieBanners) ?? false
-        allowAppleEventsJavaScript = false  // not a Drift feature
         pageTopWindowDrag = try c.decodeIfPresent(Bool.self, forKey: .pageTopWindowDrag) ?? true
         favoriteLogoOutline = false  // not a Drift feature
         searchSuggestions = try c.decodeIfPresent(Bool.self, forKey: .searchSuggestions) ?? true

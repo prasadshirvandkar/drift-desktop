@@ -451,7 +451,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
                                         : self.store.settings.toolbarShown == false ? button?.minY : nil)
         }
         sidebarActions.showExtensionsMenu = { [weak self] in self?.showToolbarExtensionsMenu() }
-        sidebarActions.showTranslate = { [weak self] id, anchor in self?.showTranslate(id, from: anchor) }
         sidebarActions.showBlockedPopups = { [weak self] id, anchor in self?.showBlockedPopups(id, from: anchor) }
         sidebarActions.paneRunExtension = { [weak self] pane, id in
             guard let self else { return }
@@ -958,7 +957,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             guard let rt = browsers.runtime(for: id) else { continue }
             nav[id] = TabNavState(canGoBack: canNavigateBack(id, rt.browser), canGoForward: rt.browser.canGoForward, isLoading: rt.browser.isLoading,
                                   themeColor: rt.themeColor, protectedMedia: PageEngines.protectedMediaService(of: rt.browser),
-                                  translation: rt.translation, blockedPopups: rt.blockedPopups.waiting.count)
+                                  blockedPopups: rt.blockedPopups.waiting.count)
         }
         if nav != sidebarUI.navStates { sidebarUI.navStates = nav }
         if let id = browsers.visibleTabID, let service = nav[id]?.protectedMedia { tellAboutProtectedMedia(service) }
@@ -1594,8 +1593,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     func browserManagerPageClosedTab(_ tabID: UUID) { closeTab(tabID) }
 
-    /// Arc's translation toasts (#310), for a page this window shows.
-    func browserManagerTranslationToast(_ tabID: UUID, text: String) {}
 
     func browserManagerReloadedSleptTab(_ tabID: UUID, reason: TabSleepPolicy.Reason) {
         showToast(reason.reloadExplanation)
@@ -2632,12 +2629,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     // MARK: Extensions
 
     private let siteControlCenter = SiteControlCenterPopover()
-    let translatePopover = TranslatePopover()
-
-    /// Arc's translate popover (#310) under the button that was pressed (screen rect): the
-    /// toolbar's, or the sidebar URL field's "Translation Available". The languages for its menu
-    /// come with the first one opened on the page.
-    func showTranslate(_ id: UUID, from anchor: NSRect?) {}
     /// The blocked pop-ups menu (#357) under the button that was pressed (screen rect): the
     /// toolbar's, or the sidebar URL field's "Pop-ups Blocked".
     func showBlockedPopups(_ id: UUID, from anchor: NSRect?) {
@@ -2956,35 +2947,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         let pressed = (shell.sidebarHost as? SidebarView)?.debugURLFieldPress(item) == true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
             DriftLog.note("url field press \(name): pressed \(pressed), site control center \(self?.siteControlCenter.isShown == true ? "shown" : "not shown")")
-        }
-    }
-
-    /// Scenario hooks (#310). "line": the sidebar URL field's translate line ("translate line:
-    /// Translation Available", or "none"). "open": a press on it (or on the toolbar's button), then
-    /// "translate popover: <prompt> | <buttons>". "press:<title>": a press on a popover button.
-    /// "menu": the Options menu's items.
-    func debugTranslate(_ step: String) {
-        let sidebar = shell.sidebarHost as? SidebarView
-        switch step {
-        case "line":
-            DriftLog.note("translate line: " + (sidebar?.debugTranslateLine ?? "none"))
-        case "open":
-            guard let id = browsers.visibleTabID else { return DriftLog.note("translate popover: no tab") }
-            let toolbar = (shell.focusedCard?.toolbarHost as? PaneToolbarView)?.buttonFrameOnScreen("translate")
-            showTranslate(id, from: toolbar ?? sidebar?.translateFrameOnScreen)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-                guard let v = self?.translatePopover.content, self?.translatePopover.isShown == true else {
-                    return DriftLog.note("translate popover: not shown")
-                }
-                DriftLog.note("translate popover: \(v.prompt) | \(v.options.title), \(v.primary.title)")
-            }
-        case "menu":
-            guard let v = translatePopover.content else { return DriftLog.note("translate menu: no popover") }
-            DriftLog.note("translate menu: " + v.optionsMenu().items.map { $0.isSeparatorItem ? "|" : $0.title }.joined(separator: ", "))
-        default:
-            guard step.hasPrefix("press:"), let v = translatePopover.content else { return }
-            let title = String(step.dropFirst(6))
-            for b in [v.options, v.primary] where b.title == title { _ = b.accessibilityPerformPress() }
         }
     }
 

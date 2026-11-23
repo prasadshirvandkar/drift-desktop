@@ -52,8 +52,6 @@ final class TabRuntime {
     var extensionPageRetries = 0
     /// The next of those loads (LiveScheduler runs work only while its handle is kept).
     var extensionPageRetry: ScheduledWork?
-    /// Chromium's translate state for the page (#310), for Arc's translate button and popover.
-    var translation: PageTranslation?
     /// Pop-ups Chromium's blocker held back on the page (#357), for the blocked pop-ups button.
     var blockedPopups = BlockedPopups()
     /// The page on screen: its view in the card; nil while it isn't showing.
@@ -97,8 +95,6 @@ protocol BrowserManagerDelegate: AnyObject {
     /// An extension asked for this tab to be in front (chrome.tabs.update with active: true),
     /// or with byPage the page did (window.focus(), clients.focus() from a notification click).
     func browserManagerActivationRequested(_ tabID: UUID, byPage: Bool)
-    /// Arc's toast for the page's translation (#310): done, failed, or back to the original.
-    func browserManagerTranslationToast(_ tabID: UUID, text: String)
 
     /// A slept tab is on screen again and had to load. The window says why.
     func browserManagerReloadedSleptTab(_ tabID: UUID, reason: TabSleepPolicy.Reason)

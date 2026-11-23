@@ -497,10 +497,6 @@
 #307   Packages/DriftCore/Tests/DriftCoreTests/TabSearchScopeTests.swift::currentSpaceOnlySettingDefaultsOffAndRoundTrips  8ac6508375cd
 #307   Tests/Scenarios/command-bar-space-scope.scenario  266a37e26fee
 #308   Tests/Scenarios/fullscreen-window-chrome.scenario  31df3a991cc1
-#310   Packages/DriftCore/Tests/DriftCoreTests/PageTranslationTests.swift::buttonOutlivesTheAutomaticOffer  68e8b02b3034
-#310   Packages/DriftCore/Tests/DriftCoreTests/PageTranslationTests.swift::decodesChromiumsState  36ceae2df454
-#310   Packages/DriftCore/Tests/DriftCoreTests/ToolbarCompositionTests.swift::translatablePageHasTheButton  7557ac2172fa
-#310   Tests/BrowserManagerLifecycleTests.swift::translationCase  3c670ae2e83e
 #314   Packages/DriftCore/Tests/DriftCoreTests/SearchSuggestionsNoticeTests.swift::aScopeOrASiteSearchTakesTheBadgesPlace  71be3c183455
 #314   Packages/DriftCore/Tests/DriftCoreTests/SearchSuggestionsNoticeTests.swift::nothingToTellWithSuggestionsOff  df4954f2c036
 #314   Packages/DriftCore/Tests/DriftCoreTests/SearchSuggestionsNoticeTests.swift::theBadgeShowsUntilPressedAndNeverAfterDismiss  e618b887eed7
@@ -594,7 +590,7 @@
 #357   Packages/DriftCore/Tests/DriftCoreTests/BlockedPopupsTests.swift::blockedPopupsWaitToBeOpened  5b06877de736
 #357   Packages/DriftCore/Tests/DriftCoreTests/BlockedPopupsTests.swift::navigationClearsTheList  ea280fe9bed3
 #357   Packages/DriftCore/Tests/DriftCoreTests/BlockedPopupsTests.swift::pageOpeningATabTakesItOffTheList  697e270d42a1
-#357   Packages/DriftCore/Tests/DriftCoreTests/ToolbarCompositionTests.swift::blockedPopupsHaveTheButton  3cbe3a25cc70
+#357   Packages/DriftCore/Tests/DriftCoreTests/ToolbarCompositionTests.swift::blockedPopupsHaveTheButton  b27f9e926d9f
 #357   Tests/BrowserManagerLifecycleTests.swift::leaveVideoTabPictureInPictureCase  d181cff154cc
 #357   Tests/Scenarios/blocked-popups.scenario  67e5283afa59
 #357   Tests/Scenarios/pip-leave-tab.scenario  51ae92c24760

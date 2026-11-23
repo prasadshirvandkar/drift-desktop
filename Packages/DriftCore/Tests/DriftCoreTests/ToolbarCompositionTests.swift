@@ -104,38 +104,16 @@ struct ToolbarCompositionTests {
     }
 }
 
-/// Arc's translate button (#310): on a page Chromium can translate, the first of the right-hand
-/// buttons, left of the sliders; not on an unfocused split pane's essentials.
-struct ToolbarTranslateTests {
-    typealias T = ToolbarComposition
-
-    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/310"))
-    func translatablePageHasTheButton() {
-        let bar = T(kind: .normal, inSplit: false, sidebarVisible: true, focusedPane: true, canGoBack: false, canGoForward: false,
-                    isLoading: false, pinnedExtensions: [], translatable: true)
-        #expect(bar.right == [.translate, .extensions, .addSplit])
-        let plain = T(kind: .normal, inSplit: false, sidebarVisible: true, focusedPane: true, canGoBack: false, canGoForward: false,
-                      isLoading: false, pinnedExtensions: [])
-        #expect(!plain.right.contains(.translate))
-    }
-
-    @Test func notOnAnUnfocusedPane() {
-        let pane = T(kind: .normal, inSplit: true, sidebarVisible: true, focusedPane: false, canGoBack: false, canGoForward: false,
-                     isLoading: false, pinnedExtensions: [], translatable: true)
-        #expect(pane.right == [.closePane])
-    }
-}
-
-/// The blocked pop-ups button (#357): while Chromium holds back pop-ups, before the translate
-/// button; not on an unfocused split pane's essentials.
+/// The blocked pop-ups button (#357): while Chromium holds back pop-ups, the first of the right-hand
+/// buttons; not on an unfocused split pane's essentials.
 struct ToolbarBlockedPopupsTests {
     typealias T = ToolbarComposition
 
     @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/357"))
     func blockedPopupsHaveTheButton() {
         let bar = T(kind: .normal, inSplit: false, sidebarVisible: true, focusedPane: true, canGoBack: false, canGoForward: false,
-                    isLoading: false, pinnedExtensions: [], translatable: true, blockedPopups: true)
-        #expect(bar.right == [.blockedPopups, .translate, .extensions, .addSplit])
+                    isLoading: false, pinnedExtensions: [], blockedPopups: true)
+        #expect(bar.right == [.blockedPopups, .extensions, .addSplit])
         let plain = T(kind: .normal, inSplit: false, sidebarVisible: true, focusedPane: true, canGoBack: false, canGoForward: false,
                       isLoading: false, pinnedExtensions: [])
         #expect(!plain.right.contains(.blockedPopups))

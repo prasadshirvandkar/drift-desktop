@@ -14,12 +14,10 @@ final class SidebarView: NSView {
 
     /// The URL field's sliders button (screen rect), nil while the toolbar has it.
     var siteControlsButtonFrameOnScreen: NSRect? { topBar.siteControlsButtonFrameOnScreen }
-    /// The URL field's "Translation Available" (screen rect), nil while it isn't shown (#310).
-    var translateFrameOnScreen: NSRect? { topBar.translateFrameOnScreen }
-    /// The URL field's "Pop-ups Blocked" (#357), on the translate line's place.
-    var blockedPopupsFrameOnScreen: NSRect? { topBar.translateFrameOnScreen }
-    /// Scenario hook (#310): what the URL field's translate line says, nil while it isn't shown.
-    var debugTranslateLine: String? { topBar.debugTranslateLine }
+    /// The URL field's "Pop-ups Blocked" (#357), its second line (screen rect), nil while it isn't shown.
+    var blockedPopupsFrameOnScreen: NSRect? { topBar.noticeFrameOnScreen }
+    /// Scenario hook (#357): what the URL field's second line says, nil while it isn't shown.
+    var debugNoticeLine: String? { topBar.debugNoticeLine }
     /// Scenario hooks (#226): the URL field as if the pointer were over the header, and a press on
     /// one of its buttons. nil while the toolbar has the address.
     func debugURLFieldHover(_ on: Bool) -> [ToolbarComposition.Item]? { topBar.debugURLFieldHover(on) }
@@ -303,11 +301,11 @@ final class SidebarTopBarView: NSView {
 
     var preferredHeight: CGFloat { DriftMetrics.titleAreaHeight + (compact ? 2 + pill.height + 8 : 0) }
 
-    var translateFrameOnScreen: NSRect? {
-        guard !pill.isHiddenOrHasHiddenAncestor, let window, let f = pill.translateFrame else { return nil }
+    var noticeFrameOnScreen: NSRect? {
+        guard !pill.isHiddenOrHasHiddenAncestor, let window, let f = pill.noticeFrame else { return nil }
         return window.convertToScreen(pill.convert(f, to: nil))
     }
-    var debugTranslateLine: String? { pill.isHidden ? nil : pill.translateTitle }
+    var debugNoticeLine: String? { pill.isHidden ? nil : pill.noticeTitle }
 
     init(store: SidebarStore, ui: SidebarUIState, actions: SidebarActions) {
         self.store = store
@@ -431,23 +429,21 @@ final class SidebarTopBarView: NSView {
                                              ext.badge(for: $0, profile: profile, tab: tab?.id), tint: colors.textSecondary))
                 }
             }
-            // Blocked pop-ups (#357) take the translate line while they wait: they go with the
+            // Blocked pop-ups (#357) take the field's second line while they wait: they go with the
             // page's next navigation.
             let popups = tab.map { ui.navState(for: $0.id).blockedPopups } ?? 0
-            // Drift has no Translate: the line only ever shows blocked pop-ups.
             let line = popups > 0 ? BlockedPopups.buttonTitle(count: popups) : nil
             pill.show(primary: shown?.primary ?? text, secondary: shown?.secondary ?? "",
                       url: url, hasTab: tab != nil, colors: colors, active: active,
                       pinned: pinned, protectedMedia: tab.flatMap { ui.navState(for: $0.id).protectedMedia },
-                      translate: line,
+                      notice: line,
                       tabID: tab?.id,
                       // An empty split pane has no address: the bar's "Search or Enter URL…" fills it.
                       editInPlace: store.settings.editAddressInPlace && tab?.isEmptyTab != true)
             let tabID = tab?.id
-            pill.onTranslate = { [weak self] in
-                guard let self, let tabID else { return }
-                if popups > 0 { self.actions.showBlockedPopups(tabID, self.translateFrameOnScreen) }
-                else { self.actions.showTranslate(tabID, self.translateFrameOnScreen) }
+            pill.onNotice = { [weak self] in
+                guard let self, let tabID, popups > 0 else { return }
+                self.actions.showBlockedPopups(tabID, self.noticeFrameOnScreen)
             }
         }
         needsLayout = true
@@ -619,11 +615,11 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
         layer?.cornerCurve = .continuous
         label.lineBreakMode = .byTruncatingMiddle
         addSubview(label)
-        translateLine.isHidden = true
+        noticeLine.isHidden = true
         tip.followsCursor = true
         tip.autoresizingMask = [.width, .height]
         addSubview(tip)
-        addSubview(translateLine)
+        addSubview(noticeLine)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -631,18 +627,18 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
     override var isFlipped: Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
 
-    /// Arc's "Translation Available" under the address (#310): a second line in the field, the
-    /// address's left edge, 17 pt tall, opening the translate popover. Arc 1.17x AX (10 Nov): the
+    /// A second line in the field under the address (Arc's "Translation Available" place; Drift's
+    /// "Pop-ups Blocked", #357), at the address's left edge, 17 pt tall, opening its popover. Arc 1.17x AX (10 Nov): the
     /// address at 6 pt from the field's top, the line at 23 pt, the tab list 2 pt under it.
-    private let translateLine = TranslateLineButton()
-    var onTranslate: () -> Void = {}
-    var translateTitle: String? { translateLine.isHidden ? nil : translateLine.title }
-    var translateFrame: NSRect? { translateLine.isHidden ? nil : translateLine.frame }
-    /// 36 pt, or 42 with the translate line.
-    var height: CGFloat { translateLine.isHidden ? 36 : 42 }
+    private let noticeLine = NoticeLineButton()
+    var onNotice: () -> Void = {}
+    var noticeTitle: String? { noticeLine.isHidden ? nil : noticeLine.title }
+    var noticeFrame: NSRect? { noticeLine.isHidden ? nil : noticeLine.frame }
+    /// 36 pt, or 42 with the second line.
+    var height: CGFloat { noticeLine.isHidden ? 36 : 42 }
 
     func show(primary: String, secondary: String = "", url: String, hasTab: Bool, colors: SidebarColors, active: Bool,
-              pinned: [(String, String, NSImage?)], protectedMedia: String? = nil, translate: String? = nil,
+              pinned: [(String, String, NSImage?)], protectedMedia: String? = nil, notice: String? = nil,
               tabID: UUID? = nil, editInPlace: Bool = false) {
         // Another tab, or the option turned off, ends the edit; the same tab loading keeps it.
         if field != nil, tabID != editingTab || !editInPlace { endEditing(commit: false) }
@@ -651,11 +647,11 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
         self.tabID = tabID
         field?.textColor = colors.textPrimary
         self.protectedMedia = protectedMedia
-        translateLine.isHidden = translate == nil
-        translateLine.title = translate ?? ""
-        translateLine.tint = colors.textSecondary
-        translateLine.hoverTint = colors.textPrimary
-        translateLine.action = { [weak self] in self?.onTranslate() }
+        noticeLine.isHidden = notice == nil
+        noticeLine.title = notice ?? ""
+        noticeLine.tint = colors.textSecondary
+        noticeLine.hoverTint = colors.textPrimary
+        noticeLine.action = { [weak self] in self?.onNotice() }
         self.colors = colors
         self.hasTab = hasTab
         tip.text = url
@@ -678,10 +674,10 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
 
     /// Older call sites that only have a single label string.
     func show(text: String, url: String, hasTab: Bool, colors: SidebarColors, active: Bool,
-              pinned: [(String, String, NSImage?)], protectedMedia: String? = nil, translate: String? = nil,
+              pinned: [(String, String, NSImage?)], protectedMedia: String? = nil, notice: String? = nil,
               tabID: UUID? = nil, editInPlace: Bool = false) {
         show(primary: text, secondary: "", url: url, hasTab: hasTab, colors: colors, active: active,
-             pinned: pinned, protectedMedia: protectedMedia, translate: translate, tabID: tabID, editInPlace: editInPlace)
+             pinned: pinned, protectedMedia: protectedMedia, notice: notice, tabID: tabID, editInPlace: editInPlace)
     }
 
     private func refreshFill() {
@@ -759,13 +755,13 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
         }
         let x: CGFloat = 12
         let lh = label.intrinsicContentSize.height
-        let labelY = translateLine.isHidden ? (h - lh) / 2 : 6 + (18 - lh) / 2
+        let labelY = noticeLine.isHidden ? (h - lh) / 2 : 6 + (18 - lh) / 2
         label.frame = NSRect(x: x - SidebarText.inset, y: labelY, width: max(0, right - x) + 2 * SidebarText.inset, height: lh)
         tip.frame = NSRect(x: 0, y: 0, width: right, height: h)
         field?.frame = label.frame
-        if !translateLine.isHidden {
-            let tw = min(translateLine.fittingWidth, max(0, right - x))
-            translateLine.frame = NSRect(x: x, y: 23, width: tw, height: 17)
+        if !noticeLine.isHidden {
+            let tw = min(noticeLine.fittingWidth, max(0, right - x))
+            noticeLine.frame = NSRect(x: x, y: 23, width: tw, height: 17)
         }
     }
 
@@ -882,10 +878,10 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
     }
 }
 
-/// The URL field's "Translation Available" line (#310): plain text in the field's secondary ink,
-/// the primary on hover, that opens Arc's translate popover. Arc's AX frame is 122 × 17 pt, the
-/// width of the title in 12 pt.
-final class TranslateLineButton: NSView {
+/// The URL field's second line ("Pop-ups Blocked", #357; Arc's translate line's place): plain text
+/// in the field's secondary ink, the primary on hover, that opens its popover. Arc's AX frame is
+/// 122 × 17 pt, the width of the title in 12 pt.
+final class NoticeLineButton: NSView {
     var action: () -> Void = {}
     private let label = NSTextField.sidebarLabel(size: 12)
     var tint = NSColor.secondaryLabelColor { didSet { refresh() } }

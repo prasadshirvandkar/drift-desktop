@@ -36,8 +36,6 @@ final class PaneToolbarView: NSView {
         var pinned: [Ext] = []
         /// A WebKit page's service: its extension buttons dim (none run there).
         var protectedMedia: String?
-        /// Chromium's translate state for the page (#310): the translate button.
-        var translation: PageTranslation?
         /// Pop-ups Chromium blocked on the page, not opened yet (#357): the blocked pop-ups button.
         var blockedPopups = 0
         var fill = NSColor.clear
@@ -182,7 +180,6 @@ final class PaneToolbarView: NSView {
             m.path = shown.secondary
         }
         m.protectedMedia = m.tabID.flatMap { ui.navState(for: $0).protectedMedia }
-        m.translation = m.tabID.flatMap { ui.navState(for: $0).translation }
         m.blockedPopups = m.tabID.map { ui.navState(for: $0).blockedPopups } ?? 0
         let extensions = ExtensionStore.shared
         let profile = item.map { store.profileDirectoryName(item: $0.id) }
@@ -283,7 +280,7 @@ final class PaneToolbarView: NSView {
         hairline.layer?.backgroundColor = m.hairline?.cgColor
         let bar = ToolbarComposition(kind: m.kind, inSplit: m.inSplit, sidebarVisible: m.sidebarVisible, focusedPane: m.focusedPane,
                                      hovered: m.hovered, canGoBack: m.canGoBack, canGoForward: m.canGoForward, isLoading: m.isLoading,
-                                     pinnedExtensions: m.pinned.map(\.id), translatable: false,  // Drift has no Translate button
+                                     pinnedExtensions: m.pinned.map(\.id),
                                      blockedPopups: m.blockedPopups > 0)
         // The no-tab bar and an empty pane show navigation that does nothing (Arc greys it out).
         let wide = m.kind == .noTab || m.kind == .emptyPane
@@ -333,14 +330,6 @@ final class PaneToolbarView: NSView {
                              width: rightBox, iconSize: 15) { bar in
                     guard let tab else { return }
                     bar.actions.showBlockedPopups(tab, bar.buttonFrameOnScreen("blockedPopups"))
-                }
-            case .translate:
-                // Arc: `character.bubble`, filled on a translated page, "Translation Options" (#310).
-                let tab = m.tabID
-                return glyph("translate", m.translation?.translated == true ? "character.bubble.fill" : "character.bubble",
-                             help: "Translation Options", width: rightBox, iconSize: 16) { bar in
-                    guard let tab else { return }
-                    bar.actions.showTranslate(tab, bar.buttonFrameOnScreen("translate"))
                 }
             case .extensions:
                 return glyph("extensions", "slider.horizontal.2.square", help: "Extensions", width: rightBox, iconSize: 16) {
