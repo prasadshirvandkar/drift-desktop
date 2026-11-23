@@ -1172,7 +1172,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if let v = dict["pinnedIcons"] { store.settings.pinnedTabsAsIcons = v == "1"; return }
             // Ask on Page: ask=<question>, askQuote=<n> (Find on Page on the nth quote), askState=<label>.
             if let q = dict["ask"] { main.askOnPage(q); return }
-            // Page Chat. pageChat=open|close|new|state|ask, with q=<question> for ask;
+            // Page Chat. pageChat=open|close|new|state|ask|retry|stop, with q=<question> for ask;
             // pageChatAction=summarize|analyze|explain. aiProvider=apple, or a kind
             // (openAI|anthropic|openAICompatible) with base=<url>&model=<name>, picks the model.
             if let what = dict["pageChat"] {
@@ -1181,6 +1181,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 case "close": main.pageChat.hide()
                 case "new": main.pageChat.newChat()
                 case "ask": main.pageChat.ask(dict["q"] ?? "")
+                case "retry": main.pageChat.retry()
+                case "stop": main.pageChat.stop()
                 default: DriftLog.note("page chat state: " + main.pageChat.stateDescription())
                 }
                 return

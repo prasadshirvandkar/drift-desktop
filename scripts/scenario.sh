@@ -160,10 +160,34 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             saw = any("<webpage>" in m.get("content", "") for m in msgs)
             seen = "yes" if saw else "no"
             text = f"Stub answer. Saw the page: {seen}. Messages: {len(msgs)}."
+            question = msgs[-1].get("content", "") if msgs else ""
+            # "fail once": the first time, the server is down (Page Chat shows Try Again).
+            if "fail once" in question and not getattr(Handler, "failed_once", False):
+                Handler.failed_once = True
+                self.send_response(503)
+                self.end_headers()
+                self.wfile.write(b"{\"error\": {\"message\": \"The stub is busy.\"}}")
+                return
+            # "markdown sample": every kind of Markdown, after a pause, in small pieces, as a real
+            # model streams (Page Chat thinking, then the answer arriving).
+            pause, size = 0, 12
+            if "markdown sample" in question:
+                import time
+                text = ("## Kerning, briefly\n\nKerning is **the space between _pairs_ of letters**, set per pair; "
+                        "tracking is the `letter-spacing` of a whole run. See [the guide](https://example.com/kerning).\n\n"
+                        "1. Pick a font\n   - check its `kern` table\n   - compare *AV* and *To*\n2. Turn it on\n\n"
+                        "| Font | Kerning |\n|:-----|--------:|\n| Inter | auto |\n| Menlo | none |\n\n"
+                        "> Good type is invisible.\n\n```css\np {\n  font-kerning: normal;\n}\n```\nThat is all.")
+                pause, size = 1.5, 5
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.end_headers()
-            for piece in [text[:12], text[12:]]:
+            if pause:
+                time.sleep(pause)
+            pieces = [text[i:i + size] for i in range(0, len(text), size)] if pause else [text[:12], text[12:]]
+            for piece in pieces:
+                if pause:
+                    time.sleep(0.06)
                 chunk = {"choices": [{"delta": {"content": piece}}]}
                 self.wfile.write(f"data: {json.dumps(chunk)}\n\n".encode())
                 self.wfile.flush()

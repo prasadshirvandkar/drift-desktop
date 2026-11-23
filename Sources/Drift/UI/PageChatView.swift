@@ -4,10 +4,16 @@ import AppKit
 struct PageChatEntry: Equatable {
     var role: PageChat.Role
     var text: String
-    var pending = false
-    var failed = false
+    /// An answer's state: reading the page, thinking, arriving, then done, failed or stopped.
+    var phase: PageChat.Phase = .done
+    /// What it did before answering ("Read “Title”").
+    var steps: [String] = []
+
+    /// Nothing to show yet: the page is being read, or the model is thinking.
+    var pending: Bool { phase == .reading || phase == .thinking }
+    var failed: Bool { phase == .failed }
     /// The answer is still arriving: it reveals as it comes, with a caret at its end.
-    var arriving = false
+    var arriving: Bool { phase.inProgress }
 }
 
 /// Page Chat in the side panel's card (PageChatController): a bar with New Chat, the model and
@@ -19,6 +25,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
     var onClose: () -> Void = {}
     var onStop: () -> Void = {}
     var onOpenLink: (URL) -> Void = { _ in }
+    var onRetry: () -> Void = {}
     /// The model menu's items, asked for each time it opens.
     var modelMenu: () -> NSMenu = { NSMenu() }
 
@@ -66,6 +73,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
         scroll.scrollerStyle = .overlay
         scroll.automaticallyAdjustsContentInsets = false
         addSubview(scroll)
+        empty.wantsLayer = true
         addSubview(empty)
 
         for action in PageChat.Action.allCases {
@@ -184,22 +192,32 @@ final class PageChatView: NSView, NSTextViewDelegate {
 
     func update(entries new: [PageChatEntry], busy: Bool) {
         let wasAtBottom = isScrolledToBottom
+        var entering: [PageChatBubble] = []
+        if busy != self.busy, window != nil { PageChatAnimation.crossfade(sendButton) }
         self.busy = busy
         while bubbles.count > new.count { bubbles.removeLast().removeFromSuperview() }
         while bubbles.count < new.count {
             let b = PageChatBubble()
             b.onOpenLink = { [weak self] url in self?.onOpenLink(url) }
             b.onResize = { [weak self] in self?.messagesResized() }
-            b.refreshColors(dark: dark)
+            b.onRetry = { [weak self] in self?.onRetry() }
+            b.wantsLayer = true
             content.addSubview(b)
             bubbles.append(b)
+            entering.append(b)
+        }
+        for (b, e) in zip(bubbles, new) where entering.contains(where: { $0 === b }) {
+            // A new message starts from its own state, not by changing from an empty one.
+            b.entry = e
+            b.refreshColors(dark: dark)
         }
         for (b, e) in zip(bubbles, new) { b.entry = e }
         entries = new
-        empty.isHidden = !new.isEmpty
+        if window != nil { PageChatAnimation.setShown(empty, new.isEmpty) } else { empty.isHidden = !new.isEmpty }
         syncSendButton()
         layoutMessages()
-        if wasAtBottom || new.last?.role == .user { scrollToBottom() }
+        if wasAtBottom || new.last?.role == .user || !entering.isEmpty { scrollToBottom() }
+        if window != nil { entering.forEach(PageChatAnimation.enter) }
     }
 
     func focusField() { window?.makeFirstResponder(field) }
@@ -427,15 +445,21 @@ private final class PageChatEmptyView: NSView {
     }
 }
 
-/// One message: the reader's on the right in a tinted bubble; the answer as Markdown
-/// (PageChatMarkdownView), with a Copy button once it's done.
+/// One message: the reader's on the right in a tinted bubble. An answer shows its steps, then
+/// "Reading the page…" and "Thinking…" until it starts, then its Markdown (PageChatMarkdownView)
+/// as it arrives, with Copy once it's done; or what went wrong, with Try Again.
 final class PageChatBubble: NSView {
     private let label = NSTextField(wrappingLabelWithString: "")
     private let answer = PageChatMarkdownView()
     private let background = NSView()
     private let copyButton = NSButton()
+    private let steps = PageChatStepsView()
+    private let status = PageChatStatusView()
+    private let error = PageChatErrorView()
+    private let note = NSTextField(labelWithString: "Stopped")
     private var dark = false
     var onOpenLink: (URL) -> Void = { _ in } { didSet { answer.onOpenLink = onOpenLink } }
+    var onRetry: () -> Void = {} { didSet { error.onRetry = onRetry } }
     /// The answer's height changed while it revealed.
     var onResize: () -> Void = {}
     private var reveal = PageChatReveal()
@@ -447,12 +471,13 @@ final class PageChatBubble: NSView {
     private var shownFade = 0
     private let caret = NSView()
 
-    var entry = PageChatEntry(role: .user, text: "") { didSet { if entry != oldValue { render() } } }
+    var entry = PageChatEntry(role: .user, text: "") { didSet { if entry != oldValue { render(from: oldValue) } } }
 
     override var isFlipped: Bool { true }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
+        wantsLayer = true
         background.wantsLayer = true
         background.layer?.cornerRadius = 14
         background.layer?.cornerCurve = .continuous
@@ -460,7 +485,13 @@ final class PageChatBubble: NSView {
         label.isSelectable = true
         label.font = .systemFont(ofSize: 13)
         addSubview(label)
-        addSubview(answer)
+        for v: NSView in [answer, steps, status, error, note] {
+            v.wantsLayer = true
+            v.isHidden = true
+            addSubview(v)
+        }
+        note.font = .systemFont(ofSize: 11)
+        note.textColor = .tertiaryLabelColor
         caret.wantsLayer = true
         caret.layer?.cornerRadius = 1
         caret.isHidden = true
@@ -472,6 +503,7 @@ final class PageChatBubble: NSView {
         copyButton.toolTip = "Copy"
         copyButton.target = self
         copyButton.action = #selector(copy(_:))
+        copyButton.wantsLayer = true
         addSubview(copyButton)
     }
 
@@ -479,7 +511,7 @@ final class PageChatBubble: NSView {
 
     func refreshColors(dark: Bool) {
         self.dark = dark
-        render()
+        render(from: nil)
     }
 
     @objc private func copy(_ sender: Any?) {
@@ -490,41 +522,53 @@ final class PageChatBubble: NSView {
     /// The answer as it shows, for drift://debug.
     var renderedAnswer: String { answer.renderedText }
 
-    private var showsMarkdown: Bool { entry.role == .assistant && !entry.failed && !(entry.pending && entry.text.isEmpty) }
+    private var showsMarkdown: Bool { entry.role == .assistant && !entry.failed && !entry.text.isEmpty }
+    private var showsStatus: Bool { entry.role == .assistant && entry.pending && entry.text.isEmpty }
+    private var showsCopy: Bool { entry.role == .assistant && (entry.phase == .done || entry.phase == .stopped) && !entry.text.isEmpty }
 
-    private func render() {
+    /// `old` is the entry before (nil: the same entry, redrawn): what changed fades between them.
+    private func render(from old: PageChatEntry?) {
         let user = entry.role == .user
+        let animate = old != nil && window != nil
+        func show(_ v: NSView, _ on: Bool) {
+            if animate { PageChatAnimation.setShown(v, on) } else { v.isHidden = !on; v.alphaValue = 1 }
+        }
         background.isHidden = !user
         background.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(dark ? 0.35 : 0.14).cgColor
-        copyButton.isHidden = user || entry.pending || entry.failed || entry.arriving || entry.text.isEmpty
-        answer.isHidden = !showsMarkdown
-        label.isHidden = showsMarkdown
-        if showsMarkdown {
-            if entry.arriving { animatesReveal = true }
-            reveal.receive(entry.text.count, finished: !entry.arriving)
-            if !animatesReveal || Self.reduceMotion { reveal.catchUp() }
-            showRevealed()
-            if !reveal.caughtUp || reveal.fading > 0 { startRevealing() }
-        } else if entry.pending {
-            label.attributedStringValue = NSAttributedString(string: "Reading the page…", attributes: [
-                .font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.secondaryLabelColor])
-        } else if entry.failed {
-            label.attributedStringValue = NSAttributedString(string: entry.text, attributes: [
-                .font: NSFont.systemFont(ofSize: 12.5), .foregroundColor: NSColor.systemRed])
-        } else {
+        label.isHidden = !user
+        if user {
             label.attributedStringValue = NSAttributedString(string: entry.text, attributes: [
                 .font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.labelColor])
+        } else {
+            steps.set(entry.steps)
+            show(steps, !entry.steps.isEmpty)
+            if entry.phase.status != nil { status.set(entry.phase) }
+            show(status, showsStatus)
+            error.set(message: entry.failed ? entry.text : "")
+            show(error, entry.failed)
+            show(note, entry.phase == .stopped)
+            show(copyButton, showsCopy)
+            answer.isHidden = !showsMarkdown
+            if showsMarkdown {
+                if animate, answer.alphaValue == 1, old?.text.isEmpty == true { PageChatAnimation.crossfade(answer) }
+                if entry.arriving { animatesReveal = true }
+                reveal.receive(entry.text.count, finished: !entry.arriving)
+                if !animatesReveal || PageChatAnimation.reduceMotion { reveal.catchUp() }
+                showRevealed()
+                if !reveal.caughtUp || reveal.fading > 0 { startRevealing() }
+            } else {
+                placeCaret()
+            }
         }
         needsLayout = true
         superview?.needsLayout = true
+        onResize()
     }
-
-    private static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     /// What has revealed so far, read as Markdown still arriving until it's all shown.
     private func showRevealed() {
         let text = reveal.count >= entry.text.count ? entry.text : String(entry.text.prefix(reveal.count))
-        let fade = Self.reduceMotion ? 0 : reveal.fading
+        let fade = PageChatAnimation.reduceMotion ? 0 : reveal.fading
         if text != shownText || fade != shownFade {
             let arriving = entry.arriving || !reveal.caughtUp
             answer.set(blocks: PageChatMarkdown.parse(text, streaming: arriving), fadeTail: fade)
@@ -573,7 +617,7 @@ final class PageChatBubble: NSView {
         caret.frame = answer.convert(r, to: self)
         caret.layer?.backgroundColor = NSColor.controlAccentColor.cgColor
         caret.isHidden = false
-        if caret.layer?.animation(forKey: "blink") == nil, !Self.reduceMotion {
+        if caret.layer?.animation(forKey: "blink") == nil, !PageChatAnimation.reduceMotion {
             let blink = CABasicAnimation(keyPath: "opacity")
             blink.fromValue = 1
             blink.toValue = 0.15
@@ -589,14 +633,48 @@ final class PageChatBubble: NSView {
         label.cell!.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: .greatestFiniteMagnitude))
     }
 
-    private var contentHeight: CGFloat {
-        showsMarkdown ? answer.height(width: bounds.width) : ceil(labelSize(width: bounds.width).height)
+    private struct Frames {
+        var steps = NSRect.zero, status = NSRect.zero, error = NSRect.zero, answer = NSRect.zero
+        var note = NSRect.zero, copy = NSRect.zero
+        var height: CGFloat = 0
+    }
+
+    /// An answer's parts, top to bottom.
+    private func frames(width w: CGFloat) -> Frames {
+        var f = Frames()
+        var y: CGFloat = 0
+        if !entry.steps.isEmpty {
+            let h = steps.height(width: w)
+            f.steps = NSRect(x: 0, y: y, width: w, height: h)
+            y += h + 6
+        }
+        if showsStatus {
+            f.status = NSRect(x: 0, y: y, width: w, height: status.fittingHeight)
+            y += status.fittingHeight
+        } else if entry.failed {
+            let h = error.height(width: w)
+            f.error = NSRect(x: 0, y: y, width: w, height: h)
+            y += h
+        } else if showsMarkdown {
+            let h = answer.height(width: w)
+            f.answer = NSRect(x: 0, y: y, width: w, height: h)
+            y += h
+        }
+        if entry.phase == .stopped {
+            f.note = NSRect(x: 0, y: y + 4, width: w, height: 14)
+            y += 18
+        }
+        if showsCopy {
+            f.copy = NSRect(x: -2, y: y + 4, width: 18, height: 16)
+            y += 22
+        }
+        f.height = y
+        return f
     }
 
     func height(width: CGFloat) -> CGFloat {
         if entry.role == .user { return ceil(labelSize(width: width * 0.85 - 24).height) + 16 }
-        let h = showsMarkdown ? answer.height(width: width) : ceil(labelSize(width: width).height)
-        return h + (copyButton.isHidden ? 0 : 22)
+        return frames(width: width).height
     }
 
     override func layout() {
@@ -610,10 +688,14 @@ final class PageChatBubble: NSView {
             background.frame = NSRect(x: b.width - w - 24, y: 0, width: w + 24, height: h + 16)
             label.frame = NSRect(x: background.frame.minX + 12, y: 8, width: w, height: h)
         } else {
-            let h = contentHeight
-            label.frame = NSRect(x: 0, y: 0, width: b.width, height: h)
-            answer.frame = NSRect(x: 0, y: 0, width: b.width, height: h)
-            copyButton.frame = NSRect(x: -2, y: h + 4, width: 18, height: 16)
+            let f = frames(width: b.width)
+            // A part fading out keeps its place until it's gone.
+            if !entry.steps.isEmpty { steps.frame = f.steps }
+            if showsStatus { status.frame = f.status }
+            if entry.failed { error.frame = f.error }
+            if showsMarkdown { answer.frame = f.answer }
+            if entry.phase == .stopped { note.frame = f.note }
+            if showsCopy { copyButton.frame = f.copy }
             placeCaret()
         }
     }
