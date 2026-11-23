@@ -96,7 +96,11 @@ STARTED="$OUT/started"
 touch "$STARTED"
 # The scenario's own data files, environment and home folder.
 app_env=(env)
-while read -r _ seed json; do echo "$json" > "$DATA/$seed"; done < <(grep '^seed ' "$FILE")
+# A seed may sit in a folder (Chromium/Default/Preferences) and name ${FIXTURES}.
+while read -r _ seed json; do
+  mkdir -p "$(dirname "$DATA/$seed")"
+  echo "${json//\$\{FIXTURES\}/$FIXTURES}" > "$DATA/$seed"
+done < <(grep '^seed ' "$FILE")
 while read -r _ kv; do app_env+=("$kv"); done < <(grep '^env ' "$FILE")
 if grep -q '^home$' "$FILE"; then
   mkdir -p "$DATA/home/Downloads"

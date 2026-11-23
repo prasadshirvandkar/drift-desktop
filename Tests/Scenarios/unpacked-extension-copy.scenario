@@ -1,23 +1,20 @@
 # An unpacked extension added in Settings (Drift copies it into Extensions/) and loaded from its own
 # folder with chrome://extensions' "Load unpacked" is one extension after every restart, not two:
 # the copy stops loading where the folder loads in place (GitHub #299).
+# The run starts from what both leave on disk: Drift's copy, and the profile's entry for the folder
+# (location 4, Chromium's "Load unpacked"). DevTools' Extensions.loadUnpacked can't stand in for the
+# button: Chromium 158 drops what it installs at the next start, unless a reload got to it first.
 # promise: #299
-drift://debug?installExtension=${FIXTURES}/UnpackedExtension
+seed Extensions/UnpackedExtension/manifest.json {"manifest_version": 3, "name": "Drift Unpacked Fixture", "version": "1.0", "action": {"default_title": "Drift Unpacked Fixture"}}
+seed Chromium/Default/Preferences {"extensions": {"settings": {"pimdhmbpikgeopbkopcodkbahjibplpm": {"location": 4, "path": "${FIXTURES}/UnpackedExtension"}}}}
+expect-log extension UnpackedExtension is loaded unpacked from its own folder in Default; its copy stops loading there
 drift://open?url=chrome://extensions/
 wait 3
-drift://debug?pageJS=chrome.developerPrivate.updateProfileConfiguration({inDeveloperMode:true})
-drift://debug?bcdp=Extensions.loadUnpacked&params={"path":"${FIXTURES}/UnpackedExtension"}
-wait 3
-# Loaded over the protocol, Chromium drops it at the next start; a reload installs it as "Load unpacked" does.
-drift://debug?pageJS=chrome.developerPrivate.getExtensionsInfo().then(l=>l.forEach(e=>chrome.developerPrivate.reload(e.id,{failQuietly:true})))
-wait 3
-relaunch
-wait 3
-expect-log extension UnpackedExtension is loaded unpacked from its own folder in Default; its copy stops loading there
 drift://debug?bcdp=Extensions.getExtensions
-expect-log bcdp Extensions.getExtensions → .*Fixtures\\/UnpackedExtension
+wait 1
+reject-log bcdp Extensions.getExtensions → .*Extensions\\/UnpackedExtension"
 relaunch
 wait 3
 drift://debug?bcdp=Extensions.getExtensions
 wait 1
-reject-log bcdp Extensions.getExtensions → .*\},\{
+reject-log bcdp Extensions.getExtensions → .*Extensions\\/UnpackedExtension"

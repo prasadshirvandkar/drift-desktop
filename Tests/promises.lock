@@ -475,7 +475,7 @@
 #299   Packages/DriftCore/Tests/DriftCoreTests/UnpackedCopiesTests.swift::onlyAnUnpackedInstallFromElsewhereCounts  93601a760044
 #299   Packages/DriftCore/Tests/DriftCoreTests/UnpackedCopiesTests.swift::theCopyStopsLoadingInThatProfileOnly  b7c88f079a57
 #299   Tests/ExtensionStoreMigrationTests.swift::unpackedCopiesStepAside  145c7354d521
-#299   Tests/Scenarios/unpacked-extension-copy.scenario  7fc3365f013b
+#299   Tests/Scenarios/unpacked-extension-copy.scenario  9b26378772ff
 #300   Packages/DriftCore/Tests/DriftCoreTests/ArcThemeImportTests.swift::noColourIsArcsColourlessTheme  ca866edd8ff7
 #300   Packages/DriftCore/Tests/DriftCoreTests/SpaceColorPresetsTests.swift::padButtons  0bed3d42f7bb
 #300   Tests/Scenarios/colourless-theme.scenario  83c3cc59612a
