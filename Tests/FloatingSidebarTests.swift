@@ -102,6 +102,7 @@ enum FloatingSidebarTests {
         thePanelsStayInsideTheWindow(window: window, sidebar: sidebar, panel: panel)
         noStandInLightsInFullScreen(sidebar: sidebar, panel: panel)
         staysInsideTheWindowsCorners(window: window, sidebar: sidebar, panel: panel)
+        growsOutOfTheIconRail(sidebar: sidebar, panel: panel)
 
         // #136: the pointer is sampled only while Drift is the active app.
         sidebar.install()
@@ -520,6 +521,31 @@ enum FloatingSidebarTests {
     }
 
     /// The view that slides inside the sidebar panel.
+    /// With the icon rail at the edge, the sidebar grows out of the rail in place: it starts where it
+    /// rests (not tucked off screen), as narrow as the rail, the rail's icons fade as it comes and come
+    /// back as it goes. From the window's edge it still slides in from off screen.
+    @MainActor
+    private static func growsOutOfTheIconRail(sidebar: FloatingSidebarController, panel: NSWindow) {
+        let shell = sidebar.shell
+        sidebar.hide(animated: false)
+        shell.revealRailWidth = 52
+        sidebar.show()
+        let slider = shell.sidebarHost.superview!
+        expect(slider.frame.minX == 5, "from the rail the sidebar starts where it rests, not off screen")
+        expect(slider.layer?.mask != nil, "and is uncovered by a mask that widens")
+        expect(shell.iconRailFaded, "the rail's icons fade as it grows")
+        drainAnimations()
+        expect(sidebar.isShown && (slider.layer?.mask?.bounds.width ?? 0) >= slider.bounds.width, "once out, the whole sidebar shows")
+        sidebar.hide(animated: true)
+        drainAnimations()
+        expect(!sidebar.isShown && !shell.iconRailFaded, "hidden, the rail's icons are back")
+        expect(slider.layer?.mask == nil && slider.layer?.opacity == 1, "and nothing of the grow is left on the sidebar")
+        shell.revealRailWidth = 0
+        sidebar.show()
+        expect(slider.frame.minX == 5 && slider.layer?.mask == nil, "from the window's edge there is no mask")
+        sidebar.hide(animated: false)
+    }
+
     @MainActor
     private static func shell_slider(_ panel: NSWindow) -> NSView? {
         panel.contentView?.subviews.first
@@ -584,6 +610,9 @@ final class ShellView: NSView {
     var floatingSidebar = false
     /// The icon rail's width while it shows (0: none).
     var revealRailWidth: CGFloat = 0
+    /// The rail's icons, faded while the sidebar grows out of the rail.
+    private(set) var iconRailFaded = false
+    func setIconRailFaded(_ faded: Bool, duration: TimeInterval) { iconRailFaded = faded }
     struct Frames { let sidebar: NSRect }
 
     override init(frame: NSRect) {

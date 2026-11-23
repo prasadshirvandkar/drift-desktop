@@ -86,6 +86,18 @@ final class ShellView: NSView {
     /// The icon rail brings the hidden sidebar out from anywhere on it (FloatingSidebarGeometry).
     var revealRailWidth: CGFloat { contentFullscreen ? 0 : iconRailWidth }
 
+    /// The rail's icons fade while the floating sidebar grows out of it, and come back as it goes.
+    func setIconRailFaded(_ faded: Bool, duration: TimeInterval) {
+        let alpha: CGFloat = faded ? 0 : 1
+        guard iconRail.alphaValue != alpha else { return }
+        guard duration > 0 else { iconRail.alphaValue = alpha; return }
+        NSAnimationContext.runAnimationGroup { c in
+            c.duration = duration
+            c.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            iconRail.animator().alphaValue = alpha
+        }
+    }
+
     /// Settings ▸ Tabs & Spaces ▸ Liquid Glass sidebar: Liquid Glass under the sidebar and the
     /// margin round the page, in place of the blur and the space's gradient (macOS 26 and later).
     private var glass: NSView?
@@ -766,21 +778,25 @@ final class ShellView: NSView {
                           handle: NSRect(x: width - 4, y: 0, width: 8, height: b.height),
                           content: content, cornerRadius: radius, sidebarCorner: 0)
         }
-        if floating {
-            // The floating sidebar hovers over the page; the card does not move (Arc).
-            let m = FloatingSidebarGeometry.margin
-            return Frames(sidebar: NSRect(x: m, y: m, width: width, height: b.height - 2 * m),
-                          handle: .zero, content: b.insetBy(dx: inset, dy: inset), cornerRadius: radius, sidebarCorner: 12)
-        }
         // Horizontal tabs: the card starts under the tab strip.
         let top = tabStripHeight > 0 ? tabStripHeight : inset
         // Sidebar hidden with the icon strip: the card starts right of the strip.
-        if iconRailWidth > 0 || tabStripHeight > 0 {
-            let content = NSRect(x: iconRailWidth > 0 ? iconRailWidth : inset, y: inset,
-                                 width: max(0, b.width - (iconRailWidth > 0 ? iconRailWidth : inset) - inset),
-                                 height: max(0, b.height - inset - top))
+        let besideStrips = iconRailWidth > 0 || tabStripHeight > 0
+        let hiddenContent = besideStrips
+            ? NSRect(x: iconRailWidth > 0 ? iconRailWidth : inset, y: inset,
+                     width: max(0, b.width - (iconRailWidth > 0 ? iconRailWidth : inset) - inset),
+                     height: max(0, b.height - inset - top))
+            : b.insetBy(dx: inset, dy: inset)
+        if floating {
+            // The floating sidebar hovers over the page; the card does not move (Arc), the icon
+            // rail's place included: it stays right of the rail the sidebar grows out of.
+            let m = FloatingSidebarGeometry.margin
+            return Frames(sidebar: NSRect(x: m, y: m, width: width, height: b.height - 2 * m),
+                          handle: .zero, content: hiddenContent, cornerRadius: radius, sidebarCorner: 12)
+        }
+        if besideStrips {
             return Frames(sidebar: NSRect(x: -width - 20, y: 0, width: width, height: b.height),
-                          handle: .zero, content: content, cornerRadius: radius, sidebarCorner: 0)
+                          handle: .zero, content: hiddenContent, cornerRadius: radius, sidebarCorner: 0)
         }
         // Sidebar hidden: the rounded card floats in its inset, contentInset from every window
         // edge, with a sidebar toggle in the bar.

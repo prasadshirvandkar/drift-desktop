@@ -44,6 +44,11 @@ final class FloatingSidebarController {
     var now: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
     /// The sidebar's rounded body; it slides inside the panel (see `panelFrame`).
     private let slider = NSView()
+    /// The icon rail's width when this reveal started from it, 0 from the window's edge. From the
+    /// rail the sidebar doesn't fly in from off screen over the icons: it grows out of the rail in
+    /// place (`growMask` widening), the rail's icons fading as it goes, and narrows back into it.
+    private var railStart: CGFloat = 0
+    private let growMask = CALayer()
     private let blur = NSVisualEffectView()
     private let lift = NSView()
     private var gradientHost: PaletteBackgroundView?
@@ -328,6 +333,7 @@ final class FloatingSidebarController {
     /// because its first frames reach the screen ~2–3 frames after the animation is added, and those
     /// frames of the spring were lost (it appeared 25–40 % out, Arc's first frame is at 1 %).
     private func slide(shown: Bool, entering: Bool = false, completion: @escaping () -> Void) {
+        if railStart > 0 { return grow(shown: shown, entering: entering, completion: completion) }
         guard let layer = slider.layer else { completion(); return }
         let from = entering ? layer.position.x : (layer.presentation()?.position.x ?? layer.position.x)
         CATransaction.begin()
@@ -365,6 +371,96 @@ final class FloatingSidebarController {
         for l in [layer, shadowView.layer].compactMap({ $0 }) {
             l.removeAnimation(forKey: Self.slideKey)
             l.add(animation, forKey: Self.slideKey)
+        }
+        CATransaction.commit()
+    }
+
+    private static let growKey = "grow"
+
+    /// The part of the sidebar over the rail: from its resting left edge to the rail's right edge.
+    private var railNarrowWidth: CGFloat { max(1, railStart - slideFrame(shown: true).minX) }
+
+    private func setGrowMask(width: CGFloat) {
+        let h = slider.bounds.height
+        growMask.backgroundColor = NSColor.black.cgColor
+        growMask.cornerRadius = Metrics.cornerRadius
+        growMask.cornerCurve = .continuous
+        growMask.anchorPoint = CGPoint(x: 0, y: 0.5)
+        growMask.bounds = CGRect(x: 0, y: 0, width: width, height: h)
+        growMask.position = CGPoint(x: 0, y: h / 2)
+        if slider.layer?.mask !== growMask { slider.layer?.mask = growMask }
+    }
+
+    /// From the rail: the sidebar widens out of it on Arc's reveal spring, showing as it starts while
+    /// the rail's icons fade; its shadow comes once it is out. Hiding narrows it back into the rail on
+    /// Arc's hide curve and fades it there, and the icons come back as it goes.
+    private func grow(shown: Bool, entering: Bool, completion: @escaping () -> Void) {
+        guard let layer = slider.layer, let shadow = shadowView.layer else { completion(); return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        slider.frame = slideFrame(shown: true)
+        CATransaction.commit()
+        placeShadow()
+        let narrow = railNarrowWidth
+        // Past the right edge at full width, so the spring's swing is never cut short by the mask.
+        let wide = slider.bounds.width + 40
+        let fromWidth = entering ? narrow : (growMask.presentation()?.bounds.width ?? growMask.bounds.width)
+        let fromOpacity = entering ? 1 : (layer.presentation()?.opacity ?? layer.opacity)
+        let fromShadow = shadow.presentation()?.opacity ?? shadow.opacity
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        setGrowMask(width: shown ? wide : narrow)
+        layer.opacity = shown ? 1 : 0
+        shadow.opacity = shown ? 1 : 0
+        CATransaction.commit()
+
+        let width: CABasicAnimation
+        let fade = CABasicAnimation(keyPath: "opacity")
+        let shade = CABasicAnimation(keyPath: "opacity")
+        if shown {
+            let arc = FloatingSidebarSpring.reveal(travel: Double(slider.bounds.width - narrow))
+            let spring = CASpringAnimation()
+            spring.mass = 1
+            spring.stiffness = CGFloat(arc.stiffness)
+            spring.damping = CGFloat(arc.damping)
+            spring.initialVelocity = CGFloat(arc.initialVelocity)
+            spring.duration = spring.settlingDuration
+            width = spring
+            // Whole from its first frame: it starts exactly over the rail, as opaque as it is.
+            fade.duration = 0.001
+            // The shadow once it is most of the way out (it would outline the narrow sidebar otherwise).
+            shade.beginTime = 0.09
+            shade.duration = 0.08
+            shell.setIconRailFaded(true, duration: 0.08)
+        } else {
+            width = CABasicAnimation()
+            width.duration = Metrics.hideDuration
+            let c = Metrics.hideCurve
+            width.timingFunction = CAMediaTimingFunction(controlPoints: c.0, c.1, c.2, c.3)
+            // It fades over the rail's icons in the hide's second half.
+            fade.beginTime = Metrics.hideDuration * 0.5
+            fade.duration = Metrics.hideDuration * 0.6
+            shade.duration = 0.04
+            shell.setIconRailFaded(false, duration: Metrics.hideDuration)
+        }
+        width.keyPath = "bounds.size.width"
+        width.fromValue = fromWidth
+        width.toValue = shown ? wide : narrow
+        fade.fromValue = fromOpacity
+        fade.toValue = shown ? 1 : 0
+        shade.fromValue = fromShadow
+        shade.toValue = shown ? 1 : 0
+        let delay = entering ? Metrics.firstFrameDelay : 0
+        let now = CACurrentMediaTime()
+        for a in [width, fade, shade] as [CABasicAnimation] {
+            a.beginTime = now + delay + a.beginTime
+            a.fillMode = .backwards
+        }
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { MainActor.assumeIsolated { completion() } }
+        for (l, a) in [(growMask, width as CAAnimation), (layer, fade), (shadow, shade)] {
+            l.removeAnimation(forKey: Self.growKey)
+            l.add(a, forKey: Self.growKey)
         }
         CATransaction.commit()
     }
@@ -502,9 +598,16 @@ final class FloatingSidebarController {
         s.setFrame(shadowPanelFrame, display: false)
         clipToWindow()
         p.ignoresMouseEvents = true
+        railStart = shell.revealRailWidth
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        slider.frame = slideFrame(shown: false)
+        slider.frame = slideFrame(shown: railStart > 0)
+        if railStart > 0 {
+            // In place and out of sight, as narrow as the rail: the reveal widens it.
+            setGrowMask(width: railNarrowWidth)
+            slider.layer?.opacity = 0
+            shadowView.layer?.opacity = 0
+        }
         CATransaction.commit()
         placeShadow()
         refreshBackdrop()
@@ -585,6 +688,17 @@ final class FloatingSidebarController {
     }
 
     private func reattach(floating: Bool) {
+        if railStart > 0 {
+            railStart = 0
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            for l in [slider.layer, shadowView.layer, growMask] { l?.removeAnimation(forKey: Self.growKey) }
+            slider.layer?.mask = nil
+            slider.layer?.opacity = 1
+            shadowView.layer?.opacity = 1
+            CATransaction.commit()
+            shell.setIconRailFaded(false, duration: 0)
+        }
         let host = shell.sidebarHost
         host.removeFromSuperview()
         host.autoresizingMask = []
