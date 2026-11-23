@@ -421,7 +421,7 @@
 #273   Tests/Scenarios/page-history-relaunch.scenario  aa61eb2553f0
 #273   Tests/Scenarios/page-history-webkit.scenario  008e73f5a3ce
 #273   Tests/StoreTests.swift::backToReferrer  73c5f89eb560
-#274   Tests/Scenarios/stays-in-background.scenario  41540ac80130
+#274   Tests/Scenarios/stays-in-background.scenario  d6aa0c413012
 #275   Packages/DriftCore/Tests/DriftCoreTests/TabSleepPolicyTests.swift::sweepThatClosesNothingSaysWhy  38835356efbd
 #275   Packages/DriftCore/Tests/DriftCoreTests/TabSleepPolicyTests.swift::wakeRunsOnePass  d97aa0397381
 #275   Tests/BrowserManagerLifecycleTests.swift::nowPlayingAfterSleepCase  8f316a63bebf
