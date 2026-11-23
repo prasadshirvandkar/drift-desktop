@@ -1178,6 +1178,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             // picks the other tabs in the space it reads too;
             // pageChatAction=summarize|analyze|explain. aiProvider=apple, or a kind
             // (openAI|anthropic|openAICompatible) with base=<url>&model=<name>, picks the model.
+            // Library ▸ Bookmarks: libraryBookmarks=state logs its rows ("# space", "> folder",
+            // titles); =site or =space groups it that way first.
+            if let what = dict["libraryBookmarks"] {
+                guard let library = main.window?.contentView.flatMap(LibraryView.find) else {
+                    DriftLog.note("library bookmarks: not showing")
+                    return
+                }
+                if let g = LibraryBookmarks.Grouping(rawValue: what) { library.setBookmarkGrouping(g) }
+                DriftLog.note("library bookmarks: " + library.bookmarkReadout)
+                return
+            }
             if let what = dict["pageChat"] {
                 switch what {
                 case "open": main.pageChat.show()
@@ -2201,6 +2212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "openLibrary": main.toggleLibrary()
         case "viewArchive": main.showLibrary(.archive)
         case "viewDownloads": main.showLibrary(.downloads)
+        case "viewBookmarks": main.showLibrary(.bookmarks)
         case "openNotes": main.openNotes()
         case "goBack": main.goBack()
         case "goForward": main.currentBrowser?.goForward()

@@ -1,0 +1,17 @@
+# Library ▸ Bookmarks (⌥⌘B, View Bookmarks…): every space's favorites and pinned tabs in one list,
+# grouped by space and folder, or by site.
+budget rss=700 stalls50=10
+drift://open?url=${PAGE}?n=one
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+drift://action/pinTab
+drift://open?url=${ORIGIN}/ask.html
+wait 1.5
+drift://action/pinTab
+drift://action/viewBookmarks
+wait 0.6
+drift://debug?libraryBookmarks=state
+expect-log library bookmarks: # [^|]+ \| [^|>#]+ \| Kerning$
+drift://debug?libraryBookmarks=site
+expect-log library bookmarks: # 127\.0\.0\.1 \| [^|>#]+ \| Kerning$
+drift://debug?libraryBookmarks=space
+expect-log library bookmarks: # [^|]+ \| [^|>#]+ \| Kerning$

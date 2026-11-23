@@ -4,16 +4,18 @@ import UniformTypeIdentifiers
 
 /// The Library's pages Drift has, in the order of Arc's rail.
 enum LibraryPage: String, CaseIterable {
-    case downloads, spaces, archive, notes
+    case downloads, spaces, bookmarks, archive, notes
 
     /// The pages on the rail. Notes isn't a page of the
-    /// Library: its button opens the Notes page (https://notes.drift/) in a tab.
-    static let shown: [LibraryPage] = [.downloads, .spaces, .archive, .notes]
+    /// Library: its button opens the Notes page (https://notes.drift/) in a tab. Bookmarks isn't
+    /// Arc's: every space's favorites and pinned tabs in one list (LibraryBookmarks).
+    static let shown: [LibraryPage] = [.downloads, .spaces, .bookmarks, .archive, .notes]
 
     var title: String {
         switch self {
         case .downloads: "Downloads"
         case .spaces: "Spaces"
+        case .bookmarks: "Bookmarks"
         case .archive: "Archived Tabs"
         case .notes: "Notes"
         }
@@ -22,6 +24,7 @@ enum LibraryPage: String, CaseIterable {
         switch self {
         case .downloads: "arrow.down.circle"
         case .spaces: "square.on.square"
+        case .bookmarks: "bookmark"
         case .archive: "archivebox"
         case .notes: "note.text"
         }
@@ -35,6 +38,7 @@ enum LibraryPage: String, CaseIterable {
     var searchPrompt: String {
         switch self {
         case .downloads: "Search Downloads…"
+        case .bookmarks: "Search Bookmarks…"
         default: "Search Archive…"
         }
     }
@@ -136,6 +140,17 @@ final class LibraryView: NSView {
     }
 
     func focusSearch() { list.focusSearch() }
+
+    /// drift://debug?libraryBookmarks=: the Bookmarks page's rows, and its grouping.
+    var bookmarkReadout: String { list.bookmarkReadout }
+    func setBookmarkGrouping(_ g: LibraryBookmarks.Grouping) { list.setBookmarkGrouping(g) }
+
+    /// The Library showing in `view`'s tree, if any.
+    static func find(in view: NSView) -> LibraryView? {
+        if let v = view as? LibraryView { return v }
+        for sub in view.subviews { if let v = find(in: sub) { return v } }
+        return nil
+    }
 
     override func cancelOperation(_ sender: Any?) { actions.closeLibrary() }
 
@@ -307,6 +322,10 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         case header(String)
         case download(DownloadHistory.Listed)
         case archived(ArchivedItem)
+        /// A folder's name (its path) over the bookmarks in it.
+        case folder([String])
+        /// A favorite or pinned tab; `detail` is what shows under its title.
+        case bookmark(LibraryBookmarks.Bookmark, detail: String)
     }
 
     private let store: SidebarStore
@@ -407,6 +426,9 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
             _ = DownloadHistory.shared.entries
             _ = DownloadHistory.shared.live
             _ = DownloadHistory.shared.thumbnails.count
+            // The bookmarks read every space's favorites and pinned items: a change to any of
+            // them shows.
+            if page == .bookmarks { _ = currentBookmarks() }
         } onChange: { [weak self] in
             Task { @MainActor in self?.observe() }
         }
@@ -434,6 +456,27 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
                        detail: all.isEmpty ? "Come back after you’ve found some cool stuff to save." : nil)
         case .spaces, .notes:
             break
+        case .bookmarks:
+            let all = currentBookmarks()
+            let spaces = store.orderedSpaces
+            let groups = LibraryBookmarks.groups(all, spaces: spaces, by: bookmarkGrouping, query: query,
+                                                 spacesShown: bookmarkSpaces)
+            let names = Dictionary(spaces.map { ($0.id, $0.title) }, uniquingKeysWith: { a, _ in a })
+            for g in groups {
+                out.append(.header(g.emoji.isEmpty ? g.title : "\(g.emoji)  \(g.title)"))
+                for section in g.sections {
+                    if !section.folders.isEmpty { out.append(.folder(section.folders)) }
+                    for b in section.bookmarks {
+                        // By site, a bookmark says where it is; by space, its address.
+                        let detail = bookmarkGrouping == .site
+                            ? ([names[b.spaceID] ?? ""] + b.folders).filter { !$0.isEmpty }.joined(separator: " ▸ ")
+                            : SuggestionEngine.humanURL(b.url)
+                        out.append(.bookmark(b, detail: detail))
+                    }
+                }
+            }
+            empty.show(symbol: "bookmark", title: all.isEmpty ? "No bookmarks yet" : "No matches",
+                       detail: all.isEmpty ? "Pin a tab (⌘D) or make it a favorite, and it shows here." : nil)
         case .archive:
             let filter = archiveFilter
             let shown = (needle.isEmpty ? store.archive : store.archive.filter {
@@ -465,6 +508,35 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         menuGlyph.contentTintColor = label
         filterLabel.textColor = label
         empty.ink = ink
+    }
+
+    // MARK: Bookmarks
+
+    private func currentBookmarks() -> [LibraryBookmarks.Bookmark] {
+        LibraryBookmarks.bookmarks(spaces: store.orderedSpaces, item: { [store] in store.item($0) })
+    }
+
+    private static let groupingKey = "libraryBookmarksGrouping"
+    private var bookmarkGrouping = LibraryBookmarks.Grouping(rawValue: UserDefaults.standard.string(forKey: groupingKey) ?? "") ?? .space {
+        didSet { UserDefaults.standard.set(bookmarkGrouping.rawValue, forKey: Self.groupingKey) }
+    }
+    private var bookmarkSpaces: Set<UUID> = []
+
+    /// drift://debug?libraryBookmarks=: the rows the page shows now, as one line.
+    var bookmarkReadout: String {
+        rows.map { row -> String in
+            switch row {
+            case .header(let t): return "# " + t
+            case .folder(let path): return "> " + path.joined(separator: " ▸ ")
+            case .bookmark(let b, _): return b.title
+            default: return ""
+            }
+        }.joined(separator: " | ")
+    }
+
+    func setBookmarkGrouping(_ g: LibraryBookmarks.Grouping) {
+        bookmarkGrouping = g
+        reload()
     }
 
     private static func grouped<T>(_ items: [T], date: KeyPath<T, Date>) -> [(String, [T])] {
@@ -561,8 +633,15 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
     private var filtering = false { didSet { showFilterPanel() } }
     private var filterHost: NSHostingView<LibraryFilterPanel>?
 
-    private var hasFilter: Bool { page == .archive || page == .downloads }
-    private var filterActive: Bool { page == .archive ? !archiveFilter.isEmpty : page == .downloads ? !downloadFilter.isEmpty : false }
+    private var hasFilter: Bool { page == .archive || page == .downloads || page == .bookmarks }
+    private var filterActive: Bool {
+        switch page {
+        case .archive: !archiveFilter.isEmpty
+        case .downloads: !downloadFilter.isEmpty
+        case .bookmarks: bookmarkGrouping != .space || !bookmarkSpaces.isEmpty
+        default: false
+        }
+    }
 
     private func filterPanel() -> LibraryFilterPanel {
         typealias Chip = LibraryFilterPanel.Chip
@@ -580,19 +659,37 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
                                    on: f.places.contains(.space(id))))
             }
             sections.append(.init(title: "Where was the tab?", chips: places))
+        } else if page == .bookmarks {
+            sections.append(.init(title: "Group by", chips: [
+                Chip(id: "group:space", label: "Space and Folder", on: bookmarkGrouping == .space),
+                Chip(id: "group:site", label: "Site", on: bookmarkGrouping == .site),
+            ]))
+            var spaces: [Chip] = []
+            for sp in store.orderedSpaces where sp.standaloneWindowID == nil {
+                spaces.append(Chip(id: "space:" + sp.id.uuidString, label: sp.title, icon: sp.emoji.isEmpty ? nil : sp.emoji,
+                                   on: bookmarkSpaces.contains(sp.id)))
+            }
+            sections.append(.init(title: "Spaces", chips: spaces))
         } else {
             var chips = [Chip(id: "Default", label: "Default", on: downloadFilter.profiles.contains("Default"))]
             for p in store.profiles { chips.append(Chip(id: p.directoryName, label: p.name, on: downloadFilter.profiles.contains(p.directoryName))) }
             sections.append(.init(title: "Profiles", chips: chips))
         }
-        return LibraryFilterPanel(title: page == .archive ? "Filter Archived Tabs" : "Filter Downloads…", sections: sections, width: max(200, bounds.width),
+        let title = page == .archive ? "Filter Archived Tabs" : page == .bookmarks ? "Filter Bookmarks" : "Filter Downloads…"
+        return LibraryFilterPanel(title: title, sections: sections, width: max(200, bounds.width),
                                   dark: colors.isDark, toggle: { [weak self] id in self?.toggleChip(id) },
                                   done: { [weak self] in self?.filtering = false })
     }
 
     private func toggleChip(_ id: String) {
         func flip<T: Hashable>(_ set: inout Set<T>, _ v: T) { if set.contains(v) { set.remove(v) } else { set.insert(v) } }
-        if page == .archive {
+        if page == .bookmarks {
+            switch id {
+            case "group:space": bookmarkGrouping = .space
+            case "group:site": bookmarkGrouping = .site
+            default: if let u = UUID(uuidString: String(id.dropFirst(6))) { flip(&bookmarkSpaces, u) }
+            }
+        } else if page == .archive {
             switch id {
             case "auto": flip(&archiveFilter.closed, .auto)
             case "manual": flip(&archiveFilter.closed, .manual)
@@ -636,6 +733,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
         if case .header = rows[row] { return 40 }
+        if case .folder = rows[row] { return 28 }
         // The list's own width: the table may not have its width yet when this is first asked.
         return 56
     }
@@ -659,6 +757,17 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
                            restore: { [actions] in actions.restoreArchived(e.id) },
                            remove: { [store] in store.removeFromArchive(e.id) })
             return v
+        case .folder(let path):
+            let v = tableView.makeView(withIdentifier: .init("folder"), owner: nil) as? LibraryFolderCell ?? LibraryFolderCell()
+            v.identifier = .init("folder")
+            v.show(path, ink: colors.isDark ? .white : .black)
+            return v
+        case .bookmark(let b, let detail):
+            let v = tableView.makeView(withIdentifier: .init("item"), owner: nil) as? LibraryItemCell ?? LibraryItemCell()
+            v.identifier = .init("item")
+            v.showBookmark(b, detail: detail, icon: favicons.image(forKey: store.item(b.id)?.tab?.faviconKey), colors: colors,
+                           open: { [actions] in actions.openBookmark(b.id) })
+            return v
         }
     }
 
@@ -673,7 +782,18 @@ extension LibraryListView: NSMenuDelegate {
         let row = table.menuRow
         guard rows.indices.contains(row) else { return }
         switch rows[row] {
-        case .header: break
+        case .header, .folder: break
+        case .bookmark(let b, _):
+            let actions = actions, store = store
+            MenuItems.add(menu, "Open") { actions.openBookmark(b.id) }
+            MenuItems.add(menu, "Show in Sidebar") { actions.revealBookmark(b.id) }
+            MenuItems.add(menu, "Copy Link") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(b.url, forType: .string)
+            }
+            menu.addItem(.separator())
+            // Unpinning moves it to Today, as ⌘D does: it stays open, just not kept.
+            MenuItems.add(menu, b.folders.first == "Favorites" ? "Remove from Favorites" : "Unpin") { store.unpinTab(b.id) }
         case .archived(let e):
             let actions = actions, store = store
             MenuItems.add(menu, "Restore") { actions.restoreArchived(e.id) }
@@ -723,6 +843,39 @@ private final class LibraryHeaderCell: NSView {
         super.layout()
         // 11 pt in, 18 pt above, 6 pt below.
         label.frame = NSRect(x: 11 - SidebarText.inset, y: 18, width: bounds.width - 11, height: 16)
+    }
+}
+
+/// A folder over the bookmarks in it: a small folder glyph and its path, quieter than a space.
+private final class LibraryFolderCell: NSView {
+    private let glyph = NSImageView()
+    private let label = NSTextField.sidebarLabel(size: 12, weight: .medium)
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        glyph.imageScaling = .scaleNone
+        addSubview(glyph)
+        label.lineBreakMode = .byTruncatingHead
+        addSubview(label)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var isFlipped: Bool { true }
+
+    func show(_ path: [String], ink: NSColor) {
+        let favorites = path == ["Favorites"]
+        glyph.image = SidebarSymbols.image(favorites ? "star" : "folder", size: 11, weight: .medium)
+        glyph.contentTintColor = ink.withAlphaComponent(0.45)
+        label.stringValue = path.joined(separator: " ▸ ")
+        label.textColor = ink.withAlphaComponent(0.55)
+        setAccessibilityLabel(label.stringValue)
+    }
+
+    override func layout() {
+        super.layout()
+        glyph.frame = NSRect(x: 13, y: 8, width: 14, height: 16)
+        label.frame = NSRect(x: 33 - SidebarText.inset, y: 8, width: max(0, bounds.width - 33 - 8), height: 16)
     }
 }
 
@@ -802,6 +955,28 @@ private final class LibraryItemCell: NSView, NSDraggingSource {
         let url = e.item.tab?.url ?? ""
         if let tip { (tip.text, tip.keys) = (url, []) } else if !url.isEmpty { tip = ArcTooltipAnchorView.attach(to: self, help: url) }
         tip?.text = url
+        apply(ink: ink)
+    }
+
+    /// A bookmark on Library ▸ Bookmarks: laid out as an archived tab; a click opens it.
+    func showBookmark(_ b: LibraryBookmarks.Bookmark, detail text: String, icon image: NSImage?, colors: SidebarColors,
+                      open: @escaping () -> Void) {
+        self.colors = colors
+        download = nil
+        isDownloadRow = false
+        restore = open
+        remove = nil
+        let ink: NSColor = colors.isDark ? .white : .black
+        tile.layer?.contents = nil
+        tile.layer?.backgroundColor = ink.withAlphaComponent(0.04).cgColor
+        icon.isHidden = image == nil
+        icon.image = image
+        title.stringValue = b.title
+        title.lineBreakMode = .byTruncatingTail
+        detail.stringValue = text
+        if let tip { (tip.text, tip.keys) = (b.url, []) } else if !b.url.isEmpty { tip = ArcTooltipAnchorView.attach(to: self, help: b.url) }
+        tip?.text = b.url
+        setAccessibilityLabel(b.title)
         apply(ink: ink)
     }
 

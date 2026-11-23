@@ -388,6 +388,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             _ = self.store.restoreArchived(id)
             self.closeLibrary()
         }
+        sidebarActions.openBookmark = { [weak self] id in
+            guard let self else { return }
+            self.store.selectTab(id, window: self.windowID)
+            self.closeLibrary()
+        }
+        sidebarActions.revealBookmark = { [weak self] id in
+            guard let self else { return }
+            self.store.selectTab(id, window: self.windowID)
+            self.revealSelectedTab()
+        }
         sidebarActions.resetPinnedTab = { [weak self] id in self?.resetPinnedTab(id) }
         sidebarActions.separatePinnedTab = { [weak self] id in self?.separatePinnedTab(id) }
         sidebarActions.showToast = { [weak self] text in self?.showToast(text) }
