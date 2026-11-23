@@ -31,7 +31,7 @@ final class TabRuntime {
     var hiddenAt: Date?
     /// When the page last started or stopped playing sound; tab sleeping waits as long after it.
     var audibleAt: Date?
-    /// Immediate sound state for music notes; the speaker's audible state has a 2 s hold.
+    /// Immediate sound state; the speaker's audible state has a 2 s hold.
     var soundPlaying = false
     /// Tab sleeping discarded the page in place: Chromium keeps its history and
     /// scroll position and loads it again when the tab is shown.
@@ -1080,8 +1080,8 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         delegate?.browserManagerDidUpdate(id)
     }
 
-    /// Music notes follow sound immediately; the speaker and player cards keep the audible hold.
-    /// A card paused then resumed within that hold also needs the immediate start event.
+    /// Sound starting or stopping at once (the speaker and player cards keep the audible hold): a
+    /// card paused then resumed within that hold needs the immediate start event.
     func browser(_ browser: DriftBrowser, didChangeSoundPlaying playing: Bool) {
         guard let id = tabID(of: browser), let rt = runtimes[id] else { return }
         let changed = rt.soundPlaying != playing

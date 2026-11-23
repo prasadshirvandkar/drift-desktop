@@ -156,7 +156,7 @@ enum BrowserManagerLifecycleTests {
         nowPlayingCase()
         await nowPlayingAfterSleepCase()
         await nowPlayingResumeWithinHoldCase()
-        musicNotesPauseWithinHoldCase()
+        soundPauseWithinHoldCase()
         await nowPlayingPictureInPictureCase()
         nowPlayingSkipsPictureInPictureCase()
         await leaveVideoTabPictureInPictureCase()
@@ -1013,9 +1013,9 @@ enum BrowserManagerLifecycleTests {
     }
 
     // promise: #303
-    /// Pausing hides music notes before the speaker's recently-audible hold expires.
+    /// Pausing reads at once, before the speaker's recently-audible hold expires.
     @MainActor
-    private static func musicNotesPauseWithinHoldCase() {
+    private static func soundPauseWithinHoldCase() {
         let store = SidebarStore()
         let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
         let id = store.createTab(url: "https://music.youtube.com/watch?v=test").id
@@ -1025,9 +1025,9 @@ enum BrowserManagerLifecycleTests {
 
         manager.browser(runtime.browser, didChangeSoundPlaying: false)
         expect(!runtime.soundPlaying && runtime.browser.isAudible,
-               "music notes stop on pause while the speaker is still recently audible")
+               "sound stops at once on pause while the speaker is still recently audible")
         manager.browser(runtime.browser, didChangeSoundPlaying: true)
-        expect(runtime.soundPlaying, "music notes resume within the audible hold without a player card")
+        expect(runtime.soundPlaying, "sound resumes within the audible hold without a player card")
 
         manager.unload(id)
         let replacement = manager.ensureRuntime(for: id)!

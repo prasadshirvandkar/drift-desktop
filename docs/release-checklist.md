@@ -53,14 +53,6 @@ built release app with a test profile. Note anything that fails in the release's
   closes it at once unless the pointer is on the card. Share ▸ Copy as Text and Copy as Image paste as
   Arc's do. Check a beige and a dark space, 1x and 2x.
 
-- **Music notes:** on a release build, play a favorite on YouTube Music, SoundCloud or Spotify
-  (the 1x/2x side-by-side with Arc used nts.live and a local tone, 11–12 Nov). Notes rise from the
-  icon's top edge, stop 8 pt above the top row and in lower rows drift over the tile above. Pause:
-  they go at once, and a quick resume brings them back. Mute and Reduce Motion: they keep floating,
-  as Arc's do. A regular YouTube video shows none. By hand: split favorites in both orientations,
-  dragging a playing favorite, space swipes and a space with no favorites, for clipping
-  regressions. If notes look denser or wider than Arc's, take a minute-long recording of each.
-
 - **#196:** hover a Today tab and move onto its ✕ several times. The ✕ never vanishes before
   the click.
 - **#7:** click a tab while moving the pointer a few points on a trackpad. It opens.

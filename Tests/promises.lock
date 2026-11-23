@@ -490,11 +490,7 @@
 #302   Packages/DriftCore/Tests/DriftCoreTests/LibraryWidthTests.swift::spacesPageFitsItsCards  c64c870585d7
 #302   Tests/Scenarios/library-narrow-window.scenario  81ba67c24388
 #302   Tests/Scenarios/library-width.scenario  26ee3ba2ed27
-#303   Packages/DriftCore/Tests/DriftCoreTests/MusicNotesTests.swift::arcsMusicSites  b75e2e3db1a7
-#303   Packages/DriftCore/Tests/DriftCoreTests/MusicNotesTests.swift::fieldIsCentredOnTheIconsTopEdge  df631baf66c7
-#303   Packages/DriftCore/Tests/DriftCoreTests/MusicNotesTests.swift::otherSites  d39455967302
-#303   Packages/DriftCore/Tests/DriftCoreTests/MusicNotesTests.swift::playsOnlyWhatCanBeHeardOnAMusicSite  2eb5d735fa3f
-#303   Tests/BrowserManagerLifecycleTests.swift::musicNotesPauseWithinHoldCase  a89980952d6f
+#303   Tests/BrowserManagerLifecycleTests.swift::soundPauseWithinHoldCase  9f8e5dfa7038
 #305   Packages/DriftCore/Tests/DriftCoreTests/AddressBarPlacementTests.swift::bothChoicesAreNamed  a36e87a8b1e8
 #305   Packages/DriftCore/Tests/DriftCoreTests/AddressBarPlacementTests.swift::placementIsTheToolbarSwitch  393f9bc41de8
 #305   Packages/DriftCore/Tests/DriftCoreTests/AddressBarPlacementTests.swift::settingsFileKeepsShowToolbar  d7808c1362fd
