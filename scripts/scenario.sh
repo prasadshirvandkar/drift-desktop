@@ -179,7 +179,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 text = "The page is about typography [2]."
             if "markdown sample" in question:
                 import time
-                text = ("## Kerning, briefly\n\nKerning is **the space between _pairs_ of letters**, set per pair; "
+                text = ("## Kerning, briefly\n\nKerning is **the space between _pairs_ of letters**, set per pair [2]; "
                         "tracking is the `letter-spacing` of a whole run. See [the guide](https://example.com/kerning).\n\n"
                         "1. Pick a font\n   - check its `kern` table\n   - compare *AV* and *To*\n2. Turn it on\n\n"
                         "| Font | Kerning |\n|:-----|--------:|\n| Inter | auto |\n| Menlo | none |\n\n"
