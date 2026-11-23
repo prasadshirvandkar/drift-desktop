@@ -106,6 +106,7 @@ enum TabSwitcherMetrics { static let thumbnail = NSSize(width: 320, height: 200)
 enum HitchMonitor { static func mark(_ event: String) {} }
 enum EmbeddedPages {
     static func webContentsView(in root: NSView) -> NSView? { root.subviews.first }
+    static func renderView(in view: NSView) -> NSView? { view.subviews.first }
 }
 struct PictureInPictureActions {
     var backToTab: () -> Void

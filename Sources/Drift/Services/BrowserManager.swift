@@ -1279,8 +1279,13 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     /// the old one, its top under the toolbar, through reloads, until it draws a frame. A page with
     /// nothing moving on it, or in a covered window, draws none; a tab switch fixed it only because
     /// it takes the tab's thumbnail. So once a slide has settled, each page is asked its size in
-    /// pixels, and one that kept an old size is made to draw by a screenshot, as the thumbnail does.
-    func redrawIfSizeIsStale(_ id: UUID, pixels want: CGSize, again: Bool = true) {
+    /// pixels, and one that kept an old size gets its size sent again (its view one point narrower,
+    /// then back) and is made to draw by a screenshot, as the thumbnail does. A screenshot alone
+    /// sometimes left the page at its old size for good: it tries a few times, the size read again
+    /// from the view each time, as another slide may have changed it.
+    static let staleSizeAttempts = 4
+
+    func redrawIfSizeIsStale(_ id: UUID, pixels want: CGSize, attempt: Int = 1) {
         guard let rt = runtimes[id], rt.browser.isCreated, !rt.browser.isClosed, !(rt.browser is WebKitBrowser),
               want.width > 0, want.height > 0 else { return }
         let size = #"{"expression":"Math.round(innerWidth*devicePixelRatio)+'x'+Math.round(innerHeight*devicePixelRatio)","returnByValue":true}"#
@@ -1289,13 +1294,35 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
                 guard let self, let rt, self.runtimes[id] === rt, self.visibleTabIDs.contains(id),
                       let have = Self.stringResult(result).map({ $0.split(separator: "x").compactMap { Double($0) } }),
                       have.count == 2, abs(have[0] - want.width) > 3 || abs(have[1] - want.height) > 3 else { return }
-                self.log(id, "page kept \(Int(have[0]))x\(Int(have[1])) px in a \(Int(want.width))x\(Int(want.height)) px card\(again ? "; drawing it again" : " after drawing it again")")
-                guard again else { return }
-                rt.browser.sendDevToolsMethod("Page.captureScreenshot", params: #"{"format":"jpeg","quality":1,"optimizeForSpeed":true}"#) { [weak self] _, _ in
-                    DispatchQueue.main.async { self?.redrawIfSizeIsStale(id, pixels: want, again: false) }
+                let last = attempt >= Self.staleSizeAttempts
+                self.log(id, "page kept \(Int(have[0]))x\(Int(have[1])) px in a \(Int(want.width))x\(Int(want.height)) px card"
+                         + (attempt == 1 ? "; drawing it again" : last ? " after drawing it again \(attempt - 1) times" : "; drawing it again (\(attempt))"))
+                guard !last else { return }
+                let view = EmbeddedPages.webContentsView(in: rt.browser.containerView)
+                if let view, view.frame.width > 1 {
+                    let frame = view.frame
+                    view.setFrameSize(NSSize(width: frame.width - 1, height: frame.height))
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak view] in
+                        if let view, view.frame.size.width == frame.width - 1 { view.setFrameSize(frame.size) }
+                    }
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self, weak rt] in
+                    rt?.browser.sendDevToolsMethod("Page.captureScreenshot", params: #"{"format":"jpeg","quality":1,"optimizeForSpeed":true}"#) { [weak self] _, _ in
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                            guard let self else { return }
+                            self.redrawIfSizeIsStale(id, pixels: self.viewPixels(id) ?? want, attempt: attempt + 1)
+                        }
+                    }
                 }
             }
         }
+    }
+
+    /// The page's render view in pixels, as the window controller measures it.
+    private func viewPixels(_ id: UUID) -> CGSize? {
+        guard let rt = runtimes[id], let view = EmbeddedPages.webContentsView(in: rt.browser.containerView),
+              let render = EmbeddedPages.renderView(in: view), let scale = render.window?.backingScaleFactor else { return nil }
+        return CGSize(width: render.bounds.width * scale, height: render.bounds.height * scale)
     }
 
     private static func stringResult(_ result: String?) -> String? {
