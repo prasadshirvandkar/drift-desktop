@@ -271,8 +271,10 @@ id<NSApplicationDelegate> EmbedderAppDelegate() {
       // The profile Chrome starts with is Default, whatever Local State last used (#81).
       {"profile-directory", "Default"},
       {"autoplay-policy", "document-user-activation-required"},
-      // No local IP to announce over mDNS: pages get none (webrtc.ip_handling_policy).
-      {"disable-features", "WebRtcHideLocalIpsWithMdns"},
+      // No local IP to announce over mDNS: pages get none (webrtc.ip_handling_policy). No "Gemini
+      // in Chrome" component extension: Drift has no use for it, and its service worker kept an
+      // extension process (~15 MB) running in every profile.
+      {"disable-features", "WebRtcHideLocalIpsWithMdns,ApiGlicPrivate"},
       // In-place tab discarding (#153); Picture in Picture's origin strip hidden from the start,
       // as Drift's own top bar shows the host (#246); the webRequest proxy from the start, so an
       // extension with webRequest never strands a navigation in flight.
