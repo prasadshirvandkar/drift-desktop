@@ -430,14 +430,17 @@ enum PageChatMarkdownRenderer {
                 // A small pill a little above the line, in the accent color: the passage it cites
                 // shows on hover, and a click finds it on the page.
                 var attrs: [NSAttributedString.Key: Any] = [
-                    .font: NSFont.monospacedDigitSystemFont(ofSize: max(9, size - 3.5), weight: .semibold),
+                    .font: NSFont.monospacedDigitSystemFont(ofSize: max(9.5, size - 3), weight: .semibold),
                     .foregroundColor: NSColor.controlAccentColor, .baselineOffset: 2.5, .paragraphStyle: paragraph,
                     .backgroundColor: NSColor.controlAccentColor.withAlphaComponent(0.14),
                     .link: URL(string: "\(citationScheme):\(n)")!,
                 ]
                 if n - 1 < tips.count { attrs[.toolTip] = String(tips[n - 1].prefix(280)) }
-                out.append(NSAttributedString(string: "\u{2009}", attributes: [.font: NSFont.systemFont(ofSize: size), .paragraphStyle: paragraph]))
-                out.append(NSAttributedString(string: "\u{2009}\(n)\u{2009}", attributes: attrs))
+                // Narrow no-break spaces in place of the space before it: the pill never wraps away
+                // from the words it cites.
+                while out.string.hasSuffix(" ") { out.deleteCharacters(in: NSRange(location: out.length - 1, length: 1)) }
+                out.append(NSAttributedString(string: "\u{202F}", attributes: [.font: NSFont.systemFont(ofSize: size), .paragraphStyle: paragraph]))
+                out.append(NSAttributedString(string: "\u{202F}\(n)\u{202F}", attributes: attrs))
                 continue
             }
             var font: NSFont = s.style.contains(.code) ? .monospacedSystemFont(ofSize: size - 1, weight: weight)
