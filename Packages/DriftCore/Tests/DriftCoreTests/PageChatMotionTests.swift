@@ -21,13 +21,6 @@ struct PageChatMotionTests {
         #expect(PageChatMotion.duration(0.2, reduceMotion: false) == 0.2)
     }
 
-    @Test func contentShowsOnlyOnceThereIsRoom() {
-        #expect(PageChatMotion.contentAlpha(width: 0, full: 380) == 0)
-        #expect(PageChatMotion.contentAlpha(width: 380 * 0.3, full: 380) == 0)
-        #expect(PageChatMotion.contentAlpha(width: 380 * 0.6, full: 380) == 0.5)
-        #expect(PageChatMotion.contentAlpha(width: 380, full: 380) == 1)
-    }
-
     @Test func phases() {
         #expect(PageChat.Phase.reading.status == "Reading the page…")
         #expect(PageChat.Phase.thinking.status == "Thinking…")

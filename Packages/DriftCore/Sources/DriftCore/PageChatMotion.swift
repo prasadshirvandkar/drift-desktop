@@ -30,13 +30,6 @@ public enum PageChatMotion {
     public static func panelWidth(from: Double, to: Double, at t: TimeInterval, reduceMotion: Bool) -> Double {
         from + (to - from) * panelProgress(at: t, reduceMotion: reduceMotion)
     }
-
-    /// The chat's opacity while its place is `width` of `full` wide: it comes in over the first
-    /// half of the opening and goes over the last half of the closing, so it never shows squeezed.
-    public static func contentAlpha(width: Double, full: Double) -> Double {
-        guard full > 0 else { return 1 }
-        return min(1, max(0, (width / full - 0.35) / 0.5))
-    }
 }
 
 extension PageChat {
