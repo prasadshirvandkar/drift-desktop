@@ -124,6 +124,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if HitchMonitor.background {
             // Measured behind whatever is in front; still on screen, so pages keep drawing.
             for w in mainWindows { w.window?.orderBack(nil) }
+            // Chrome's AppController is NSApp's delegate: Drift hears of activation by notification.
+            NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.stayBehindAsTestCopy() }
+            }
+            stayBehindAsTestCopy()
         } else {
             NSApp.activate(ignoringOtherApps: true)
         }
@@ -434,6 +439,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func applicationDidBecomeActive(_ notification: Notification) { installURLEventHandler() }
+
+    /// A background test copy (DRIFT_TEST_BACKGROUND) stays behind other apps. Drift itself never
+    /// asks to come forward there (DriftCrApplication refuses, #274), but macOS can make a copy it
+    /// just launched the active app on its own; the copy hands the front back.
+    private func stayBehindAsTestCopy() {
+        guard HitchMonitor.background, NSApp.isActive else { return }
+        // Since macOS 14 an app can't just step aside: it hands activation to the one it took it from.
+        guard let front = frontAtLaunch, front.processIdentifier != getpid(), !front.isTerminated else {
+            DriftLog.note("test copy: macOS made it active, with no app to hand the front back to")
+            return
+        }
+        DriftLog.note("test copy: macOS made it active; it hands the front back")
+        NSApp.yieldActivation(to: front)
+        front.activate()
+    }
+
+    /// The app in front as Drift started (made with the delegate, before the run loop), for a
+    /// background test copy to hand the front back to.
+    private let frontAtLaunch = HitchMonitor.background ? NSWorkspace.shared.frontmostApplication : nil
 
     @objc private func handleGetURLEvent(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         guard let s = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.stringValue else { return }
