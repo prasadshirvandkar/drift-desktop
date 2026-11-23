@@ -14,6 +14,7 @@ final class PageChatController {
     private(set) var isShowing = false
     private var entries: [PageChatEntry] = []
     private var task: Task<Void, Never>?
+    private var taskID: UUID?
 
     private static let widthKey = "pageChatWidth"
     static var savedWidth: CGFloat {
@@ -33,6 +34,7 @@ final class PageChatController {
         view.onNewChat = { [weak self] in self?.newChat() }
         view.onClose = { [weak self] in self?.hide() }
         view.onStop = { [weak self] in self?.stop() }
+        view.onRetry = { [weak self] in self?.retry() }
         // A link in an answer opens in a new tab beside the page the chat reads.
         view.onOpenLink = { [weak owner] url in
             guard let owner else { return }
@@ -142,20 +144,55 @@ final class PageChatController {
 
     func ask(_ question: String) {
         guard !question.isEmpty, task == nil else { return }
-        let history = entries.filter { !$0.failed && !$0.pending && !$0.text.isEmpty }.map { PageChat.Message(role: $0.role, text: $0.text) }
+        let earlier = history(before: entries.count)
         entries.append(PageChatEntry(role: .user, text: question))
-        entries.append(PageChatEntry(role: .assistant, text: "", pending: true, arriving: true))
+        answer(question, history: earlier)
+    }
+
+    /// Try Again on a failed answer: the question stays, and a new answer takes the failed one's place.
+    func retry() {
+        guard task == nil, entries.last?.failed == true, let q = entries.lastIndex(where: { $0.role == .user }) else { return }
+        entries.removeLast()
+        DriftLog.note("page chat: trying again")
+        answer(entries[q].text, history: history(before: q))
+    }
+
+    /// The messages before `index` a model gets with a question: no failed or empty answers.
+    private func history(before index: Int) -> [PageChat.Message] {
+        entries[..<index].filter { !$0.failed && !$0.pending && !$0.text.isEmpty }.map { PageChat.Message(role: $0.role, text: $0.text) }
+    }
+
+    /// Changes the answer in progress and shows it.
+    private func updateAnswer(_ change: (inout PageChatEntry) -> Void) {
+        guard let i = entries.indices.last, entries[i].role == .assistant else { return }
+        change(&entries[i])
+        render()
+    }
+
+    private func answer(_ question: String, history: [PageChat.Message]) {
+        entries.append(PageChatEntry(role: .assistant, text: "", phase: .reading))
         render()
         let provider = AIProviderStore.shared.selected
         let started = Date()
+        let id = UUID()
+        taskID = id
         task = Task { @MainActor [weak self] in
             guard let self else { return }
             defer {
-                self.task = nil
-                if !self.entries.isEmpty { self.entries[self.entries.count - 1].arriving = false }
-                self.render()
+                // A stopped answer's task ends after the next question may have started.
+                if self.taskID == id {
+                    self.task = nil
+                    self.taskID = nil
+                    if self.entries.last?.arriving == true { self.entries[self.entries.count - 1].phase = .done }
+                    self.render()
+                }
             }
             let page = await self.readPage(question: question, onDevice: provider == nil)
+            guard !Task.isCancelled else { return }
+            self.updateAnswer {
+                $0.phase = .thinking
+                $0.steps = [PageChat.readingStep(page)]
+            }
             if provider == nil, !PageChatService.appleModelAvailable {
                 self.fail(PageChatService.Failure.unavailable.errorDescription ?? "")
                 return
@@ -163,17 +200,19 @@ final class PageChatController {
             do {
                 for try await text in PageChatService.answer(provider: provider, page: page, history: history, question: question) {
                     guard !Task.isCancelled else { break }
-                    self.entries[self.entries.count - 1].text = text
-                    self.entries[self.entries.count - 1].pending = false
-                    self.render()
+                    self.updateAnswer {
+                        $0.text = text
+                        $0.phase = .answering
+                    }
                 }
-                self.entries[self.entries.count - 1].pending = false
-                if self.entries.last?.text.isEmpty == true, !Task.isCancelled { self.fail("No answer came back.") }
+                guard !Task.isCancelled else { return }
+                if self.entries.last?.text.isEmpty == true { self.fail("No answer came back.") }
                 // Lengths and time only: the page and the question stay out of the log.
                 DriftLog.note(String(format: "page chat: answered by %@ in %.1f s, %d characters (read %.0f%%)",
                                      provider?.kind.rawValue ?? "apple", Date().timeIntervalSince(started),
                                      self.entries.last?.text.count ?? 0, page.excerpt.fraction * 100))
             } catch {
+                guard !Task.isCancelled else { return }
                 self.fail(error.localizedDescription)
                 DriftLog.note("page chat: \(provider?.kind.rawValue ?? "apple") failed")
             }
@@ -181,16 +220,20 @@ final class PageChatController {
     }
 
     private func fail(_ message: String) {
-        guard !entries.isEmpty else { return }
-        entries[entries.count - 1] = PageChatEntry(role: .assistant, text: message, failed: true)
-        render()
+        updateAnswer {
+            $0.text = message
+            $0.phase = .failed
+        }
     }
 
     func stop() {
         task?.cancel()
         task = nil
-        if let last = entries.last, last.pending { entries.removeLast() }
-        if !entries.isEmpty { entries[entries.count - 1].arriving = false }
+        taskID = nil
+        // An answer that hadn't started goes; one partway keeps what came, marked stopped.
+        if let last = entries.last, last.role == .assistant, last.arriving {
+            if last.text.isEmpty { entries.removeLast() } else { entries[entries.count - 1].phase = .stopped }
+        }
         render()
     }
 
@@ -209,6 +252,10 @@ final class PageChatController {
             return PageChat.Page(title: nil, url: nil, excerpt: .init(text: "(No page is open.)", fraction: 1))
         }
         let url = b.currentURL
+        // Scenarios' screenshots hold the reading state a moment (DRIFT_PAGE_CHAT_READ_DELAY seconds).
+        if let delay = ProcessInfo.processInfo.environment["DRIFT_PAGE_CHAT_READ_DELAY"].flatMap(Double.init) {
+            try? await Task.sleep(for: .seconds(delay))
+        }
         async let selection = Self.selection(b)
         let text = await MainWindowController.pageText(b)
         let excerpt = AskOnPage.excerpt(page: text?.text ?? "(This page has no text Drift can read.)", question: question,

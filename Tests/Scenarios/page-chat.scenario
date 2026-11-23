@@ -23,6 +23,15 @@ drift://debug?pageChat=ask&q=And who uses it?
 expect-log page chat: answered by openAICompatible in [0-9.]+ s, [0-9]+ characters
 drift://debug?pageChat=state
 expect-log model=openAICompatible:stub busy=false .*user: And who uses it\? \| assistant: Stub answer\. Saw the page: yes\. Messages: 6\.\]
+# A failed answer says what went wrong; Try Again asks the same question again in its place.
+drift://debug?pageChat=ask&q=Please fail once
+expect-log page chat: openAICompatible failed
+drift://debug?pageChat=state
+expect-log user: Please fail once \| assistant!: [^|]*busy[^|]*\]
+drift://debug?pageChat=retry
+expect-log page chat: trying again
+drift://debug?pageChat=state
+expect-log busy=false .*user: Please fail once \| assistant: Stub answer\. Saw the page: yes\. Messages: 8\.\]
 drift://debug?pageChat=new
 drift://debug?pageChat=state
 expect-log showing=true model=openAICompatible:stub busy=false width=380 \[\]
