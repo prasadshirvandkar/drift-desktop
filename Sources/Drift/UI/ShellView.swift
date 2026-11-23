@@ -636,7 +636,102 @@ final class ShellView: NSView {
         let pages = sidePanelPageMinimum
         guard sidePanelWidth > 0, hasTab, !contentFullscreen,
               ExtensionSidePanelWidth.fits(container: Double(bounds.width), gap: gap, pages: pages) else { return 0 }
-        return CGFloat(ExtensionSidePanelWidth.clamp(Double(sidePanelWidth), container: Double(bounds.width), gap: gap, pages: pages)).rounded()
+        let full = CGFloat(ExtensionSidePanelWidth.clamp(Double(sidePanelWidth), container: Double(bounds.width), gap: gap, pages: pages)).rounded()
+        // Sliding open or shut, it's narrower than its limits allow.
+        if let slide = sidePanelSlide { return min(full, slide.width).rounded() }
+        return full
+    }
+
+    // MARK: Side panel slide
+
+    /// The side panel opening or closing (Page Chat): its width eases from `from` to `to` while
+    /// the pages make room on every frame, as they do for the sidebar's slide.
+    private struct SidePanelSlide {
+        var from: CGFloat, to: CGFloat, start: CFTimeInterval, width: CGFloat
+        var completion: () -> Void
+    }
+
+    private var sidePanelSlide: SidePanelSlide?
+    private var sidePanelLink: CADisplayLink?
+
+    /// The side panel's width as it would show open at `width` now.
+    func sidePanelFullWidth(_ width: CGFloat) -> CGFloat {
+        let b = contentContainer.bounds
+        let gap = Double(SplitPaneLayout.Constants.gap)
+        return CGFloat(ExtensionSidePanelWidth.clamp(Double(width), container: Double(b.width), gap: gap, pages: sidePanelPageMinimum)).rounded()
+    }
+
+    /// Opens the side panel to `width` (0: closes it) with a slide; `completion` runs when it's
+    /// done, unless another slide takes over first. Reduce Motion, or no window: at once.
+    func slideSidePanel(to width: CGFloat, completion: @escaping () -> Void = {}) {
+        let current = sidePanelSlide?.width ?? sidePanelShownWidth(in: contentContainer.bounds)
+        if width > 0 { sidePanelWidth = width }
+        let target = width > 0 ? sidePanelShownWidthIgnoringSlide : 0
+        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        guard !reduce, window != nil, sidePanelWidth > 0, abs(target - current) > 1 else {
+            finishSidePanelSlide(at: width, completion: completion)
+            return
+        }
+        sidePanelSlide = SidePanelSlide(from: current, to: target, start: CACurrentMediaTime(), width: current, completion: completion)
+        sidePanelHandle.isHidden = true
+        onSlideLive?(true)
+        if sidePanelLink == nil {
+            let link = displayLink(target: self, selector: #selector(stepSidePanelSlide(_:)))
+            link.add(to: .main, forMode: .common)
+            sidePanelLink = link
+        }
+        stepSidePanel(at: 0)
+        // A display link stops when the window leaves the screen; the slide still ends.
+        let start = sidePanelSlide!.start
+        DispatchQueue.main.asyncAfter(deadline: .now() + PageChatMotion.panelDuration + 0.25) { [weak self] in
+            guard let self, let s = self.sidePanelSlide, s.start == start else { return }
+            self.finishSidePanelSlide(at: s.to > 0 ? self.sidePanelWidth : 0, completion: s.completion)
+        }
+    }
+
+    /// Stops a slide where it is (an extension's panel takes the place and sets its own width).
+    func cancelSidePanelSlide() {
+        guard sidePanelSlide != nil else { return }
+        sidePanelSlide = nil
+        sidePanelLink?.invalidate()
+        sidePanelLink = nil
+        onSlideLive?(false)
+        needsLayout = true
+    }
+
+    private var sidePanelShownWidthIgnoringSlide: CGFloat {
+        let slide = sidePanelSlide
+        sidePanelSlide = nil
+        defer { sidePanelSlide = slide }
+        return sidePanelShownWidth(in: contentContainer.bounds)
+    }
+
+    @objc private func stepSidePanelSlide(_ link: CADisplayLink) {
+        guard let s = sidePanelSlide else { return }
+        let t = link.targetTimestamp - s.start
+        guard t < PageChatMotion.panelDuration else {
+            return finishSidePanelSlide(at: s.to > 0 ? sidePanelWidth : 0, completion: s.completion)
+        }
+        stepSidePanel(at: t)
+    }
+
+    private func stepSidePanel(at t: TimeInterval) {
+        guard var s = sidePanelSlide else { return }
+        s.width = CGFloat(PageChatMotion.panelWidth(from: Double(s.from), to: Double(s.to), at: t, reduceMotion: false))
+        sidePanelSlide = s
+        layoutContentChildren()
+    }
+
+    private func finishSidePanelSlide(at width: CGFloat, completion: () -> Void) {
+        let wasSliding = sidePanelSlide != nil
+        sidePanelSlide = nil
+        sidePanelLink?.invalidate()
+        sidePanelLink = nil
+        sidePanelWidth = width
+        needsLayout = true
+        layoutSubtreeIfNeeded()
+        if wasSliding { onSlideLive?(false) }
+        completion()
     }
 
     /// What the panes need beside the side panel: each split pane keeps its minimum.
@@ -649,7 +744,9 @@ final class ShellView: NSView {
     private func paneArea(in bounds: NSRect) -> NSRect {
         let w = sidePanelShownWidth(in: bounds)
         guard w > 0 else { return bounds }
-        return NSRect(x: bounds.minX, y: bounds.minY, width: bounds.width - w - SplitPaneLayout.Constants.gap, height: bounds.height)
+        // The gap opens with the panel as it slides, rather than all at once.
+        let gap = min(SplitPaneLayout.Constants.gap, w)
+        return NSRect(x: bounds.minX, y: bounds.minY, width: bounds.width - w - gap, height: bounds.height)
     }
 
     private func paneLayout(in bounds: NSRect) -> SplitPaneLayout.Result {
@@ -952,7 +1049,7 @@ final class ShellView: NSView {
     private func layoutSidePanel(in cb: NSRect) {
         let w = sidePanelShownWidth(in: cb)
         sidePanel.isHidden = w == 0
-        sidePanelHandle.isHidden = w == 0
+        sidePanelHandle.isHidden = w == 0 || sidePanelSlide != nil
         guard w > 0 else { onSidePanelFrame?(nil); return }
         let gap = SplitPaneLayout.Constants.gap
         let f = NSRect(x: cb.maxX - w, y: cb.minY, width: w, height: cb.height)

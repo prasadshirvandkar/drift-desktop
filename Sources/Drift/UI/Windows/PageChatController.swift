@@ -48,10 +48,23 @@ final class PageChatController {
     func show() {
         guard let owner else { return }
         owner.sidePanel.hide()
+        let wasShowing = isShowing
         isShowing = true
         view.isHidden = false
-        view.frame = shell.sidePanel.bounds
-        shell.sidePanelWidth = Self.savedWidth
+        if !wasShowing || view.alphaValue < 1 {
+            // It slides in at its full width with the card's edge, clipped by the card as it grows:
+            // never squeezed, and opaque all the way, so the card behind never flashes.
+            let full = shell.sidePanelFullWidth(Self.savedWidth)
+            view.autoresizingMask = []
+            view.frame = NSRect(x: 0, y: 0, width: full, height: shell.contentContainer.bounds.height)
+            view.alphaValue = 1
+            shell.slideSidePanel(to: Self.savedWidth) { [weak self] in self?.settle() }
+            // Reduce Motion: the place opens at once and the chat fades in.
+            if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                view.alphaValue = 0
+                PageChatAnimation.setShown(view, true)
+            }
+        }
         refreshModel()
         refreshContext()
         render()
@@ -62,17 +75,30 @@ final class PageChatController {
     func hide() {
         guard isShowing else { return }
         isShowing = false
-        view.isHidden = true
-        shell.sidePanelWidth = 0
         owner?.window?.makeFirstResponder(nil)
+        view.autoresizingMask = []
+        shell.slideSidePanel(to: 0) { [weak self] in
+            guard let self, !self.isShowing else { return }
+            self.view.isHidden = true
+            self.settle()
+        }
         DriftLog.note("page chat hides")
+    }
+
+    /// The slide is over: the chat fills the card again and follows its size.
+    private func settle() {
+        view.alphaValue = 1
+        view.frame = shell.sidePanel.bounds
+        view.autoresizingMask = [.width, .height]
     }
 
     /// An extension's side panel takes the place: it sets the width itself.
     func yieldToExtension() {
         guard isShowing else { return }
+        shell.cancelSidePanelSlide()
         isShowing = false
         view.isHidden = true
+        settle()
     }
 
     func resize(by dx: CGFloat) {
