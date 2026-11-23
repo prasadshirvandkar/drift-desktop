@@ -66,7 +66,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         DriftCEFRuntime.setDocumentStartScript(PageScript.mainWorld, isolatedScript: PageScript.isolatedWorld, world: PageScript.world)
         DriftCEFRuntime.setNotesPage(NotesPage.html, file: NotesPage.fileURL.path)
         startContentBlocking()
-        observeMenuBarMode()
         buildMenus()
         store.hasPage = { [unowned self] in self.runtime(for: $0).map { !$0.discarded } ?? false }
         store.tabPinned = { [unowned self] in TidyTitlesService.shared.tabPinned($0, store: self.store) }
@@ -460,17 +459,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        leaveMenuBarForWindow()
         if main?.raiseImport() == true { return true }
         main?.showWindow(nil)
         return true
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if MenuBarMode.outcome(enabled: store.settings.keepInMenuBar, source: quitSource()) == .stayInMenuBar {
-            stayInMenuBar()
-            return .terminateCancel
-        }
         // Arc asks while a download runs (quitting cancels it); otherwise Dia's Advanced ▸ "Warn
         // before quitting". Restarts skip both (#272).
         switch QuitPrompt.on(source: quitSource(), downloadsRunning: DownloadHistory.shared.hasRunningDownloads,
@@ -581,97 +575,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     // MARK: Menu bar (#231)
 
-    /// Settings ▸ Advanced ▸ "Keep Drift in the menu bar": the item is there while the setting is
-    /// on. A test copy in the background leaves the menu bar to the installed Drift.
-    private func observeMenuBarMode() {
-        observeChanges(of: { [store] in store.settings.keepInMenuBar }) { [weak self] on in
-            guard let self else { return }
-            if on, menuBarItem == nil, !HitchMonitor.background {
-                menuBarItem = MenuBarItem { [weak self] menu in self?.buildMenuBarItemMenu(menu) }
-            } else if !on {
-                menuBarItem?.remove()
-                menuBarItem = nil
-                // Turned off from Settings opened in the menu bar: the windows come back, or
-                // nothing of Drift would be left to click.
-                if inMenuBar { main.showWindow(nil) }
-            }
-        }
-    }
-
-    private func buildMenuBarItemMenu(_ menu: NSMenu) {
-        for id in ["newWindow", "newIncognitoWindow"] { menu.addItem(item(id)) }
-        menu.addItem(.separator())
-        menu.addItem(item("settings"))
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit Drift", action: #selector(quitFromMenuBar), keyEquivalent: "").target = self
-    }
-
-    /// The menu bar item's Quit, and `drift://debug?quit=1`: Drift quits for real.
-    @objc func quitFromMenuBar() {
-        quittingFromMenuBar = true
-        NSApp.terminate(nil)
-    }
-
-    private var menuBarItem: MenuBarItem?
-    private var quittingFromMenuBar = false
-    /// ⌘Q put Drift in the menu bar, and no browser window has been opened since.
-    private(set) var inMenuBar = false
-
-    private func quitSource() -> MenuBarMode.QuitSource {
+    private func quitSource() -> QuitPrompt.Source {
         if isRelaunching { return .relaunch }
-        if quittingFromMenuBar { return .menuBarItem }
         if let e = NSAppleEventManager.shared().currentAppleEvent,
            e.eventClass == AEEventClass(kCoreEventClass), e.eventID == AEEventID(kAEQuitApplication) { return .appleEvent }
         return .appMenu
-    }
-
-    /// ⌘Q with the setting on: what a quit would close closes (Little Windows into the Library,
-    /// incognito windows with their session, every page), the browser windows a relaunch would
-    /// bring back are put away, and Drift leaves the Dock. Chromium keeps running, so ⌥⌘N and the
-    /// menu bar item open a window at once.
-    private func stayInMenuBar() {
-        DriftLog.note("menu bar: quit keeps Drift in the menu bar")
-        closeLittleWindows()
-        settingsWindow?.close()
-        let plan = MenuBarMode.windowsOnQuit(mainWindows.map { .init(id: $0.windowID, kind: $0.isIncognito ? .incognito : $0.isBlank ? .blank : .normal) },
-                                            active: store.activeWindowID, restoreWindows: store.settings.restoreWindows)
-        for c in mainWindows where plan.close.contains(c.windowID) { c.window?.close() }
-        for c in mainWindows {
-            c.saveFrameNow()
-            c.putAway()
-        }
-        store.saveAll()
-        inMenuBar = true
-        settleDockIcon()
-    }
-
-    /// A browser window is about to show: the ones put away come back with it, as after a launch.
-    func browserWindowWillShow(_ c: MainWindowController) {
-        guard inMenuBar else { return c.bringBack() }
-        inMenuBar = false
-        leaveMenuBarForWindow()
-        DriftLog.note("menu bar: browser windows back")
-        for w in mainWindows {
-            w.bringBack()
-            if w !== c { w.window?.orderFront(nil) }
-        }
-    }
-
-    /// Any window of Drift's about to show: the Dock icon and the app menu come back first, or the
-    /// window would come up in an app macOS treats as menu-bar-only.
-    private func leaveMenuBarForWindow() {
-        guard NSApp.activationPolicy() != .regular else { return }
-        NSApp.setActivationPolicy(.regular)
-        if NSApp.isHidden { NSApp.unhide(nil) }
-    }
-
-    /// In the menu bar with nothing open: no Dock icon, and the app in front before ⌘Q gets the keyboard.
-    private func settleDockIcon() {
-        let open = littleWindows.contains { $0.window?.isVisible == true } || settingsWindow?.isVisible == true
-            || mainWindows.contains { $0.window?.isVisible == true }
-        guard !MenuBarMode.showsInDock(inMenuBar: inMenuBar, windowsOpen: open), NSApp.activationPolicy() == .regular else { return }
-        NSApp.hide(nil)
-        NSApp.setActivationPolicy(.accessory)
     }
 
     // MARK: Browser windows
@@ -921,7 +829,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     /// Creates a little window without showing it (`url` nil = popup host).
     func makeLittleWindow(url: String?, opener: DriftBrowser? = nil, space: UUID? = nil) -> LittleWindowController {
-        leaveMenuBarForWindow()
         let w = LittleWindowController(app: self, url: url, opener: opener, space: space)
         littleWindows.append(w)
         return w
@@ -948,7 +855,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func removeLittleWindow(_ w: LittleWindowController) {
         littleWindows.removeAll { $0 === w }
-        if inMenuBar { DispatchQueue.main.async { [weak self] in self?.settleDockIcon() } }
         if let parent = w.peekParent, let tab = w.peekSourceTab,
            !littleWindows.contains(where: { $0.peekParent === parent && $0.peekSourceTab == tab }) { parent.sidebarUI.peekBadges[tab] = nil }
     }
@@ -1647,8 +1553,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 return
             }
             if dict["relaunch"] != nil { relaunch(); return }
-            // quit=1 quits for real, as the menu bar item's Quit; quit=menu is ⌘Q (#231).
-            if let q = dict["quit"] { q == "menu" ? NSApp.terminate(nil) : quitFromMenuBar(); return }
+            if dict["quit"] != nil { NSApp.terminate(nil); return }
             if let t = dict["selectTab"].flatMap(UUID.init(uuidString:)) { store.selectTab(t, window: main.windowID); return }
             // Tab freezing with a short threshold (seconds) from now on, so it can be tried without
             // waiting: the minute's pass would otherwise take the votes back.
@@ -2498,15 +2403,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             let c = SettingsWindowController(store: store, bindings: bindings, sync: composition.sync, actions: actions)
             settingsController = c
             settingsWindow = c.window
-            // Settings opened from the menu bar item: closing it puts Drift back in the menu bar.
-            NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: c.window, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    guard self?.inMenuBar == true else { return }
-                    DispatchQueue.main.async { self?.settleDockIcon() }
-                }
-            }
         }
-        leaveMenuBarForWindow()
         settingsController?.didShow()
         settingsWindow?.makeKeyAndOrderFront(nil)
     }

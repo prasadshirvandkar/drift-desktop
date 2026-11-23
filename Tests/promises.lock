@@ -345,11 +345,6 @@
 #228   Tests/Scenarios/localhost-developer-mode.scenario  948f07d0da01
 #228   Tests/Scenarios/manifest-v2-extensions.scenario  a3ef815d5669
 #228   Tests/StoreTests.swift::chromiumManifestV2Import  bf235b11b6d1
-#231   Packages/DriftCore/Tests/DriftCoreTests/MenuBarModeTests.swift::incognitoWindowsCloseTheRestArePutAway  d301ea3aa2d8
-#231   Packages/DriftCore/Tests/DriftCoreTests/MenuBarModeTests.swift::offEveryQuitQuits  64988226c3ef
-#231   Packages/DriftCore/Tests/DriftCoreTests/MenuBarModeTests.swift::onlyCrasOwnQuitStaysInTheMenuBar  fda058856173
-#231   Packages/DriftCore/Tests/DriftCoreTests/MenuBarModeTests.swift::theDockIconGoesOnlyWhileNothingIsOpen  405430984245
-#231   Packages/DriftCore/Tests/DriftCoreTests/MenuBarModeTests.swift::withoutRestoringWindowsOnlyTheOneInUseIsKept  f3949ace15d9
 #233   Packages/DriftCore/Tests/DriftCoreTests/MouseButtonSpaceSwitchTests.swift::aHeldButtonActsOnceButAHeldKeyInTextKeepsMoving  faac478eeb87
 #233   Packages/DriftCore/Tests/DriftCoreTests/MouseButtonSpaceSwitchTests.swift::backGoesToThePreviousSpaceAndForwardToTheNext  0dc48105b280
 #233   Packages/DriftCore/Tests/DriftCoreTests/MouseButtonSpaceSwitchTests.swift::optionArrowSwitchesSpaceOverTheSidebarAndGoesBackOverAPage  a2d8bd65a2ba
@@ -413,7 +408,7 @@
 #272   Packages/DriftCore/Tests/DriftCoreTests/DownloadMenuTests.swift::finishedFileGetsArcsMenu  0ed60dc76508
 #272   Packages/DriftCore/Tests/DriftCoreTests/DownloadMenuTests.swift::liveRowsPauseResumeAndCancel  5354fda1fc92
 #272   Packages/DriftCore/Tests/DriftCoreTests/DownloadMenuTests.swift::pausedRow  613c2c23aa05
-#272   Packages/DriftCore/Tests/DriftCoreTests/DownloadMenuTests.swift::quitAsksAboutDownloads  b35e5f6e35e5
+#272   Packages/DriftCore/Tests/DriftCoreTests/DownloadMenuTests.swift::quitAsksAboutDownloads  c995e96e0ba1
 #272   Packages/DriftCore/Tests/DriftCoreTests/DownloadMenuTests.swift::ringProgress  03830dd7ce89
 #272   Tests/Scenarios/download-actions.scenario  d9f559bdd09b
 #273   Packages/DriftCore/Tests/DriftCoreTests/BackToReferrerTests.swift::backOnTheFirstPageReturnsToTheTabTheLinkCameFrom  61b92a131501

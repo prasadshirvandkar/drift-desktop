@@ -126,14 +126,7 @@ built release app with a test profile. Note anything that fails in the release's
 - **#354:** on two displays, with another app full screen on the primary one and Drift on the
   other: a link that opens a tab, a ⌘-click that opens one behind, a tab whose page has to load,
   a Peek and DevTools all leave the primary display on its full-screen Space.
-- **#231:** with Keep Drift in the menu bar on, the C shows in the menu bar in light and dark.
-  ⌘Q takes the windows and the Dock icon away, and focus goes to the app behind. A full-screen
-  window leaves its Space first. ⌥⌘N from another app opens a Little Window at once, with the
-  Dock icon. Closing it takes the icon away again. New Window in the item's menu brings the
-  windows back, and Quit Drift there quits.
-- **#319:** with a custom app icon and Keep Drift in the menu bar on, ⌘Q, then New Window from the
-  item's menu: ⌘-Tab and the Dock show the custom icon, not Segments
-  (app-icon-dock-return.scenario only sees that Drift set it again). Then download a file: during
+- **#319:** with a custom app icon, download a file: during
   and after the download, ⌘-Tab and the Dock still show the custom icon, with Chromium's progress
   badge on it while it runs (app-icon-download.scenario reads what Drift draws, not what the Dock shows).
 - **#298:** in a tab on a DRM service (it opens in WebKit, docs/protected-media.md), Option-click a

@@ -72,7 +72,17 @@ public enum QuitPrompt: Equatable, Sendable {
     case confirmQuit
     case downloadsInProgress
 
-    public static func on(source: MenuBarMode.QuitSource, downloadsRunning: Bool, warnBeforeQuitting: Bool) -> QuitPrompt {
+    /// Where a quit came from.
+    public enum Source: Equatable, Sendable {
+        /// Drift ▸ Quit Drift, or ⌘Q.
+        case appMenu
+        /// A quit Apple Event: logout, restart, shutdown, the Dock's Quit, a script.
+        case appleEvent
+        /// Restarting into an update or another page engine.
+        case relaunch
+    }
+
+    public static func on(source: Source, downloadsRunning: Bool, warnBeforeQuitting: Bool) -> QuitPrompt {
         guard source != .relaunch else { return .none }
         if downloadsRunning { return .downloadsInProgress }
         return warnBeforeQuitting ? .confirmQuit : .none

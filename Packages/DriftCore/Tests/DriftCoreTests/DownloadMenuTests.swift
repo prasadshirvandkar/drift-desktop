@@ -85,7 +85,6 @@ struct DownloadMenuTests {
     func quitAsksAboutDownloads() {
         #expect(QuitPrompt.on(source: .appMenu, downloadsRunning: true, warnBeforeQuitting: true) == .downloadsInProgress)
         #expect(QuitPrompt.on(source: .appleEvent, downloadsRunning: true, warnBeforeQuitting: false) == .downloadsInProgress)
-        #expect(QuitPrompt.on(source: .menuBarItem, downloadsRunning: true, warnBeforeQuitting: false) == .downloadsInProgress)
         #expect(QuitPrompt.on(source: .relaunch, downloadsRunning: true, warnBeforeQuitting: true) == .none)
         #expect(QuitPrompt.on(source: .appMenu, downloadsRunning: false, warnBeforeQuitting: true) == .confirmQuit)
         #expect(QuitPrompt.on(source: .appMenu, downloadsRunning: false, warnBeforeQuitting: false) == .none)
