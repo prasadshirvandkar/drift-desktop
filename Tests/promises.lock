@@ -585,7 +585,6 @@
 #356   Packages/DriftCore/Tests/DriftCoreTests/PickedTabsMenuTests.swift::aPinnedRowHasNoArchiveTabsBelow  3669c3a39c8f
 #356   Packages/DriftCore/Tests/DriftCoreTests/PickedTabsMenuTests.swift::splitViewIsDimmedPastFourPicks  4195cea97882
 #356   Packages/DriftCore/Tests/DriftCoreTests/PickedTabsMenuTests.swift::todayTabsGetArcsRows  876ef1e68c9a
-#356   Tests/DialogTests.swift::checkShareWarning  fe0f15761e86
 #356   Tests/Scenarios/picked-tabs-menu.scenario  24aa63e139d7
 #357   Packages/DriftCore/Tests/DriftCoreTests/BlockedPopupsTests.swift::blockedPopupsWaitToBeOpened  5b06877de736
 #357   Packages/DriftCore/Tests/DriftCoreTests/BlockedPopupsTests.swift::navigationClearsTheList  ea280fe9bed3
