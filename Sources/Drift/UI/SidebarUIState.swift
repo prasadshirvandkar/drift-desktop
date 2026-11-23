@@ -221,6 +221,10 @@ final class SidebarActions {
     /// Opens the Notes page in a tab (the Library's Notes button), leaving the Library.
     var openNotes: () -> Void = {}
     var restoreArchived: (UUID) -> Void = { _ in }
+    /// A bookmark (a favorite or pinned tab) picked in the Library: its tab, in its space.
+    var openBookmark: (UUID) -> Void = { _ in }
+    /// Show in Sidebar on a bookmark: its tab, revealed in the sidebar.
+    var revealBookmark: (UUID) -> Void = { _ in }
     var resetPinnedTab: (UUID) -> Void = { _ in }
     var separatePinnedTab: (UUID) -> Void = { _ in }
     var openURL: (String) -> Void = { _ in }
