@@ -62,6 +62,13 @@ drift://debug?pageChat=ask&q=How do these compare?
 expect-log page chat: answered by openAICompatible in [0-9.]+ s, [0-9]+ characters \(read
 drift://debug?pageChat=state
 expect-log user: How do these compare\? \| assistant: Stub answer\. Saw the page: yes\. Messages: [0-9]+\. Pages: 2\.\] otherTabs=1
+# Suggested follow-ups come off the answer and ask themselves when clicked.
+drift://debug?pageChat=followups
+expect-log page chat follow-ups: Who uses kerning\? \| How is tracking different\?
+drift://debug?pageChat=followup&n=2
+wait 1
+drift://debug?pageChat=state
+expect-log Pages: 2\. \| user: How is tracking different\? \| assistant: Stub answer\.[^|]*\]
 drift://debug?pageChatTabs=none
 drift://debug?pageChat=close
 expect-log page chat hides

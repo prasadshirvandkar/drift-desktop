@@ -185,6 +185,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                         "| Font | Kerning |\n|:-----|--------:|\n| Inter | auto |\n| Menlo | none |\n\n"
                         "> Good type is invisible.\n\n```css\np {\n  font-kerning: normal;\n}\n```\nThat is all.")
                 pause, size = 1.5, 5
+            # Follow-ups, as the instructions ask for, which Page Chat takes off the answer.
+            if any("<followups>" in m.get("content", "") for m in msgs):
+                text += "\n<followups>\n- Who uses kerning?\n- How is tracking different?\n</followups>"
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.end_headers()
