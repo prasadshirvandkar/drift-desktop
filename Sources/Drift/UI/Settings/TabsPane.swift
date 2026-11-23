@@ -81,11 +81,6 @@ struct TabsPane: View {
                                   detail: "Hover over a closed folder to see the tabs inside it.",
                                   isOn: $store.settings.folderPreviews) { SettingsArt.folderPreviews }
                 SettingsCardDivider()
-                // Arc: Settings ▸ General ▸ Previews (Gmail's unread mail on its favorite).
-                SettingsSwitchRow("Gmail previews",
-                                  detail: "Hover over Gmail in your Favorites to see your unread mail.",
-                                  isOn: $store.settings.favoritePreviews) { SettingsArt.gmailPreviews }
-                SettingsCardDivider()
                 // Arc's single-space mode ("Hide Space Header" on the space's menu), for people who
                 // don't use spaces.
                 SettingsSwitchRow("Space header with one space",

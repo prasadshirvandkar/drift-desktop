@@ -14,9 +14,10 @@ folders, Command Bar and Chrome extensions, without an account or cloud sync.
 This tree is the native (Swift) app; the Electron Drift lives on the same
 repository’s other branches.
 
-Some Arc-era extras (Little Windows, Peek, Capture, live folders, the update
-banner, the now-playing player, Tidy Downloads, alternate app icons, the
-Performance pane) are intentionally out of scope here.
+Some Arc-era extras (Little Windows, Peek, Capture, Easels, Boosts, live
+folders, Library ▸ Media, Gmail and Calendar previews, the menu bar mode, the
+update banner, the now-playing player, Tidy Downloads, 5-Second Previews,
+alternate app icons, the Performance pane) are intentionally out of scope here.
 
 ## Build from source
 

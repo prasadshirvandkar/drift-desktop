@@ -69,38 +69,6 @@ extension SettingsArt {
         }
     }
 
-    /// Hovering Gmail's favorite shows the unread mail.
-    static var gmailPreviews: some View {
-        let t = ArtTint.rose
-        return ArtCanvas(tint: t) {
-            ArtSidebar(tint: t, width: 44, height: 50) {
-                HStack(spacing: 2) {
-                    ArtFavorite(logo: red, symbol: "envelope.fill", width: 12, height: 10, selected: true)
-                    ArtFavorite(logo: blue, width: 12, height: 10)
-                    ArtFavorite(logo: green, width: 12, height: 10)
-                }
-                .padding(.bottom, 2)
-                ArtTabRow(favicon: yellow, width: 38, title: 0.7)
-                ArtTabRow(favicon: purple, width: 38, title: 0.5)
-                ArtTabRow(favicon: blue, width: 38, title: 0.6)
-            }
-            .at(4, 3)
-            ArtCard(width: 42, height: 38) {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(0..<3, id: \.self) { i in
-                        HStack(alignment: .top, spacing: 2.5) {
-                            Circle().fill(i < 2 ? blue : Color.clear).frame(width: 2.6, height: 2.6).padding(.top, 0.4)
-                            ArtLines(count: 2, width: 30, height: 1.8, spacing: 1.5, color: i < 2 ? Color(white: 0.7) : ArtTint.line)
-                        }
-                    }
-                }
-                .padding(4)
-            }
-            .at(42, 14)
-            ArtCursor().at(10, 9)
-        }
-    }
-
     /// The open favorite's rim in its logo's colours.
     static var favoriteLogoOutline: some View {
         let t = ArtTint.lemon
