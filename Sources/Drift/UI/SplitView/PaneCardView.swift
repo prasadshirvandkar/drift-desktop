@@ -204,9 +204,11 @@ final class PaneCardView: NSView {
         // page's curve, so the page's edge pixels only ever blend with the gradient behind the card.
         let rounded = cornerRadius > 0
         let inset: CGFloat = rounded ? 1 : 0
-        var fill = webArea.frame.insetBy(dx: inset, dy: 0)
-        fill.origin.y += inset
-        fill.size.height = max(0, fill.height - (th == 0 ? 2 * inset : inset))
+        // Built, not inset: insetBy on a card narrower than the inset (0 wide before its first
+        // layout) is CGRect.null, an infinite origin AppKit warned about at every launch.
+        let area = webArea.frame
+        let fill = NSRect(x: area.minX + inset, y: area.minY + inset, width: max(0, area.width - 2 * inset),
+                          height: max(0, area.height - (th == 0 ? 2 * inset : inset)))
         pageBackground.frame = fill
         pageBackground.layer?.cornerRadius = rounded ? cornerRadius : 0
         pageBackground.layer?.maskedCorners = th == 0 ? [.layerMinXMinYCorner, .layerMaxXMinYCorner, .layerMinXMaxYCorner, .layerMaxXMaxYCorner]
