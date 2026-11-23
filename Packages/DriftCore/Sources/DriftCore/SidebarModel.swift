@@ -73,12 +73,6 @@ public struct TabData: Codable, Equatable {
     public var customIconKey: String?
     /// Favorite tile background as "#RRGGBB". nil is the theme's tile fill.
     public var tileColor: String?
-    /// The live folder item this tab shows (Arc: liveItemID.url), e.g. a pull request URL.
-    public var liveItemURL: String?
-    /// Line under the title that the live folder writes (a pull request's author).
-    public var liveSubtitle: String?
-    /// When its pull request left the live folder's results; the tab goes after a grace period.
-    public var liveGoneAt: Date?
     /// The page's toolbar colour as last reported (TabRuntime.themeColor). A slept or restored
     /// tab's toolbar keeps it while the page loads again, as Arc's does.
     public var themeColor: String?
@@ -117,13 +111,11 @@ public struct TabData: Codable, Equatable {
     }
 
     /// The line under the tab's title in the sidebar. Arc 1.171 (TabCellState.subtitle) has only
-    /// two: the host and port of a site in developer mode (GitHub #88), else a live folder pull
-    /// request's author. A pinned tab that left its page shows Arc's slash, never its host (#139).
+    /// two: the host and port of a site in developer mode (GitHub #88). A pinned tab that left its page shows Arc's slash, never its host (#139).
     public func sidebarSubtitle(developerMode: Bool) -> String? {
         if developerMode, let u = URL(string: url), let host = u.host?.replacingOccurrences(of: "www.", with: "") {
             return u.port.map { "\(host):\($0)" } ?? host
         }
-        if let liveSubtitle, URL(string: url)?.host == "github.com" { return liveSubtitle }
         return nil
     }
 }
@@ -180,8 +172,6 @@ public struct SidebarItem: Identifiable, Codable, Equatable {
     /// The symbol picked with Change Icon… (Arc's folder icon picker). A key of its own, beside
     /// `folderIcon`, so a Drift that predates symbols still reads the file.
     public var folderSymbol: FolderSymbol? = nil
-    /// Set on a folder that fills itself (Arc: list.automaticLiveFolderData).
-    public var liveFolder: LiveFolderData? = nil
     /// A Today folder shown as a group header, as Tidy Tabs makes them (Arc: SidebarItemData.tabGroup,
     /// its title in `title`). Kept on a folder so a Drift that predates groups still reads the file.
     public var tabGroup: Bool? = nil
@@ -189,7 +179,7 @@ public struct SidebarItem: Identifiable, Codable, Equatable {
     public var groupColor: String? = nil
 
     public init(id: UUID, parentID: UUID?, title: String?, children: [UUID], isUnread: Bool, createdAt: Date, data: ItemData,
-                folderIcon: FolderIconStyle? = nil, folderSymbol: FolderSymbol? = nil, liveFolder: LiveFolderData? = nil,
+                folderIcon: FolderIconStyle? = nil, folderSymbol: FolderSymbol? = nil,
                 tabGroup: Bool? = nil, groupColor: String? = nil) {
         self.id = id
         self.parentID = parentID
@@ -200,13 +190,12 @@ public struct SidebarItem: Identifiable, Codable, Equatable {
         self.data = data
         self.folderIcon = folderIcon
         self.folderSymbol = folderSymbol
-        self.liveFolder = liveFolder
         self.tabGroup = tabGroup
         self.groupColor = groupColor
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, parentID, title, children, isUnread, createdAt, data, folderIcon, folderSymbol, liveFolder, pluginFolder, tabGroup, groupColor
+        case id, parentID, title, children, isUnread, createdAt, data, folderIcon, folderSymbol, tabGroup, groupColor
     }
 
     public init(from decoder: Decoder) throws {
@@ -220,15 +209,10 @@ public struct SidebarItem: Identifiable, Codable, Equatable {
         data = try c.decode(ItemData.self, forKey: .data)
         folderIcon = try c.decodeIfPresent(FolderIconStyle.self, forKey: .folderIcon)
         folderSymbol = try c.decodeIfPresent(FolderSymbol.self, forKey: .folderSymbol)
-        liveFolder = try c.decodeIfPresent(LiveFolderData.self, forKey: .pluginFolder)
-            ?? c.decodeIfPresent(LiveFolderData.self, forKey: .liveFolder)
         tabGroup = try c.decodeIfPresent(Bool.self, forKey: .tabGroup)
         groupColor = try c.decodeIfPresent(String.self, forKey: .groupColor)
     }
 
-    /// A folder from a plugin with no GitHub or GitLab source of its own (Jira, an installed plugin)
-    /// is saved under `pluginFolder`: Drift 0.1.37 and older fail the whole sidebar.json on a
-    /// `liveFolder` source they don't know, and read this key's folder as a plain one with its tabs.
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(id, forKey: .id)
@@ -240,7 +224,6 @@ public struct SidebarItem: Identifiable, Codable, Equatable {
         try c.encode(data, forKey: .data)
         try c.encodeIfPresent(folderIcon, forKey: .folderIcon)
         try c.encodeIfPresent(folderSymbol, forKey: .folderSymbol)
-        try c.encodeIfPresent(liveFolder, forKey: liveFolder?.source == .plugin ? .pluginFolder : .liveFolder)
         try c.encodeIfPresent(tabGroup, forKey: .tabGroup)
         try c.encodeIfPresent(groupColor, forKey: .groupColor)
     }
@@ -251,7 +234,6 @@ public struct SidebarItem: Identifiable, Codable, Equatable {
     }
     public var isTab: Bool { tab != nil }
     public var isFolder: Bool { if case .folder = data { return true }; return false }
-    public var isLiveFolder: Bool { isFolder && liveFolder != nil }
     public var isTabGroup: Bool { isFolder && tabGroup == true }
     public var split: SplitData? {
         if case .split(let s) = data { return s }
@@ -1025,9 +1007,6 @@ extension TabData {
         faviconKey = try c.decodeIfPresent(String.self, forKey: .faviconKey) ?? URL(string: url)?.host
         customIconKey = try c.decodeIfPresent(String.self, forKey: .customIconKey)
         tileColor = try c.decodeIfPresent(String.self, forKey: .tileColor)
-        liveItemURL = try c.decodeIfPresent(String.self, forKey: .liveItemURL)
-        liveSubtitle = try c.decodeIfPresent(String.self, forKey: .liveSubtitle)
-        liveGoneAt = try c.decodeIfPresent(Date.self, forKey: .liveGoneAt)
         themeColor = try c.decodeIfPresent(String.self, forKey: .themeColor)
         homeTitle = try c.decodeIfPresent(String.self, forKey: .homeTitle)
     }

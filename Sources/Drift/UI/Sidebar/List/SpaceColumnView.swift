@@ -495,8 +495,6 @@ enum SpaceMenu {
                 open()
                 ui.renamingID = store.createFolder(named: "New Folder", in: space.pinnedContainerID, index: 0).id
             }
-        case .liveFolders:
-            SidebarMenus.addLiveFolderPlugins(to: MenuItems.submenu(m, "Live Folders"), space: id, store: store, window: anchor.window)
         case .export:
             let export = MenuItems.submenu(m, "Export “\(space.title)” into Folder")
             for s in store.orderedSpaces {
@@ -1548,7 +1546,7 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         }
         MenuItems.add(m, action: "favoriteTab", title: Self.removeTitle(id, store)) { store.removeFromFavorites(id) }
         MenuItems.add(m, action: "renameTab", title: "Rename…") { ui.renamingID = id }
-        if let t = item.tab, t.liveItemURL == nil {
+        if let t = item.tab {
             SidebarMenus.pinnedURLItems(m, id, navigatedAway: t.url != t.savedURL, store: store, actions: actions)
         }
         MenuItems.add(m, action: "copyURL", title: "Copy Link") {

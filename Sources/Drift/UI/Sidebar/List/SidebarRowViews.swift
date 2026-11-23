@@ -433,14 +433,6 @@ final class SidebarFaviconView: NSImageView {
             layer?.masksToBounds = false
         }
     }
-
-    func showPluginMark(_ mark: NSImage, colors: SidebarColors, color: NSColor? = nil) {
-        shown = nil
-        imageScaling = .scaleProportionallyUpOrDown
-        image = mark
-        contentTintColor = color ?? colors.monoGlyph
-        layer?.masksToBounds = false
-    }
 }
 
 /// Arc's keyboard-focus ring: 2 pt systemYellow with black 6/6 dashes, inside the edge.
@@ -765,7 +757,6 @@ struct TabRowModel: Equatable {
     var subtitle: String?
     var icon: NSImage?
     var flipIcon: Bool
-    var liveIcon: NSImage?
     var editing: Bool
     var selected: Bool
     var highlighted: Bool
@@ -1101,8 +1092,6 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         guard let m = model else { return }
         if overIcon && !separating {
             favicon.show(m.homeIcon, flip: m.homeFlipIcon, colors: colors)
-        } else if let icon = m.liveIcon {
-            favicon.showPluginMark(icon, colors: colors)
         } else {
             favicon.show(m.icon, flip: m.flipIcon, colors: colors)
         }
@@ -1399,18 +1388,10 @@ struct FolderRowModel: Equatable {
     var expanded: Bool
     /// Closed with tabs kept in sight under it (FolderPeek): Arc draws three dots in the glyph.
     var peeked: Bool
-    var live: Bool
     var tint: NSColor
     var fill: NSColor
     var back: NSColor
     var tabCount: Int
-    var liveBusy: Bool
-    /// The warning button's tip after a failed refresh.
-    var liveError: String?
-    /// Where the warning button signs in, when GitHub asked for that (else it tries again).
-    var liveSignInURL: String?
-    var liveHelp: String
-    var liveIcon: NSImage? = nil
     var symbol: FolderSymbol? = nil
 }
 
@@ -1436,9 +1417,7 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
         // The same folder opening or closing turns its glyph; a row taking another folder doesn't.
         let toggled = model.map { $0.id == m.id && $0.expanded != m.expanded } ?? false
         model = m
-        let emblem: FolderEmblem? = m.live
-            ? m.liveIcon.map { FolderEmblem(image: $0, coloring: .template) }
-            : m.symbol.map { FolderEmblem(image: $0.image, coloring: .template) }
+        let emblem = m.symbol.map { FolderEmblem(image: $0.image, coloring: .template) }
         glyph.show(expanded: m.expanded, peeked: m.peeked, emblem: emblem,
                    tint: m.tint, fillColor: m.fill, backColor: m.back, animated: toggled && window != nil)
         titleLabel.stringValue = m.title
@@ -1464,38 +1443,14 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
         rebuildAccessory()
     }
 
-    /// A live folder's refresh button (spinner while it runs, warning after a failure);
-    /// a closed folder's tab count on hover.
+    /// A closed folder's tab count on hover.
     private func rebuildAccessory() {
         accessory?.removeFromSuperview()
         accessory = nil
         guard let m = model, let list else { return }
         let id = m.id
         let hover = isHovered && !m.editing
-        if m.live {
-            if m.liveBusy {
-                // A spinner fills its frame: the glyph's size, centred where the refresh button sits.
-                let slot = NSView(frame: NSRect(x: 0, y: 0, width: 26, height: 26))
-                let p = NSProgressIndicator(frame: NSRect(x: 7, y: 7, width: 12, height: 12))
-                p.style = .spinning
-                p.controlSize = .mini
-                p.isIndeterminate = true
-                p.startAnimation(nil)
-                slot.addSubview(p)
-                accessory = slot
-            } else if let error = m.liveError {
-                // Arc keeps the warning on hover too ("Sign back in to GitHub."): a click signs in, or tries again.
-                let signIn = m.liveSignInURL
-                accessory = SidebarGlyphButton(symbol: "exclamationmark.triangle", size: 26, iconSize: 13, weight: .regular,
-                                               help: error, colors: colors) { [weak list] in
-                    if let signIn { list?.actions.openURL(signIn) } else { LiveFolderManager.shared.refresh(id) }
-                }
-            } else if hover {
-                accessory = SidebarGlyphButton(symbol: "arrow.clockwise", size: 26, iconSize: 12, help: m.liveHelp, colors: colors) {
-                    LiveFolderManager.shared.refresh(id)
-                }
-            }
-        } else if hover && !m.expanded {
+        if hover && !m.expanded {
             let l = NSTextField.sidebarLabel(size: 11, weight: .medium)
             l.stringValue = "\(m.tabCount)"
             l.textColor = colors.textTertiary
@@ -1517,8 +1472,7 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
         var right = bounds.width
         if let a = accessory {
             let s = a.frame.size
-            // A live folder's button is centred over its tabs' unread dots and close buttons (17 pt in).
-            right -= (m.live ? 4 : 8) + s.width
+            right -= 8 + s.width
             a.frame = NSRect(x: right, y: (h - s.height) / 2, width: s.width, height: s.height)
             right -= 11
         }
@@ -1584,7 +1538,7 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
 
     override func contextMenu(at point: NSPoint) -> NSMenu? {
         guard let m = model, let list, let item = list.store.item(m.id) else { return nil }
-        return item.isLiveFolder ? SidebarMenus.liveFolder(item, list: list) : SidebarMenus.folder(item, list: list)
+        return SidebarMenus.folder(item, list: list)
     }
 }
 
@@ -2015,81 +1969,6 @@ final class SplitCellView: NSView, ArcTooltipTarget {
 }
 
 // MARK: - Small rows
-
-struct LiveStatusModel: Equatable {
-    var text: String
-    var url: String?
-    var depth: Int
-}
-
-/// A line inside an open live folder with nothing to show, or when GitHub can't be read.
-final class LiveStatusRowView: SidebarRowView {
-    private(set) var model: LiveStatusModel?
-    private let label: NSTextField = {
-        let l = NSTextField(wrappingLabelWithString: "")
-        l.font = .systemFont(ofSize: 12)
-        l.maximumNumberOfLines = 3
-        // Truncating the tail would make the field one line high inside a row measured for
-        // the wrapped text; the last of the three lines gets the ellipsis instead.
-        l.lineBreakMode = .byWordWrapping
-        l.cell?.truncatesLastVisibleLine = true
-        return l
-    }()
-
-    override init(key: SpaceListView.RowKey, list: SpaceListView, colors: SidebarColors) {
-        super.init(key: key, list: list, colors: colors)
-        addSubview(label)
-    }
-
-    required init?(coder: NSCoder) { fatalError() }
-
-    static func leading(depth: Int) -> CGFloat { DriftMetrics.rowLeading + CGFloat(depth) * DriftMetrics.indent + DriftMetrics.favicon + 11 }
-
-    static func height(_ m: LiveStatusModel, width: CGFloat) -> CGFloat {
-        let w = max(1, width - leading(depth: m.depth) - 10)
-        let font = NSFont.systemFont(ofSize: 12)
-        let line = ceil(font.ascender - font.descender + font.leading)
-        let r = (m.text as NSString).boundingRect(with: NSSize(width: w, height: line * 3), options: [.usesLineFragmentOrigin],
-                                                  attributes: [.font: font])
-        return ceil(min(r.height, line * 3)) + 16
-    }
-
-    func apply(_ m: LiveStatusModel) {
-        guard m != model else { return }
-        model = m
-        label.stringValue = m.text
-        refreshColors()
-        needsLayout = true
-    }
-
-    private func refreshColors() {
-        label.textColor = model?.url != nil && isHovered ? colors.textSecondary : colors.textTertiary
-    }
-
-    override func setColors(_ c: SidebarColors) {
-        super.setColors(c)
-        refreshColors()
-    }
-
-    override func baseFill() -> NSColor { model?.url != nil && isHovered ? colors.hoverFill : .clear }
-    override var fillLeading: CGFloat { CGFloat(model?.depth ?? 0) * DriftMetrics.indent }
-
-    override func hoverChanged() {
-        super.hoverChanged()
-        refreshColors()
-    }
-
-    override func layout() {
-        super.layout()
-        guard let m = model else { return }
-        let x = Self.leading(depth: m.depth)
-        label.frame = NSRect(x: x - SidebarText.inset, y: 8, width: max(0, bounds.width - x - 10) + 2 * SidebarText.inset, height: max(0, bounds.height - 16))
-    }
-
-    override func click(_ event: NSEvent, at point: NSPoint) {
-        if let url = model?.url { list?.actions.openURL(url) }
-    }
-}
 
 final class NewTabRowView: SidebarRowView {
     private let plus = NSImageView()

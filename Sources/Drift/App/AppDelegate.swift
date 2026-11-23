@@ -1933,7 +1933,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "editSpace", "deleteSpace", "nextSpace", "previousSpace", "manageSpaces", "changeProfile": return !main.isStandalone
         // A Blank Window has no favorites or pinned section to put a tab in (Arc).
         case "favoriteTab", "newFolder", "resetTab": return !main.isBlank
-        case let id? where LiveFolderPluginStore.shared.entry(forCommand: id) != nil: return !main.isStandalone
         case "joinNextMeeting": return LiveCalendarClient.shared.nextCall()?.meetingURL != nil
         case "closeLittleWindows": return !littleWindows.isEmpty
         case let id? where id.hasPrefix("moveTabToSpace"):
@@ -2114,11 +2113,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         // A key Little Window takes the page/window actions first (⌘W, ⌘L, ⌘R…).
         if let little = keyLittleWindow, little.handle(action: id) { return }
-        if let entry = LiveFolderPluginStore.shared.entry(forCommand: id) {
-            guard !main.isStandalone else { return }
-            SidebarMenus.addPluginFolder(entry, space: store.focusedSpace.id, store: store, window: main.window)
-            return
-        }
         let current = store.selectedTabID
         switch id {
         case "newLittleWindow": openNewWindow()

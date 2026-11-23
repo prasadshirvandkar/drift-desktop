@@ -8,7 +8,7 @@ import Foundation
 public enum SpaceMenuLayout {
     public enum Item: Equatable, Sendable {
         case changeIcon, rename, editTheme, setProfile, searchEngine
-        case newFolder, liveFolders
+        case newFolder
         case export
         case manageSpaces, hideSpaceHeader
         case delete
@@ -24,7 +24,7 @@ public enum SpaceMenuLayout {
     public static func sections(spaceCount: Int) -> [[Item]] {
         [
             [.changeIcon, .rename, .editTheme, .setProfile, .searchEngine],
-            [.newFolder],  // Drift has no live folders
+            [.newFolder],
             [.export],
             spaceCount == 1 ? [.manageSpaces, .hideSpaceHeader] : [.manageSpaces],
             [.delete],

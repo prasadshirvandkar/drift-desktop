@@ -56,39 +56,14 @@ struct ModelFixtureTests {
         #expect(try Self.roundTrips(loaded))
     }
 
-    /// sidebar.json as Drift 0.1.37 reads it: a live folder's `source` is github or gitlab, and any
-    /// other value fails the whole file (it is set aside as corrupt and the sidebar starts empty).
-    private struct OlderSidebar: Decodable {
-        struct Item: Decodable {
-            struct Live: Decodable {
-                enum Source: String, Decodable { case github, gitlab }
-                var source: Source?
-            }
-            var id: UUID
-            var liveFolder: Live?
-        }
-        var items: [Item]
-    }
-
-    /// A plugin's own folder (Jira here) saves under `pluginFolder`, so an older Drift still opens the
-    /// sidebar and shows it as a plain folder with its tabs; a migrated GitHub folder stays a GitHub one.
-    @Test func pluginFoldersStayReadableByOlderDrift() throws {
+    /// Drift has no live folders any more: one an older sidebar.json holds (GitHub, GitLab or a
+    /// plugin's) loads as a plain folder that keeps its tabs.
+    @Test func liveFoldersLoadAsPlainFolders() throws {
         let (loaded, _) = try Self.load("sidebar-plugin-folder.json", as: SidebarDocument.self)
-        let saved = try Self.encoder.encode(loaded)
-        let older = try Self.decoder.decode(OlderSidebar.self, from: saved)
-        let jira = UUID(uuidString: "D0000000-0000-0000-0000-0000000000A1")!
-        let github = UUID(uuidString: "D0000000-0000-0000-0000-000000000005")!
-        #expect(older.items.first { $0.id == jira }.map { $0.liveFolder == nil } == true)
-        #expect(older.items.first { $0.id == github }?.liveFolder?.source == .github)
-        let reloaded = try Self.decoder.decode(SidebarDocument.self, from: saved)
-        #expect(reloaded.items.first { $0.id == jira }?.liveFolder?.plugin?.id == "drift.jira")
-        #expect(reloaded.items.first { $0.id == jira }?.liveFolder?.source == .plugin)
-    }
-
-    /// A newer Drift's source this one doesn't know loads as a plugin folder, not as a corrupt file.
-    @Test func unknownLiveFolderSourceLoads() throws {
-        let live = try Self.decoder.decode(LiveFolderData.self, from: Data(#"{"source":"notion"}"#.utf8))
-        #expect(live.source == .plugin)
+        for id in ["D0000000-0000-0000-0000-0000000000A1", "D0000000-0000-0000-0000-000000000005"] {
+            let folder = try #require(loaded.items.first { $0.id == UUID(uuidString: id)! })
+            #expect(folder.isFolder && !folder.children.isEmpty)
+        }
     }
 
     /// Auto spaces keep both halves through a load (#155). A dark half without its optional fields
@@ -201,9 +176,6 @@ struct ModelFixtureTests {
         let tab = try #require(doc.items.first { $0.isTab }?.tab)
         #expect(tab.savedURL == tab.url && tab.savedTitle.isEmpty && !tab.muted)
         #expect(tab.faviconKey == "Calendar.Example.com", "a missing favicon key is the host as written")
-        let live = try #require(doc.items.first { $0.isLiveFolder }?.liveFolder)
-        #expect(live.lastError == nil, "an error this version doesn't know is dropped, not fatal")
-        #expect(live.filter.attributes == .reviewRequests && live.hiddenItems.isEmpty && live.ssoOrganizations.isEmpty)
         let split = try #require(doc.items.first { $0.isSplit }?.split)
         #expect(split == SplitData())
     }

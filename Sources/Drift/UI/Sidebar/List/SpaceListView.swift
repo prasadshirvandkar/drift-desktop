@@ -16,7 +16,6 @@ extension NSPasteboard.PasteboardType {
 final class SpaceListView: NSView, NSDraggingSource {
     enum RowKey: Hashable {
         case item(UUID)
-        case liveStatus(UUID)
         case placeholder
         case divider
         case newTab
@@ -27,7 +26,6 @@ final class SpaceListView: NSView, NSDraggingSource {
         case tab(TabRowModel)
         case folder(FolderRowModel)
         case split(SplitRowModel)
-        case liveStatus(LiveStatusModel)
         case placeholder(active: Bool)
         case divider(hasToday: Bool, tidy: DividerTidy)
         case groupHeader(GroupHeaderRowModel)
@@ -221,7 +219,6 @@ final class SpaceListView: NSView, NSDraggingSource {
         let focusID = ui.keyboardFocusID
         let capturing = ui.capturingTabIDs
         let audible = ui.audibleTabIDs
-        let refreshing = LiveFolderManager.shared.refreshing
         let tidyEffects = TidyTitlesService.shared.effects
         // The ⌘T bar's New Tab row takes the selection's fill while it is open.
         let placeholder = showsNewTab && ui.newTabPlaceholderActive && store.focusedSpaceID(window: window) == spaceID
@@ -275,12 +272,9 @@ final class SpaceListView: NSView, NSDraggingSource {
                 let glyph = palette.folderColors(item.folderIcon)
                 row.content = .folder(FolderRowModel(
                     id: item.id, depth: depth, title: item.title ?? "Folder", renameText: item.title ?? "",
-                    editing: renaming == item.id, expanded: expanded, peeked: !peeked.isEmpty, live: item.isLiveFolder,
+                    editing: renaming == item.id, expanded: expanded, peeked: !peeked.isEmpty,
                     tint: NSColor(glyph.tint), fill: NSColor(glyph.fill), back: NSColor(glyph.back),
                     tabCount: expanded ? 0 : store.tabs(under: item.id).count,
-                    liveBusy: refreshing.contains(item.id), liveError: item.liveFolder.flatMap(LiveFolderText.warning)?.help,
-                    liveSignInURL: item.liveFolder.flatMap(LiveFolderText.warning)?.signInURL,
-                    liveHelp: LiveFolderText.refreshHelp(item.liveFolder), liveIcon: item.liveFolder.flatMap { LiveFolderPluginStore.shared.entry(for: $0)?.icon },
                     symbol: item.folderSymbol))
                 out.append(row)
                 guard expanded else {
@@ -295,9 +289,6 @@ final class SpaceListView: NSView, NSDraggingSource {
                 for c in store.children(of: item.id) {
                     add(c, depth: depth + 1, pinned: pinned, parent: item.id, index: kids.firstIndex(of: c.id) ?? 0)
                 }
-                if item.isLiveFolder, let m = Self.liveStatus(item, hasTabs: !store.tabs(under: item.id).isEmpty) {
-                    out.append(Row(key: .liveStatus(item.id), content: .liveStatus(LiveStatusModel(text: m.text, url: m.url, depth: depth + 1))))
-                }
             } else if let tab = item.tab {
                 let selected = store.isSelected(item.id, window: window)
                 let navigatedAway = pinned && tab.url != tab.savedURL && !tab.savedURL.isEmpty
@@ -309,12 +300,10 @@ final class SpaceListView: NSView, NSDraggingSource {
                 let subtitle = tidyRename != nil ? TidyTitlesService.subtitle : tab.sidebarSubtitle(developerMode: developerMode)
                 // Arc's tidy titles: a known site's page shows a shorter title unless the tab has a name.
                 let title = item.title == nil ? TidyTitleRules.arc.tidy(item.displayTitle, url: tab.url) : item.displayTitle
-                let liveIcon = tab.liveItemURL != nil && tab.customIconKey == nil
-                    ? store.liveFolder(containing: parent)?.liveFolder.flatMap { LiveFolderPluginStore.shared.entry(for: $0)?.icon } : nil
                 row.content = .tab(TabRowModel(
                     id: item.id, depth: depth, pinned: pinned, title: title, customTitle: item.title != nil,
                     renameText: item.title ?? title, subtitle: subtitle,
-                    icon: img, flipIcon: flip, liveIcon: liveIcon,
+                    icon: img, flipIcon: flip,
                     editing: renaming == item.id, selected: selected,
                     highlighted: picks.isEmpty ? selected && !placeholder : picks.contains(item.id),
                     capturing: capturing.contains(item.id), audible: audible.contains(item.id), muted: tab.muted, unread: item.isUnread,
@@ -389,18 +378,6 @@ final class SpaceListView: NSView, NSDraggingSource {
         return Built(rows: out, pinnedCount: pinnedCount, palette: palette,
                      highlightPinned: section == .pinned && !pinnedItems.isEmpty, highlightToday: section == .today,
                      line: drop?.line)
-    }
-
-    /// A line inside the open live folder when there are no pull requests to show, or GitHub
-    /// can't be read (Arc: "Sign back in to GitHub.", "Login with SSO to unlock this folder").
-    private static func liveStatus(_ item: SidebarItem, hasTabs: Bool) -> (text: String, url: String?)? {
-        guard let live = item.liveFolder, !hasTabs else { return nil }
-        guard let plugin = live.plugin else { return nil }
-        if live.lastError == .notSignedIn, let text = plugin.signInWarning { return (text, plugin.signIn?.url) }
-        if live.lastError != nil, let text = plugin.failureText { return (text, plugin.failureURL) }
-        if let text = plugin.snapshot?.warning { return (text, plugin.snapshot?.actions.first?.url) }
-        guard live.lastFetch != nil, let text = plugin.emptyText else { return nil }
-        return (text, nil)
     }
 
     /// Which list a drop lands in, when that pins or unpins the dragged item; that list
@@ -481,7 +458,6 @@ final class SpaceListView: NSView, NSDraggingSource {
         case .tab: return v is TabRowView
         case .folder: return v is FolderRowView
         case .split: return v is SplitRowView
-        case .liveStatus: return v is LiveStatusRowView
         case .placeholder: return v is PinPlaceholderRowView
         case .divider: return v is DividerRowView
         case .groupHeader: return v is GroupHeaderRowView
@@ -495,7 +471,6 @@ final class SpaceListView: NSView, NSDraggingSource {
         case .tab: return TabRowView(key: row.key, list: self, colors: colors)
         case .folder: return FolderRowView(key: row.key, list: self, colors: colors)
         case .split: return SplitRowView(key: row.key, list: self, colors: colors)
-        case .liveStatus: return LiveStatusRowView(key: row.key, list: self, colors: colors)
         case .placeholder: return PinPlaceholderRowView(key: row.key, list: self, colors: colors)
         case .divider: return DividerRowView(key: row.key, list: self, colors: colors)
         case .groupHeader: return GroupHeaderRowView(key: row.key, list: self, colors: colors)
@@ -509,7 +484,6 @@ final class SpaceListView: NSView, NSDraggingSource {
         case .tab(let m): (v as? TabRowView)?.apply(m)
         case .folder(let m): (v as? FolderRowView)?.apply(m)
         case .split(let m): (v as? SplitRowView)?.apply(m)
-        case .liveStatus(let m): (v as? LiveStatusRowView)?.apply(m)
         case .placeholder(let active): (v as? PinPlaceholderRowView)?.apply(active: active)
         case .divider(let hasToday, let tidy): (v as? DividerRowView)?.apply(hasToday: hasToday, tidy: tidy)
         case .groupHeader(let m): (v as? GroupHeaderRowView)?.apply(m)
@@ -586,8 +560,7 @@ final class SpaceListView: NSView, NSDraggingSource {
             }
             if !(afterLine && i == pinnedCount + 1) { y += DriftMetrics.rowSpacing }
             let h: CGFloat
-            if case .liveStatus(let m) = rows[i].content { h = LiveStatusRowView.height(m, width: inner) }
-            else if case .pinnedGrid(let ms) = rows[i].content { h = PinnedGridRowView.height(count: ms.count, width: inner) }
+            if case .pinnedGrid(let ms) = rows[i].content { h = PinnedGridRowView.height(count: ms.count, width: inner) }
             else { h = DriftMetrics.rowHeight }
             rows[i].frame = NSRect(x: DriftMetrics.rowInset, y: y, width: inner, height: h)
             y += h
@@ -1134,13 +1107,6 @@ final class SpaceListView: NSView, NSDraggingSource {
             }
         }
 
-        // A live folder fills itself: nothing goes into it from outside, and its tabs make no new folders.
-        switch target {
-        case .into(let f)? where store.liveFolder(containing: f) != nil: target = nil
-        case .insert(let parent, _)? where store.liveFolder(containing: parent) != nil && store.item(id)?.parentID != parent: target = nil
-        case .split(let tab, _)? where store.liveFolder(containing: tab) != nil: target = nil
-        default: break
-        }
 
         var drop = SidebarListDrop(draggedID: id, target: target)
         guard case .insert(let parent, let index)? = target else { return drop }

@@ -1316,7 +1316,6 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         store.updateTab(id, url: url)
         // A page's own address change (pushState) adds an entry without a load.
         scheduleHistorySave(id)
-        if !browser.isIncognito { LiveFolderManager.shared.pageChanged(tab: id, to: url) }
         delegate?.browserManagerDidUpdate(id)
     }
 

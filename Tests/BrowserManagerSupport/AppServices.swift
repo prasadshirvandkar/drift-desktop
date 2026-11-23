@@ -107,10 +107,6 @@ enum HitchMonitor { static func mark(_ event: String) {} }
 enum EmbeddedPages {
     static func webContentsView(in root: NSView) -> NSView? { root.subviews.first }
 }
-final class LiveFolderManager {
-    static let shared = LiveFolderManager()
-    func pageChanged(tab: UUID, to url: String) {}
-}
 struct PictureInPictureActions {
     var backToTab: () -> Void
     var togglePlayback: () -> Void
