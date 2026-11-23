@@ -1705,7 +1705,6 @@ private final class Observer: BrowserManagerDelegate {
     func browserManager(fullscreen: Bool, tabID: UUID) {}
     func browserManagerDevToolsHost(for tabID: UUID) -> NSView? { nil }
     func browserManagerDevToolsChanged() {}
-    func browserManagerDevToolsPageBoundsChanged() {}
     func browserManagerPageWindowsChanged(focus: Bool) { onPageWindowsChanged?() }
     func browserManagerHandleKey(_ event: NSEvent) -> Bool { false }
     func browserManagerHandleUnhandledKey(_ event: NSEvent) -> Bool { false }

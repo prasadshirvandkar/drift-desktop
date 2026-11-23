@@ -278,8 +278,6 @@ final class ExtensionSidePanelController: NSObject, @preconcurrency DriftBrowser
     func devToolsHostView(for browser: DriftBrowser) -> NSView? { nil }
     func browser(_ browser: DriftBrowser, didCreateDevToolsView view: NSView) {}
     func browserDidCloseDevTools(_ browser: DriftBrowser) {}
-    func browser(_ browser: DriftBrowser, devToolsPageBounds bounds: NSRect) {}
-    func browser(_ browser: DriftBrowser, devToolsDocked docked: Bool) {}
     func browser(_ browser: DriftBrowser, handleKeyEvent event: NSEvent) -> Bool { app.handleReservedKey(event) }
     func browser(_ browser: DriftBrowser, handleUnhandledKeyEvent event: NSEvent) -> Bool { app.handleUnhandledKey(event) }
     func browser(_ browser: DriftBrowser, didUpdateDownload download: DriftDownloadInfo) { app.main.browserManager(download: download) }

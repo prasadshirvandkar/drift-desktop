@@ -365,8 +365,6 @@
 #239   Packages/DriftCore/Tests/DriftCoreTests/TabActivationRaiseTests.swift::anExtensionLeavesTheWindowInUseAndOtherAppsAlone  2a9c9eda7fa8
 #239   Packages/DriftCore/Tests/DriftCoreTests/TabActivationRaiseTests.swift::anExtensionNeverRaisesAWindowBehindTheOneInUse  f48cf8a6290d
 #239   Packages/DriftCore/Tests/DriftCoreTests/TabActivationRaiseTests.swift::anExtensionRaisesItsWindowWhenNoOtherBrowserWindowIsInUse  84c7dd450dcf
-#241   Packages/DriftCore/Tests/DriftCoreTests/PageViewInsetsTests.swift::placesTheViewBelowTheBarInTheCard  48a325a3dcb3
-#241   Packages/DriftCore/Tests/DriftCoreTests/PageViewInsetsTests.swift::readsTheBarAboveThePageInEitherSuperview  931098964feb
 #241   Tests/Scenarios/chromium-infobars.scenario  6e15b4891670
 #242   Packages/DriftCore/Tests/DriftCoreTests/PeekLayoutTests.swift::aClickOnTheSidebarIsTheSidebars  b85d0fdbe53e
 #242   Packages/DriftCore/Tests/DriftCoreTests/PeekPresenceTests.swift::aPeekGoesWithItsTab  fb3c57b6481b
@@ -571,13 +569,6 @@
 #345   Packages/DriftCore/Tests/DriftCoreTests/PinnedIconClickTests.swift::otherClicksAreTheRows  17808ecde05a
 #345   Tests/Scenarios/pinned-icon-double-click.scenario  0fa407f1c956
 #346   Packages/DriftCore/Tests/DriftCoreTests/ScreenshotPickTests.swift::aPickOverThePageTakesTheMainWindow  a12a19a5d7b2
-#348   Packages/DriftCore/Tests/DriftCoreTests/DevToolsPlaceholderTests.swift::aHoleInTheMiddleKeepsItsMargins  800af42e237f
-#348   Packages/DriftCore/Tests/DriftCoreTests/DevToolsPlaceholderTests.swift::aHoleOutsideTheAreaGivesThePageAllOfIt  77f3123a18f0
-#348   Packages/DriftCore/Tests/DriftCoreTests/DevToolsPlaceholderTests.swift::aResizedAreaGrowsThePageNotDevTools  416e5ef6bea4
-#348   Packages/DriftCore/Tests/DriftCoreTests/DevToolsPlaceholderTests.swift::aSmallAreaStillHoldsThePage  a92de209ab41
-#348   Packages/DriftCore/Tests/DriftCoreTests/DevToolsPlaceholderTests.swift::dockedBottomLeavesThePageTheTop  f3d88c60cf52
-#348   Packages/DriftCore/Tests/DriftCoreTests/DevToolsPlaceholderTests.swift::dockedRightLeavesThePageTheLeft  f6577dabb0b6
-#348   Packages/DriftCore/Tests/DriftCoreTests/DevToolsPlaceholderTests.swift::thePageRoundsOnlyTheCornersItSharesWithItsArea  d89c1adfcebd
 #348   Packages/DriftCore/Tests/DriftCoreTests/ViewSourceTests.swift::pageOpensItsSource  1b9bc5a2f7c7
 #348   Tests/Scenarios/view-source-page-menu.scenario  eccb2f9e3b4f
 #348   Tests/Scenarios/view-source.scenario  b03782a2ddb1

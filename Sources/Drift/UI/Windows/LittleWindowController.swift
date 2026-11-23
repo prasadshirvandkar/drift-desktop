@@ -215,10 +215,6 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     private var devTools = DevToolsToggle()
     /// Chromium's window for the DevTools frontend, while they are open.
     private var devToolsView: NSView?
-    /// The frontend is docked, Chrome's default; false once "Undock into separate window" is picked.
-    private var devToolsDocked = true
-    /// The room the docked frontend left for the page.
-    private var devToolsPlaceholder: DevToolsPlaceholder?
     private var devToolsClickMonitor: Any?
 
     var store: SidebarStore { app.store }
@@ -367,20 +363,18 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
 
     private func layoutPageWindows() { positionHostWindow(shell.convert(shell.page.frame, to: nil)) }
 
-    /// Lays Chromium's windows over the page area (`rectInWindow`): the page's own over all of it,
-    /// or, with DevTools docked, their window over it and the page where their frontend left room.
+    /// Lays the DevTools window, while they are open, over the page area (`rectInWindow`).
     private func positionHostWindow(_ rectInWindow: NSRect) {
         guard let window, !rectInWindow.isEmpty else { return }
         let area = window.convertToScreen(rectInWindow)
-        var page = area
         if let view = devToolsView, let dev = view.window, dev.parent === window {
-            place(dev, at: area, corners: .bottom)
+            place(dev, at: area)
             if let cv = dev.contentView, view.frame != cv.bounds { view.frame = cv.bounds }
-            if let hole = devToolsPlaceholder { page = hole.pageRect(in: area) }
         }
     }
 
-    private func place(_ w: NSWindow, at onScreen: NSRect, corners: AreaCorners) {
+    /// The DevTools window over the page area: square at the top, the window's rounded corners at the bottom.
+    private func place(_ w: NSWindow, at onScreen: NSRect) {
         if w.frame != onScreen { w.setFrame(onScreen, display: true) }
         // Chrome leaves its content view where the title bar ended (22 pt down), which
         // showed as a strip above the page and cut off its bottom.
@@ -398,9 +392,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         if !layer.masksToBounds { layer.masksToBounds = true }
         if layer.cornerRadius != shell.pageCornerRadius { layer.cornerRadius = shell.pageCornerRadius }
         // Chromium's content view is flipped, so its layer's MaxY edge is the bottom.
-        var mask: CACornerMask = []
-        if corners.contains(.bottomLeft) { mask.insert(cv.isFlipped ? .layerMinXMaxYCorner : .layerMinXMinYCorner) }
-        if corners.contains(.bottomRight) { mask.insert(cv.isFlipped ? .layerMaxXMaxYCorner : .layerMaxXMinYCorner) }
+        let mask: CACornerMask = cv.isFlipped ? [.layerMinXMaxYCorner, .layerMaxXMaxYCorner] : [.layerMinXMinYCorner, .layerMaxXMinYCorner]
         if layer.maskedCorners != mask { layer.maskedCorners = mask }
     }
 
@@ -1605,8 +1597,6 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     func browser(_ browser: DriftBrowser, didCreateDevToolsView view: NSView) {
         guard browser === self.browser else { return }
         devToolsView = view
-        devToolsDocked = true
-        devToolsPlaceholder = nil
         devTools.didOpen()
         syncDevToolsWindow()
     }
@@ -1618,50 +1608,19 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         perform(devTools.didClose())
     }
 
-    /// The docked frontend placed the page (also streamed while its splitter is dragged).
-    func browser(_ browser: DriftBrowser, devToolsPageBounds bounds: NSRect) {
-        // Undocked frontends still report bounds (device mode); only setIsDocked changes the dock state.
-        guard browser === self.browser, devToolsDocked, let dev = devToolsView?.window else { return }
-        let size = dev.contentView?.bounds.size ?? NSSize(width: bounds.maxX, height: bounds.maxY)
-        devToolsPlaceholder = DevToolsPlaceholder(bounds: bounds, frontendSize: size)
-        layoutPageWindows()
-    }
-
-    func browser(_ browser: DriftBrowser, devToolsDocked docked: Bool) {
-        guard browser === self.browser else { return }
-        if !docked { devToolsPlaceholder = nil }
-        guard devToolsDocked != docked else { return }
-        devToolsDocked = docked
-        syncDevToolsWindow()
-    }
-
     func browser(_ browser: DriftBrowser, devToolsShowsPanel panel: String) {
         if browser === self.browser { devTools.didShowPanel(panel) }
     }
 
-    /// Hangs the DevTools window on this one over the page area, under the page's own window, or,
-    /// once the frontend's "Undock into separate window" is picked, lets it go as a window of its own.
+    /// Hangs the DevTools window on this one over the page area.
     private func syncDevToolsWindow() {
         guard let window, let dev = devToolsView?.window else { layoutPageWindows(); return }
-        if !devToolsDocked {
-            guard dev.parent === window else { return }
-            window.removeChildWindow(dev)
-            dev.contentView?.isHidden = false
-            dev.alphaValue = 1
-            dev.ignoresMouseEvents = false
-            DevToolsWindowChrome.undock(dev, over: window, pageURL: currentURL)
-            browser?.executeJavaScript(DevToolsWindowChrome.titleBarInsetScript(for: dev), inDevTools: true)
-            layoutPageWindows()
-            dev.makeKeyAndOrderFront(nil)
-            return
-        }
         if dev.parent !== window {
             DevToolsWindowChrome.dock(dev)
             // As the page's window: out of sight while a Peek opens or waits on its tab.
             if openingPeek || isParked || isCard { dev.contentView?.isHidden = true }
             dev.ignoresMouseEvents = isParked || isCard
             window.addChildWindow(dev, ordered: .above)
-            browser?.executeJavaScript(DevToolsWindowChrome.titleBarInsetScript(for: nil), inDevTools: true)
             dev.orderFront(nil)
             // Child windows ignore orderWindow:relativeTo:; re-adding a child puts it above its
             // siblings: the command bar goes over DevTools.
@@ -1687,8 +1646,6 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
 
     private func clearDevTools() {
         devToolsView = nil
-        devToolsPlaceholder = nil
-        devToolsDocked = true
         if let monitor = devToolsClickMonitor { NSEvent.removeMonitor(monitor) }
         devToolsClickMonitor = nil
     }

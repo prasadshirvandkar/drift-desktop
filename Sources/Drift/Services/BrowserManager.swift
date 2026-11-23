@@ -87,7 +87,6 @@ protocol BrowserManagerDelegate: AnyObject {
     /// A DevTools pane appeared or closed; the shell decides whether to show the dock.
     func browserManagerDevToolsChanged()
     /// Chrome's docked frontend moved its page placeholder (streamed while its splitter is dragged).
-    func browserManagerDevToolsPageBoundsChanged()
     /// Chrome-style hosting: page windows appeared/changed; the shell re-attaches and orders them.
     func browserManagerPageWindowsChanged(focus: Bool)
     func browserManagerHandleKey(_ event: NSEvent) -> Bool
@@ -312,8 +311,6 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         rt.historyWork = nil
         if rt.browser.hasDevTools { rt.browser.closeDevTools() }
         devToolsViews[tabID] = nil
-        devToolsPlaceholders[tabID] = nil
-        devToolsDockedState[tabID] = nil
         if visibleTabID == tabID { visibleTabID = nil }
         visibleTabIDs.removeAll { $0 == tabID }
         handOffPermissions(of: tabID, browser: rt.browser)
@@ -1594,8 +1591,6 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     func browserDidCloseDevTools(_ browser: DriftBrowser) {
         guard let id = tabID(of: browser) else { return }
         devToolsViews[id] = nil
-        devToolsPlaceholders[id] = nil
-        devToolsDockedState[id] = nil
         delegate?.browserManagerDevToolsChanged()
         if let rt = runtimes[id] { perform(rt.devTools.didClose(), on: rt) }
     }
@@ -1620,28 +1615,6 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         }
     }
 
-    /// Chrome's docked frontend reported where the page goes (DriftCore DevToolsPlaceholder): `bounds`
-    /// are points with a top-left origin inside a DevTools window whose content measured `frontendSize`.
-    private(set) var devToolsPlaceholders: [UUID: DevToolsPlaceholder] = [:]
-    /// False once the user undocked Chrome's frontend into its own window.
-    private(set) var devToolsDockedState: [UUID: Bool] = [:]
-
-    func browser(_ browser: DriftBrowser, devToolsPageBounds bounds: NSRect) {
-        guard let id = tabID(of: browser) else { return }
-        // Undocked frontends still report bounds (device mode); only setIsDocked changes the dock state.
-        guard devToolsDockedState[id] != false else { return }
-        let size = devToolsViews[id]?.window?.contentView?.bounds.size ?? NSSize(width: bounds.maxX, height: bounds.maxY)
-        devToolsPlaceholders[id] = DevToolsPlaceholder(bounds: bounds, frontendSize: size)
-        delegate?.browserManagerDevToolsPageBoundsChanged()
-    }
-
-    func browser(_ browser: DriftBrowser, devToolsDocked docked: Bool) {
-        guard let id = tabID(of: browser) else { return }
-        if !docked { devToolsPlaceholders[id] = nil }
-        guard devToolsDockedState[id] != docked else { return }
-        devToolsDockedState[id] = docked
-        delegate?.browserManagerDevToolsChanged()
-    }
 
     func browser(_ browser: DriftBrowser, devToolsShowsPanel panel: String) {
         guard let id = tabID(of: browser) else { return }

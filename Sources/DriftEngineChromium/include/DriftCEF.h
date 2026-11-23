@@ -92,11 +92,6 @@ DRIFT_ENGINE_EXPORT
 - (void)browser:(DriftBrowser *)browser didCreateDevToolsView:(NSView *)view;
 /// The DevTools browser closed (either mode).
 - (void)browserDidCloseDevTools:(DriftBrowser *)browser;
-/// Chrome's docked DevTools frontend placed the page: `bounds` are points with a
-/// top-left origin inside the DevTools window's content view (setInspectedPageBounds).
-- (void)browser:(DriftBrowser *)browser devToolsPageBounds:(NSRect)bounds;
-/// Chrome's DevTools frontend docked (YES) or undocked into its own window (NO).
-- (void)browser:(DriftBrowser *)browser devToolsDocked:(BOOL)docked;
 /// Reserved shortcuts, before the page sees the key. Return YES to consume.
 - (BOOL)browser:(DriftBrowser *)browser handleKeyEvent:(NSEvent *)event;
 /// Keys the page did not handle (Chrome gives the page first chance at

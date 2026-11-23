@@ -293,9 +293,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             self.positionDevToolsWindow(rect, tab: id)
         }
         shell.onPaneFrames = { [weak self] frames in self?.positionPageWindows(frames) }
-        // Only an embedded page is cut off by the window; one in its own window would show past it.
+        // The page in its card is cut off by the window.
         shell.pageBesideLibrary = { [weak self] in
-            guard let self, EmbeddedPages.isEnabled, sidebarUI.libraryPage != nil || sidebarUI.libraryReveal != nil else { return nil }
+            guard let self, sidebarUI.libraryPage != nil || sidebarUI.libraryReveal != nil else { return nil }
             return .init(tabSidebar: libraryShowedSidebar ? nil : CGFloat(store.prefs.sidebarWidth))
         }
         shell.onAnimatePaneFrames = { [weak self] frames, d, timing in self?.animatePageWindows(to: frames, duration: d, timing: timing) }
@@ -1459,7 +1459,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             if depth < 4 { for sub in v.subviews { s += tree(sub, depth + 1) } }
             return s
         }
-        var out = "embedded pages (enabled=\(EmbeddedPages.isEnabled)) key=\(window?.isKeyWindow ?? false) fr=\(String(describing: window?.firstResponder))\n"
+        var out = "embedded pages key=\(window?.isKeyWindow ?? false) fr=\(String(describing: window?.firstResponder))\n"
         for c in shell.paneCards { out += "card \(c.tabID.uuidString.prefix(8)) \(c.frame)\n" + tree(c.webArea, 1) }
         return out
     }
@@ -1469,7 +1469,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// the page reported focus, which selects its pane, and the URL meant for the empty pane
     /// opened as a new tab. A page window never had that: it was a window of its own.
     private func releaseUnfocusedEmbeddedPage() {
-        guard EmbeddedPages.isEnabled, let window, let responder = window.firstResponder as? NSView,
+        guard let window, let responder = window.firstResponder as? NSView,
               NSStringFromClass(type(of: responder)) == "RenderWidgetHostViewCocoa" else { return }
         let focused = browsers.visibleTabID.flatMap { browsers.runtime(for: $0)?.pageViews } ?? []
         // The extension side panel's page keeps the keys it has.
@@ -1577,27 +1577,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         }
         raiseOverlayPanels()
         positionPageWindows(lastPaneFrames)
-    }
-
-    /// The docked frontend moved its placeholder (also streamed while its splitter is dragged).
-    func browserManagerDevToolsPageBoundsChanged() {
-        positionPageWindows(lastPaneFrames)
-        if Self.devToolsLogEnabled, devToolsTreeDumps < 2 {
-            devToolsTreeDumps += 1
-            if let dev = browsers.visibleDevToolsWindow { devToolsLog("devtools win \(dev.windowNumber) style \(dev.styleMask.rawValue) close=\(buttonState(dev)) opaque=\(dev.isOpaque)\n" + viewTree(dev.contentView)) }
-            if let panel = overlayPanel { devToolsLog("overlay \(panel.windowNumber) style \(panel.styleMask.rawValue) frame \(panel.frame)\n" + viewTree(panel.contentView, max: 1)) }
-        }
-    }
-    private var devToolsTreeDumps = 0
-    private func buttonState(_ w: NSWindow) -> String {
-        guard let b = w.standardWindowButton(.closeButton) else { return "none" }
-        return "hidden=\(b.isHidden) alpha=\(b.alphaValue) frame=\(b.frame) superHidden=\(b.superview?.isHidden ?? false)"
-    }
-    private func viewTree(_ v: NSView?, depth: Int = 0, max: Int = 3) -> String {
-        guard let v else { return "(nil)\n" }
-        var s = String(repeating: "  ", count: depth) + "\(type(of: v)) \(v.frame) hidden=\(v.isHidden)\n"
-        if depth < max { for sub in v.subviews { s += viewTree(sub, depth: depth + 1, max: max) } }
-        return s
     }
 
     private func attachDevToolsWindow(_ w: NSWindow, tab: UUID) {
@@ -2486,7 +2465,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// Library's, so the Library lands at its width with nothing left to resize.
     private func setLibraryReveal(_ r: CGFloat) {
         // Embedded pages keep their size under their cards until the swipe lands.
-        if sidebarUI.libraryReveal == nil, EmbeddedPages.isEnabled { shell.freezePages() }
+        if sidebarUI.libraryReveal == nil { shell.freezePages() }
         sidebarUI.libraryReveal = r
         shell.sidebarWidth = LibrarySwipe.sidebarWidth(reveal: r, base: sidebarUI.libraryRevealBase, library: sidebarUI.libraryRevealWidth)
     }

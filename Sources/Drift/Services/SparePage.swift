@@ -36,8 +36,6 @@ final class SparePage: NSObject, @preconcurrency DriftBrowserDelegate {
     func devToolsHostView(for browser: DriftBrowser) -> NSView? { nil }
     func browser(_ browser: DriftBrowser, didCreateDevToolsView view: NSView) {}
     func browserDidCloseDevTools(_ browser: DriftBrowser) {}
-    func browser(_ browser: DriftBrowser, devToolsPageBounds bounds: NSRect) {}
-    func browser(_ browser: DriftBrowser, devToolsDocked docked: Bool) {}
     func browser(_ browser: DriftBrowser, handleKeyEvent event: NSEvent) -> Bool { false }
     func browser(_ browser: DriftBrowser, handleUnhandledKeyEvent event: NSEvent) -> Bool { false }
     func browser(_ browser: DriftBrowser, didUpdateDownload download: DriftDownloadInfo) {}

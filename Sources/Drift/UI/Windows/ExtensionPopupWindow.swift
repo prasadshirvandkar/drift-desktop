@@ -421,8 +421,6 @@ final class ExtensionPageWindow: NSWindow, NSWindowDelegate, @preconcurrency Dri
     func devToolsHostView(for browser: DriftBrowser) -> NSView? { nil }
     func browser(_ browser: DriftBrowser, didCreateDevToolsView view: NSView) {}
     func browserDidCloseDevTools(_ browser: DriftBrowser) {}
-    func browser(_ browser: DriftBrowser, devToolsPageBounds bounds: NSRect) {}
-    func browser(_ browser: DriftBrowser, devToolsDocked docked: Bool) {}
     func browser(_ browser: DriftBrowser, handleKeyEvent event: NSEvent) -> Bool {
         if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "w" { close(); return true }
         return app.handleReservedKey(event)
