@@ -162,7 +162,6 @@ final class KeyBindingRegistry {
             KeyAction(id: "newSpace", name: "New Space…", section: .file, shortcuts: [], triggers: ["space"]),
             // Arc: File ▸ New Profile, the dialog Set Profile ▸ New Profile… opens (#279).
             KeyAction(id: "newProfile", name: "New Profile", section: .file, shortcuts: [], triggers: ["profile"]),
-            // Arc's command bar: New Boost, the open site's boost.
             // Arc: File ▸ New Easel ⌃⇧E.
             KeyAction(id: "closeWindow", name: "Close Window", section: .file, shortcuts: [Shortcut("w", cmdShift)], inCommandBar: false),
             KeyAction(id: "closeTab", name: "Close Tab", section: .file, shortcuts: [Shortcut("w", cmd)], triggers: ["close", "archive tab"]),
@@ -274,7 +273,6 @@ final class KeyBindingRegistry {
             // Drift's own: one plain-text page kept in Drift (NotesPage), opened in a tab.
             KeyAction(id: "openNotes", name: "Notes", section: .window, shortcuts: [Shortcut("n", cmdOpt)],
                       triggers: ["notes", "note", "scratchpad", "textarea", "jot", "text"], symbol: "note.text"),
-            // Arc: Window ▸ View Boosts….
             // Arc: Window ▸ View Easels….
             // Arc: Window ▸ View Media….
             // Arc: Window ▸ Stay On Top.

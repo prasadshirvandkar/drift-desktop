@@ -1500,7 +1500,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// Shows the focused tab's DevTools window in the shell's dock, right of the page, and hides
     /// the other tabs'.
     func browserManagerDevToolsChanged() {
-        BoostEditorController.shared.devToolsChanged()
         guard window != nil else { return }
         let visible = browsers.visibleDevToolsWindow
         let shown = browsers.visibleDevToolsWindows
@@ -3079,125 +3078,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         guard let certificates = b.sslStatus()?.certificates, !certificates.isEmpty else { return }
         CertificateWindow.show(certificates, host: host, over: window)
     }
-
-    // MARK: Boosts
-
-    /// Arc's New Boost: the open site's boost (made if it has none) in the editor beside the page.
-    func openBoostEditor() {
-        guard let window, let url = selectedTabID.flatMap({ store.item($0)?.tab?.url }),
-              let boost = BoostStore.shared.boostForSite(of: url) else { showToast("Boosts Work on Websites"); return }
-        BoostEditorController.shared.open(boost, over: window, page: .init(
-            zap: { [weak self] on in self?.setZapping(on) },
-            pick: { [weak self] on in self?.setPicking(on) },
-            toggleDevTools: { [weak self] in self?.browsers.runDevTools(.toggle) },
-            devToolsOpen: { [weak self] in self?.browsers.visibleTabHasDevTools ?? false },
-            reload: { [weak self] in self?.currentBrowser?.reload() }))
-    }
-
-    /// The code panel's eyedropper (BoostPicker): the page outlines the element under the pointer
-    /// and the ones like it, and holds a click; Drift polls for it and offers Arc's menu there. The
-    /// poll puts the picker back after a navigation.
-    /// Testing without the pointer (drift://debug?boostPick=1|0|copyThis|copyRelated|zapRelated):
-    /// on (answering the menu with that action) or off.
-    func debugPick(_ value: String) {
-        pickAnswer = BoostPicker.Action(rawValue: value)
-        setPicking(value != "0")
-    }
-
-    private func setPicking(_ on: Bool) {
-        pickTimer?.invalidate()
-        pickTimer = nil
-        pickBrowser?.executeJavaScript(BoostPicker.stopExpression)
-        pickBrowser = nil
-        guard on, let b = currentBrowser else { return }
-        pickBrowser = b
-        b.executeJavaScript(BoostPicker.script)
-        let t = Timer(timeInterval: 0.15, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.pollPick() } }
-        RunLoop.main.add(t, forMode: .common)
-        pickTimer = t
-    }
-
-    private func pollPick() {
-        guard let b = pickBrowser else { return }
-        guard b === currentBrowser else { setPicking(false); BoostEditorController.shared.stopPicking(); return }
-        let expression = BoostPicker.script + ";" + BoostPicker.takeExpression
-        guard let data = try? JSONSerialization.data(withJSONObject: ["expression": expression, "returnByValue": true]),
-              let params = String(data: data, encoding: .utf8) else { return }
-        b.sendDevToolsMethod("Runtime.evaluate", params: params) { [weak self, weak b] result, _ in
-            MainActor.assumeIsolated {
-                let o = result.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
-                guard let self, let b, b === self.pickBrowser,
-                      let pick = BoostPicker.parse((o?["result"] as? [String: Any])?["value"] as? String ?? "") else { return }
-                self.offerPick(pick, on: b)
-            }
-        }
-    }
-
-    /// Arc's menu after a click with the picker: copy this element's selector, or the related
-    /// ones', or zap them all.
-    private func offerPick(_ pick: BoostPicker.Pick, on b: DriftBrowser) {
-        DriftLog.note("boost pick this=\(pick.this) related=\(pick.related) (\(pick.relatedCount))")
-        defer { b.executeJavaScript(BoostPicker.resumeExpression) }
-        if let answer = pickAnswer { runPick(answer, pick); return }
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        for action in BoostPicker.Action.allCases {
-            let item = BlockMenuItem(title: action.title) { [weak self] in self?.runPick(action, pick) }
-            item.isEnabled = action.isEnabled(for: pick)
-            menu.addItem(item)
-        }
-        let view = b.containerView
-        let p = pick.point(inViewWidth: view.bounds.width)
-        menu.popUp(positioning: nil, at: NSPoint(x: p.x, y: view.isFlipped ? p.y : view.bounds.height - p.y), in: view)
-    }
-
-    private func runPick(_ action: BoostPicker.Action, _ pick: BoostPicker.Pick) {
-        guard action.isEnabled(for: pick) else { return }
-        let selector = action.selector(for: pick)
-        switch action {
-        case .copyThis, .copyRelated:
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(selector, forType: .string)
-            DriftLog.note("boost pick copied \(selector)")
-        case .zapRelated:
-            BoostEditorController.shared.addZapped([selector])
-        }
-    }
-
-    /// Zap: the page outlines what's under the pointer, and a click hides it and keeps a selector
-    /// for it; when Zap ends the selectors go into the boost.
-    /// Testing without the pointer (drift://debug?boostZap=1|0): Zap on or off, as its button does.
-    func debugZap(_ on: Bool) { setZapping(on) }
-
-    private func setZapping(_ on: Bool) {
-        guard let b = currentBrowser else { return }
-        if on { b.executeJavaScript(Self.zapScript); return }
-        b.sendDevToolsMethod("Runtime.evaluate", params: #"{"expression":"(()=>{const z=window.__driftZap;if(!z)return '[]';z.stop();return JSON.stringify(z.hidden)})()","returnByValue":true}"#) { result, _ in
-            MainActor.assumeIsolated {
-                let o = result.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
-                let text = (o?["result"] as? [String: Any])?["value"] as? String ?? "[]"
-                let selectors = (try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String]) ?? []
-                BoostEditorController.shared.addZapped(selectors)
-            }
-        }
-    }
-
-    private var pickTimer: Timer?
-    private weak var pickBrowser: DriftBrowser?
-    private var pickAnswer: BoostPicker.Action?
-
-    static let zapScript = """
-    (()=>{if(window.__driftZap)return;const hidden=[];let over=null;
-    const sel=e=>{if(e.id)return '#'+CSS.escape(e.id);const p=[];for(let n=e;n&&n.nodeType===1&&n!==document.body&&p.length<5;n=n.parentElement){
-    if(n.id){p.unshift('#'+CSS.escape(n.id));break}let i=1;for(let s=n.previousElementSibling;s;s=s.previousElementSibling)if(s.tagName===n.tagName)i++;
-    p.unshift(n.tagName.toLowerCase()+':nth-of-type('+i+')')}return (p[0]&&p[0][0]==='#'?'':'body > ')+p.join(' > ')};
-    const mark=e=>{if(over)over.style.outline=over.__driftOutline||'';over=e;if(e){e.__driftOutline=e.style.outline;e.style.outline='2px solid #ff3b30'}};
-    const page=t=>t===document.body||t===document.documentElement;
-    const move=ev=>mark(page(ev.target)?null:ev.target);
-    const click=ev=>{ev.preventDefault();ev.stopPropagation();const t=ev.target;if(page(t))return;mark(null);hidden.push(sel(t));t.style.display='none'};
-    document.addEventListener('mouseover',move,true);document.addEventListener('click',click,true);
-    window.__driftZap={hidden,stop(){document.removeEventListener('mouseover',move,true);document.removeEventListener('click',click,true);mark(null);delete window.__driftZap}}})()
-    """
 
     // MARK: Arc parity (docs/arc-parity.md)
 

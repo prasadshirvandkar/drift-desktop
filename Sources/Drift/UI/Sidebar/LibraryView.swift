@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 /// The Library's pages Drift has, in the order of Arc's rail (which also lists Easels and Boosts).
 enum LibraryPage: String, CaseIterable {
-    case media, downloads, easels, spaces, boosts, archive, notes
+    case media, downloads, easels, spaces, archive, notes
 
     /// The pages on the rail: Drift has no Media, Easels or Boosts. Notes isn't a page of the
     /// Library: its button opens the Notes page (https://notes.drift/) in a tab.
@@ -16,7 +16,6 @@ enum LibraryPage: String, CaseIterable {
         case .downloads: "Downloads"
         case .easels: "Easels"
         case .spaces: "Spaces"
-        case .boosts: "Boosts"
         case .archive: "Archived Tabs"
         case .notes: "Notes"
         }
@@ -27,7 +26,6 @@ enum LibraryPage: String, CaseIterable {
         case .downloads: "arrow.down.circle"
         case .easels: "pencil.and.scribble"
         case .spaces: "square.on.square"
-        case .boosts: "paintbrush.pointed"
         case .archive: "archivebox"
         case .notes: "note.text"
         }
@@ -36,7 +34,6 @@ enum LibraryPage: String, CaseIterable {
         switch self {
         case .media: "photo.fill.on.rectangle.fill"
         case .easels, .notes: symbol
-        case .boosts: "paintbrush.pointed.fill"
         default: symbol + ".fill"
         }
     }
@@ -45,7 +42,6 @@ enum LibraryPage: String, CaseIterable {
         case .media: "Search Media…"
         case .downloads: "Search Downloads…"
         case .easels: "Search Easels…"
-        case .boosts: "Search Boosts…"
         default: "Search Archive…"
         }
     }
@@ -137,8 +133,6 @@ final class LibraryView: NSView {
         spaces?.accent = accent
         rail.colors = SidebarColors(palette)
         // Light themes: Arc's switch is the folder's shaded dark with a tinted-light knob.
-        list.switchTint = palette.isDark ? NSColor.white.withAlphaComponent(0.85) : NSColor(palette.folderTint)
-        list.switchKnob = palette.isDark ? NSColor(white: 0.15, alpha: 1) : NSColor(palette.folderFill)
         list.colors = SidebarColors(palette)
     }
 
@@ -320,7 +314,6 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         case header(String)
         case media([MediaLibrary.File])
         case easels([EaselEntry])
-        case boost(Boost)
         case download(DownloadHistory.Listed)
         case archived(ArchivedItem)
     }
@@ -331,9 +324,6 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
     var onEscape: () -> Void = {}
     var page: LibraryPage { didSet { if page != oldValue { field.stringValue = ""; query = ""; field.placeholderString = page.searchPrompt; if filtering { filtering = false }; reload(); needsLayout = true } } }
     var colors = SidebarColors() { didSet { if colors != oldValue { refresh(); table.reloadData() } } }
-    /// A boost's switch (Arc: the theme's dark shade, a light knob).
-    var switchTint = NSColor.controlAccentColor
-    var switchKnob = NSColor.white
     private var query = ""
     private var rows: [Row] = []
     private var mediaHiddenObserver: NSObjectProtocol?
@@ -429,7 +419,6 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
             _ = DownloadHistory.shared.live
             _ = DownloadHistory.shared.thumbnails.count
             _ = MediaScanner.shared.files
-            _ = BoostStore.shared.boosts
             _ = store.settings.mediaLibraryEnabled
             _ = store.settings.mediaFolders
         } onChange: { [weak self] in
@@ -486,13 +475,6 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
             // Arc's empty Easels page: "Out of ideas!"
             empty.show(symbol: "pencil.and.scribble", title: all.isEmpty ? "Out of ideas!" : "No matches",
                        detail: all.isEmpty ? "Choose File ▸ New Easel to create a new Easel." : nil)
-        case .boosts:
-            let all = BoostStore.shared.boosts
-            let shown = needle.isEmpty ? all : all.filter { $0.name.lowercased().contains(needle) || $0.host.contains(needle) }
-            out = shown.sorted { $0.host < $1.host }.map { .boost($0) }
-            // Arc's empty Boosts page.
-            empty.show(symbol: "paintbrush.pointed", title: all.isEmpty ? "Nothing Boosted Yet!" : "No matches",
-                       detail: all.isEmpty ? "Type “New Boost” in the command bar on any site to make your own." : nil)
         case .spaces, .notes:
             break
         case .archive:
@@ -749,17 +731,6 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
             v.identifier = .init("header")
             v.show(label, ink: colors.isDark ? .white : .black)
             return v
-        case .boost(let b):
-            let v = tableView.makeView(withIdentifier: .init("boost"), owner: nil) as? BoostRowCell ?? BoostRowCell()
-            v.identifier = .init("boost")
-            v.show(b, icon: boostIcon(b), ink: colors.isDark ? .white : .black,
-                   hoverFill: colors.hoverFill, tint: switchTint, knob: switchKnob)
-            v.open = { [store, actions] in
-                // Opens the site, where the boost shows.
-                _ = store.createTab(url: "https://\(b.host)/", select: true)
-                actions.closeLibrary()
-            }
-            return v
         case .easels(let entries):
             let v = tableView.makeView(withIdentifier: .init("easels"), owner: nil) as? EaselRowCell ?? EaselRowCell()
             v.identifier = .init("easels")
@@ -817,18 +788,6 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         }
     }
 
-    /// The boost's site icon: the site's own, else that of a tab on it (icons are kept per page).
-    private func boostIcon(_ b: Boost) -> NSImage? {
-        if let i = favicons.image(for: "https://\(b.host)/") { return i }
-        let key = store.allTabs().lazy.compactMap { $0.tab }.first { t in
-            guard let host = URL(string: t.url)?.host?.lowercased() else { return false }
-            return host == b.host || host.hasSuffix("." + b.host)
-        }?.faviconKey
-        if let i = favicons.image(forKey: key) { return i }
-        // Never shown in a tab here: fetch the site's own icon, then draw the row again.
-        SiteIconLoader.shared.load(host: b.host, into: favicons) { [weak self] in self?.table.reloadData() }
-        return nil
-    }
 }
 
 extension LibraryListView: NSMenuDelegate {
@@ -839,11 +798,6 @@ extension LibraryListView: NSMenuDelegate {
         guard rows.indices.contains(row) else { return }
         switch rows[row] {
         case .header, .media, .easels: break
-        case .boost(let b):
-            // Arc 1.172.1: Rename (in place) and Delete.
-            let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? BoostRowCell
-            MenuItems.add(menu, "Rename") { cell?.beginRename() }
-            MenuItems.add(menu, "Delete") { BoostStore.shared.delete(b.id) }
         case .archived(let e):
             let actions = actions, store = store
             MenuItems.add(menu, "Restore") { actions.restoreArchived(e.id) }

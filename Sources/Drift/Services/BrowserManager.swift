@@ -1344,7 +1344,6 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         if committed, id == visibleTabID { Perf.phase("firstPageCommitted") }
         if committed {
             shareTheme(id, with: browser)
-            applyBoost(to: browser, clearing: false)
             if let css = store.cookieBannerCSS(item: id) { adopt(css, as: "__driftCookieBanners", in: browser) }
         }
         delegate?.browserManagerDidUpdate(id)
@@ -1357,26 +1356,6 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         let systemDark = NSApp?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         guard let css = store.themeDataCSS(item: id, systemDark: systemDark) else { return }
         adopt(css, as: "__driftArcTheme", in: browser)
-    }
-
-    /// Arc's Boosts: the site's boost for this page (set by the app; BoostStore), nil for none.
-    static var boostFor: ((String) -> (css: String, js: String)?)?
-
-    /// The page's boost: its stylesheet adopted like the theme data, its script run in the page.
-    /// An emptied boost clears what an earlier one adopted.
-    func applyBoost(to browser: DriftBrowser, clearing: Bool = true) {
-        let boost = Self.boostFor?(browser.currentURL)
-        // A new document has nothing adopted: no call unless there is a boost to put on it.
-        guard boost != nil || clearing else { return }
-        adopt(boost?.css ?? "", as: "__driftBoost", in: browser)
-        if let js = boost?.js, !js.isEmpty { browser.executeJavaScript(js) }
-    }
-
-    /// Every page on `host` gets its boost again (the editor's changes, live).
-    func reapplyBoosts(host: String) {
-        for rt in runtimes.values where URL(string: rt.browser.currentURL)?.host.map(Boost.siteHost).map({ $0 == host || $0.hasSuffix("." + host) }) == true {
-            applyBoost(to: rt.browser)
-        }
     }
 
     /// A stylesheet adopted by the page's document from Drift's world, kept under `name` there so a

@@ -633,8 +633,6 @@ public struct AppSettings: Codable, Equatable {
     public var allowAppleEventsJavaScript: Bool = false
     /// Arc's Settings ▸ Advanced "Allow window dragging from the top of webpages" (PageTopDrag), on by default.
     public var pageTopWindowDrag: Bool = true
-    /// Arc's Settings ▸ Advanced "Enable Boosts on websites you visit", on by default.
-    public var boostsEnabled: Bool = false  // Drift has no Boosts
     /// Arc's Settings ▸ General ▸ Previews: hovering a Gmail favorite shows its unread mail.
     public var favoritePreviews: Bool = true
     /// Drift's addition (PR #267, Dia-like): the open favorite's rim takes its logo's colours.
@@ -930,7 +928,6 @@ extension AppSettings {
         blockCookieBanners = try c.decodeIfPresent(Bool.self, forKey: .blockCookieBanners) ?? false
         allowAppleEventsJavaScript = false  // not a Drift feature
         pageTopWindowDrag = try c.decodeIfPresent(Bool.self, forKey: .pageTopWindowDrag) ?? true
-        boostsEnabled = false  // not a Drift feature
         favoritePreviews = try c.decodeIfPresent(Bool.self, forKey: .favoritePreviews) ?? true
         favoriteLogoOutline = false  // not a Drift feature
         liveCalendar = try c.decodeIfPresent(Bool.self, forKey: .liveCalendar) ?? true

@@ -79,10 +79,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             }
             return nil
         }
-        // The Boost editor's All Boosts…: Library ▸ Boosts.
-        NotificationCenter.default.addObserver(forName: .driftShowBoostsLibrary, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.main.showLibrary(.boosts) }
-        }
         NotificationCenter.default.addObserver(forName: .driftKeyBindingsChanged, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.buildMenus() }
         }
@@ -101,14 +97,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let startOnNewTab = LaunchStart.startsOnNewTab(enabled: store.settings.startOnNewTab, launch: launch)
         DriftLog.note("launch: \(launch)\(startOnNewTab ? ", on a new tab" : "")")
         if startOnNewTab { store.selectTab(nil, window: store.activeWindowID) }
-        // Arc's Boosts: each page on a boosted site gets its boosts; an edit shows at once.
-        BrowserManager.boostFor = { [store] url in
-            guard store.settings.boostsEnabled else { return nil }
-            let boosts = Boost.applying(to: url, from: BoostStore.shared.boosts)
-            guard !boosts.isEmpty else { return nil }
-            return (boosts.map(\.stylesheet).joined(separator: "\n"), boosts.map(\.js).filter { !$0.isEmpty }.joined(separator: ";\n"))
-        }
-        BoostStore.changed = { [weak self] host in for m in self?.mainWindows ?? [] { m.browsers.reapplyBoosts(host: host) } }
         mainWindows = store.prefs.windows.map { MainWindowController(app: self, session: $0) }
         followKeyWindow()
         observeFlippingRows()
@@ -1060,11 +1048,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if dict["calendarPreview"] != nil, let w = main.window { FavoritePreviewCard.shared.demoCalendar(in: w); return }
             // previewDismiss=1: the card goes, as when the pointer leaves it.
             if dict["previewDismiss"] != nil { FavoritePreviewCard.shared.dismiss(animated: false); return }
-            // boostZap=1|0: Boost editor's Zap on or off for the open page.
-            if let z = dict["boostZap"] { main.debugZap(z == "1"); return }
-            // boostPick=1|0|copyThis|copyRelated|zapRelated: the code panel's eyedropper on (the
-            // menu answered with that action) or off.
-            if let p = dict["boostPick"] { main.debugPick(p); return }
             // captureToEasel=1: the page's screenshot, then the capture menu's New Easel.
             if let how = dict["captureToEasel"] { main.debugCaptureToEasel(send: how == "send"); return }
             // mcpAnswer=allow|deny: answers MCP's open "Let … use Drift?" prompt (test copies).
@@ -2155,7 +2138,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "newSpace": main.showSpaceEditor(space: nil)
         case "newProfile": if !main.isIncognito, let w = main.window { main.showNewProfileDialog(over: w) }
         case "share": main.shareSelectedPage()
-        case "newBoost": main.openBoostEditor()
         case "newEasel": break
         case "editSpace": if !main.isStandalone { main.showSpaceEditor(space: store.focusedSpace) }
         case "changeProfile": if !main.isStandalone { main.showChangeProfileDialog(forSpace: store.focusedSpace.id) }
@@ -2253,7 +2235,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "openNotes": main.openNotes()
         case "viewMedia": main.showLibrary(.media)
         case "viewEasels": break
-        case "viewBoosts": main.showLibrary(.boosts)
         case "goBack": main.goBack()
         case "goForward": main.currentBrowser?.goForward()
         case "pinTab": if let c = current, !main.isBlank { store.togglePinned(c) }
