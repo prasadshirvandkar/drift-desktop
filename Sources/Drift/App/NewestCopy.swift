@@ -94,11 +94,12 @@ enum NewestCopy {
         return alert.runModal(over: nil)
     }
 
-    private static func profileOwner() -> NSRunningApplication? {
+    /// The other running Drift that holds this data folder's Chromium profile, if any.
+    static func profileOwner() -> NSRunningApplication? {
         let lock = AppPaths.chromiumCache.appendingPathComponent("SingletonLock").path
         guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: lock),
               let pid = target.split(separator: "-").last.flatMap({ pid_t($0) }), pid != getpid(),
-              let app = NSRunningApplication(processIdentifier: pid),
+              kill(pid, 0) == 0, let app = NSRunningApplication(processIdentifier: pid),
               app.bundleIdentifier == Bundle.main.bundleIdentifier else { return nil }
         return app
     }

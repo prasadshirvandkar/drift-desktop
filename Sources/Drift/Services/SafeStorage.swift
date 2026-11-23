@@ -96,11 +96,11 @@ enum SafeStorage {
     /// and lose everything this migration re-encrypts.
     private static var frameworkUsesDriftItem: Bool {
         guard let url = Bundle.main.privateFrameworksURL?
-                .appendingPathComponent("Chromium Embedded Framework.framework/Chromium Embedded Framework"),
+                .appendingPathComponent("Drift Framework.framework/Drift Framework"),
               let data = try? Data(contentsOf: url, options: .alwaysMapped) else { return false }
         let name = Array("\(service)\0".utf8)
         let found = data.withUnsafeBytes { memmem($0.baseAddress, $0.count, name, name.count) != nil }
-        if !found { NSLog("Drift: Chromium Embedded Framework does not use \(service); run scripts/fetch-cef.sh") }
+        if !found { NSLog("Drift: the engine does not use \(service); run scripts/fetch-engine.sh") }
         return found
     }
 

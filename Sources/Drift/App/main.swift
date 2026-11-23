@@ -22,10 +22,10 @@ MainActor.assumeIsolated {
     NewestCopy.replaceOlderRunningCopy()
 
     // Passwords and cookies staged by the import go into the profile while no
-    // Chromium has it open: before initializing, and only when no other Drift runs.
-    // The run loop has not started, so the list can still hold a Drift that just quit.
-    let me = ProcessInfo.processInfo.processIdentifier
-    let profileIsFree = !NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").contains(where: { $0.processIdentifier != me && kill($0.processIdentifier, 0) == 0 })
+    // Chromium has it open: before initializing, and only when no other Drift holds this
+    // data folder (its SingletonLock). Another Drift on another folder (a DRIFT_DATA_DIR copy,
+    // a second install's) leaves it free.
+    let profileIsFree = NewestCopy.profileOwner() == nil
     DriftLog.startSession(owner: profileIsFree)
     // Cookies and passwords move from the mock keychain to Drift's Keychain item first,
     // staged imports included, so everything below writes with the key Chromium reads.
@@ -47,7 +47,7 @@ MainActor.assumeIsolated {
 
     // Chromium's language follows macOS as in Chrome and Arc: it picks the voice for speech
     // without a lang (#167), Chromium's own pages and dialogs, and pages' default date format.
-    let framework = Bundle.main.privateFrameworksURL?.appendingPathComponent("Chromium Embedded Framework.framework")
+    let framework = Bundle.main.privateFrameworksURL?.appendingPathComponent("Drift Framework.framework")
     let locale = ChromiumLocale.pick(available: framework.flatMap { Bundle(url: $0) }?.localizations ?? [],
                                      preferredLanguages: Locale.preferredLanguages)
     DriftLog.note("chromium locale: \(locale ?? "en-US (default)") for \(Locale.preferredLanguages.prefix(3).joined(separator: ","))")
@@ -67,7 +67,7 @@ MainActor.assumeIsolated {
     }
     if !started {
         let alert = AppDialog(title: "Drift could not start Chromium",
-                              message: "Chromium Embedded Framework failed to initialize. See \(AppPaths.log.path).")
+                              message: "Chromium failed to initialize. See \(AppPaths.log.path).")
         alert.runModal()
         exit(1)
     }
