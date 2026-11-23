@@ -16,6 +16,8 @@ struct PageChatEntry: Equatable {
     var steps: [String] = []
     /// What the answer's citations point at: [n] is element n - 1.
     var sources: [PageChatSource] = []
+    /// Questions the reader might ask next, offered under the last answer.
+    var followUps: [String] = []
 
     /// Nothing to show yet: the page is being read, or the model is thinking.
     var pending: Bool { phase == .reading || phase == .thinking }
@@ -36,6 +38,8 @@ final class PageChatView: NSView, NSTextViewDelegate {
     var onRetry: () -> Void = {}
     /// Regenerate on the last answer.
     var onRegenerate: () -> Void = {}
+    /// A suggested follow-up clicked.
+    var onFollowUp: (String) -> Void = { _ in }
     /// A question edited and sent again: its index in the entries and the new text.
     var onResend: (Int, String) -> Void = { _, _ in }
     /// A citation clicked in an answer: the answer's index in the entries, and the citation's number.
@@ -259,6 +263,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
             b.onResize = { [weak self] in self?.messagesResized() }
             b.onRetry = { [weak self] in self?.onRetry() }
             b.onRegenerate = { [weak self] in self?.onRegenerate() }
+            b.onFollowUp = { [weak self] q in self?.onFollowUp(q) }
             b.onEdit = { [weak self, weak b] in
                 guard let self, let b, let i = self.bubbles.firstIndex(where: { $0 === b }) else { return }
                 self.beginEditing(i)
@@ -587,6 +592,8 @@ final class PageChatBubble: NSView {
     var onCite: (Int) -> Void = { _ in } { didSet { answer.onCite = onCite } }
     var onRegenerate: () -> Void = {}
     var onEdit: () -> Void = {}
+    var onFollowUp: (String) -> Void = { _ in }
+    private var followUpButtons: [NSButton] = []
     /// The last message, with nothing arriving: its answer can be regenerated.
     var isLast = false { didSet { if isLast != oldValue { render(from: entry) } } }
     private let regenerateButton = NSButton()
@@ -662,6 +669,51 @@ final class PageChatBubble: NSView {
     }
 
     @objc private func regeneratePressed() { onRegenerate() }
+
+    private var showsFollowUps: Bool { entry.role == .assistant && isLast && entry.phase == .done && !entry.followUps.isEmpty }
+
+    /// The suggested follow-ups under the last answer, once it's done: they come in one after
+    /// another, each a moment after the last.
+    private func syncFollowUps(animate: Bool) {
+        let wanted = showsFollowUps ? entry.followUps : []
+        guard wanted != followUpButtons.compactMap(\.toolTip) else { return }
+        followUpButtons.forEach { $0.removeFromSuperview() }
+        followUpButtons = wanted.enumerated().map { i, q in
+            let b = NSButton(title: q, target: self, action: #selector(followUpPressed(_:)))
+            b.isBordered = false
+            b.wantsLayer = true
+            b.layer?.cornerRadius = 12
+            b.layer?.cornerCurve = .continuous
+            b.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(dark ? 0.18 : 0.09).cgColor
+            b.image = NSImage(systemSymbolName: "arrow.turn.down.right", accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))
+            b.imagePosition = .imageLeading
+            b.imageHugsTitle = true
+            b.contentTintColor = .controlAccentColor
+            b.attributedTitle = NSAttributedString(string: " " + q, attributes: [
+                .font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.controlAccentColor])
+            (b.cell as? NSButtonCell)?.lineBreakMode = .byTruncatingTail
+            b.toolTip = q
+            b.tag = i
+            b.setAccessibilityIdentifier("pageChat.followUp.\(i)")
+            addSubview(b)
+            if animate {
+                b.alphaValue = 0
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.06 * Double(i)) { [weak b] in
+                    guard let b else { return }
+                    b.alphaValue = 1
+                    PageChatAnimation.enter(b)
+                }
+            }
+            return b
+        }
+        needsLayout = true
+    }
+
+    @objc private func followUpPressed(_ sender: NSButton) {
+        guard entry.followUps.indices.contains(sender.tag) else { return }
+        onFollowUp(entry.followUps[sender.tag])
+    }
     @objc private func editPressed() { onEdit() }
 
     override func updateTrackingAreas() {
@@ -714,6 +766,7 @@ final class PageChatBubble: NSView {
             show(note, entry.phase == .stopped)
             show(copyButton, showsCopy)
             show(regenerateButton, showsRegenerate)
+            syncFollowUps(animate: animate)
             answer.isHidden = !showsMarkdown
             if showsMarkdown {
                 if animate, answer.alphaValue == 1, old?.text.isEmpty == true { PageChatAnimation.crossfade(answer) }
@@ -803,6 +856,7 @@ final class PageChatBubble: NSView {
     private struct Frames {
         var steps = NSRect.zero, status = NSRect.zero, error = NSRect.zero, answer = NSRect.zero
         var note = NSRect.zero, copy = NSRect.zero
+        var followUps: [NSRect] = []
         var height: CGFloat = 0
     }
 
@@ -835,6 +889,14 @@ final class PageChatBubble: NSView {
             f.copy = NSRect(x: -2, y: y + 4, width: 18, height: 16)
             y += 22
         }
+        if showsFollowUps {
+            y += 6
+            for b in followUpButtons {
+                let width = min(w, ceil(b.fittingSize.width) + 20)
+                f.followUps.append(NSRect(x: 0, y: y, width: width, height: 26))
+                y += 26 + 6
+            }
+        }
         f.height = y
         return f
     }
@@ -864,6 +926,7 @@ final class PageChatBubble: NSView {
             if showsMarkdown { answer.frame = f.answer }
             if entry.phase == .stopped { note.frame = f.note }
             if showsCopy { copyButton.frame = f.copy }
+            for (b, r) in zip(followUpButtons, f.followUps) { b.frame = r }
             if showsRegenerate { regenerateButton.frame = f.copy.offsetBy(dx: showsCopy ? 24 : 0, dy: 0) }
             placeCaret()
         }

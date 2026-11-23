@@ -82,7 +82,9 @@ public enum PageChat {
     then answer from general knowledge if you can, marking it as such. Be concise: short paragraphs \
     or a few bullet points. Use Markdown for emphasis and lists, no headings, no tables. \
     The page's text comes in numbered passages like [3]. When a sentence of your answer uses the page, \
-    end it with the numbers of the passages it used, like [3] or [2][5]; cite nothing the page doesn't say.
+    end it with the numbers of the passages it used, like [3] or [2][5]; cite nothing the page doesn't say. \
+    After your answer, write <followups> on a line of its own, then up to three short questions the user \
+    might ask next about the page, one per line, then </followups>.
     """
 
     /// The page as text for a prompt.

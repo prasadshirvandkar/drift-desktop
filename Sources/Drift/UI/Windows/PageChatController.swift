@@ -39,6 +39,7 @@ final class PageChatController {
         view.onRetry = { [weak self] in self?.retry() }
         view.onCite = { [weak self] entry, n in self?.cite(n, in: entry) }
         view.onRegenerate = { [weak self] in self?.regenerate() }
+        view.onFollowUp = { [weak self] q in self?.ask(q) }
         view.onResend = { [weak self] index, text in self?.resend(index, text: text) }
         // A link in an answer opens in a new tab beside the page the chat reads.
         view.onOpenLink = { [weak owner] url in
@@ -332,14 +333,26 @@ final class PageChatController {
                 return
             }
             do {
+                var finalText: String?
                 for try await text in PageChatService.answer(provider: provider, pages: pages, history: history, question: question) {
                     guard !Task.isCancelled else { break }
+                    finalText = text
+                    let (answer, followUps) = PageChat.splitFollowUps(text, streaming: true)
                     self.updateAnswer {
-                        $0.text = text
-                        $0.phase = .answering
+                        $0.text = answer
+                        $0.followUps = followUps
+                        if !answer.isEmpty { $0.phase = .answering }
                     }
                 }
                 guard !Task.isCancelled else { return }
+                // All in: the follow-ups' last line is whole now.
+                if let full = finalText {
+                    let (answer, followUps) = PageChat.splitFollowUps(full)
+                    self.updateAnswer {
+                        $0.text = answer
+                        $0.followUps = followUps
+                    }
+                }
                 if self.entries.last?.text.isEmpty == true { self.fail("No answer came back.") }
                 // Lengths and time only: the page and the question stay out of the log.
                 DriftLog.note(String(format: "page chat: answered by %@ in %.1f s, %d characters (read %.0f%%)",
@@ -441,6 +454,19 @@ final class PageChatController {
             let found = (o?["result"] as? [String: Any])?["value"] as? Bool ?? false
             DispatchQueue.main.async { DriftLog.note("page chat: citation \(n) found=\(found)") }
         }
+    }
+
+    /// drift://debug?pageChat=followups: the last answer's suggested follow-ups, logged.
+    func debugFollowUps() {
+        let f = entries.last(where: { $0.role == .assistant })?.followUps ?? []
+        DriftLog.note("page chat follow-ups: " + f.joined(separator: " | "))
+    }
+
+    /// drift://debug?pageChat=followup&n=: the nth follow-up (from 1) of the last answer, asked.
+    func debugAskFollowUp(_ n: Int) {
+        let f = entries.last(where: { $0.role == .assistant })?.followUps ?? []
+        guard n >= 1, n <= f.count else { return }
+        ask(f[n - 1])
     }
 
     /// drift://debug?pageChat=cite&n=: citation n of the last answer, as a click would follow it.
