@@ -619,7 +619,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             browsers.show(live, focused: liveFocus, focus: !commandBar.isOpen)
         }
         shell.layoutContentChildren()
-        syncPeeks(onScreen: panes)
         syncRingPanel()
         syncSidebarUI()
         window?.title = selectedTab?.displayTitle ?? space.title
@@ -1282,26 +1281,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         }
     }
 
-    /// A Peek's windows went on the window above its other children (opened, or back with its tab):
-    /// the floating sidebar goes back in front of them (#295).
-    func peekWindowsAttached() {
-        guard let window else { return }
-        for panel in floatingSidebar?.attachedPanels ?? [] {
-            window.removeChildWindow(panel)
-            window.addChildWindow(panel, ordered: .above)
-            panel.orderFront(nil)
-        }
-    }
-
     /// Overlay panel above the page windows (and the floating sidebar), the find bar above it.
     private func raiseOverlayPanels() {
         guard let window else { return }
         var panels: [NSPanel?] = [overlayPanel]
         if let ringPanel, ringPanel.parent != nil { panels.insert(ringPanel, at: 0) }
         if overlay.findVisible { panels.append(findPanel) }
-        // A Peek (and its dimming) stays above everything else in the window but the hidden sidebar
-        // slid out at the edge: that one is the sidebar, whose rows stay in reach of a Peek (#242, #295).
-        let wanted = panels.compactMap { $0 } + peeks.flatMap(\.peekWindows) + (floatingSidebar?.attachedPanels ?? [])
+        // The hidden sidebar slid out at the edge stays above everything else in the window (#295).
+        let wanted = panels.compactMap { $0 } + (floatingSidebar?.attachedPanels ?? [])
             + ChromiumDialogs.dialogs(over: window)
         // Already the last children, in order, and showing: re-adding each one rebuilt the
         // window's ordering group, a window server round trip, on every tab switch.
@@ -1625,14 +1612,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         }
     }
 
-    /// Arc's Peek (PeekTrigger): the link opens over the window and the tab stays put.
-    func browserManagerOpensPeek(url: String, fromTab tabID: UUID, pageURL: String, shiftClick: Bool, newTab: Bool) -> Bool {
-        guard !isIncognito, PeekTrigger.opens(url, from: pageURL, shiftClick: shiftClick, newTab: newTab,
-                                               fromPinned: store.isPinned(tabID), settings: store.settings) else { return false }
-        app.openPeek(url: url, over: self, fromTab: tabID)
-        return true
-    }
-
     func browserManagerCaptureImage(at point: NSPoint, tabID: UUID) {
         guard tabID == browsers.visibleTabID else { return }
         capturePage(liftImageAt: point)
@@ -1653,257 +1632,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         }
         refresh()
     }
-
-    /// The area Arc's Peek is centred on (window coordinates): right of the sidebar to the
-    /// window's edge, top to bottom; the whole window with the sidebar out of the way.
-    private func peekAreaInWindow() -> NSRect {
-        guard let window else { return .zero }
-        return PeekLayout.area(window: window.frame.size, contentMinX: peekContentMinX())
-    }
-
-    /// Where the sidebar ends (window coordinates), 0 with it hidden.
-    private func peekContentMinX() -> CGFloat {
-        // Asked from windowDidResize, before the shell has laid out at the new size.
-        shell.layoutSubtreeIfNeeded()
-        let content = shell.convert(shell.contentContainer.frame, to: nil)
-        let sidebarShown = store.window(windowID).sidebarVisible && content.minX > DriftMetrics.contentInset
-        return sidebarShown ? content.minX : 0
-    }
-
-    /// Where a click closes a Peek (screen coordinates): the page area, not the sidebar, whose rows
-    /// still open their tabs (#242).
-    func peekDismissArea() -> NSRect {
-        guard let window else { return .zero }
-        return PeekLayout.dismissArea(covering: window.frame, contentMinX: peekContentMinX())
-    }
-
-    /// drift://debug?peekCatcher: whether the shown Peek's click catcher leaves the sidebar's rows to
-    /// the sidebar (#242).
-    func peekCatcherReadout() -> String {
-        guard let window, let dim = peeks.first(where: { !$0.isParked })?.dimFrame else { return "none" }
-        let sidebar = window.convertToScreen(shell.sidebarHost.convert(shell.sidebarHost.bounds, to: nil))
-        guard store.window(windowID).sidebarVisible else { return "sidebar=hidden floating=\(floatingSidebarOverPeek())" }
-        return "sidebar=\(dim.intersects(sidebar.insetBy(dx: 0.5, dy: 0.5)) ? "covered" : "clear")"
-    }
-
-    /// Whether the hidden sidebar, slid out over the page, is in front of the shown Peek's windows
-    /// (#295): "above", "below", or "none" while it isn't out. Read from the window server's order.
-    private func floatingSidebarOverPeek() -> String {
-        guard let sidebar = floatingSidebar?.attachedPanels.last, sidebar.isVisible else { return "none" }
-        let peekWindows = peeks.flatMap(\.peekWindows)
-        // Front to back as the window server has them; the window's child order (back to front)
-        // when it doesn't list one of them yet.
-        var frontToBack = NSWindow.windowNumbers(options: [])?.map(\.intValue) ?? []
-        if !([sidebar] + peekWindows).allSatisfy({ frontToBack.contains($0.windowNumber) }) {
-            frontToBack = (window?.childWindows ?? []).reversed().map(\.windowNumber)
-        }
-        guard let mine = frontToBack.firstIndex(of: sidebar.windowNumber) else { return "none" }
-        let behind = peekWindows.allSatisfy { w in frontToBack.firstIndex(of: w.windowNumber).map { $0 > mine } ?? true }
-        return behind ? "above" : "below"
-    }
-
-    /// The whole area, where a Peek grows from and goes back to (screen coordinates).
-    func peekArea() -> NSRect { window?.convertToScreen(peekAreaInWindow()) ?? .zero }
-
-    /// Arc's Peek card (screen coordinates).
-    func peekFrame() -> NSRect { window?.convertToScreen(PeekLayout.card(in: peekAreaInWindow())) ?? .zero }
-
-    /// Close, Expand and Add To Split beside the card, top first (screen coordinates).
-    func peekButtonFrames() -> [NSRect] {
-        guard let window else { return [] }
-        return PeekLayout.buttons(beside: PeekLayout.card(in: peekAreaInWindow())).map { window.convertToScreen($0) }
-    }
-
-    /// The link a Peek opens from (GitHub #204): Arc grows the card out of it and closes it back in.
-    /// The link under the pointer in `tabID`'s page, else the page's focused link, found by
-    /// PeekLayout's script in Drift's isolated world (inside open shadow roots too), with a picture of
-    /// it cut from Chromium's screenshot. Answers within `PeekSource.wait` whatever Chromium does.
-    /// When the page names no link but the Peek came from a click on it (a closed shadow root,
-    /// another site's frame, a page too busy to answer), the card grows from the click instead
-    /// (GitHub #359); with neither, nil, and it grows from the whole area. No picture when the
-    /// screenshot is late. `pointer` (screen coordinates) and `sinceMouseDown` stand in for the
-    /// mouse's own for drift://debug?peekFrom.
-    func peekSource(fromTab tabID: UUID?, pointer: NSPoint? = nil, sinceMouseDown: Double? = nil,
-                    completion: @escaping (PeekSource?) -> Void) {
-        guard let tabID, let window, let rt = browsers.runtimes[tabID], let pageFrame = rt.pageScreenFrame,
-              rt.pageParentWindow === window, rt.browser.isCreated, !rt.browser.isClosed else {
-            DriftLog.note("peek: from the whole area (no page to find the link in)")
-            completion(nil)
-            return
-        }
-        let completion: (PeekSource?) -> Void = { source in
-            DriftLog.note(source.map { "peek: from \($0.fromLink ? "a link" : "the click") at \(Int($0.rect.minX)),\(Int($0.rect.minY)) \(Int($0.rect.width))×\(Int($0.rect.height))\($0.fromLink && $0.image == nil ? ", no picture" : "")" }
-                ?? "peek: from the whole area (no link under the pointer or focused)")
-            completion(source)
-        }
-        let m = pointer ?? NSEvent.mouseLocation
-        let clickAge = sinceMouseDown ?? CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown)
-        let fractionPointer = pageFrame.contains(m)
-            ? CGPoint(x: (m.x - pageFrame.minX) / pageFrame.width, y: (pageFrame.maxY - m.y) / pageFrame.height) : nil
-        var fraction: CGRect??
-        var picture: CGImage??
-        var answered = false
-        let finish: (Bool) -> Void = { [weak window] timedOut in
-            guard !answered, let window else { return }
-            if fraction == nil, !timedOut { return }
-            // The picture is only for a link: without one, the click or the area needs none.
-            if picture == nil, !timedOut, (fraction ?? nil) != nil { return }
-            answered = true
-            let page = window.convertFromScreen(pageFrame)
-            let found = fraction ?? nil
-            let link = found.flatMap { PeekLayout.source(fraction: $0, in: page) }
-            switch PeekLayout.origin(link: link, pointer: window.convertPoint(fromScreen: m), sinceMouseDown: clickAge, page: page) {
-            case .link(let rect)?:
-                let image = (found.flatMap { f in (picture ?? nil).flatMap { PeekSource.crop($0, to: f) } })
-                completion(PeekSource(tabID: tabID, rect: rect, image: image, fromLink: true))
-            case .click(let rect)?:
-                completion(PeekSource(tabID: tabID, rect: rect, image: nil, fromLink: false))
-            case nil:
-                completion(nil)
-            }
-        }
-        let script = PeekLayout.sourceScript(pointer: fractionPointer)
-        let params = (try? JSONSerialization.data(withJSONObject: ["expression": script, "returnByValue": true]))
-            .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
-        rt.browser.evaluate(inIsolatedWorld: PageScript.world, params: params) { result, _ in
-            let found = PeekSource.value(result).flatMap(PeekLayout.fraction(fromScript:))
-            DispatchQueue.main.async { if fraction == nil { fraction = .some(found) }; finish(false) }
-        }
-        rt.browser.sendDevToolsMethod("Page.captureScreenshot", params: #"{"format":"png","optimizeForSpeed":true}"#) { shot, _ in
-            let image = PeekSource.image(fromScreenshot: shot)
-            DispatchQueue.main.async { if picture == nil { picture = .some(image) }; finish(false) }
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + PeekSource.wait) { finish(true) }
-    }
-
-    /// drift://debug?peekFrom: where a Peek from the selected tab would grow from with the pointer at
-    /// `x`, `y` (fractions of the page, y down), `clicked` or resting there: "link W×H", "click W×H"
-    /// or "area" (#359).
-    func peekSourceReadout(x: Double, y: Double, clicked: Bool, completion: @escaping (String) -> Void) {
-        guard let tab = selectedTab?.id, let f = browsers.runtimes[tab]?.pageScreenFrame else { completion("no page"); return }
-        let pointer = NSPoint(x: f.minX + x * f.width, y: f.maxY - y * f.height)
-        peekSource(fromTab: tab, pointer: pointer, sinceMouseDown: clicked ? 0 : .infinity) { source in
-            completion(source.map { "\($0.fromLink ? "link" : "click") \(Int($0.rect.width.rounded()))×\(Int($0.rect.height.rounded()))" } ?? "area")
-        }
-    }
-
-    /// Where the link a Peek came from is now (the page may have scrolled), in this window's
-    /// coordinates; nil when it's gone, off the page or Chromium doesn't answer in time.
-    func peekSourceAgain(_ source: PeekSource, completion: @escaping (NSRect?) -> Void) {
-        guard let window, let rt = browsers.runtimes[source.tabID], let pageFrame = rt.pageScreenFrame,
-              rt.pageParentWindow === window, rt.browser.isCreated, !rt.browser.isClosed else { completion(nil); return }
-        var answered = false
-        let params = (try? JSONSerialization.data(withJSONObject: ["expression": PeekLayout.sourceAgainScript, "returnByValue": true]))
-            .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
-        rt.browser.evaluate(inIsolatedWorld: PageScript.world, params: params) { [weak window] result, _ in
-            let found = PeekSource.value(result).flatMap(PeekLayout.fraction(fromScript:))
-            DispatchQueue.main.async {
-                guard !answered else { return }
-                answered = true
-                guard let window, let found else { completion(nil); return }
-                completion(PeekLayout.source(fraction: found, in: window.convertFromScreen(pageFrame)))
-            }
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + PeekSource.wait) {
-            guard !answered else { return }
-            answered = true
-            completion(nil)
-        }
-    }
-
-    /// Arc fades the page under a Peek to 28 % over the window's background, its sidebar as it is;
-    /// Drift also draws it back a little unless it fills the window edge to edge (PR #221).
-    /// `PeekVeil` says which Peek it is veiled for, so a Peek that ended early never veils it and
-    /// one whose close already fades it back doesn't snap that fade.
-    private var peekVeil = PeekVeil()
-
-    /// `peek` is opening over this window, or back with its tab (`animated` false, #242).
-    func showPeekVeil(for peek: UUID, animated: Bool = true) {
-        guard peekVeil.show(for: peek) else { return }
-        if animated { applyPeekVeil(duration: PeekLayout.openVeilDuration, timing: PeekTransition.easeOutCubic) } else { applyPeekVeil(duration: 0) }
-    }
-
-    /// `peek` waits on its tab while another is on screen (#242): the page snaps back, and the
-    /// Peek can veil it again.
-    func parkPeekVeil(for peek: UUID) {
-        guard peekVeil.hide(for: peek) else { return }
-        applyPeekVeil(duration: 0)
-    }
-
-    /// `peek` is closing: the page comes back over Arc's 0.2 s while the card lands.
-    func hidePeekVeil(for peek: UUID) {
-        guard peekVeil.hide(for: peek) else { return }
-        applyPeekVeil(duration: PeekLayout.closeVeilDuration, timing: PeekTransition.easeOutCubic)
-    }
-
-    /// `peek`'s window is gone (Expand and Add To Split don't animate): the page snaps back.
-    func endPeekVeil(for peek: UUID) {
-        guard peekVeil.end(for: peek) else { return }
-        applyPeekVeil(duration: 0)
-    }
-
-    /// drift://debug?peekShown: the page behind a Peek as it is set now (the peek-backdrop scenario).
-    func peekBackdropShown() -> String {
-        func scale(_ v: NSView?) -> String {
-            String(format: "%.3f", v?.layer.map { CATransform3DGetAffineTransform($0.sublayerTransform).a } ?? 1)
-        }
-        let content = shell.contentContainer
-        return String(format: "veiled=%d alpha=%.2f scale=%@", peekVeil.isOn ? 1 : 0, content.alphaValue, scale(content))
-    }
-
-    private func applyPeekVeil(duration: TimeInterval, timing: CAMediaTimingFunction? = nil) {
-        let look = PeekLayout.backdrop(veiled: peekVeil.isOn, edgeToEdge: shell.fillsWindow)
-        let content = shell.contentContainer
-        let center = CGPoint(x: content.bounds.midX, y: content.bounds.midY)
-        PeekTransition.scaleBackdrop(content, around: center, to: look.scale, duration: duration, timing: timing)
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = duration
-            ctx.timingFunction = timing
-            content.animator().alphaValue = look.alpha
-        }
-    }
-
-    /// Add To Split from a Peek: the peeked page, a new tab, joins `source` as a pane (Arc's
-    /// openInSplit), or a toast when the split is full.
-    func canAddPane(to source: UUID) -> Bool { store.paneTabIDs(for: source).count < 4 }
-
-    func joinSplit(_ tabID: UUID, with source: UUID) {
-        let split = store.splitContaining(source).map { sp in store.addToSplit(sp.id, tabID: tabID, at: nil); return store.item(sp.id) }
-            ?? store.createSplit(with: [source, tabID], at: source)
-        store.selectTab(split.flatMap { store.paneID(for: tabID, in: $0) } ?? tabID, window: windowID)
-    }
-
-    private var peeks: [LittleWindowController] { app.littleWindows.filter { $0.peekParent === self } }
-
-    /// Arc keeps a Peek per tab (#242): each shows while its tab is on screen here, waits out of
-    /// sight while another is, and goes with its tab (PeekPresence).
-    private func syncPeeks(onScreen panes: [UUID]) {
-        for p in peeks {
-            switch PeekPresence.of(peekFrom: p.peekSourceTab, onScreen: panes, tabExists: p.peekSourceTab.map { store.item($0) != nil } ?? false) {
-            case .shown:
-                p.unparkPeek()
-                // The sidebar shown or hidden under it: the catcher follows the page area.
-                if let f = p.dimFrame, f != peekDismissArea() { p.repositionPeek() }
-            case .parked: p.parkPeek()
-            case .dropped: p.dropPeek()
-            }
-        }
-    }
-
-    /// `tab`'s page closed (a pinned tab's ⌘W keeps its row): its Peek goes with it (#242).
-    func dropPeeks(from tab: UUID) {
-        for p in peeks where p.peekSourceTab == tab { p.dropPeek() }
-    }
-
-    /// drift://debug?peeks: this window's Peeks, on screen or not, and their pages (#242).
-    func peeksShown() -> String {
-        let list = peeks.map { p in "\(p.window.map { $0.isVisible && $0.alphaValue > 0 } == true ? "shown" : "hidden") \(p.currentURL)" }
-        return list.isEmpty ? "none" : list.joined(separator: ", ")
-    }
-
-    /// The Peek closed last over this window and the tab it came from: Arc's ⇧⌘T brings it back
-    /// when nothing was archived after it.
-    var closedPeek: (url: String, tabID: UUID?, at: Date)?
 
     // MARK: Tabs
 
@@ -1973,7 +1701,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             let wasSelected = selectedTabID.map(panes.contains) ?? false
             for p in panes {
                 _ = store.resetPinnedTab(p)
-                for w in app.mainWindows { w.browsers.unload(p); w.dropPeeks(from: p) }
+                for w in app.mainWindows { w.browsers.unload(p) }
             }
             // Arc goes back to the tab shown before this one if its page is still loaded, and
             // otherwise shows nothing (CloseSuccessor). The panes were just unloaded, so they
@@ -2024,11 +1752,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     var captureRequest: (id: UUID, window: NSWindow)?
 
     /// The capture menu's choice, once the overlay is down.
-    func captureFinished(_ action: CaptureOverlay.Action?, _ png: Data?, in peek: LittleWindowController? = nil) {
+    func captureFinished(_ action: CaptureOverlay.Action?, _ png: Data?) {
         captureOverlay = nil
-        if let peek {
-            if peek.canCapturePage, action != nil || NSApp.isActive { peek.focusPage() }
-        } else if action != nil || NSApp.isActive, window?.isVisible == true {
+        if action != nil || NSApp.isActive, window?.isVisible == true {
             window?.makeKey()
             currentBrowser?.setFocused(true)
         }
@@ -2036,13 +1762,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         case .copy?:
             guard let png else { return }
             PageCommands.copyCapture(png)
-            if let peek { peek.showToast("Screenshot Copied to Clipboard") } else { showToast("Screenshot Copied to Clipboard") }
+            showToast("Screenshot Copied to Clipboard")
         case .save?:
-            if let png { saveCapture(png, over: peek?.window) }
+            if let png { saveCapture(png, over: nil) }
         case .message?:
             if let png { sendCaptureViaMessages(png) }
         case .retake?:
-            capturePage(in: peek)
+            capturePage()
         case nil:
             break
         }
@@ -3588,12 +3314,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         browsers.layoutVisible()
         if commandBar.isOpen { positionCommandPanel() }
         floatingSidebar?.reposition()
-        for p in peeks { p.repositionPeek() }
         // A toast that stays (the protected media one) follows the page's corner, once laid out.
         DispatchQueue.main.async { [weak self] in
             guard let self, let window = self.window else { return }
-            // The page behind a Peek shrinks around its new centre.
-            if self.peekVeil.isOn { self.applyPeekVeil(duration: 0) }
             self.toast.follow(page: self.shell.webContainer.convert(self.shell.webContainer.bounds, to: nil), in: window)
         }
         saveFrame()
@@ -3749,7 +3472,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         isTornDown = true
         dismissTransientUI()
         sidePanel.hide()
-        for p in peeks { p.closeWindow() }
         // A page another window shows behind its blurred stand-in moves there with its history
         // and state; closed with this window, that window loaded it again from scratch.
         for id in Array(browsers.runtimes.keys) {

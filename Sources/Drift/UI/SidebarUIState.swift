@@ -123,12 +123,6 @@ final class SidebarUIState {
     }
     /// Tabs picked with ⌘/⇧-click; closing acts on all of them.
     var multiSelection: Set<UUID> = []
-    /// The tabs with a Peek, open or waiting on them (#242), and the peeked page's favicon, which
-    /// their rows show.
-    var peekBadges: [UUID: PeekBadge] = [:]
-    struct PeekBadge: Equatable {
-        let iconKey: String?
-    }
     /// Where the next ⇧-click range starts.
     var selectionAnchor: UUID?
     /// A sidebar drag over the space's list and what releasing it would do.

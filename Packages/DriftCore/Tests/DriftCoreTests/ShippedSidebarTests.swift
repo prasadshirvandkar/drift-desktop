@@ -41,12 +41,4 @@ struct ShippedSidebarTests {
         on.openLinksInForeground = true
         #expect(try Self.reloaded(on).openLinksInForeground)
     }
-
-    /// Drift has no Peek: it stays off, whatever a settings file saved before says.
-    @Test func peekStaysOff() throws {
-        for s in [AppSettings(), try ModelFixtureTests.decoder.decode(AppSettings.self, from: Data("{}".utf8)),
-                  try Self.reloaded(Self.settings("settings.json"))] {
-            #expect(!s.peekLinksToOtherSites && !s.peekOnShiftClick && !s.peekInEveryTab)
-        }
-    }
 }

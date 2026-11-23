@@ -19,6 +19,6 @@ struct TabsMenuTests {
 
     @Test func shortcutsNameIsArcs() {
         // Arc's name with Drift's "Little Window" for "Little Arc", as in Show Little Window "Open In" Menu.
-        #expect(TabsMenu.openInName == "Open Little Window or Peek in…")
+        #expect(TabsMenu.openInName == "Open Little Window in…")
     }
 }

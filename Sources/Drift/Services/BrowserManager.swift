@@ -98,9 +98,6 @@ protocol BrowserManagerDelegate: AnyObject {
 
     /// A slept tab is on screen again and had to load. The window says why.
     func browserManagerReloadedSleptTab(_ tabID: UUID, reason: TabSleepPolicy.Reason)
-    /// Arc's Peek: a link the user clicked (or Shift-clicked) in `tabID`, whose page is at
-    /// `pageURL`. Return true when it opens in a Peek instead.
-    func browserManagerOpensPeek(url: String, fromTab tabID: UUID, pageURL: String, shiftClick: Bool, newTab: Bool) -> Bool
     /// The page's context menu: Open Link in New Window, Little Window or Incognito Window.
     func browserManagerOpenLink(_ url: String, in kind: DriftLinkWindow, space: UUID?, fromIncognito: Bool)
     /// The page's context menu: Open Link in Split View, a pane beside `tabID`'s (#257).
@@ -1567,11 +1564,6 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         unload(id)
         ensureRuntime(for: id)
         if visible.contains(id) { show(visible, focused: focused, focus: hadFocus || focused == id) }
-    }
-
-    func browser(_ browser: DriftBrowser, opensPeekForURL url: String, shiftClick: Bool, newTab: Bool) -> Bool {
-        guard let id = tabID(of: browser), !browser.isIncognito else { return false }
-        return delegate?.browserManagerOpensPeek(url: url, fromTab: id, pageURL: browser.currentURL, shiftClick: shiftClick, newTab: newTab) ?? false
     }
 
     func devToolsHostView(for browser: DriftBrowser) -> NSView? {

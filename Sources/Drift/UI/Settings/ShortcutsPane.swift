@@ -307,7 +307,7 @@ enum ShortcutDescriptions {
         "viewArchive": "Open the archive of closed tabs.",
         "openLibrary": "Open the Library.",
         "viewDownloads": "Show your downloads.",
-        "promoteLittleWindow": "Move the Little Window’s or Peek’s page into the space its Open in button names.",
+        "promoteLittleWindow": "Move the Little Window’s page into the space its Open in button names.",
         "settings": "Open Settings.",
         "setDefaultBrowser": "Make Drift the default browser.",
         "importData": "Bring tabs, spaces and extensions over from Arc or Dia.",

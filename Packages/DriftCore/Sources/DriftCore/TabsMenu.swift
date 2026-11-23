@@ -22,11 +22,11 @@ public enum TabsMenu {
     public static let openIn = "promoteLittleWindow"
 
     /// Its name in Settings ▸ Shortcuts (Arc: "Open Little Arc or Peek in…").
-    public static let openInName = "Open Little Window or Peek in…"
+    public static let openInName = "Open Little Window in…"
 
     /// Its title in the menu: the space the page would go to.
     public static func openInTitle(space: String) -> String { "Open in \(space)" }
 
-    /// The row shows only while a Little Window or Peek with a page is in front.
+    /// The row shows only while a Little Window with a page is in front.
     public static func showsOpenIn(littleWindowWithPage: Bool) -> Bool { littleWindowWithPage }
 }

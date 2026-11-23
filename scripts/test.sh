@@ -21,7 +21,6 @@ if [ "${1:-}" != core ]; then
   suite "Floating sidebar" scripts/test-floating-sidebar.sh
   suite "Extension popup candidate" scripts/test-extension-popup-candidate.sh
   suite "Extension popup window" scripts/test-extension-popup-window.sh
-  suite "Peek dismiss panel" scripts/test-peek-dim-panel.sh
   suite "Window content grabber" scripts/test-window-content-grabber.sh
   suite "Dialogs" scripts/test-dialogs.sh
   suite "Sidebar creation menu" scripts/test-sidebar-creation-menu.sh

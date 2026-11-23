@@ -801,12 +801,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// Chrome-style page window, which is a child).
     var keyLittleWindow: LittleWindowController? {
         if let key = NSApp.keyWindow {
-            return littleWindows.first { !$0.isParked && ($0.window === key || $0.window === key.parent) }
+            return littleWindows.first { $0.window === key || $0.window === key.parent }
         }
         // No key window while the app is inactive (e.g. during a drift:// handoff from a
         // second launch): the frontmost window stands in for it.
         guard let front = NSApp.orderedWindows.first(where: { $0.isVisible && !($0 is NSPanel) }) else { return nil }
-        return littleWindows.first { !$0.isParked && ($0.window === front || $0.window === front.parent) }
+        return littleWindows.first { $0.window === front || $0.window === front.parent }
     }
 
     /// A space a link from outside may name (drift://open, an Air Traffic Control Little Window):
@@ -829,30 +829,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         return w
     }
 
-    /// Arc's Peek: a Little Window over `parent` that closes when a click lands past it.
-    /// One per tab (#242): a Peek another tab left waiting stays.
-    func openPeek(url: String, over parent: MainWindowController, fromTab tabID: UUID? = nil) {
-        for p in littleWindows where p.peekParent === parent && (!p.isParked || p.peekSourceTab == tabID) { p.closeWindow() }
-        let w = LittleWindowController(app: self, url: url, peekOver: parent, fromTab: tabID)
-        littleWindows.append(w)
-        // Arc badges the tab the Peek came from with the peeked page's favicon (modalIcon), also
-        // while the Peek waits on it.
-        if let tabID { parent.sidebarUI.peekBadges[tabID] = .init(iconKey: FaviconKey.key(for: url)) }
-        w.showAsPeek(fromTab: tabID)
-    }
-
     func removeLittleWindow(_ w: LittleWindowController) {
         littleWindows.removeAll { $0 === w }
-        if let parent = w.peekParent, let tab = w.peekSourceTab,
-           !littleWindows.contains(where: { $0.peekParent === parent && $0.peekSourceTab == tab }) { parent.sidebarUI.peekBadges[tab] = nil }
     }
 
     private func archiveIdleLittleWindows() {
         let now = Date(), rule = store.settings.littleWindowArchiveAfter
         let open = Set(littleWindows.map(ObjectIdentifier.init))
         littleWindowLastUsed = littleWindowLastUsed.filter { open.contains($0.key) }
-        // A Peek belongs to its tab; only Little Windows of their own are archived (Arc).
-        for w in littleWindows where !w.isPeek {
+        for w in littleWindows {
             let id = ObjectIdentifier(w), isKey = w.window?.isKeyWindow == true
             if isKey || littleWindowLastUsed[id] == nil { littleWindowLastUsed[id] = now; continue }
             if rule.expired(lastUsed: littleWindowLastUsed[id]!, now: now, isKey: isKey) {
@@ -1327,7 +1312,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                         + "lightsIn=\(lightsPlace(w)) card=\(m.shell.cardReadout) "
                         + "onTop=\(flag(m.staysOnTop)) sheet=\(flag(w.attachedSheet != nil))")
                 }
-                for (i, l) in littleWindows.enumerated() where !l.isPeek {
+                for (i, l) in littleWindows.enumerated() {
                     guard let w = l.window else { continue }
                     DriftLog.note("window state \(label): little\(i) fullscreen=\(flag(w.styleMask.contains(.fullScreen))) "
                         + "primary=\(flag(w.collectionBehavior.contains(.fullScreenPrimary))) "
@@ -1435,16 +1420,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if let label = dict["pip"] { NSLog("Drift pip %@: %@", label, PictureInPictureChrome.shared.readout()); return }
             if let how = dict["pipKey"] { PictureInPictureChrome.shared.debugTakeKey(how); return }
             if let edge = dict["pipDrop"] { PictureInPictureChrome.shared.debugDrop(edge); return }
-            // peekShown=<label>: the page behind a Peek in each window, faded and drawn back or whole (PR #221).
-            if let label = dict["peekShown"] {
-                for m in mainWindows { NSLog("Drift peek shown %@: %@", label, m.peekBackdropShown()) }
-                return
-            }
-            // peeks=<label>: each window's Peeks, on screen or waiting on their tab, and their pages (#242).
-            if let label = dict["peeks"] {
-                for m in mainWindows { NSLog("Drift peeks %@: %@", label, m.peeksShown()) }
-                return
-            }
             // back=<label>: the front tab's page, whether Back is on for it, and the space's Today tab
             // count; a link's tab closes to the tab it came from on Back (#273).
             // split=<label>: the selected tab's split, its panes' pages in order, and how many
@@ -1512,19 +1487,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                         .flatMap { ($0["result"] as? [String: Any])?["value"] }
                     DriftLog.note("scroll \(label): \(value.map { "\($0)" } ?? error ?? "-")")
                 }
-                return
-            }
-            // peekFrom=<label>&x=&y=[&clicked=1]: where a Peek from the selected tab would grow from with
-            // the pointer at x, y (fractions of the page, y down), just clicked or resting: "link W×H",
-            // "click W×H" or "area" (#359).
-            if let label = dict["peekFrom"] {
-                let x = dict["x"].flatMap(Double.init) ?? 0.5, y = dict["y"].flatMap(Double.init) ?? 0.5
-                main.peekSourceReadout(x: x, y: y, clicked: dict["clicked"] == "1") { DriftLog.note("peek from \(label): \($0)") }
-                return
-            }
-            // peekCatcher=<label>: whether the shown Peek's click catcher leaves the sidebar alone (#242).
-            if let label = dict["peekCatcher"] {
-                for m in mainWindows { NSLog("Drift peek catcher %@: %@", label, m.peekCatcherReadout()) }
                 return
             }
             if dict["relaunch"] != nil { relaunch(); return }
@@ -2130,14 +2092,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "closeWindow": main.window?.performClose(nil)
         case "reopenClosedTab":
             guard !main.isIncognito else { break }  // incognito tabs leave nothing to restore
-            // Arc: a Peek closed after the last archived tab comes back, over the tab it came from.
-            if let peek = main.closedPeek, peek.at > store.archive.first?.archivedAt ?? .distantPast {
-                main.closedPeek = nil
-                if let id = peek.tabID, store.item(id) != nil { store.selectTab(id, window: main.windowID) }
-                openPeek(url: peek.url, over: main, fromTab: peek.tabID)
-            } else {
-                store.reopenLastArchived()
-            }
+            store.reopenLastArchived()
         case "copyURL":
             // Arc: "Copy the current tab's URL without trackers"; with tabs picked in the sidebar,
             // every picked tab's, one per line ("Copied item links", #322).

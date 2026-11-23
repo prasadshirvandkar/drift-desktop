@@ -773,8 +773,6 @@ struct TabRowModel: Equatable {
     /// The pinned page's favicon (Arc: resetTabIcon), shown on the icon while it would go back there.
     var homeIcon: NSImage?
     var homeFlipIcon: Bool
-    /// The favicon of a Peek opened from this tab (Arc: modalIcon), in the close button's place.
-    var peekIcon: NSImage?
     /// Tidy Tab Titles just renamed it: the row plays Arc's rename once.
     var tidyRename: TidyTitlesService.Effect? = nil
 }
@@ -1158,7 +1156,6 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
     private static let soundSymbol = "speaker.wave.3"
     private static let soundGlyphWidth: CGFloat = 17.5
     private var showsSound = false
-    private lazy var peekBadge = SidebarFaviconView()
     private lazy var unreadDot: NSView = {
         let dot = NSView(frame: NSRect(x: 0, y: 0, width: 6, height: 6))
         dot.wantsLayer = true
@@ -1188,10 +1185,6 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         }
         soundButton.isHidden = !sound
         if sound != showsSound { showsSound = sound; needsLayout = true }
-        if let peek = m.peekIcon, !isHovered {
-            peekBadge.show(peek, flip: false, colors: colors)
-            shown.append(peekBadge)
-        }
         if m.unread && !m.selected && !isHovered {
             unreadDot.layer?.backgroundColor = colors.textPrimary.withAlphaComponent(0.55).cgColor
             shown.append(unreadDot)
@@ -1248,10 +1241,9 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
             soundButton.frame = NSRect(x: x - (s.width - Self.soundGlyphWidth) / 2, y: (h - s.height) / 2, width: s.width, height: s.height)
             x += Self.soundGlyphWidth + 8
         }
-        // The unread dot and a peek badge are centred where the close button shows on hover, which
-        // is also under a live folder's refresh button (FolderRowView, Arc lines them up too).
+        // The unread dot is centred where the close button shows on hover.
         let trailing = TabRowTrailing.layout(rowWidth: bounds.width, textX: x, controls: accessories.map {
-            TabRowTrailing.Control(width: $0.frame.width, slot: $0 === unreadDot || $0 === peekBadge ? Self.closeSize : nil)
+            TabRowTrailing.Control(width: $0.frame.width, slot: $0 === unreadDot ? Self.closeSize : nil)
         })
         for (v, vx) in zip(accessories, trailing.controlX) {
             let s = v.frame.size

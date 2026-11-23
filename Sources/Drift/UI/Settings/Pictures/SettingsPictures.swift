@@ -167,38 +167,4 @@ extension SettingsArt {
         }
     }
 
-    /// A Peek over the page it was opened from.
-    private static func peek(_ t: ArtTint, at x: CGFloat, _ y: CGFloat, width: CGFloat = 40, height: CGFloat = 32) -> some View {
-        ArtCard(width: width, height: height) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 1.5) {
-                    Circle().fill(Color(white: 0.8)).frame(width: 2.4, height: 2.4)
-                    Circle().fill(Color(white: 0.8)).frame(width: 2.4, height: 2.4)
-                }
-                t.theme.opacity(0.6).frame(height: 7).clipShape(RoundedRectangle(cornerRadius: 1))
-                ArtLines(count: 3, width: width - 10)
-            }
-            .padding(3)
-        }
-        .at(x, y)
-    }
-
-    private static func dimmedWindow(_ t: ArtTint) -> some View {
-        ArtWindow(tint: t) {
-            ZStack(alignment: .topLeading) {
-                ArtLines(count: 5, width: 36).padding(.leading, 4).padding(.top, 5)
-                Color.black.opacity(0.22)
-            }
-        }
-    }
-
-    /// A link to another site opens in a Peek over the page.
-    static var peekLinks: some View {
-        let t = ArtTint.lavender
-        return ArtCanvas(tint: t) {
-            dimmedWindow(t).at(4, 5)
-            peek(t, at: 36, 13)
-        }
-    }
-
 }

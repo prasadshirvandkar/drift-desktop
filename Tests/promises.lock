@@ -298,13 +298,6 @@
 #203   Packages/DriftCore/Tests/DriftCoreTests/WebStoreInstallsTests.swift::onlyStoreCopiesNamedAfterTheirID  7a171bc94ade
 #203   Packages/DriftCore/Tests/DriftCoreTests/WebStoreInstallsTests.swift::pendingWhereTheFolderLoadsAndTheStoreHasNotInstalledIt  cd7f1157742a
 #203   Packages/DriftCore/Tests/DriftCoreTests/WebStoreInstallsTests.swift::storeInstallsAreInternalFromTheWebStore  606612ddd26b
-#204   Packages/DriftCore/Tests/DriftCoreTests/PeekLayoutTests.swift::closesBackIntoTheLink  8fce13a2a1b4
-#204   Packages/DriftCore/Tests/DriftCoreTests/PeekLayoutTests.swift::columnRidesTheCorner  959115a8bbe9
-#204   Packages/DriftCore/Tests/DriftCoreTests/PeekLayoutTests.swift::heightLagsWidthAsInArc  01fc8a463e23
-#204   Packages/DriftCore/Tests/DriftCoreTests/PeekLayoutTests.swift::linkFractionsMapOntoThePage  d2b621915f12
-#204   Packages/DriftCore/Tests/DriftCoreTests/PeekLayoutTests.swift::opensFromTheLinkAndLandsOnTheCard  c85556ee5341
-#204   Packages/DriftCore/Tests/DriftCoreTests/PeekLayoutTests.swift::pageScalesWithTheWidthFromTheTopLeft  b965215f5694
-#204   Packages/DriftCore/Tests/DriftCoreTests/PeekLayoutTests.swift::withoutALinkItGrowsFromTheArea  c70fa07c9107
 #205   Packages/DriftCore/Tests/DriftCoreTests/ModelFixtureTests.swift::stackedSpaceIconLoadsAsItsSymbol  5b142b4e7a80
 #205   Packages/DriftCore/Tests/DriftCoreTests/SpaceIconTests.swift::iconsNeverStack  f1f09de280bd
 #205   Packages/DriftCore/Tests/DriftCoreTests/SpaceIconTests.swift::readingTheStoredPair  80603d3e965f
@@ -360,10 +353,6 @@
 #239   Packages/DriftCore/Tests/DriftCoreTests/TabActivationRaiseTests.swift::anExtensionNeverRaisesAWindowBehindTheOneInUse  f48cf8a6290d
 #239   Packages/DriftCore/Tests/DriftCoreTests/TabActivationRaiseTests.swift::anExtensionRaisesItsWindowWhenNoOtherBrowserWindowIsInUse  84c7dd450dcf
 #241   Tests/Scenarios/chromium-infobars.scenario  6e15b4891670
-#242   Packages/DriftCore/Tests/DriftCoreTests/PeekLayoutTests.swift::aClickOnTheSidebarIsTheSidebars  b85d0fdbe53e
-#242   Packages/DriftCore/Tests/DriftCoreTests/PeekPresenceTests.swift::aPeekGoesWithItsTab  fb3c57b6481b
-#242   Packages/DriftCore/Tests/DriftCoreTests/PeekPresenceTests.swift::aPeekWaitsWhileAnotherTabIsOpenAndComesBackWithItsTab  4d658e9dce94
-#242   Packages/DriftCore/Tests/DriftCoreTests/PeekVeilTests.swift::aPeekBackWithItsTabVeilsThePageAgain  aa4f3ab5fddc
 #243   Packages/DriftCore/Tests/DriftCoreTests/TabRowTrailingTests.swift::hoveredNameRunsToTheCloseButton  19caa3993918
 #243   Packages/DriftCore/Tests/DriftCoreTests/TabRowTrailingTests.swift::restingTailIsUnchanged  186765bc41eb
 #245   Packages/DriftCore/Tests/DriftCoreTests/DownloadListTests.swift::libraryListsRunningDownloads  6156a542d2ae
@@ -593,11 +582,6 @@
 #357   Tests/BrowserManagerLifecycleTests.swift::leaveVideoTabPictureInPictureCase  d181cff154cc
 #357   Tests/Scenarios/blocked-popups.scenario  67e5283afa59
 #357   Tests/Scenarios/pip-leave-tab.scenario  51ae92c24760
-#359   Packages/DriftCore/Tests/DriftCoreTests/PeekLayoutTests.swift::aClickThePageCantPlaceGrowsFromThePointer  efda28788fd0
-#359   Packages/DriftCore/Tests/DriftCoreTests/PeekLayoutTests.swift::aLinkThePageFoundWins  164382ba73fb
-#359   Packages/DriftCore/Tests/DriftCoreTests/PeekLayoutTests.swift::noClickNoLinkStillGrowsFromTheArea  08f236cf151f
-#359   Packages/DriftCore/Tests/DriftCoreTests/PeekLayoutTests.swift::theScriptLooksInsideShadowRoots  368b95a07db9
-#359   Tests/Scenarios/peek-origin.scenario  111ed2c79555
 #361   Packages/DriftCore/Tests/DriftCoreTests/CopyCheckTests.swift::inkFillsTheMeasuredSquare  130cb53e9097
 #361   Packages/DriftCore/Tests/DriftCoreTests/CopyCheckTests.swift::phasesInOrder  45bb304bddab
 #361   Packages/DriftCore/Tests/DriftCoreTests/CopyCheckTests.swift::shapeIsACheckmark  793d37b788b2

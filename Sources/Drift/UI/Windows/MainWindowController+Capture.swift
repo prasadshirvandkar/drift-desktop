@@ -9,16 +9,16 @@ extension MainWindowController {
     /// whatever display the window is on and whatever is in front of it.
     /// `liftImageAt` (Capture Image… on an image, page points from its top left): the image there
     /// is taken at once and moves to the middle of the page with the menu beside it, as in Arc.
-    func capturePage(liftImageAt point: NSPoint? = nil, in peek: LittleWindowController? = nil) {
+    func capturePage(liftImageAt point: NSPoint? = nil) {
         if let open = captureOverlay, open.isOpen {
             open.close()
             if point == nil { return }
         }
-        guard captureRequest == nil, let source = captureSource(in: peek) else { return }
+        guard captureRequest == nil, let source = captureSource() else { return }
         let b = source.browser
         let request = UUID()
         captureRequest = (request, source.window)
-        guard let point else { takeCapture(b, liftImageAt: nil, in: peek, request: request); return }
+        guard let point else { takeCapture(b, liftImageAt: nil, request: request); return }
         // Where the image is first: the picture is taken with the menu already closed.
         let scale = source.window.backingScaleFactor
         let script = ContentCapture.imageRectScript(x: point.x * scale, y: point.y * scale)
@@ -30,53 +30,38 @@ extension MainWindowController {
                 guard let b else { self.captureRequest = nil; return }
                 let value = result.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
                     .flatMap { ($0["result"] as? [String: Any])?["value"] as? [String: Any] }
-                guard let value, let source = self.captureSource(in: peek), source.browser === b,
+                guard let value, let source = self.captureSource(), source.browser === b,
                       let rect = ContentCapture.elementRect(fromPicker: value, scale: scale, pageBounds: CGRect(origin: .zero, size: source.rect.size))
                 else { self.captureRequest = nil; return }
-                self.takeCapture(b, liftImageAt: rect, in: peek, request: request)
+                self.takeCapture(b, liftImageAt: rect, request: request)
             }
         }
     }
 
-    private func takeCapture(_ b: DriftBrowser, liftImageAt image: CGRect?, in peek: LittleWindowController?, request: UUID) {
+    private func takeCapture(_ b: DriftBrowser, liftImageAt image: CGRect?, request: UUID) {
         let lift = image
         b.sendDevToolsMethod("Page.captureScreenshot", params: #"{"format":"png","captureBeyondViewport":false}"#) { [weak self, weak b] shot, error in
             MainActor.assumeIsolated {
                 guard let self, self.captureRequest?.id == request else { return }
                 self.captureRequest = nil
-                guard let b, let source = self.captureSource(in: peek), source.browser === b else { return }
+                guard let b, let source = self.captureSource(), source.browser === b else { return }
                 guard let image = Self.screenshotImage(shot) else {
                     NSLog("Drift: capture failed: %@", error ?? "no data")
-                    if let peek { peek.showToast("Capture Failed") } else { self.showToast("Capture Failed") }
+                    self.showToast("Capture Failed")
                     return
                 }
                 let overlay = CaptureOverlay(over: source.window, pageRect: source.rect, shot: image, browser: b)
-                overlay.onFinish = { [weak self] action, png in self?.captureFinished(action, png, in: peek) }
+                overlay.onFinish = { [weak self] action, png in self?.captureFinished(action, png) }
                 self.captureOverlay = overlay
                 if let lift { overlay.lift(lift) }
             }
         }
     }
 
-    func closeCapture(in peek: LittleWindowController) {
-        guard let window = peek.window else { return }
-        if captureRequest?.window === window { captureRequest = nil }
-        if captureOverlay?.parentWindow === window { captureOverlay?.close() }
-    }
-
     /// The focused page on screen.
-    private func captureSource(in peek: LittleWindowController?) -> (browser: DriftBrowser, window: NSWindow, rect: NSRect)? {
-        let browser: DriftBrowser
-        let window: NSWindow
-        if let peek {
-            guard peek.canCapturePage, let b = peek.browser, let w = peek.window else { return nil }
-            browser = b
-            window = w
-        } else {
-            guard let rt = browsers.visibleRuntime, let w = self.window else { return nil }
-            browser = rt.browser
-            window = w
-        }
+    private func captureSource() -> (browser: DriftBrowser, window: NSWindow, rect: NSRect)? {
+        guard let rt = browsers.visibleRuntime, let window = self.window else { return nil }
+        let browser = rt.browser
         guard browser.isCreated, !browser.isClosed else { return nil }
         guard let rect = pageScreenRect(browser: browser) else { return nil }
         return (browser, window, rect)

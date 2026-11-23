@@ -1,10 +1,9 @@
 import DriftCore
 import Testing
 
-/// Shipped issues about Peek, the Little Window, Picture in Picture, split view, windows and
-/// Capture whose decisions have no test of their own type to sit beside. The rest of the area's
-/// promises are marked where they live: PeekTriggerTests (#202), PeekLayoutTests (#204),
-/// GlobalShortcutTests, ActionSearchScopeTests and HiddenFrameReleaseTests (#195),
+/// Shipped issues about the Little Window, Picture in Picture, split view, windows and Capture
+/// whose decisions have no test of their own type to sit beside. The rest of the area's promises
+/// are marked where they live: GlobalShortcutTests, ActionSearchScopeTests and HiddenFrameReleaseTests (#195),
 /// PictureInPictureGestureTests (#134), ToolbarCompositionTests and ToolbarRoomTests (#178),
 /// ConnectionSecurityTests (#90).
 struct ShippedWindowsTests {

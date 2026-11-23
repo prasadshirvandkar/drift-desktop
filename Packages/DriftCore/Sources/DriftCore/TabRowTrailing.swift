@@ -1,11 +1,11 @@
 import CoreGraphics
 
-/// The trailing end of a tab's sidebar row: its controls (the capture dot, a peek badge, the unread
+/// The trailing end of a tab's sidebar row: its controls (the capture dot, the unread
 /// dot, the close button on hover) laid out right to left from the fill's end, and the width that
 /// leaves the name (and the subtitle under it, which shares it).
 ///
 /// Arc 1.171 (GitHub #139): the close button is a 24 pt square ending 6 pt before the fill's end; the
-/// unread dot and a peek badge sit centred where it shows. Two controls are 11 pt apart.
+/// unread dot sits centred where it shows. Two controls are 11 pt apart.
 public enum TabRowTrailing {
     /// The last control's slot ends this far before the row's end (the fill's end).
     public static let endInset: CGFloat = 6
