@@ -16,6 +16,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
     var onNewChat: () -> Void = {}
     var onClose: () -> Void = {}
     var onStop: () -> Void = {}
+    var onOpenLink: (URL) -> Void = { _ in }
     /// The model menu's items, asked for each time it opens.
     var modelMenu: () -> NSMenu = { NSMenu() }
 
@@ -185,6 +186,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
         while bubbles.count > new.count { bubbles.removeLast().removeFromSuperview() }
         while bubbles.count < new.count {
             let b = PageChatBubble()
+            b.onOpenLink = { [weak self] url in self?.onOpenLink(url) }
             b.refreshColors(dark: dark)
             content.addSubview(b)
             bubbles.append(b)
@@ -415,13 +417,15 @@ private final class PageChatEmptyView: NSView {
     }
 }
 
-/// One message: the reader's on the right in a tinted bubble; the answer as plain text, with
-/// Markdown's emphasis and lists, and a Copy button once it's done.
+/// One message: the reader's on the right in a tinted bubble; the answer as Markdown
+/// (PageChatMarkdownView), with a Copy button once it's done.
 final class PageChatBubble: NSView {
     private let label = NSTextField(wrappingLabelWithString: "")
+    private let answer = PageChatMarkdownView()
     private let background = NSView()
     private let copyButton = NSButton()
     private var dark = false
+    var onOpenLink: (URL) -> Void = { _ in } { didSet { answer.onOpenLink = onOpenLink } }
 
     var entry = PageChatEntry(role: .user, text: "") { didSet { if entry != oldValue { render() } } }
 
@@ -435,8 +439,8 @@ final class PageChatBubble: NSView {
         addSubview(background)
         label.isSelectable = true
         label.font = .systemFont(ofSize: 13)
-        label.allowsEditingTextAttributes = true
         addSubview(label)
+        addSubview(answer)
         copyButton.isBordered = false
         copyButton.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: "Copy")?
             .withSymbolConfiguration(.init(pointSize: 11, weight: .regular))
@@ -459,83 +463,46 @@ final class PageChatBubble: NSView {
         NSPasteboard.general.setString(entry.text, forType: .string)
     }
 
+    /// The answer as it shows, for drift://debug.
+    var renderedAnswer: String { answer.renderedText }
+
+    private var showsMarkdown: Bool { entry.role == .assistant && !entry.failed && !(entry.pending && entry.text.isEmpty) }
+
     private func render() {
         let user = entry.role == .user
         background.isHidden = !user
         background.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(dark ? 0.35 : 0.14).cgColor
         copyButton.isHidden = user || entry.pending || entry.failed || entry.text.isEmpty
-        if entry.pending, entry.text.isEmpty {
+        answer.isHidden = !showsMarkdown
+        label.isHidden = showsMarkdown
+        if showsMarkdown {
+            answer.set(blocks: PageChatMarkdown.parse(entry.text, streaming: entry.pending))
+        } else if entry.pending {
             label.attributedStringValue = NSAttributedString(string: "Reading the page…", attributes: [
                 .font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.secondaryLabelColor])
         } else if entry.failed {
             label.attributedStringValue = NSAttributedString(string: entry.text, attributes: [
                 .font: NSFont.systemFont(ofSize: 12.5), .foregroundColor: NSColor.systemRed])
-        } else if user {
+        } else {
             label.attributedStringValue = NSAttributedString(string: entry.text, attributes: [
                 .font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.labelColor])
-        } else {
-            label.attributedStringValue = Self.markdown(entry.text)
         }
         needsLayout = true
         superview?.needsLayout = true
-    }
-
-    /// Inline Markdown (bold, italic, code, links) with "- " and "1. " lines kept as lists.
-    static func markdown(_ text: String) -> NSAttributedString {
-        let base: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.labelColor]
-        let out = NSMutableAttributedString()
-        let lines = text.components(separatedBy: "\n")
-        for (i, raw) in lines.enumerated() {
-            var line = raw
-            var indent: CGFloat = 0
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("- ") || trimmed.hasPrefix("* ") {
-                line = "•  " + trimmed.dropFirst(2)
-                indent = 14
-            } else if let dot = trimmed.firstIndex(of: "."), trimmed[..<dot].allSatisfy(\.isNumber), !trimmed[..<dot].isEmpty,
-                      trimmed[trimmed.index(after: dot)...].hasPrefix(" ") {
-                indent = 16
-                line = trimmed
-            } else if trimmed.hasPrefix("#") {
-                line = String(trimmed.drop { $0 == "#" }).trimmingCharacters(in: .whitespaces)
-                line = "**\(line)**"
-            }
-            let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-            let piece: NSMutableAttributedString
-            if let parsed = try? AttributedString(markdown: line, options: options) {
-                piece = NSMutableAttributedString(parsed)
-            } else {
-                piece = NSMutableAttributedString(string: line)
-            }
-            let range = NSRange(location: 0, length: piece.length)
-            piece.enumerateAttribute(.inlinePresentationIntent, in: range) { value, r, _ in
-                var font = NSFont.systemFont(ofSize: 13)
-                if let raw = value as? UInt {
-                    let intent = InlinePresentationIntent(rawValue: raw)
-                    if intent.contains(.code) { font = .monospacedSystemFont(ofSize: 12, weight: .regular) }
-                    if intent.contains(.stronglyEmphasized) { font = .systemFont(ofSize: 13, weight: .semibold) }
-                    if intent.contains(.emphasized) { font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask) }
-                }
-                piece.addAttribute(.font, value: font, range: r)
-            }
-            piece.addAttribute(.foregroundColor, value: NSColor.labelColor, range: range)
-            let para = NSMutableParagraphStyle()
-            para.headIndent = indent
-            para.paragraphSpacing = 4
-            piece.addAttribute(.paragraphStyle, value: para, range: range)
-            out.append(piece)
-            if i < lines.count - 1 { out.append(NSAttributedString(string: "\n", attributes: base)) }
-        }
-        return out
     }
 
     private func labelSize(width: CGFloat) -> NSSize {
         label.cell!.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: .greatestFiniteMagnitude))
     }
 
+    private var contentHeight: CGFloat {
+        showsMarkdown ? answer.height(width: bounds.width) : ceil(labelSize(width: bounds.width).height)
+    }
+
     func height(width: CGFloat) -> CGFloat {
         if entry.role == .user { return ceil(labelSize(width: width * 0.85 - 24).height) + 16 }
-        return ceil(labelSize(width: width).height) + (copyButton.isHidden ? 0 : 22)
+        let h = showsMarkdown ? answer.height(width: width) : ceil(labelSize(width: width).height)
+        return h + (copyButton.isHidden ? 0 : 22)
     }
 
     override func layout() {
@@ -549,8 +516,9 @@ final class PageChatBubble: NSView {
             background.frame = NSRect(x: b.width - w - 24, y: 0, width: w + 24, height: h + 16)
             label.frame = NSRect(x: background.frame.minX + 12, y: 8, width: w, height: h)
         } else {
-            let h = ceil(labelSize(width: b.width).height)
+            let h = contentHeight
             label.frame = NSRect(x: 0, y: 0, width: b.width, height: h)
+            answer.frame = NSRect(x: 0, y: 0, width: b.width, height: h)
             copyButton.frame = NSRect(x: -2, y: h + 4, width: 18, height: 16)
         }
     }
