@@ -47,6 +47,9 @@ extension PageChat {
             }
         }
 
+        /// Whether an answer here can be asked for again (Regenerate, Try Again): it has ended.
+        public var canAnswerAgain: Bool { self == .done || self == .stopped || self == .failed }
+
         /// Whether the answer is still on its way.
         public var inProgress: Bool { self == .reading || self == .thinking || self == .answering }
     }

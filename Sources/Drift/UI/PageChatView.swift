@@ -34,6 +34,10 @@ final class PageChatView: NSView, NSTextViewDelegate {
     var onStop: () -> Void = {}
     var onOpenLink: (URL) -> Void = { _ in }
     var onRetry: () -> Void = {}
+    /// Regenerate on the last answer.
+    var onRegenerate: () -> Void = {}
+    /// A question edited and sent again: its index in the entries and the new text.
+    var onResend: (Int, String) -> Void = { _, _ in }
     /// A citation clicked in an answer: the answer's index in the entries, and the citation's number.
     var onCite: (Int, Int) -> Void = { _, _ in }
     /// The model menu's items, asked for each time it opens.
@@ -51,6 +55,10 @@ final class PageChatView: NSView, NSTextViewDelegate {
     private let composer = NSView()
     private let contextChip = PageChatContextChip()
     private let addTabsButton = NSButton()
+    /// The question being edited: its index in the entries.
+    private(set) var editingIndex: Int?
+    private let editingNote = NSTextField(labelWithString: "")
+    private let cancelEditButton = NSButton(title: "Cancel", target: nil, action: nil)
     /// The menu of other tabs to ask about, built each time it opens.
     var tabsMenu: () -> NSMenu = { NSMenu() }
     private let fieldScroll = NSScrollView()
@@ -128,6 +136,25 @@ final class PageChatView: NSView, NSTextViewDelegate {
         addTabsButton.action = #selector(showTabsMenu)
         addTabsButton.setAccessibilityIdentifier("pageChat.addTabs")
         composer.addSubview(addTabsButton)
+        let pencil = NSTextAttachment()
+        pencil.image = NSImage(systemSymbolName: "pencil", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))
+        let note = NSMutableAttributedString(attachment: pencil)
+        note.append(NSAttributedString(string: " Editing your question"))
+        note.addAttributes([.font: NSFont.systemFont(ofSize: 11.5, weight: .medium), .foregroundColor: NSColor.controlAccentColor],
+                           range: NSRange(location: 0, length: note.length))
+        editingNote.attributedStringValue = note
+        editingNote.isHidden = true
+        editingNote.wantsLayer = true
+        composer.addSubview(editingNote)
+        cancelEditButton.isBordered = false
+        cancelEditButton.attributedTitle = NSAttributedString(string: "Cancel", attributes: [
+            .font: NSFont.systemFont(ofSize: 11.5), .foregroundColor: NSColor.secondaryLabelColor])
+        cancelEditButton.target = self
+        cancelEditButton.action = #selector(cancelEditing)
+        cancelEditButton.isHidden = true
+        cancelEditButton.wantsLayer = true
+        composer.addSubview(cancelEditButton)
         field.isRichText = false
         field.drawsBackground = false
         field.font = .systemFont(ofSize: 13)
@@ -139,6 +166,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
         field.allowsUndo = true
         field.delegate = self
         field.onReturn = { [weak self] in self?.submit() }
+        field.onUpInEmpty = { [weak self] in self?.editLastQuestion() ?? false }
         field.setAccessibilityIdentifier("pageChat.field")
         fieldScroll.documentView = field
         fieldScroll.drawsBackground = false
@@ -220,6 +248,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
 
     func update(entries new: [PageChatEntry], busy: Bool) {
         let wasAtBottom = isScrolledToBottom
+        if let e = editingIndex, !(new.indices.contains(e) && new[e].role == .user) { endEditing() }
         var entering: [PageChatBubble] = []
         if busy != self.busy, window != nil { PageChatAnimation.crossfade(sendButton) }
         self.busy = busy
@@ -229,6 +258,11 @@ final class PageChatView: NSView, NSTextViewDelegate {
             b.onOpenLink = { [weak self] url in self?.onOpenLink(url) }
             b.onResize = { [weak self] in self?.messagesResized() }
             b.onRetry = { [weak self] in self?.onRetry() }
+            b.onRegenerate = { [weak self] in self?.onRegenerate() }
+            b.onEdit = { [weak self, weak b] in
+                guard let self, let b, let i = self.bubbles.firstIndex(where: { $0 === b }) else { return }
+                self.beginEditing(i)
+            }
             b.onCite = { [weak self, weak b] n in
                 guard let self, let b, let i = self.bubbles.firstIndex(where: { $0 === b }) else { return }
                 self.onCite(i, n)
@@ -244,6 +278,8 @@ final class PageChatView: NSView, NSTextViewDelegate {
             b.refreshColors(dark: dark)
         }
         for (b, e) in zip(bubbles, new) { b.entry = e }
+        // Regenerate is on the last answer, once it's done.
+        for (i, b) in bubbles.enumerated() { b.isLast = i == new.count - 1 && !busy }
         entries = new
         if window != nil { PageChatAnimation.setShown(empty, new.isEmpty) } else { empty.isHidden = !new.isEmpty }
         syncSendButton()
@@ -298,12 +334,53 @@ final class PageChatView: NSView, NSTextViewDelegate {
     @objc private func sendPressed() { busy ? onStop() : submit() }
 
     private func submit() {
-        guard !busy else { return }
         let text = field.string.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
+        if let index = editingIndex {
+            field.string = ""
+            endEditing()
+            textDidChange(Notification(name: NSText.didChangeNotification))
+            onResend(index, text)
+            return
+        }
+        guard !busy else { return }
         field.string = ""
         textDidChange(Notification(name: NSText.didChangeNotification))
         onSend(text)
+    }
+
+    // MARK: Editing a question
+
+    /// The question at `index` goes back in the field; sending it asks it again in its place,
+    /// and what came after it goes.
+    func beginEditing(_ index: Int) {
+        guard entries.indices.contains(index), entries[index].role == .user else { return }
+        editingIndex = index
+        field.string = entries[index].text
+        field.setSelectedRange(NSRange(location: (field.string as NSString).length, length: 0))
+        textDidChange(Notification(name: NSText.didChangeNotification))
+        PageChatAnimation.setShown(editingNote, true)
+        PageChatAnimation.setShown(cancelEditButton, true)
+        focusField()
+    }
+
+    @objc private func cancelEditing() {
+        field.string = ""
+        endEditing()
+        textDidChange(Notification(name: NSText.didChangeNotification))
+    }
+
+    private func endEditing() {
+        editingIndex = nil
+        PageChatAnimation.setShown(editingNote, false)
+        PageChatAnimation.setShown(cancelEditButton, false)
+    }
+
+    /// ↑ in an empty field: the last question, to edit.
+    private func editLastQuestion() -> Bool {
+        guard editingIndex == nil, let i = entries.lastIndex(where: { $0.role == .user }) else { return false }
+        beginEditing(i)
+        return true
     }
 
     @objc private func showModelMenu() {
@@ -316,7 +393,9 @@ final class PageChatView: NSView, NSTextViewDelegate {
         needsLayout = true
     }
 
-    override func cancelOperation(_ sender: Any?) { onClose() }
+    override func cancelOperation(_ sender: Any?) {
+        if editingIndex != nil { cancelEditing() } else { onClose() }
+    }
 
     // MARK: Layout
 
@@ -347,6 +426,9 @@ final class PageChatView: NSView, NSTextViewDelegate {
         let cw = composer.bounds.width
         sendButton.frame = NSRect(x: cw - 10 - 28, y: 10, width: 28, height: 28)
         fieldScroll.frame = NSRect(x: 12, y: sendButton.frame.maxY + 6, width: cw - 24, height: fh)
+        let en = editingNote.fittingSize, cs = cancelEditButton.fittingSize
+        editingNote.frame = NSRect(x: 12, y: sendButton.frame.midY - en.height / 2, width: en.width, height: en.height)
+        cancelEditButton.frame = NSRect(x: editingNote.frame.maxX + 8, y: sendButton.frame.midY - cs.height / 2, width: cs.width, height: cs.height)
         field.frame.size.width = fieldScroll.contentSize.width
         field.minSize = NSSize(width: 0, height: fh)
         placeholder.sizeToFit()
@@ -386,10 +468,15 @@ final class PageChatView: NSView, NSTextViewDelegate {
 /// The field: Return sends, ⇧Return starts a new line.
 final class PageChatTextView: NSTextView {
     var onReturn: () -> Void = {}
+    /// ↑ in an empty field; true when it was used.
+    var onUpInEmpty: () -> Bool = { false }
 
     override func keyDown(with event: NSEvent) {
         if event.keyCode == 36 || event.keyCode == 76, !event.modifierFlags.contains(.shift), !hasMarkedText() {
             onReturn()
+            return
+        }
+        if event.keyCode == 126, string.isEmpty, event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty, onUpInEmpty() {
             return
         }
         super.keyDown(with: event)
@@ -498,6 +585,13 @@ final class PageChatBubble: NSView {
     var onOpenLink: (URL) -> Void = { _ in } { didSet { answer.onOpenLink = onOpenLink } }
     var onRetry: () -> Void = {} { didSet { error.onRetry = onRetry } }
     var onCite: (Int) -> Void = { _ in } { didSet { answer.onCite = onCite } }
+    var onRegenerate: () -> Void = {}
+    var onEdit: () -> Void = {}
+    /// The last message, with nothing arriving: its answer can be regenerated.
+    var isLast = false { didSet { if isLast != oldValue { render(from: entry) } } }
+    private let regenerateButton = NSButton()
+    private let editButton = NSButton()
+    private var hovering = false
     /// The answer's height changed while it revealed.
     var onResize: () -> Void = {}
     private var reveal = PageChatReveal()
@@ -543,6 +637,21 @@ final class PageChatBubble: NSView {
         copyButton.action = #selector(copy(_:))
         copyButton.wantsLayer = true
         addSubview(copyButton)
+        for (b, symbol, tip, id) in [(regenerateButton, "arrow.clockwise", "Regenerate", "pageChat.regenerate"),
+                                     (editButton, "pencil", "Edit Question", "pageChat.edit")] {
+            b.isBordered = false
+            b.image = NSImage(systemSymbolName: symbol, accessibilityDescription: tip)?
+                .withSymbolConfiguration(.init(pointSize: 11, weight: .regular))
+            b.contentTintColor = .tertiaryLabelColor
+            b.toolTip = tip
+            b.target = self
+            b.wantsLayer = true
+            b.isHidden = true
+            b.setAccessibilityIdentifier(id)
+            addSubview(b)
+        }
+        regenerateButton.action = #selector(regeneratePressed)
+        editButton.action = #selector(editPressed)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -550,6 +659,23 @@ final class PageChatBubble: NSView {
     func refreshColors(dark: Bool) {
         self.dark = dark
         render(from: nil)
+    }
+
+    @objc private func regeneratePressed() { onRegenerate() }
+    @objc private func editPressed() { onEdit() }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+    }
+
+    override func mouseEntered(with event: NSEvent) { hovering = true; syncEdit() }
+    override func mouseExited(with event: NSEvent) { hovering = false; syncEdit() }
+
+    /// The pencil beside a question shows while the pointer is over it.
+    private func syncEdit() {
+        PageChatAnimation.setShown(editButton, entry.role == .user && hovering, duration: 0.12)
     }
 
     @objc private func copy(_ sender: Any?) {
@@ -562,6 +688,7 @@ final class PageChatBubble: NSView {
 
     private var showsMarkdown: Bool { entry.role == .assistant && !entry.failed && !entry.text.isEmpty }
     private var showsStatus: Bool { entry.role == .assistant && entry.pending && entry.text.isEmpty }
+    private var showsRegenerate: Bool { entry.role == .assistant && isLast && entry.phase.canAnswerAgain }
     private var showsCopy: Bool { entry.role == .assistant && (entry.phase == .done || entry.phase == .stopped) && !entry.text.isEmpty }
 
     /// `old` is the entry before (nil: the same entry, redrawn): what changed fades between them.
@@ -586,6 +713,7 @@ final class PageChatBubble: NSView {
             show(error, entry.failed)
             show(note, entry.phase == .stopped)
             show(copyButton, showsCopy)
+            show(regenerateButton, showsRegenerate)
             answer.isHidden = !showsMarkdown
             if showsMarkdown {
                 if animate, answer.alphaValue == 1, old?.text.isEmpty == true { PageChatAnimation.crossfade(answer) }
@@ -703,7 +831,7 @@ final class PageChatBubble: NSView {
             f.note = NSRect(x: 0, y: y + 4, width: w, height: 14)
             y += 18
         }
-        if showsCopy {
+        if showsCopy || showsRegenerate {
             f.copy = NSRect(x: -2, y: y + 4, width: 18, height: 16)
             y += 22
         }
@@ -726,6 +854,7 @@ final class PageChatBubble: NSView {
             let h = ceil(s.height)
             background.frame = NSRect(x: b.width - w - 24, y: 0, width: w + 24, height: h + 16)
             label.frame = NSRect(x: background.frame.minX + 12, y: 8, width: w, height: h)
+            editButton.frame = NSRect(x: background.frame.minX - 26, y: (h + 16 - 20) / 2, width: 20, height: 20)
         } else {
             let f = frames(width: b.width)
             // A part fading out keeps its place until it's gone.
@@ -735,6 +864,7 @@ final class PageChatBubble: NSView {
             if showsMarkdown { answer.frame = f.answer }
             if entry.phase == .stopped { note.frame = f.note }
             if showsCopy { copyButton.frame = f.copy }
+            if showsRegenerate { regenerateButton.frame = f.copy.offsetBy(dx: showsCopy ? 24 : 0, dy: 0) }
             placeCaret()
         }
     }

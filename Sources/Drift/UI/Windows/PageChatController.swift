@@ -38,6 +38,8 @@ final class PageChatController {
         view.onStop = { [weak self] in self?.stop() }
         view.onRetry = { [weak self] in self?.retry() }
         view.onCite = { [weak self] entry, n in self?.cite(n, in: entry) }
+        view.onRegenerate = { [weak self] in self?.regenerate() }
+        view.onResend = { [weak self] index, text in self?.resend(index, text: text) }
         // A link in an answer opens in a new tab beside the page the chat reads.
         view.onOpenLink = { [weak owner] url in
             guard let owner else { return }
@@ -256,10 +258,34 @@ final class PageChatController {
 
     /// Try Again on a failed answer: the question stays, and a new answer takes the failed one's place.
     func retry() {
-        guard task == nil, entries.last?.failed == true, let q = entries.lastIndex(where: { $0.role == .user }) else { return }
-        entries.removeLast()
+        guard entries.last?.failed == true else { return }
         DriftLog.note("page chat: trying again")
+        answerAgain()
+    }
+
+    /// Regenerate on the last answer: the same question, answered afresh in its place.
+    func regenerate() {
+        guard entries.last?.failed == false else { return retry() }
+        DriftLog.note("page chat: regenerating")
+        answerAgain()
+    }
+
+    private func answerAgain() {
+        guard task == nil, let last = entries.last, last.role == .assistant, last.phase.canAnswerAgain,
+              let q = entries.lastIndex(where: { $0.role == .user }) else { return }
+        entries.removeLast()
         answer(entries[q].text, history: history(before: q))
+    }
+
+    /// An edited question sent: it takes the place of the question at `index`, and what came after
+    /// it goes (an answer still arriving stops).
+    func resend(_ index: Int, text: String) {
+        guard entries.indices.contains(index), entries[index].role == .user, !text.isEmpty else { return }
+        if task != nil { stop() }
+        guard index < entries.count else { return }
+        entries.removeSubrange(index...)
+        DriftLog.note("page chat: asks an edited question")
+        ask(text)
     }
 
     /// The messages before `index` a model gets with a question: no failed or empty answers.

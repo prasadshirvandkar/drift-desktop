@@ -1172,7 +1172,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if let v = dict["pinnedIcons"] { store.settings.pinnedTabsAsIcons = v == "1"; return }
             // Ask on Page: ask=<question>, askQuote=<n> (Find on Page on the nth quote), askState=<label>.
             if let q = dict["ask"] { main.askOnPage(q); return }
-            // Page Chat. pageChat=open|close|new|state|ask|retry|stop|cite, with q=<question> for ask
+            // Page Chat. pageChat=open|close|new|state|ask|retry|regenerate|edit|stop|cite, with
+            // q=<question> for ask and edit (the last question, edited and sent again)
             // and n=<number> for cite (a citation of the last answer); pageChatTabs=all|split|none
             // picks the other tabs in the space it reads too;
             // pageChatAction=summarize|analyze|explain. aiProvider=apple, or a kind
@@ -1186,6 +1187,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 case "retry": main.pageChat.retry()
                 case "stop": main.pageChat.stop()
                 case "cite": main.pageChat.debugCite(Int(dict["n"] ?? "") ?? 1)
+                case "regenerate": main.pageChat.regenerate()
+                case "edit":
+                    if let i = main.pageChat.view.entries.lastIndex(where: { $0.role == .user }) { main.pageChat.resend(i, text: dict["q"] ?? "") }
                 default: DriftLog.note("page chat state: " + main.pageChat.stateDescription())
                 }
                 return
