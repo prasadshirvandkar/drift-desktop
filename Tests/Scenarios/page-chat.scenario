@@ -38,6 +38,18 @@ drift://debug?pageChat=state
 expect-log user: What does it cite\? \| assistant: The page is about typography \[2\]\.\]
 drift://debug?pageChat=cite&n=2
 expect-log page chat: citation 2 found=true
+# Regenerate answers the last question again in its place; an edited question takes the place of
+# the one it edits, and what came after it goes.
+drift://debug?pageChat=regenerate
+expect-log page chat: regenerating
+wait 1
+drift://debug?pageChat=state
+expect-log Messages: 8\. \| user: What does it cite\? \| assistant: The page is about typography \[2\]\.\]
+drift://debug?pageChat=edit&q=What is it about?
+expect-log page chat: asks an edited question
+wait 1
+drift://debug?pageChat=state
+expect-log Messages: 8\. \| user: What is it about\? \| assistant: Stub answer\. Saw the page: yes\. Messages: [0-9]+\.\]
 drift://debug?pageChat=new
 drift://debug?pageChat=state
 expect-log showing=true model=openAICompatible:stub busy=false width=380 \[\]

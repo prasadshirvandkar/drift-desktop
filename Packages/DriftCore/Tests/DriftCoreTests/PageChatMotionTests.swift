@@ -26,6 +26,9 @@ struct PageChatMotionTests {
         #expect(PageChat.Phase.thinking.status == "Thinking…")
         #expect(PageChat.Phase.answering.status == nil)
         #expect(PageChat.Phase.answering.inProgress && !PageChat.Phase.failed.inProgress)
+        let ended: [PageChat.Phase] = [.done, .stopped, .failed], going: [PageChat.Phase] = [.reading, .thinking, .answering]
+        for p in ended { #expect(p.canAnswerAgain) }
+        for p in going { #expect(!p.canAnswerAgain) }
     }
 
     @Test func readingStepSaysWhatWasRead() {
