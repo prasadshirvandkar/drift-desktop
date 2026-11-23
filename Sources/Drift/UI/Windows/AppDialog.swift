@@ -51,12 +51,6 @@ final class AppDialog {
         self.init(title: error.localizedDescription, message: error.localizedRecoverySuggestion ?? error.localizedFailureReason ?? "")
     }
 
-    static func easelDeletion() -> AppDialog {
-        AppDialog(title: "Are you sure you want to delete this Easel?",
-                  message: "Doing so will delete the Easel permanently.",
-                  actions: [DialogAction("Delete", role: .destructive), .cancel])
-    }
-
     /// Arc's privacy warning before a share link is made (Share Folder…, Share N Items…; #356,
     /// #357), word for word: Arc 1.17x's Dialogs.SheetWindow, captured at 2x on 11 Nov 2026 (560 pt
     /// card, the envelope 62 × 49.5 pt at 48.5, 44.5). Arc names the picked tabs a Folder too.

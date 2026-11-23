@@ -180,8 +180,6 @@ final class PaneToolbarView: NSView {
                                                   showFullURL: store.settings.toolbarShowsFullURL)
             m.host = shown.primary
             m.path = shown.secondary
-            // An easel's bar shows its name (Arc 1.172.1).
-            if Easel.id(fromURL: t.url) != nil { m.host = item.displayTitle; m.path = "" }
         }
         m.protectedMedia = m.tabID.flatMap { ui.navState(for: $0).protectedMedia }
         m.translation = m.tabID.flatMap { ui.navState(for: $0).translation }

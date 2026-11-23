@@ -84,66 +84,10 @@ enum PageCommands {
         }
     }
 
-    /// Arc's "Capture the full page": the whole document, beyond the viewport, as a PNG.
-    static func captureFullPage(_ host: PageCommandHost) {
-        guard let b = host.commandBrowser else { return }
-        host.showCommandToast("Capture in Progress", action: nil)
-        // Both completions come on the main queue.
-        b.sendDevToolsMethod("Page.getLayoutMetrics", params: "{}") { [weak host] result, error in
-            guard let result, let m = try? JSONSerialization.jsonObject(with: Data(result.utf8)) as? [String: Any],
-                  let size = (m["cssContentSize"] ?? m["contentSize"]) as? [String: Any],
-                  let w = size["width"] as? Double, let h = size["height"] as? Double else {
-                MainActor.assumeIsolated { host.map { finishCapture($0, nil, error: error) } }
-                return
-            }
-            let params = #"{"format":"png","captureBeyondViewport":true,"clip":{"x":0,"y":0,"width":\#(w),"height":\#(min(h, 16384)),"scale":1}}"#
-            b.sendDevToolsMethod("Page.captureScreenshot", params: params) { shot, error in
-                MainActor.assumeIsolated { host.map { finishCapture($0, shot, error: error) } }
-            }
-        }
-    }
-
-    /// Arc's File ▸ Capture in Portrait Mode: the page laid out at a phone's width (390 × 844 pt,
-    /// the layout a site gives an iPhone 15) and captured at 3x, then put back as it was.
-    static func capturePortrait(_ host: PageCommandHost) {
-        guard let b = host.commandBrowser else { return }
-        host.showCommandToast("Capture in Progress", action: nil)
-        let metrics = #"{"width":390,"height":844,"deviceScaleFactor":3,"mobile":true}"#
-        b.sendDevToolsMethod("Emulation.setDeviceMetricsOverride", params: metrics) { [weak host] _, error in
-            MainActor.assumeIsolated {
-                guard error == nil else { host.map { finishCapture($0, nil, error: error) }; return }
-                // A layout pass and a paint at the new width before the shot.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-                    b.sendDevToolsMethod("Page.captureScreenshot", params: #"{"format":"png"}"#) { shot, error in
-                        b.sendDevToolsMethod("Emulation.clearDeviceMetricsOverride", params: "{}") { _, _ in }
-                        MainActor.assumeIsolated { host.map { finishCapture($0, shot, error: error) } }
-                    }
-                }
-            }
-        }
-    }
-
     /// Arc's (and Chrome's) Edit ▸ Find ▸ Jump to Selection (⌘J): the page scrolls its selection into view.
     static func jumpToSelection(_ browser: DriftBrowser?) {
         browser?.executeJavaScript("(()=>{const s=getSelection();if(!s.rangeCount)return;const n=s.getRangeAt(0).startContainer;"
             + "(n.nodeType===1?n:n.parentElement)?.scrollIntoView({block:'center'});})()")
-    }
-
-    /// As Arc does with a capture: the image goes on the clipboard with the shutter sound, and
-    /// the toast's Save puts it in a file. Finder stays where it is (GitHub #90).
-    private static func finishCapture(_ host: PageCommandHost, _ shot: String?, error: String?) {
-        guard let shot, let o = try? JSONSerialization.jsonObject(with: Data(shot.utf8)) as? [String: Any],
-              let b64 = o["data"] as? String, let png = Data(base64Encoded: b64), NSImage(data: png) != nil else {
-            NSLog("Drift: capture failed: %@", error ?? "no data")
-            host.showCommandToast("Capture Failed", action: nil)
-            return
-        }
-        copyCapture(png)
-        CaptureSound.play()
-        host.showCommandToast("Screenshot Copied to Clipboard", action: ShinyToast.Action(title: "Save") { [weak host] in
-            guard let host, let window = host.commandWindow else { return }
-            saveCapture(png, over: window, host: host)
-        })
     }
 
     static func copyCapture(_ png: Data) {

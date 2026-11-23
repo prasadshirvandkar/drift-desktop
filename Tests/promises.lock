@@ -588,7 +588,6 @@
 #350   Tests/FloatingSidebarTests.swift::theRevealSwingsPastItsEdge  9009fb6ed80f
 #354   Packages/DriftCore/Tests/DriftCoreTests/PageWindowStartTests.swift::aNewPageWindowStartsOnTheWindowInUseNotOnThePrimaryDisplay  383e67250302
 #356   Packages/DriftCore/Tests/DriftCoreTests/PickedTabsMenuTests.swift::aPinnedRowHasNoArchiveTabsBelow  3669c3a39c8f
-#356   Packages/DriftCore/Tests/DriftCoreTests/PickedTabsMenuTests.swift::anEaselLeavesOutTheTabOnlyRows  7410a015abd9
 #356   Packages/DriftCore/Tests/DriftCoreTests/PickedTabsMenuTests.swift::splitViewIsDimmedPastFourPicks  4195cea97882
 #356   Packages/DriftCore/Tests/DriftCoreTests/PickedTabsMenuTests.swift::todayTabsGetArcsRows  876ef1e68c9a
 #356   Tests/DialogTests.swift::checkShareWarning  fe0f15761e86

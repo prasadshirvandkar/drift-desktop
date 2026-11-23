@@ -25,7 +25,6 @@ if [ "${1:-}" != core ]; then
   suite "Window content grabber" scripts/test-window-content-grabber.sh
   suite "Dialogs" scripts/test-dialogs.sh
   suite "Sidebar creation menu" scripts/test-sidebar-creation-menu.sh
-  suite "Easel canvas" scripts/test-easel-canvas.sh
   suite "Extension state" scripts/test-extension-state.sh
   suite "Extension store migration" scripts/test-extension-store-migration.sh
   suite "Store and importers" scripts/test-store.sh

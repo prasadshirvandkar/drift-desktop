@@ -446,7 +446,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     /// interactionState. Incognito pages and easels keep none; a page with nothing committed
     /// leaves the last saved list. `now` writes before `completion` (quit).
     func saveHistory(_ id: UUID, now: Bool = false, completion: (() -> Void)? = nil) {
-        guard let rt = runtimes[id], !rt.browser.isIncognito, PageEngines.savesHistory(rt.browser), rt.browser.isCreated,
+        guard let rt = runtimes[id], !rt.browser.isIncognito, rt.browser.isCreated,
               !rt.browser.isClosed, store.item(id)?.isTab == true else { completion?(); return }
         rt.historyWork?.cancel()
         rt.historyWork = nil

@@ -187,8 +187,7 @@ enum SidebarMenus {
         let store = list.store, ui = list.ui, actions = list.actions
         let menu = menu()
         let tabs = ids.compactMap { id in store.item(id)?.tab.map { (id, $0) } }
-        let picks = PickedTabsMenu.Picks(count: ids.count, anyEasel: tabs.contains { Easel.id(fromURL: $0.1.url) != nil },
-                                         clickedInToday: !store.isPinned(clicked),
+        let picks = PickedTabsMenu.Picks(count: ids.count, clickedInToday: !store.isPinned(clicked),
                                          allMuted: !tabs.isEmpty && tabs.allSatisfy { $0.1.muted },
                                          anySound: tabs.contains { $0.1.muted || ui.audibleTabIDs.contains($0.0) },
                                          anyInSplit: ids.contains { store.splitContaining($0) != nil })

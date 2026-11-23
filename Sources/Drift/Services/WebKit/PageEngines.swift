@@ -3,19 +3,8 @@ import DriftCEF
 
 /// Which engine draws a page, and the factory every page browser comes from
 /// (ProtectedMediaSites has the rules; docs/protected-media.md the why).
-/// A page Drift draws itself (an Easel) instead of a website. It keeps its own address and hands
-/// any other one to the engine that address gets.
-@MainActor
-protocol NativePage: AnyObject {
-    func owns(_ url: String) -> Bool
-}
-
 @MainActor
 enum PageEngines {
-    /// The app's pages of its own (EaselBrowser), registered at launch: a browser for an address
-    /// one of them owns, else nil.
-    static var nativePage: ((_ frame: NSRect, _ url: String, _ delegate: DriftBrowserDelegate?, _ incognito: Bool, _ profilePath: String?) -> DriftBrowser?)?
-
     /// The list, with the user's own choices (protected-media.json) on it. `defaults write
     /// dev.drift.native webKitProtectedMedia -bool NO` turns it all off (every page Chromium's again).
     /// A test instance sets DRIFT_WEBKIT_DRM=0|1 and DRIFT_WEBKIT_HOSTS=<host,host> (the scenarios' localhost).
@@ -48,9 +37,9 @@ enum PageEngines {
         file.saveNow(choices)
     }
 
-    /// Whether `url` opens in an ordinary Chromium page: not an easel, not a WebKit site.
+    /// Whether `url` opens in an ordinary Chromium page, not a WebKit site.
     static func isPlainChromium(_ url: String) -> Bool {
-        Easel.id(fromURL: url) == nil && sites.engine(for: url) == .chromium
+        sites.engine(for: url) == .chromium
     }
 
     static func engine(of browser: DriftBrowser) -> PageEngine { browser is WebKitBrowser ? .webKit : .chromium }
@@ -72,8 +61,6 @@ enum PageEngines {
     /// it when it ends at `url` and that engine wrote it.
     static func makeBrowser(frame: NSRect, url: String?, delegate: DriftBrowserDelegate?, incognito: Bool,
                             profilePath: String?, opener: DriftBrowser? = nil, history: PageHistory? = nil) -> DriftBrowser {
-        // An easel's address (Arc's Easels): its canvas, not a page.
-        if let url, let page = nativePage?(frame, url, delegate, incognito, profilePath) { return page }
         let engine = url.map { sites.engine(for: $0) } ?? opener.map(engine(of:)) ?? .chromium
         let restored = url.flatMap { u in history.flatMap { !incognito && $0.restores(into: engine, at: u) ? $0 : nil } }
         switch engine {
@@ -91,15 +78,11 @@ enum PageEngines {
         }
     }
 
-    /// Whether `browser` is one of the engines' pages (not an easel): only those have a history to save.
-    static func savesHistory(_ browser: DriftBrowser) -> Bool { !(browser is NativePage) }
 
     /// Whether a navigation `browser` is about to make has to happen in the other engine.
     /// Chromium asks for every main-frame request (DriftCEF's OnBeforeBrowse); WebKit only for
     /// addresses Drift loads (-loadURL:), never for the page's own navigations.
     static func handoffTarget(from browser: DriftBrowser, to url: String, method: String) -> PageEngine? {
-        // An easel hands every other address to the engine that address gets.
-        if let page = browser as? NativePage { return page.owns(url) ? nil : sites.engine(for: url) }
         let current = engine(of: browser)
         switch current {
         case .chromium: return sites.handoff(from: current, to: url, method: method)

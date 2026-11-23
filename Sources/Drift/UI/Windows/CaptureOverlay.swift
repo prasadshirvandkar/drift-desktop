@@ -17,7 +17,7 @@ import UniformTypeIdentifiers
 /// capture is exactly what was on screen. Decisions (picker, geometry) are in DriftCore's ContentCapture.
 @MainActor
 final class CaptureOverlay {
-    enum Action { case copy, save, message, newEasel, sendToEasel, retake }
+    enum Action { case copy, save, message, retake }
 
     private let panel: CapturePanel
     private let view: CaptureView

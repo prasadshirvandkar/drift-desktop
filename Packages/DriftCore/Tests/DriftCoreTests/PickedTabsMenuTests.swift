@@ -22,16 +22,6 @@ struct PickedTabsMenuTests {
         #expect(dimmed == ["changeIcon", "mute", "archiveBelow"])
     }
 
-    /// The same Arc with an Easel among the picks: no tab-only rows, and Archive Items.
-    @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/356"))
-    func anEaselLeavesOutTheTabOnlyRows() {
-        #expect(rows(.init(count: 3, anyEasel: true)) == [
-            "Copy Links",
-            "Open in Split View|Move to|New Folder with 3 Items",
-            "Archive Items",
-        ])
-    }
-
     /// A pinned tab picked with a Today one, right-clicked: the tab menu without Archive Tabs Below.
     @Test(.bug("https://github.com/prasadshirvandkar/drift-desktop/issues/356"))
     func aPinnedRowHasNoArchiveTabsBelow() {

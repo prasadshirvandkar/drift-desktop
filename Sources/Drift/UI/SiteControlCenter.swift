@@ -11,8 +11,6 @@ struct SiteControlCenterActions {
     /// Gets the Share button, to hang the share list from.
     var share: (NSView) -> Void = { _ in }
     var copyURL: () -> Void = {}
-    var capture: () -> Void = {}
-    var captureFullPage: () -> Void = {}
     var runExtension: (String) -> Void = { _ in }
     var addExtension: () -> Void = {}
     var manageExtensions: () -> Void = {}
@@ -760,8 +758,6 @@ final class SiteControlCenterPopover: NSObject, NSPopoverDelegate {
         // opens over it).
         func closing(_ f: @escaping () -> Void) -> () -> Void { { [weak p] in p?.performClose(nil); f() } }
         acts.copyURL = closing(actions.copyURL)
-        acts.capture = closing(actions.capture)
-        acts.captureFullPage = closing(actions.captureFullPage)
         acts.runExtension = { [weak p] id in p?.performClose(nil); actions.runExtension(id) }
         acts.addExtension = closing(actions.addExtension)
         acts.manageExtensions = closing(actions.manageExtensions)

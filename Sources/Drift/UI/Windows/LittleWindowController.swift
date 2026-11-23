@@ -586,20 +586,11 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         self.dim = dim
         pw.addChildWindow(dim, ordered: .above)
         dim.orderFront(nil)
-        // Arc's Peek of an easel (Library ▸ Easels, 8 Nov 2026): no toolbar, the canvas on #0B0B0B,
-        // and only ✕ and ⤢ beside it.
-        let easel = browser as? EaselBrowser
-        if let easel {
-            shell.hidesBar = true
-            easel.usePeekLook()
-        }
         var buttons: [PeekControlsPanel.Button] = [
             .init(symbol: "xmark", help: "Close (⌘W)") { [weak self] in self?.closeWindow() },
             .init(symbol: "arrow.up.left.and.arrow.down.right", help: "Expand (⌘O)") { [weak self] in self?.promote(to: nil) },
         ]
-        if easel == nil {
-            buttons.append(.init(symbol: "square.split.2x1", help: "Add To Split") { [weak self] in self?.promoteToSplit() })
-        }
+        buttons.append(.init(symbol: "square.split.2x1", help: "Add To Split") { [weak self] in self?.promoteToSplit() })
         let controls = PeekControlsPanel(buttons: buttons)
         self.controls = controls
         controls.place(parent.peekButtonFrames(), theme: parent.focusedSpace.theme)
@@ -1119,7 +1110,6 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     /// live browser goes with it, so history, scroll position and logins stay.
     func promote(to spaceID: UUID?) {
         guard let b = browser, hasPage else { return }
-        (b as? EaselBrowser)?.usePageLook()
         closePopup()
         commandBar.close()
         app.useNormalWindow()
@@ -1251,8 +1241,6 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         case "share": PageCommands.share(self)
         case "copyURLQuote": PageCommands.copyURLAsQuote(self)
         case "savePageAs": PageCommands.savePageAs(self)
-        case "captureFullPage": PageCommands.captureFullPage(self)
-        case "capturePortrait": PageCommands.capturePortrait(self)
         case "jumpToSelection": PageCommands.jumpToSelection(browser)
         case "pictureInPicture": browser?.requestPictureInPicture(automatic: false)
         case "cast": if browser?.runChromeCommand("IDC_ROUTE_MEDIA") != true { showToast("Nothing to Cast") }

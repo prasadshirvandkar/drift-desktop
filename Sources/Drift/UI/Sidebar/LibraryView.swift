@@ -2,11 +2,11 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The Library's pages Drift has, in the order of Arc's rail (which also lists Easels and Boosts).
+/// The Library's pages Drift has, in the order of Arc's rail.
 enum LibraryPage: String, CaseIterable {
-    case media, downloads, easels, spaces, archive, notes
+    case media, downloads, spaces, archive, notes
 
-    /// The pages on the rail: Drift has no Media, Easels or Boosts. Notes isn't a page of the
+    /// The pages on the rail: Drift has no Media. Notes isn't a page of the
     /// Library: its button opens the Notes page (https://notes.drift/) in a tab.
     static let shown: [LibraryPage] = [.downloads, .spaces, .archive, .notes]
 
@@ -14,7 +14,6 @@ enum LibraryPage: String, CaseIterable {
         switch self {
         case .media: "Media"
         case .downloads: "Downloads"
-        case .easels: "Easels"
         case .spaces: "Spaces"
         case .archive: "Archived Tabs"
         case .notes: "Notes"
@@ -24,7 +23,6 @@ enum LibraryPage: String, CaseIterable {
         switch self {
         case .media: "photo.on.rectangle"
         case .downloads: "arrow.down.circle"
-        case .easels: "pencil.and.scribble"
         case .spaces: "square.on.square"
         case .archive: "archivebox"
         case .notes: "note.text"
@@ -33,7 +31,7 @@ enum LibraryPage: String, CaseIterable {
     var selectedSymbol: String {
         switch self {
         case .media: "photo.fill.on.rectangle.fill"
-        case .easels, .notes: symbol
+        case .notes: symbol
         default: symbol + ".fill"
         }
     }
@@ -41,7 +39,6 @@ enum LibraryPage: String, CaseIterable {
         switch self {
         case .media: "Search Media…"
         case .downloads: "Search Downloads…"
-        case .easels: "Search Easels…"
         default: "Search Archive…"
         }
     }
@@ -313,7 +310,6 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
     enum Row {
         case header(String)
         case media([MediaLibrary.File])
-        case easels([EaselEntry])
         case download(DownloadHistory.Listed)
         case archived(ArchivedItem)
     }
@@ -466,15 +462,6 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
             // Arc's words.
             empty.show(symbol: "arrow.down.circle", title: all.isEmpty ? "Nothing here yet!" : "No matches",
                        detail: all.isEmpty ? "Come back after you’ve found some cool stuff to save." : nil)
-        case .easels:
-            let all = EaselFiles.all()
-            let shown = needle.isEmpty ? all : all.filter { $0.title.lowercased().contains(needle) }
-            // Arc: one grid, newest edit first, two to a row, no day headers.
-            let entries = shown.map { EaselEntry(id: $0.id, title: $0.title, edited: $0.edited) }
-            out = stride(from: 0, to: entries.count, by: 2).map { .easels(Array(entries[$0..<min($0 + 2, entries.count)])) }
-            // Arc's empty Easels page: "Out of ideas!"
-            empty.show(symbol: "pencil.and.scribble", title: all.isEmpty ? "Out of ideas!" : "No matches",
-                       detail: all.isEmpty ? "Choose File ▸ New Easel to create a new Easel." : nil)
         case .spaces, .notes:
             break
         case .archive:
@@ -557,7 +544,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         // 10.5 pt to a boost's card, 15 pt to the first media tile's; a day header brings its own.
         let gap: CGFloat
         switch rows.first {
-        case .media?, .easels?: gap = 15
+        case .media?: gap = 15
         case .header?, nil: gap = 0
         default: gap = 10
         }
@@ -720,7 +707,6 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         if case .header = rows[row] { return 40 }
         // The list's own width: the table may not have its width yet when this is first asked.
         if case .media = rows[row] { return MediaGridMetrics.rowHeight(width: bounds.width) }
-        if case .easels = rows[row] { return MediaGridMetrics.rowHeight(width: bounds.width) }
         return 56
     }
 
@@ -730,19 +716,6 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
             let v = tableView.makeView(withIdentifier: .init("header"), owner: nil) as? LibraryHeaderCell ?? LibraryHeaderCell()
             v.identifier = .init("header")
             v.show(label, ink: colors.isDark ? .white : .black)
-            return v
-        case .easels(let entries):
-            let v = tableView.makeView(withIdentifier: .init("easels"), owner: nil) as? EaselRowCell ?? EaselRowCell()
-            v.identifier = .init("easels")
-            v.open = { [weak self] e in
-                // Arc opens an easel picked here in Peek (its ⤢ makes it a tab); the Library stays.
-                guard let self, let main = self.window?.windowController as? MainWindowController,
-                      let app = AppDelegate.current else { return }
-                app.openPeek(url: Easel(id: e.id).url, over: main)
-                DriftLog.note("easel opens in Peek")
-            }
-            v.delete = { [weak self] e in self?.deleteEasel(e) }
-            v.show(entries, ink: colors.isDark ? .white : .black)
             return v
         case .media(let files):
             let v = tableView.makeView(withIdentifier: .init("media"), owner: nil) as? MediaRowCell ?? MediaRowCell()
@@ -773,21 +746,6 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
 
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { false }
 
-    /// Library ▸ Easels ▸ Delete: asked first (its drawing and pictures go), its tabs close.
-    private func deleteEasel(_ e: EaselEntry) {
-        guard let window = window ?? AppDialog.parentWindow else { return }
-        let dialog = AppDialog.easelDeletion()
-        dialog.present(over: window) { [weak self] response in
-            guard response == .alertFirstButtonReturn, let self else { return }
-            let url = Easel(id: e.id).url
-            EaselFiles.deleted.insert(e.id)
-            for tab in self.store.allTabs() where tab.tab?.url == url { self.actions.closeTab(tab.id) }
-            EaselFiles.delete(e.id)
-            DriftLog.note("easel deleted")
-            self.reload()
-        }
-    }
-
 }
 
 extension LibraryListView: NSMenuDelegate {
@@ -797,7 +755,7 @@ extension LibraryListView: NSMenuDelegate {
         let row = table.menuRow
         guard rows.indices.contains(row) else { return }
         switch rows[row] {
-        case .header, .media, .easels: break
+        case .header, .media: break
         case .archived(let e):
             let actions = actions, store = store
             MenuItems.add(menu, "Restore") { actions.restoreArchived(e.id) }

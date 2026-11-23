@@ -1,15 +1,14 @@
 import Foundation
 
 /// The sidebar's menu for several tabs picked with ⌘/⇧-click (GitHub #356), row for row as Arc
-/// draws it. Read over Accessibility in Arc 1.17x on 11 Nov 2026 with Today tabs, a pinned tab and
-/// an Easel among the picks (the issue's screenshot was an older Arc, with Copy URLs ⇧⌘C first):
+/// draws it. Read over Accessibility in Arc 1.17x on 11 Nov 2026 with Today tabs and a pinned tab
+/// (the issue's screenshot was an older Arc, with Copy URLs ⇧⌘C first):
 ///
-///     Tabs                                An Easel among them
-///     Copy Links, Share 2 Items…          Copy Links, Share 3 Items…
-///     ──                                  ──
-///     Change Icon… (dimmed), Mute         Open in Split View, Move to ▸, New Folder with 3 Items
-///     ──                                  ──
-///     Open in Split View, Duplicate,      Archive Items
+///     Copy Links
+///     ──
+///     Change Icon… (dimmed), Mute
+///     ──
+///     Open in Split View, Duplicate,
 ///     Move to ▸, New Folder with 2 Items
 ///     ──
 ///     Archive Tabs, Archive Tabs Below (dimmed; only on a Today row)
@@ -34,8 +33,6 @@ public enum PickedTabsMenu {
     /// What the menu is opened on.
     public struct Picks: Equatable, Sendable {
         public var count: Int
-        /// Whether an Easel is among the picks: Arc then leaves out the tab-only rows.
-        public var anyEasel: Bool
         /// Whether the row right-clicked is in Today (Archive Tabs Below shows only there).
         public var clickedInToday: Bool
         /// Whether every pick is muted already, so the row unmutes them.
@@ -45,10 +42,9 @@ public enum PickedTabsMenu {
         /// Whether a pick is in a split already (a split doesn't nest).
         public var anyInSplit: Bool
 
-        public init(count: Int, anyEasel: Bool = false, clickedInToday: Bool = true, allMuted: Bool = false,
+        public init(count: Int, clickedInToday: Bool = true, allMuted: Bool = false,
                     anySound: Bool = false, anyInSplit: Bool = false) {
             self.count = count
-            self.anyEasel = anyEasel
             self.clickedInToday = clickedInToday
             self.allMuted = allMuted
             self.anySound = anySound
@@ -58,8 +54,7 @@ public enum PickedTabsMenu {
 
     public static func shows(_ id: String, for picks: Picks) -> Bool {
         switch id {
-        case "changeIcon", "mute", "duplicate": !picks.anyEasel
-        case "archiveBelow": !picks.anyEasel && picks.clickedInToday
+        case "archiveBelow": picks.clickedInToday
         case "openInSplitView": picks.count >= 2 && !picks.anyInSplit
         default: true
         }
@@ -86,7 +81,7 @@ public enum PickedTabsMenu {
         case "duplicate": "Duplicate"
         case "moveTo": "Move to"
         case "newFolder": "New Folder with \(n) Items"
-        case "archive": picks.anyEasel ? "Archive Items" : "Archive Tabs"
+        case "archive": "Archive Tabs"
         case "archiveBelow": "Archive Tabs Below"
         default: id
         }
