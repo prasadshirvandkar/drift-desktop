@@ -35,6 +35,7 @@ final class PageChatController {
         view.onClose = { [weak self] in self?.hide() }
         view.onStop = { [weak self] in self?.stop() }
         view.onRetry = { [weak self] in self?.retry() }
+        view.onCite = { [weak self] entry, n in self?.cite(n, in: entry) }
         // A link in an answer opens in a new tab beside the page the chat reads.
         view.onOpenLink = { [weak owner] url in
             guard let owner else { return }
@@ -213,18 +214,21 @@ final class PageChatController {
                     self.render()
                 }
             }
-            let page = await self.readPage(question: question, onDevice: provider == nil)
+            let read = await self.readPages(question: question, onDevice: provider == nil)
+            let pages = read.map(\.page)
+            let page = pages[0]
             guard !Task.isCancelled else { return }
             self.updateAnswer {
                 $0.phase = .thinking
                 $0.steps = [PageChat.readingStep(page)]
+                $0.sources = PageChat.citations(pages).map { PageChatSource(tabID: read[$0.page].tabID, passage: $0.passage) }
             }
             if provider == nil, !PageChatService.appleModelAvailable {
                 self.fail(PageChatService.Failure.unavailable.errorDescription ?? "")
                 return
             }
             do {
-                for try await text in PageChatService.answer(provider: provider, page: page, history: history, question: question) {
+                for try await text in PageChatService.answer(provider: provider, pages: pages, history: history, question: question) {
                     guard !Task.isCancelled else { break }
                     self.updateAnswer {
                         $0.text = text
@@ -272,6 +276,11 @@ final class PageChatController {
 
     private func render() { view.update(entries: entries, busy: task != nil) }
 
+    /// The pages an answer reads, each with its tab: for now the page in front.
+    private func readPages(question: String, onDevice: Bool) async -> [(tabID: UUID?, page: PageChat.Page)] {
+        [(owner?.selectedTabID, await readPage(question: question, onDevice: onDevice))]
+    }
+
     /// The page in front, cut to what the model can read, with what's selected on it.
     private func readPage(question: String, onDevice: Bool) async -> PageChat.Page {
         guard let owner, let b = owner.currentBrowser else {
@@ -287,6 +296,35 @@ final class PageChatController {
         let excerpt = AskOnPage.excerpt(page: text?.text ?? "(This page has no text Drift can read.)", question: question,
                                         budget: PageChat.budget(onDevice: onDevice))
         return PageChat.Page(title: text?.title, url: url, excerpt: excerpt, selection: await selection)
+    }
+
+    // MARK: Citations
+
+    /// Citation [n] of the answer at `index` clicked: its tab comes to the front, and its passage
+    /// scrolls into view, highlighted for a few seconds.
+    func cite(_ n: Int, in index: Int) {
+        guard let owner, entries.indices.contains(index), n >= 1, n <= entries[index].sources.count else { return }
+        let source = entries[index].sources[n - 1]
+        if let tab = source.tabID, tab != owner.selectedTabID,
+           !(owner.selectedTabID.map { owner.store.paneTabIDs(for: $0).contains(tab) } ?? false) {
+            owner.store.selectTab(tab, window: owner.windowID)
+        }
+        let tab = source.tabID ?? owner.selectedTabID
+        guard let b = tab.flatMap({ owner.browsers.runtime(for: $0)?.browser }) ?? owner.currentBrowser else { return }
+        let script = PageChat.highlightScript(passage: source.passage, smooth: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        let params = (try? JSONSerialization.data(withJSONObject: ["expression": script, "returnByValue": true]))
+            .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+        b.sendDevToolsMethod("Runtime.evaluate", params: params) { result, _ in
+            let o = result.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
+            let found = (o?["result"] as? [String: Any])?["value"] as? Bool ?? false
+            DispatchQueue.main.async { DriftLog.note("page chat: citation \(n) found=\(found)") }
+        }
+    }
+
+    /// drift://debug?pageChat=cite&n=: citation n of the last answer, as a click would follow it.
+    func debugCite(_ n: Int) {
+        guard let i = entries.lastIndex(where: { $0.role == .assistant }) else { return }
+        cite(n, in: i)
     }
 
     private static func selection(_ b: DriftBrowser) async -> String? {

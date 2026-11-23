@@ -171,6 +171,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             # "markdown sample": every kind of Markdown, after a pause, in small pieces, as a real
             # model streams (Page Chat thinking, then the answer arriving).
             pause, size = 0, 12
+            # "cite": an answer that cites passage 2 of the page (Page Chat numbers them).
+            if "cite" in question:
+                text = "The page is about typography [2]."
             if "markdown sample" in question:
                 import time
                 text = ("## Kerning, briefly\n\nKerning is **the space between _pairs_ of letters**, set per pair; "

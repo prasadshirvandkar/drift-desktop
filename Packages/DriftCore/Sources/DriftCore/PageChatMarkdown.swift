@@ -17,6 +17,8 @@ public enum PageChatMarkdown {
         public static let italic = Style(rawValue: 2)
         public static let code = Style(rawValue: 4)
         public static let strike = Style(rawValue: 8)
+        /// A citation of the page's passage, `[3]`: its text is the number, its link `cite:3`.
+        public static let citation = Style(rawValue: 16)
     }
 
     /// A run of text in one style; `link` is its address when it's a link.
@@ -436,6 +438,17 @@ public enum PageChatMarkdown {
                     }
                     buf += String(repeating: ch, count: r); i += r; continue
                 }
+                if ch == "[", let (end, numbers) = citation(i, to) {
+                    flush()
+                    out += numbers.map { Span("\($0)", style.union(.citation), link: "cite:\($0)") }
+                    i = end
+                    continue
+                }
+                // A citation still arriving waits for its ].
+                if ch == "[", open(to), c[(i + 1)..<to].allSatisfy({ $0.isASCIIDigit || $0 == "," || $0 == " " }) {
+                    i = to
+                    continue
+                }
                 if ch == "[" || (ch == "!" && i + 1 < to && c[i + 1] == "[") {
                     let s = ch == "!" ? i + 1 : i
                     if let close = bracket(s, to) {
@@ -472,6 +485,27 @@ public enum PageChatMarkdown {
             }
             flush()
             return out
+        }
+
+        /// `[3]` or `[2, 5]` at `i`, not a link's text: where it ends and its numbers.
+        private func citation(_ i: Int, _ to: Int) -> (Int, [Int])? {
+            var j = i + 1
+            var numbers: [Int] = []
+            while j < to {
+                var digits = ""
+                while j < to, c[j].isASCIIDigit, digits.count < 4 { digits.append(c[j]); j += 1 }
+                guard (1...3).contains(digits.count), let n = Int(digits), n > 0 else { return nil }
+                numbers.append(n)
+                guard j < to else { return nil }
+                if c[j] == "]" {
+                    if j + 1 < to, c[j + 1] == "(" { return nil }
+                    return (j + 1, numbers)
+                }
+                guard c[j] == "," else { return nil }
+                j += 1
+                while j < to, c[j] == " " { j += 1 }
+            }
+            return nil
         }
 
         private func codeText(_ from: Int, _ to: Int) -> String {
