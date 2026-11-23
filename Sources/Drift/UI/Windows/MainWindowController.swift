@@ -2834,7 +2834,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         guard let window, let content = window.contentView,
               let y = pressed != nil && shell.panesShowBars ? toolbarBottomOnScreen()?.y : urlBarBottomOnScreen() else { return }
         ExtensionStore.shared.reload()
-        let midX = (anchor ?? pressed ?? Self.buttonFrameUnderPointer { $0 is SidebarGlyphButton })?.midX ?? NSEvent.mouseLocation.x
+        // With no button under the pointer (a key, a scripted press, a test copy behind other apps),
+        // the URL field's own sliders: the pointer may be anywhere, past the window too, where the
+        // popover can't hang.
+        let midX = (anchor ?? pressed ?? Self.buttonFrameUnderPointer { $0 is SidebarGlyphButton }
+            ?? (shell.sidebarHost as? SidebarView)?.siteControlsButtonFrameOnScreen)?.midX ?? NSEvent.mouseLocation.x
         // Arc's popover overlaps the bar by 4 pt (popover top 71 under a bar ending at 75).
         let onScreen = NSRect(x: midX - 16, y: y + 4, width: 32, height: 28)
         let rect = content.convert(window.convertFromScreen(onScreen), from: nil)
