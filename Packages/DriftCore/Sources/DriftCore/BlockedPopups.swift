@@ -4,7 +4,7 @@ import Foundation
 /// page made without a click to back it, or past the one tab a click may open (a shared
 /// folder's Open All). Chrome lists them from an icon in its address bar; Drift shows the button
 /// in the toolbar and the sidebar's URL field, whose menu opens them one by one or all at once
-/// and always allows the site (scripts/cef-patches/blocked-popups.patch).
+/// and always allows the site (chromium/patches/0005).
 ///
 /// Chromium sends its whole list whenever it changes ("Drift.popups"): a pop-up blocked, the list
 /// cleared when the page navigates. Drift opens a pop-up as a new tab itself, so Chromium keeps

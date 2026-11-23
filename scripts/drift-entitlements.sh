@@ -6,7 +6,7 @@
 drift_app_entitlements() {
   local APP="$1" STAGE="$2"
   # Passkeys need entitlements only a provisioning profile can grant: the Touch ID
-  # keychain group ("<app id>.webauthn", scripts/cef-patches) and, once Apple approves
+  # keychain group ("<app id>.webauthn", chromium/patches/0018) and, once Apple approves
   # it, iCloud Keychain (web-browser.public-key-credential). With
   # DRIFT_PROVISIONING_PROFILE=<Developer ID profile> the app embeds it and claims what
   # it allows; macOS refuses to launch an app that claims more. See docs/release.md.

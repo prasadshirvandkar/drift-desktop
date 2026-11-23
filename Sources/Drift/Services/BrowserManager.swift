@@ -724,7 +724,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     /// voting for it in Chromium's freezing policy (its freeze token). The policy freezes it only
     /// while nothing it knows forbids that: sound now or lately, capture, a Web Lock or IndexedDB
     /// lock, a device, a WebRTC connection, notification permission. Showing the tab drops the
-    /// vote. Needs the CEF patch behind setFreezingVote (cef-patches/freezing-vote.patch);
+    /// vote. Drift.setFreezingVote is the engine's (chromium/browser/drift_page_methods.cc);
     /// an older CEF answers that the method doesn't exist and nothing freezes (GitHub #136).
     /// On battery (TabFreezePolicy) pages rest sooner and fewer recent tabs are kept, and chat, mail
     /// and calendar pages never get a vote, so they stay connected.

@@ -3,7 +3,7 @@ import Foundation
 /// Option-click on a link opens it in Split View, beside the page it was clicked in, as in Arc
 /// ("Option + Click on any link or tab will open it in Split View", Arc's release notes of
 /// 16 Dec 2021; GitHub #298). ⌘⌥-click does too: Chromium 156 calls that click split view
-/// (`kNavigationPolicySplitView`, CEF_WOD_NEW_SPLIT_VIEW). ⇧ keeps its own meaning (Peek,
+/// (`kNavigationPolicySplitView`). ⇧ keeps its own meaning (Peek,
 /// Chrome's new window) and ⌃-click is a right-click on a Mac.
 ///
 /// Chromium itself treats an Option-click as "download the link" (Blink's

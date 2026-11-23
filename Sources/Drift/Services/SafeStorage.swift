@@ -6,8 +6,8 @@ import SQLite3
 /// ("v10" values, see ChromiumCrypto) with a key derived from the secret in the login
 /// Keychain item "DriftSafeStorage" (account "Chromium"). Stock Chromium calls it
 /// "Chromium Safe Storage", like every Chromium-based app without its own name; CEF is
-/// built with scripts/cef-patches/keychain-service-name.patch (or patched by
-/// scripts/fetch-cef.sh) so Drift's secret is its own.
+/// built with chromium/patches/0025 (the engine scripts/fetch-engine.sh downloads has it)
+/// so Drift's secret is its own.
 ///
 /// Drift used to start Chromium with --use-mock-keychain, whose secret is the public
 /// constant "mock_password": anyone who could read the profile could decrypt it. The

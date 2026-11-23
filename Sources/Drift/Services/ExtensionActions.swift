@@ -243,7 +243,7 @@ final class ExtensionActions {
     private var sidePanelRequestsAwaitingTabs: [ExtensionSidePanelRequest] = []
     private var resolvingPageTargets = false
 
-    /// Turns on Chromium's Extensions.actionUpdated (Drift's CEF patch): extensions' own icons
+    /// Turns on Chromium's Extensions.actionUpdated (the engine's, chromium/browser/drift_extension_events.mm): extensions' own icons
     /// (chrome.action.setIcon), titles and badges, for every tab or for one, reach ExtensionStore.
     /// Chromium first reports what each extension has set so far.
     func watchActions(liveTabs: @escaping () -> [(tab: UUID, browser: DriftBrowser)]) {
@@ -266,7 +266,7 @@ final class ExtensionActions {
 
     /// Gets each side panel request with the Drift tab it is for (nil: no Drift tab, e.g. the panel
     /// page itself or a Little Window). Chromium sends them while action updates are on
-    /// (scripts/cef-patches/extension-side-panels.patch).
+    /// (chromium/patches/0016).
     var sidePanelHandler: ((ExtensionSidePanelRequest, UUID?) -> Void)?
 
     private func sidePanelRequested(_ params: String) {

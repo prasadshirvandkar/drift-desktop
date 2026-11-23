@@ -153,15 +153,15 @@ DRIFT_ENGINE_EXPORT
 /// is left out): `url` is the address that failed.
 - (void)browser:(DriftBrowser *)browser didFailLoadingURL:(NSString *)url errorCode:(NSInteger)errorCode;
 /// An extension asked to bring this page's tab to the front (chrome.tabs.update with
-/// active: true; scripts/cef-patches/extension-tab-activate.patch), or with byPage the page
+/// active: true; chromium/browser), or with byPage the page
 /// did (window.focus(), or clients.focus() from a notification click; page-activate.patch).
 - (void)browserRequestsActivation:(DriftBrowser *)browser byPage:(BOOL)byPage;
 /// The page's translate state changed, as JSON (DriftCore's PageTranslation; GitHub #310,
-/// scripts/cef-patches/translate-ui.patch). Chromium shows no translate bubble of its own for
+/// chromium/patches/0020). Chromium shows no translate bubble of its own for
 /// Drift's pages: Drift draws Arc's button, popover and toasts from this.
 - (void)browser:(DriftBrowser *)browser didChangeTranslateState:(NSString *)state;
 /// The pop-ups Chromium's pop-up blocker holds back on the page changed: one was blocked, or the
-/// list was cleared by a navigation (scripts/cef-patches/blocked-popups.patch). `ids` and `urls`
+/// list was cleared by a navigation (chromium/patches/0005). `ids` and `urls`
 /// pair up, oldest first; both are empty when nothing is blocked (DriftCore's BlockedPopups).
 - (void)browser:(DriftBrowser *)browser didChangeBlockedPopups:(NSArray<NSNumber *> *)ids urls:(NSArray<NSString *> *)urls;
 /// Arc's Peek: a link the user clicked (`shiftClick` NO: before it navigates the page or
@@ -239,7 +239,7 @@ DRIFT_ENGINE_EXPORT
 - (instancetype)initWithFrame:(NSRect)frame url:(nullable NSString *)url delegate:(nullable id<DriftBrowserDelegate>)delegate
                     incognito:(BOOL)incognito profilePath:(nullable NSString *)profilePath;
 /// An extension's side panel page (`url`). Chromium counts every page Drift hosts as a tab; this
-/// one is marked as a side panel (Drift.extensionSidePanel, scripts/cef-patches) before it loads,
+/// one is marked as a side panel (Drift.extensionSidePanel, chromium/patches/0016) before it loads,
 /// so that, as in Chrome, it has no tab: no `sender.tab` on its messages, `tabs.getCurrent()`
 /// gives undefined, and `runtime.getContexts()` lists it as SIDE_PANEL (GitHub #265).
 - (instancetype)initWithFrame:(NSRect)frame extensionSidePanelURL:(NSString *)url
@@ -420,7 +420,7 @@ DRIFT_ENGINE_EXPORT
 + (BOOL)anotherInstanceWasNotified;
 /// Called in the running instance when another launch is handed over.
 + (void)setRelaunchHandler:(void (^)(NSArray<NSString *> *urls))handler;
-/// An extension's chrome.tabs.create (scripts/cef-patches/extension-tabs-create.patch): the
+/// An extension's chrome.tabs.create (chromium/browser): the
 /// handler gets the URL, the Chromium profile folder the extension runs in, whether the tab
 /// opens behind, and the page Chromium offers it through (the extension's current window).
 /// It returns the popup host (a DriftBrowser made with a nil url) of the tab it opened, whose

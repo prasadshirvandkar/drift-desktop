@@ -3,7 +3,7 @@ import Foundation
 /// One Extensions.sidePanelRequested event: an extension asked to show, hide or toggle its side
 /// panel for a page (its toolbar action with `openPanelOnActionClick`, `chrome.sidePanel.open()`
 /// or `close()`). Chromium sends it to Drift instead of opening its own side panel, which CEF never
-/// shows (scripts/cef-patches/extension-side-panels.patch). MetaMask opens in its side panel by
+/// shows (chromium/patches/0016). MetaMask opens in its side panel by
 /// default, so before this its toolbar button did nothing, in Drift as in Arc.
 public struct ExtensionSidePanelRequest: Equatable, Sendable {
     public enum Kind: String, Sendable { case toggle, open, close }
