@@ -90,10 +90,13 @@ for h in "$HELPERS"/*.app; do
   fi
 done
 # Chrome posts page notifications from the Alerts helpers, so macOS lists them under System
-# Settings ▸ Notifications: Drift's name and icon there.
+# Settings ▸ Notifications: Drift's name and icon there. The helper's asset catalog holds only
+# Chromium's icon, and macOS prefers it (CFBundleIconName) over the .icns: both go.
 for h in "$HELPERS"/*Alerts*.app; do
   mkdir -p "$h/Contents/Resources"
   cp resources/AppIcon.icns "$h/Contents/Resources/AppIcon.icns"
+  rm -f "$h/Contents/Resources/Assets.car"
+  /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$h/Contents/Info.plist" 2>/dev/null || true
   /usr/libexec/PlistBuddy -c "Delete :CFBundleDisplayName" "$h/Contents/Info.plist" 2>/dev/null || true
   /usr/libexec/PlistBuddy -c "Delete :CFBundleIconFile" "$h/Contents/Info.plist" 2>/dev/null || true
   /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Drift" -c "Add :CFBundleIconFile string AppIcon" "$h/Contents/Info.plist"
