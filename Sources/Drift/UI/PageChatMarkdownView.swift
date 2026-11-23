@@ -5,6 +5,8 @@ import AppKit
 /// any depth, block quotes, tables and rules. Links open in a new tab through `onOpenLink`.
 final class PageChatMarkdownView: NSView, NSTextViewDelegate {
     var onOpenLink: (URL) -> Void = { _ in }
+    /// A citation pill clicked: its number.
+    var onCite: (Int) -> Void = { _ in }
 
     private let storage = NSTextStorage()
     private let layoutManager = NSLayoutManager()
@@ -41,9 +43,9 @@ final class PageChatMarkdownView: NSView, NSTextViewDelegate {
     var renderedText: String { storage.string }
 
     /// `fadeTail`: the last characters fade in, the newest nearly clear (an answer arriving).
-    func set(blocks new: [PageChatMarkdown.Block], fadeTail: Int = 0) {
+    func set(blocks new: [PageChatMarkdown.Block], fadeTail: Int = 0, citations: [String] = []) {
         blocks = new
-        let built = PageChatMarkdownRenderer.attributed(new)
+        let built = PageChatMarkdownRenderer.attributed(new, tips: citations)
         codeBlocks = built.code
         let text = NSMutableAttributedString(attributedString: built.text)
         PageChatMarkdownRenderer.fade(text, tail: fadeTail)
@@ -110,6 +112,10 @@ final class PageChatMarkdownView: NSView, NSTextViewDelegate {
 
     func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
         let url = (link as? URL) ?? (link as? String).flatMap(URL.init(string:))
+        if url?.scheme == PageChatMarkdownRenderer.citationScheme, let n = Int(url?.absoluteString.split(separator: ":").last ?? "") {
+            onCite(n)
+            return true
+        }
         guard let url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return true }
         onOpenLink(url)
         return true
@@ -229,12 +235,16 @@ enum PageChatMarkdownRenderer {
         var color: NSColor = .labelColor
         var spacing: CGFloat = 8
         var listDepth = 0
+        /// Each citation's passage, shown when the pointer rests on it.
+        var tips: [String] = []
     }
 
-    static func attributed(_ blocks: [PageChatMarkdown.Block]) -> Built {
+    static func attributed(_ blocks: [PageChatMarkdown.Block], tips: [String] = []) -> Built {
         let out = NSMutableAttributedString()
         var code: [(NSTextBlock, String)] = []
-        append(blocks, to: out, context: Context(), code: &code)
+        var c = Context()
+        c.tips = tips
+        append(blocks, to: out, context: c, code: &code)
         // The last paragraph's newline and spacing would only add height under the answer.
         if out.string.hasSuffix("\n") { out.deleteCharacters(in: NSRange(location: out.length - 1, length: 1)) }
         return Built(text: out, code: code)
@@ -272,13 +282,13 @@ enum PageChatMarkdownRenderer {
             switch block {
             case .paragraph(let spans):
                 let p = paragraph(c, spacing: last && c.listDepth > 0 ? 3 : c.spacing)
-                out.append(inline(spans, size: bodySize, weight: .regular, color: c.color, paragraph: p))
+                out.append(inline(spans, size: bodySize, weight: .regular, color: c.color, paragraph: p, tips: c.tips))
                 out.append(newline(p))
             case .heading(let level, let spans):
                 let size: CGFloat = level == 1 ? 17 : level == 2 ? 15 : 13.5
                 let p = paragraph(c, spacing: 4)
                 p.paragraphSpacingBefore = n == 0 ? 0 : 6
-                out.append(inline(spans, size: size, weight: level <= 2 ? .bold : .semibold, color: c.color, paragraph: p))
+                out.append(inline(spans, size: size, weight: level <= 2 ? .bold : .semibold, color: c.color, paragraph: p, tips: c.tips))
                 out.append(newline(p))
             case .list(let ordered, let start, let items):
                 let marker: CGFloat = ordered ? 22 : 16
@@ -390,7 +400,7 @@ enum PageChatMarkdownRenderer {
                 case .trailing: p.alignment = .right
                 }
                 let spans = col < row.count ? row[col] : []
-                out.append(inline(spans, size: 12, weight: r == 0 ? .semibold : .regular, color: c.color, paragraph: p))
+                out.append(inline(spans, size: 12, weight: r == 0 ? .semibold : .regular, color: c.color, paragraph: p, tips: c.tips))
                 out.append(newline(p))
             }
         }
@@ -409,10 +419,27 @@ enum PageChatMarkdownRenderer {
         NSAttributedString(string: "\n", attributes: [.font: NSFont.systemFont(ofSize: bodySize), .paragraphStyle: p])
     }
 
+    /// Where a citation pill links: drift-cite:<n>.
+    static let citationScheme = "drift-cite"
+
     static func inline(_ spans: [PageChatMarkdown.Span], size: CGFloat, weight: NSFont.Weight, color: NSColor,
-                       paragraph: NSParagraphStyle) -> NSAttributedString {
+                       paragraph: NSParagraphStyle, tips: [String] = []) -> NSAttributedString {
         let out = NSMutableAttributedString()
         for s in spans {
+            if s.style.contains(.citation), let n = Int(s.text) {
+                // A small pill a little above the line, in the accent color: the passage it cites
+                // shows on hover, and a click finds it on the page.
+                var attrs: [NSAttributedString.Key: Any] = [
+                    .font: NSFont.monospacedDigitSystemFont(ofSize: max(9, size - 3.5), weight: .semibold),
+                    .foregroundColor: NSColor.controlAccentColor, .baselineOffset: 2.5, .paragraphStyle: paragraph,
+                    .backgroundColor: NSColor.controlAccentColor.withAlphaComponent(0.14),
+                    .link: URL(string: "\(citationScheme):\(n)")!,
+                ]
+                if n - 1 < tips.count { attrs[.toolTip] = String(tips[n - 1].prefix(280)) }
+                out.append(NSAttributedString(string: "\u{2009}", attributes: [.font: NSFont.systemFont(ofSize: size), .paragraphStyle: paragraph]))
+                out.append(NSAttributedString(string: "\u{2009}\(n)\u{2009}", attributes: attrs))
+                continue
+            }
             var font: NSFont = s.style.contains(.code) ? .monospacedSystemFont(ofSize: size - 1, weight: weight)
                 : .systemFont(ofSize: size, weight: s.style.contains(.bold) ? .semibold : weight)
             if s.style.contains(.bold), s.style.contains(.code) { font = .monospacedSystemFont(ofSize: size - 1, weight: .semibold) }

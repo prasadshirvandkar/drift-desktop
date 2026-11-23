@@ -96,14 +96,15 @@ enum PageChatService {
 
     static var appleModelAvailable: Bool { TidyTabsService.fakeModel || TidyTabsService.shared.modelAvailable }
 
-    /// The answer so far, each time it grows. `provider` nil: the Mac's model.
-    static func answer(provider: AIProvider?, page: PageChat.Page, history: [PageChat.Message],
+    /// The answer so far, each time it grows. `provider` nil: the Mac's model. `pages`: the page
+    /// in front first, then any other tabs asked about.
+    static func answer(provider: AIProvider?, pages: [PageChat.Page], history: [PageChat.Message],
                        question: String) -> AsyncThrowingStream<String, Error> {
         if let provider {
             let key = AIProviderStore.shared.key(for: provider.id)
-            return remote(provider, key: key, messages: PageChat.conversation(page: page, history: history, question: question))
+            return remote(provider, key: key, messages: PageChat.conversation(pages: pages, history: history, question: question))
         }
-        return onDevice(prompt: PageChat.prompt(page: page, history: history, question: question), page: page, question: question)
+        return onDevice(prompt: PageChat.prompt(pages: pages, history: history, question: question), page: pages[0], question: question)
     }
 
     private static func onDevice(prompt: String, page: PageChat.Page, question: String) -> AsyncThrowingStream<String, Error> {

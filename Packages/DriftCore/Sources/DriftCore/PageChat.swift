@@ -71,18 +71,31 @@ public enum PageChat {
     You are a helpful assistant inside a web browser. The user is reading the webpage given below \
     and asks about it. Answer from the page's text; when the page doesn't cover something, say so, \
     then answer from general knowledge if you can, marking it as such. Be concise: short paragraphs \
-    or a few bullet points. Use Markdown for emphasis and lists, no headings, no tables.
+    or a few bullet points. Use Markdown for emphasis and lists, no headings, no tables. \
+    The page's text comes in numbered passages like [3]. When a sentence of your answer uses the page, \
+    end it with the numbers of the passages it used, like [3] or [2][5]; cite nothing the page doesn't say.
     """
 
     /// The page as text for a prompt.
-    public static func context(_ page: Page) -> String {
-        var lines = ["<webpage>"]
-        if let url = page.url, !url.isEmpty { lines.append("URL: \(url)") }
-        if let title = page.title, !title.isEmpty { lines.append("Title: \(title)") }
-        if let note = AskOnPage.note(page.excerpt) { lines.append("(\(note))") }
-        lines.append(page.excerpt.text)
-        lines.append("</webpage>")
-        if let s = page.selection?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty {
+    public static func context(_ page: Page) -> String { context([page]) }
+
+    /// The pages as text for a prompt, each in its passages, numbered on from one page to the next
+    /// (`citations`). The selection is the first page's, the one in front.
+    public static func context(_ pages: [Page]) -> String {
+        var lines: [String] = []
+        var n = 0
+        for page in pages {
+            lines.append("<webpage>")
+            if let url = page.url, !url.isEmpty { lines.append("URL: \(url)") }
+            if let title = page.title, !title.isEmpty { lines.append("Title: \(title)") }
+            if let note = AskOnPage.note(page.excerpt) { lines.append("(\(note))") }
+            for p in passages(page.excerpt.text) {
+                n += 1
+                lines.append("[\(n)] \(p)")
+            }
+            lines.append("</webpage>")
+        }
+        if let s = pages.first?.selection?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty {
             lines.append("<selection>\(String(s.prefix(2_000)))</selection>")
         }
         return lines.joined(separator: "\n")
@@ -91,7 +104,11 @@ public enum PageChat {
     /// One prompt for a model that takes a single turn (the Mac's): the page, the last messages,
     /// then the question.
     public static func prompt(page: Page, history: [Message], question: String, onDevice: Bool = true) -> String {
-        var lines = [context(page)]
+        prompt(pages: [page], history: history, question: question, onDevice: onDevice)
+    }
+
+    public static func prompt(pages: [Page], history: [Message], question: String, onDevice: Bool = true) -> String {
+        var lines = [context(pages)]
         for m in history.suffix(historyLimit(onDevice: onDevice)) {
             lines.append("\(m.role == .user ? "User" : "Assistant"): \(m.text)")
         }
@@ -102,6 +119,10 @@ public enum PageChat {
     /// A conversation for a provider's chat API: the page goes with the first message of the
     /// window it sees, so each question reads the page as it is now.
     public static func conversation(page: Page, history: [Message], question: String) -> [Message] {
+        conversation(pages: [page], history: history, question: question)
+    }
+
+    public static func conversation(pages: [Page], history: [Message], question: String) -> [Message] {
         let kept = Array(history.suffix(historyLimit(onDevice: false)))
         var out: [Message] = []
         for (i, m) in kept.enumerated() {
@@ -110,7 +131,7 @@ public enum PageChat {
             out.append(m)
         }
         out.append(Message(role: .user, text: question))
-        out[0].text = context(page) + "\n\n" + out[0].text
+        out[0].text = context(pages) + "\n\n" + out[0].text
         return out
     }
 }

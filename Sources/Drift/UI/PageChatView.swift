@@ -1,5 +1,11 @@
 import AppKit
 
+/// A passage an answer can cite, and the tab it's on.
+struct PageChatSource: Equatable {
+    var tabID: UUID?
+    var passage: String
+}
+
 /// One message in Page Chat as it shows.
 struct PageChatEntry: Equatable {
     var role: PageChat.Role
@@ -8,6 +14,8 @@ struct PageChatEntry: Equatable {
     var phase: PageChat.Phase = .done
     /// What it did before answering ("Read “Title”").
     var steps: [String] = []
+    /// What the answer's citations point at: [n] is element n - 1.
+    var sources: [PageChatSource] = []
 
     /// Nothing to show yet: the page is being read, or the model is thinking.
     var pending: Bool { phase == .reading || phase == .thinking }
@@ -26,6 +34,8 @@ final class PageChatView: NSView, NSTextViewDelegate {
     var onStop: () -> Void = {}
     var onOpenLink: (URL) -> Void = { _ in }
     var onRetry: () -> Void = {}
+    /// A citation clicked in an answer: the answer's index in the entries, and the citation's number.
+    var onCite: (Int, Int) -> Void = { _, _ in }
     /// The model menu's items, asked for each time it opens.
     var modelMenu: () -> NSMenu = { NSMenu() }
 
@@ -201,6 +211,10 @@ final class PageChatView: NSView, NSTextViewDelegate {
             b.onOpenLink = { [weak self] url in self?.onOpenLink(url) }
             b.onResize = { [weak self] in self?.messagesResized() }
             b.onRetry = { [weak self] in self?.onRetry() }
+            b.onCite = { [weak self, weak b] n in
+                guard let self, let b, let i = self.bubbles.firstIndex(where: { $0 === b }) else { return }
+                self.onCite(i, n)
+            }
             b.wantsLayer = true
             content.addSubview(b)
             bubbles.append(b)
@@ -460,6 +474,7 @@ final class PageChatBubble: NSView {
     private var dark = false
     var onOpenLink: (URL) -> Void = { _ in } { didSet { answer.onOpenLink = onOpenLink } }
     var onRetry: () -> Void = {} { didSet { error.onRetry = onRetry } }
+    var onCite: (Int) -> Void = { _ in } { didSet { answer.onCite = onCite } }
     /// The answer's height changed while it revealed.
     var onResize: () -> Void = {}
     private var reveal = PageChatReveal()
@@ -571,7 +586,8 @@ final class PageChatBubble: NSView {
         let fade = PageChatAnimation.reduceMotion ? 0 : reveal.fading
         if text != shownText || fade != shownFade {
             let arriving = entry.arriving || !reveal.caughtUp
-            answer.set(blocks: PageChatMarkdown.parse(text, streaming: arriving), fadeTail: fade)
+            answer.set(blocks: PageChatMarkdown.parse(text, streaming: arriving), fadeTail: fade,
+                       citations: entry.sources.map(\.passage))
             shownText = text
             shownFade = fade
             needsLayout = true

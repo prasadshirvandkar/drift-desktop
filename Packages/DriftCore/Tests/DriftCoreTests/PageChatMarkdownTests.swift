@@ -43,7 +43,7 @@ struct PageChatMarkdownTests {
             Span("https://b.example", link: "https://b.example"),
         ])
         #expect(MD.inline("(https://a.example/x)") == [Span("("), Span("https://a.example/x", link: "https://a.example/x"), Span(")")])
-        #expect(MD.inline("[1] and [note]") == [Span("[1] and [note]")])
+        #expect(MD.inline("[a] and [note]") == [Span("[a] and [note]")])
     }
 
     @Test func fencedCode() {
@@ -207,5 +207,49 @@ struct PageChatMarkdownTests {
     @Test func plainText() {
         let blocks = MD.parse("**A** [b](https://x.example)\n\n- c\n- d")
         #expect(blocks.map(\.plainText) == ["A b", "c\nd"])
+    }
+}
+
+struct PageChatCitationTests {
+    typealias MD = PageChatMarkdown
+    typealias Span = MD.Span
+
+    @Test func citationsBecomeTheirOwnSpans() {
+        #expect(MD.inline("Kerning is spacing [3]. Tracking too [2, 5][7].") == [
+            Span("Kerning is spacing "), Span("3", .citation, link: "cite:3"), Span(". Tracking too "),
+            Span("2", .citation, link: "cite:2"), Span("5", .citation, link: "cite:5"), Span("7", .citation, link: "cite:7"), Span("."),
+        ])
+        // A link's text, a year or a word in brackets isn't a citation.
+        #expect(MD.inline("[1](https://a.example)") == [Span("1", link: "https://a.example")])
+        #expect(MD.inline("[2024] and [note]") == [Span("[2024] and [note]")])
+    }
+
+    @Test func citationArrivingWaitsForItsBracket() {
+        #expect(MD.parse("Spacing [1", streaming: true) == [.paragraph([Span("Spacing ")])])
+        #expect(MD.parse("Spacing [1, ", streaming: true) == [.paragraph([Span("Spacing ")])])
+        #expect(MD.parse("Spacing [1]", streaming: true) == [.paragraph([Span("Spacing "), Span("1", .citation, link: "cite:1")])])
+    }
+
+    @Test func passagesAreParagraphsCutAtSentences() {
+        let long = (1...30).map { "Sentence number \($0) is here." }.joined(separator: " ")
+        let p = PageChat.passages("Title\n\n  First paragraph.  \n" + long)
+        #expect(p[0] == "Title" && p[1] == "First paragraph.")
+        #expect(p.count > 3)
+        #expect(p.dropFirst(2).allSatisfy { $0.count <= PageChat.passageLength && $0.hasSuffix(".") })
+        #expect(p.dropFirst(2).joined(separator: " ") == long)
+    }
+
+    @Test func contextNumbersPassagesAcrossPages() {
+        let a = PageChat.Page(title: "A", url: "https://a.example", excerpt: .init(text: "One.\nTwo.", fraction: 1), selection: "sel")
+        let b = PageChat.Page(title: "B", url: nil, excerpt: .init(text: "Three.", fraction: 1))
+        let c = PageChat.context([a, b])
+        #expect(c == "<webpage>\nURL: https://a.example\nTitle: A\n[1] One.\n[2] Two.\n</webpage>\n<webpage>\nTitle: B\n[3] Three.\n</webpage>\n<selection>sel</selection>")
+        #expect(PageChat.citations([a, b]) == [.init(page: 0, passage: "One."), .init(page: 0, passage: "Two."), .init(page: 1, passage: "Three.")])
+    }
+
+    @Test func highlightScriptCarriesThePassageSafely() {
+        let js = PageChat.highlightScript(passage: "It's \"quoted\" </script>\n text", smooth: false)
+        #expect(js.contains(#"const needle = "it's\"quoted\"<\/script>text";"#))
+        #expect(js.contains("behavior: 'auto'"))
     }
 }
