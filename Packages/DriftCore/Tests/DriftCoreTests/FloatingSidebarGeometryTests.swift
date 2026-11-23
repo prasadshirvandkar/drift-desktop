@@ -20,6 +20,14 @@ struct FloatingSidebarGeometryTests {
         #expect(!FloatingSidebarGeometry.shouldReveal(at: CGPoint(x: 22, y: 890.1), in: bounds))
     }
 
+    /// With the icon rail at the edge, the whole rail brings the sidebar out, and no more of the page.
+    @Test func theIconRailIsTheStrip() {
+        #expect(FloatingSidebarGeometry.shouldReveal(at: CGPoint(x: 72, y: 100), in: bounds, railWidth: 52))
+        #expect(FloatingSidebarGeometry.shouldReveal(at: CGPoint(x: 72, y: 100), in: bounds, edgeToEdge: true, railWidth: 52))
+        #expect(!FloatingSidebarGeometry.shouldReveal(at: CGPoint(x: 72.1, y: 100), in: bounds, railWidth: 52))
+        #expect(FloatingSidebarGeometry.shouldReveal(at: CGPoint(x: 16, y: 100), in: bounds, railWidth: 52))
+    }
+
     @Test func itComesOutOverAFullscreenPage() {
         #expect(FloatingSidebarGeometry.mayReveal(sidebarShown: false, pageFullscreen: false))
         #expect(FloatingSidebarGeometry.mayReveal(sidebarShown: true, pageFullscreen: true))

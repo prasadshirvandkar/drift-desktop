@@ -154,7 +154,7 @@ final class FloatingSidebarController {
                 wait(atEdge: false, over: dwell.sample(inStrip: false, at: t))
                 return
             }
-            let inStrip = FloatingSidebarGeometry.shouldReveal(at: p, in: shell.bounds, edgeToEdge: shell.fillsWindow)
+            let inStrip = FloatingSidebarGeometry.shouldReveal(at: p, in: shell.bounds, edgeToEdge: shell.fillsWindow, railWidth: shell.revealRailWidth)
             // Thrown past the edge, out of the window: it comes out there as well (#350).
             let off = offEdge.sample(p, in: shell.bounds, sidebarWidth: shell.sidebarWidth, at: t)
             let stripOver = dwell.sample(inStrip: inStrip, at: t)

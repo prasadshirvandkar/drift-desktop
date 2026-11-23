@@ -661,10 +661,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             guard let tab, let data = tab.tab else { return nil }
             let selected = store.isSelected(tab.id, window: windowID)
                 || (item.isSplit && store.children(of: item.id).contains { store.isSelected($0.id, window: windowID) })
-            return TabIconRailView.Item(id: tab.id, iconKey: data.iconKey, title: tab.displayTitle, selected: selected)
+            return TabIconRailView.Item(id: tab.id, iconKey: data.iconKey, title: tab.displayTitle, selected: selected,
+                                        pinned: store.isPinned(item.id))
         }
         let favorites = store.children(of: space.favoritesContainerID).filter { $0.isTab || $0.isSplit }.compactMap(entry)
-        let tabs = store.listedTabIDs(in: space.id).compactMap { store.item($0) }.compactMap(entry)
+        // Pinned first, as the sidebar lists them: the rail groups them before Today's.
+        let listed = store.listedTabIDs(in: space.id).compactMap { store.item($0) }.compactMap(entry)
+        let tabs = listed.filter(\.pinned) + listed.filter { !$0.pinned }
         rail.update(favorites: favorites, tabs: tabs, dark: space.theme.palette.isDark)
     }
 
@@ -2169,10 +2172,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         })
         // Also over a page in full screen, where the sidebar is out of sight (#315).
         f.sidebarHidden = { [weak self] in
-            // Not while the icon strip shows at the edge: the pointer goes there for the icons.
-            // Nor with horizontal tabs, hidden or not: their place is the strip.
+            // Over the icon rail too, from anywhere on it. Not with horizontal tabs, hidden or not:
+            // their place is the strip.
             self.map { !$0.store.settings.horizontalTabs && FloatingSidebarGeometry.mayReveal(sidebarShown: $0.sidebarVisible, pageFullscreen: $0.shell.contentFullscreen)
-                && ($0.shell.iconRailWidth == 0 && $0.shell.tabStripHeight == 0 || $0.shell.contentFullscreen) } ?? false
+                && ($0.shell.tabStripHeight == 0 || $0.shell.contentFullscreen) } ?? false
         }
         f.staysShown = { FolderPreviewController.shared.isOpen }
         f.didAttachPanel = { [weak self] in

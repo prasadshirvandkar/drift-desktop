@@ -50,10 +50,13 @@ public enum FloatingSidebarGeometry {
         !sidebarShown || pageFullscreen
     }
 
-    /// The strip at the window's left edge.
-    public static func shouldReveal(at point: CGPoint, in bounds: CGRect, edgeToEdge: Bool = false) -> Bool {
-        point.y >= bounds.minY && point.y <= bounds.maxY
-            && point.x >= bounds.minX - revealOutside && point.x <= bounds.minX + (edgeToEdge ? revealInsideEdgeToEdge : revealInside)
+    /// The strip at the window's left edge. With the icon rail showing (`railWidth`, Settings ▸
+    /// "Show tab icons when the sidebar is hidden") it is the whole rail: the pointer anywhere on it
+    /// brings the full sidebar out, after the same short wait.
+    public static func shouldReveal(at point: CGPoint, in bounds: CGRect, edgeToEdge: Bool = false, railWidth: CGFloat = 0) -> Bool {
+        let inside = max(edgeToEdge ? revealInsideEdgeToEdge : revealInside, railWidth)
+        return point.y >= bounds.minY && point.y <= bounds.maxY
+            && point.x >= bounds.minX - revealOutside && point.x <= bounds.minX + inside
     }
 
     /// Beside the window, left of its edge: where a pointer thrown past the edge lands (GitHub #350).

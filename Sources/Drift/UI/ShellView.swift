@@ -83,6 +83,8 @@ final class ShellView: NSView {
     let iconRail = TabIconRailView()
     /// Its width while it shows; 0 when the sidebar is out or the setting is off.
     var iconRailWidth: CGFloat = 0 { didSet { if iconRailWidth != oldValue { needsLayout = true } } }
+    /// The icon rail brings the hidden sidebar out from anywhere on it (FloatingSidebarGeometry).
+    var revealRailWidth: CGFloat { contentFullscreen ? 0 : iconRailWidth }
 
     /// Settings ▸ Tabs & Spaces ▸ Liquid Glass sidebar: Liquid Glass under the sidebar and the
     /// margin round the page, in place of the blur and the space's gradient (macOS 26 and later).
@@ -711,9 +713,9 @@ final class ShellView: NSView {
         super.mouseMoved(with: event)
         let p = convert(event.locationInWindow, from: nil)
         guard FloatingSidebarGeometry.mayReveal(sidebarShown: sidebarVisible, pageFullscreen: contentFullscreen) else { return }
-        // The icon strip is at the edge: the pointer goes there for the icons, not for the sidebar.
-        if iconRailWidth > 0 || tabStripHeight > 0, !contentFullscreen, !floatingSidebar { return }
-        if !floatingSidebar, FloatingSidebarGeometry.shouldReveal(at: p, in: bounds, edgeToEdge: fillsWindow) {
+        // Horizontal tabs have their place in the strip across the top, not in a sidebar.
+        if tabStripHeight > 0, !contentFullscreen, !floatingSidebar { return }
+        if !floatingSidebar, FloatingSidebarGeometry.shouldReveal(at: p, in: bounds, edgeToEdge: fillsWindow, railWidth: revealRailWidth) {
             onEdgeHover?(true)
         } else if floatingSidebar, FloatingSidebarGeometry.shouldHide(at: p, in: bounds, sidebarWidth: sidebarWidth,
                                                                      pressedMouseButtons: NSEvent.pressedMouseButtons, edgeToEdge: fillsWindow) {

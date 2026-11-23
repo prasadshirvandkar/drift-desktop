@@ -241,6 +241,22 @@ enum FloatingSidebarTests {
         sample(-100, shell.bounds.maxY + 30, at: 501.3)
         expect(!sidebar.isShown, "above the window's top it goes, as in Arc")
         sidebar.hide(animated: false)
+        // The icon rail (52 pt): a pointer resting anywhere on it brings the full sidebar out.
+        shell.revealRailWidth = 52
+        sample(300, mid, at: 501.5)
+        sample(40, mid, at: 501.55)
+        expect(!sidebar.isShown && sidebar.staged, "on the icon rail the wait starts")
+        sample(40, mid, at: 501.7)
+        expect(sidebar.isShown, "then the full sidebar comes out over the rail")
+        sidebar.hide(animated: false)
+        sample(300, mid, at: 501.8)
+        sample(53, mid, at: 501.85)
+        sample(53, mid, at: 501.95)
+        expect(!sidebar.isShown && !sidebar.staged, "just past the rail, over the page, nothing comes out")
+        shell.revealRailWidth = 0
+        // Back where the checks below expect the pointer: above the window, beside it.
+        sample(-100, shell.bounds.maxY + 30, at: 501.97)
+        sidebar.hide(animated: false)
         // Arc: a pointer that arrives beside the window from outside brings nothing out.
         for (i, t) in [502.0, 502.2, 502.5].enumerated() { sample(-100 - CGFloat(i), mid, at: t) }
         expect(!sidebar.isShown && !sidebar.staged, "coming back down beside the window brings nothing out")
@@ -566,6 +582,8 @@ final class ShellView: NSView {
     var fillsWindow: Bool { edgeToEdge }
     var sidebarDetached = false
     var floatingSidebar = false
+    /// The icon rail's width while it shows (0: none).
+    var revealRailWidth: CGFloat = 0
     struct Frames { let sidebar: NSRect }
 
     override init(frame: NSRect) {
