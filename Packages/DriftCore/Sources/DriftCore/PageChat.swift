@@ -64,6 +64,15 @@ public enum PageChat {
     /// (AskOnPage.budget); a provider's model reads far more.
     public static func budget(onDevice: Bool) -> Int { onDevice ? AskOnPage.budget : 60_000 }
 
+    /// Characters of each page's text when a question is about `pages` tabs at once: the budget
+    /// shared evenly, never under 1,000 a page.
+    public static func budget(onDevice: Bool, pages: Int) -> Int {
+        max(1_000, budget(onDevice: onDevice) / max(1, pages))
+    }
+
+    /// The most tabs one question reads.
+    public static let maximumPages = 6
+
     /// How many earlier messages go with a question: the Mac's model has room for few.
     public static func historyLimit(onDevice: Bool) -> Int { onDevice ? 4 : 20 }
 

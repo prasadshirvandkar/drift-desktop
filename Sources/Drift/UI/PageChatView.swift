@@ -50,6 +50,9 @@ final class PageChatView: NSView, NSTextViewDelegate {
     private var chips: [NSButton] = []
     private let composer = NSView()
     private let contextChip = PageChatContextChip()
+    private let addTabsButton = NSButton()
+    /// The menu of other tabs to ask about, built each time it opens.
+    var tabsMenu: () -> NSMenu = { NSMenu() }
     private let fieldScroll = NSScrollView()
     let field = PageChatTextView()
     private let placeholder = NSTextField(labelWithString: "Ask a question about this page…")
@@ -116,6 +119,15 @@ final class PageChatView: NSView, NSTextViewDelegate {
         }()
         addSubview(composer)
         composer.addSubview(contextChip)
+        addTabsButton.isBordered = false
+        addTabsButton.image = NSImage(systemSymbolName: "plus.square.on.square", accessibilityDescription: "Ask About Other Tabs")?
+            .withSymbolConfiguration(.init(pointSize: 13, weight: .regular))
+        addTabsButton.contentTintColor = .secondaryLabelColor
+        addTabsButton.toolTip = "Ask about other tabs too"
+        addTabsButton.target = self
+        addTabsButton.action = #selector(showTabsMenu)
+        addTabsButton.setAccessibilityIdentifier("pageChat.addTabs")
+        composer.addSubview(addTabsButton)
         field.isRichText = false
         field.drawsBackground = false
         field.font = .systemFont(ofSize: 13)
@@ -195,9 +207,15 @@ final class PageChatView: NSView, NSTextViewDelegate {
         needsLayout = true
     }
 
-    func setPage(title: String?, host: String?, icon: NSImage?) {
-        contextChip.set(title: title, host: host, icon: icon)
+    /// The page in front over the field; `others`: how many other tabs are asked about too.
+    func setPage(title: String?, host: String?, icon: NSImage?, others: Int = 0) {
+        if others != contextChip.others, window != nil { PageChatAnimation.crossfade(contextChip) }
+        contextChip.set(title: title, host: PageChat.otherTabsNote(others) ?? host, icon: icon, others: others)
         needsLayout = true
+    }
+
+    @objc private func showTabsMenu() {
+        tabsMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: addTabsButton.bounds.height + 4), in: addTabsButton)
     }
 
     func update(entries new: [PageChatEntry], busy: Bool) {
@@ -333,8 +351,9 @@ final class PageChatView: NSView, NSTextViewDelegate {
         field.minSize = NSSize(width: 0, height: fh)
         placeholder.sizeToFit()
         placeholder.frame.origin = NSPoint(x: 12, y: fieldScroll.frame.maxY - placeholder.frame.height)
-        let chipW = min(cw - 24, contextChip.fittingWidth)
+        let chipW = min(cw - 24 - 30, contextChip.fittingWidth)
         contextChip.frame = NSRect(x: 12, y: composerH - 12 - chipH, width: chipW, height: chipH)
+        addTabsButton.frame = NSRect(x: contextChip.frame.maxX + 4, y: contextChip.frame.midY - 13, width: 26, height: 26)
 
         var x = pad
         let chipY = composer.frame.maxY + 10
@@ -399,7 +418,11 @@ final class PageChatContextChip: NSView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    func set(title t: String?, host h: String?, icon image: NSImage?) {
+    private(set) var others = 0
+
+    func set(title t: String?, host h: String?, icon image: NSImage?, others: Int = 0) {
+        self.others = others
+        host.textColor = others > 0 ? .controlAccentColor : .secondaryLabelColor
         title.stringValue = t?.isEmpty == false ? t! : "This page"
         host.stringValue = h ?? ""
         icon.image = image ?? NSImage(systemSymbolName: "globe", accessibilityDescription: nil)

@@ -41,6 +41,16 @@ expect-log page chat: citation 2 found=true
 drift://debug?pageChat=new
 drift://debug?pageChat=state
 expect-log showing=true model=openAICompatible:stub busy=false width=380 \[\]
+# Another tab in the space read too: both pages go to the model.
+drift://open?url=${ORIGIN}/page.html
+wait 1.5
+drift://debug?pageChatTabs=all
+expect-log page chat: asks about 1 other tabs
+drift://debug?pageChat=ask&q=How do these compare?
+expect-log page chat: answered by openAICompatible in [0-9.]+ s, [0-9]+ characters \(read
+drift://debug?pageChat=state
+expect-log user: How do these compare\? \| assistant: Stub answer\. Saw the page: yes\. Messages: [0-9]+\. Pages: 2\.\] otherTabs=1
+drift://debug?pageChatTabs=none
 drift://debug?pageChat=close
 expect-log page chat hides
 drift://debug?pageChat=state

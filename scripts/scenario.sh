@@ -160,6 +160,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             saw = any("<webpage>" in m.get("content", "") for m in msgs)
             seen = "yes" if saw else "no"
             text = f"Stub answer. Saw the page: {seen}. Messages: {len(msgs)}."
+            pages = sum(m.get("content", "").count("<webpage>") for m in msgs)
+            if pages > 1:
+                text += f" Pages: {pages}."
             question = msgs[-1].get("content", "") if msgs else ""
             # "fail once": the first time, the server is down (Page Chat shows Try Again).
             if "fail once" in question and not getattr(Handler, "failed_once", False):
