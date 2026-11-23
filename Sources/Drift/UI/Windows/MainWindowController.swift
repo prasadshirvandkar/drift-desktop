@@ -1052,47 +1052,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         overlay.status = statusMessage
         shell.statusVisible = !statusMessage.isEmpty
         shell.layoutContentChildren()
-        linkHovered(statusMessage, tabID: tabID ?? browsers.visibleRuntime?.tabID)
-    }
-
-    /// 5-Second Previews: the hovered link, with the page it is on and the profile that would load
-    /// it. Incognito spaces get no previews: their pages load in no profile a fetch could use.
-    private func linkHovered(_ link: String, tabID: UUID?) {
-        let space = tabID.flatMap { store.spaceID(ofItem: $0) } ?? focusedSpaceID
-        let rt = tabID.flatMap { browsers.runtime(for: $0) }
-        let page = (rt?.browser.currentURL ?? currentBrowser?.currentURL).flatMap(URL.init(string:))
-        guard store.settings.fiveSecondPreviews, LinkSummaryService.shared.isAvailable, !store.isIncognito(space: space),
-              let url = URL(string: link), LinkSummaryPolicy.canPreview(link: url, page: page) else {
-            LinkSummaryPreviewController.shared.linkHoverChanged(nil)
-            return
-        }
-        let pointerInPage = { (f: NSRect) -> CGPoint? in
-            let m = NSEvent.mouseLocation
-            return f.contains(m) ? CGPoint(x: (m.x - f.minX) / f.width, y: (f.maxY - m.y) / f.height) : nil
-        }
-        let site = LinkSummaryPolicy.autoSite(page: page)
-        LinkSummaryPreviewController.shared.linkHoverChanged(.init(
-            link: url, page: page, window: window,
-            profilePath: tabID.flatMap { store.profilePath(item: $0) } ?? store.profilePath(space: space),
-            httpsOnly: store.settings.httpsOnly, theme: store.spaces[space]?.theme ?? focusedSpace.theme,
-            shiftHeld: NSEvent.modifierFlags.contains(.shift),
-            favicon: app.favicons.image(for: url.absoluteString)
-                ?? FaviconKey.key(for: url.absoluteString).flatMap { app.favicons.image(forKey: FaviconKey.siteKey(of: $0)) },
-            inspect: { [weak rt] done in
-                // The link under the pointer, its frame, and whether it is one of Arc's (LinkSummaryPolicy.hoverScript).
-                guard let rt, let page = rt.pageScreenFrame, let pointer = pointerInPage(page) else { done(nil); return }
-                let params = (try? JSONSerialization.data(withJSONObject: [
-                    "expression": LinkSummaryPolicy.hoverScript(pointer: pointer, site: site), "returnByValue": true]))
-                    .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
-                rt.browser.evaluate(inIsolatedWorld: PageScript.world, params: params) { [weak rt] result, _ in
-                    let value = PeekSource.value(result)
-                    DispatchQueue.main.async {
-                        guard let value, let page = rt?.pageScreenFrame else { done(nil); return }
-                        let rect = PeekLayout.fraction(fromScript: value).flatMap { PeekLayout.source(fraction: $0, in: page) }
-                        done(.init(rect: rect, arcLink: value["arc"] as? Bool ?? false))
-                    }
-                }
-            }))
     }
 
     func browserManager(findMatches count: Int, activeMatch: Int) {
@@ -1103,9 +1062,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     func browserManager(download: DriftDownloadInfo) {
         let name = (download.fullPath as NSString).lastPathComponent.isEmpty ? download.suggestedName : (download.fullPath as NSString).lastPathComponent
-        if let tab = browsers.downloadSourceTab, let item = store.item(tab), let t = item.tab {
-            TidyDownloadsService.shared.noteSource(download.identifier, title: item.displayTitle, url: t.url)
-        }
         if windowDownloads.insert(download.identifier).inserted {
             ChromeDownloadAnimation.suppress()
             showDownloadInSidebar(download, name: name)
@@ -1120,12 +1076,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             DownloadHistory.shared.add(path: download.fullPath, profile: browsers.downloadSourceTab.map(store.profileDirectoryName(item:)) ?? profileDirectoryName)
             // The address's scheme only, never the file: scenarios wait for this line.
             DriftLog.note("Download finished from a \(URL(string: download.url)?.scheme ?? "unknown"): address")
-            let id = download.identifier
-            TidyDownloadsService.shared.finished(id, path: download.fullPath, downloadURL: download.url, window: windowID, store: store) { [weak self] path in
-                guard let self, var recent = self.sidebarUI.recentDownload, recent.id == id else { return }
-                recent.path = path
-                self.sidebarUI.recentDownload = recent
-            }
         }
         if download.state == .inProgress, downloadWatchdog == nil {
             downloadWatchdog = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
@@ -3996,7 +3946,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     func windowWillClose(_ notification: Notification) {
         guard (notification.object as? NSWindow) === window else { return }
-        LinkSummaryPreviewController.shared.stop()
         tabSwitcher.cancel()
         app.mainWindowWillClose(self)
     }

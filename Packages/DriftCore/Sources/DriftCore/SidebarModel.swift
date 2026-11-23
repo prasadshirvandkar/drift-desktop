@@ -695,13 +695,6 @@ public struct AppSettings: Codable, Equatable {
     /// Arc Max's Tidy Tab Titles (renamePinnedTabsEnabled): a tab you pin gets a shorter name from the
     /// Mac's Apple Intelligence model. Off by default: it renames, where Tidy waits for a click.
     public var tidyTabTitles: Bool = false
-    /// Arc Max's Tidy Downloads (renameDownloadsEnabled): a finished download gets a readable name from
-    /// the Mac's Apple Intelligence model. Off by default, like Arc Max.
-    public var tidyDownloads: Bool = false
-    /// Arc Max's 5-Second Previews (fiveSecondPreviewsEnabled / fiveSecondPreviews): hover or Shift-hover
-    /// on a link generates a summary of the webpage using the Mac's Apple Intelligence model.
-    /// Off by default, like Arc Max.
-    public var fiveSecondPreviews: Bool = false
     /// Arc's per-profile Download location (#190), by DownloadLocation.key(profileID:). A profile
     /// that isn't here saves to the Downloads folder without asking.
     public var downloadLocations: [String: DownloadLocation] = [:]
@@ -959,8 +952,6 @@ extension AppSettings {
         perfHidesSiteNames = try c.decodeIfPresent(Bool.self, forKey: .perfHidesSiteNames) ?? false
         tidyTabs = try c.decodeIfPresent(Bool.self, forKey: .tidyTabs) ?? true
         tidyTabTitles = try c.decodeIfPresent(Bool.self, forKey: .tidyTabTitles) ?? false
-        tidyDownloads = false  // not a Drift feature
-        fiveSecondPreviews = false  // not a Drift feature
         downloadLocations = (try? c.decodeIfPresent([String: DownloadLocation].self, forKey: .downloadLocations)) ?? [:]
     }
 }

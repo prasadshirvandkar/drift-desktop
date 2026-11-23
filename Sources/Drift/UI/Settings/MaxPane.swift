@@ -65,30 +65,6 @@ private struct MaxFooter: View {
     }
 }
 
-/// Arc's Tidy Downloads picture: the "Download renamed to:" card on blue.
-private struct TidyDownloadsPicture: View {
-    private let grey = Color(white: 0.55)
-    var body: some View {
-        ZStack {
-            Color(red: 0.16, green: 0.20, blue: 0.93)
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 3) {
-                    Text("Download renamed to:").font(.system(size: 4)).foregroundStyle(grey).lineLimit(1).fixedSize()
-                    Spacer(minLength: 0)
-                    Image(systemName: "arrow.uturn.backward").font(.system(size: 4.5, weight: .semibold)).foregroundStyle(grey)
-                    Image(systemName: "xmark").font(.system(size: 4.5, weight: .semibold)).foregroundStyle(grey)
-                }
-                Text("Navan Itinerary.pdf").font(.system(size: 6, weight: .medium)).foregroundStyle(.black).lineLimit(1).fixedSize()
-                Text("387494875.pdf").font(.system(size: 4.5)).strikethrough().foregroundStyle(grey).lineLimit(1).fixedSize()
-            }
-            .padding(.horizontal, 5).padding(.vertical, 4)
-            .frame(width: 70)
-            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.white))
-        }
-    }
-}
-
-/// Arc's Tidy Tab Titles picture: a renamed tab, "Double-click to rename" under it, sparkles round
 /// it, on mauve.
 private struct TidyTabTitlesPicture: View {
     private let ink = Color(red: 0.42, green: 0.27, blue: 0.62)
@@ -130,42 +106,6 @@ private struct TidyTabsPicture: View {
                 Image(systemName: "xmark").font(.system(size: 9, weight: .semibold)).foregroundStyle(ink)
             }
             .offset(x: -2)
-        }
-    }
-}
-
-/// Arc's 5-Second Previews picture: a summary card with bullet points on teal.
-private struct FiveSecondPreviewsPicture: View {
-    private let grey = Color(white: 0.55)
-    var body: some View {
-        ZStack {
-            Color(red: 0.10, green: 0.52, blue: 0.50)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 2) {
-                    Image(systemName: "link").font(.system(size: 4)).foregroundStyle(grey)
-                    Text("news.ycombinator.com").font(.system(size: 4.5, weight: .medium)).foregroundStyle(.black).lineLimit(1).fixedSize()
-                    Spacer(minLength: 0)
-                    Image(systemName: "sparkles").font(.system(size: 4)).foregroundStyle(Color(red: 0.55, green: 0.45, blue: 0.90))
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 2) {
-                        Circle().fill(grey).frame(width: 1.5, height: 1.5)
-                        RoundedRectangle(cornerRadius: 1).fill(grey.opacity(0.7)).frame(width: 44, height: 2)
-                    }
-                    HStack(spacing: 2) {
-                        Circle().fill(grey).frame(width: 1.5, height: 1.5)
-                        RoundedRectangle(cornerRadius: 1).fill(grey.opacity(0.7)).frame(width: 50, height: 2)
-                    }
-                    HStack(spacing: 2) {
-                        Circle().fill(grey).frame(width: 1.5, height: 1.5)
-                        RoundedRectangle(cornerRadius: 1).fill(grey.opacity(0.7)).frame(width: 34, height: 2)
-                    }
-                }
-                .padding(.top, 1)
-            }
-            .padding(.horizontal, 5).padding(.vertical, 4)
-            .frame(width: 70)
-            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.white))
         }
     }
 }
