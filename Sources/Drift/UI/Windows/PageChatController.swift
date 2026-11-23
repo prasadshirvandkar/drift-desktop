@@ -33,6 +33,11 @@ final class PageChatController {
         view.onNewChat = { [weak self] in self?.newChat() }
         view.onClose = { [weak self] in self?.hide() }
         view.onStop = { [weak self] in self?.stop() }
+        // A link in an answer opens in a new tab beside the page the chat reads.
+        view.onOpenLink = { [weak owner] url in
+            guard let owner else { return }
+            owner.store.createTab(url: url.absoluteString, select: true, window: owner.windowID)
+        }
         view.modelMenu = { [weak self] in self?.modelMenu() ?? NSMenu() }
     }
 
