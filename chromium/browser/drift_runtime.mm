@@ -163,7 +163,30 @@ id<NSApplicationDelegate> EmbedderAppDelegate() {
 @interface DriftCrApplication : BrowserCrApplication
 @end
 
+// Requests to come to the front made while Drift was in the background that went through,
+// counted before a background test copy (DRIFT_TEST_BACKGROUND=1) refuses them all (#274;
+// drift://debug?activations=). Chromium brings the app forward whenever it shows a window of its own.
+static NSInteger g_background_activations = 0;
+
+static BOOL DriftTestBackground() {
+  static BOOL background = [[NSProcessInfo processInfo].environment[@"DRIFT_TEST_BACKGROUND"] isEqualToString:@"1"];
+  return background;
+}
+
 @implementation DriftCrApplication
+
+- (BOOL)driftAllowsActivation {
+  if (!self.isActive) g_background_activations++;
+  return !DriftTestBackground();
+}
+
+- (void)activateIgnoringOtherApps:(BOOL)flag {
+  if ([self driftAllowsActivation]) [super activateIgnoringOtherApps:flag];
+}
+
+- (void)activate {
+  if ([self driftAllowsActivation]) [super activate];
+}
 
 // Chrome wants NSApp.delegate empty until its AppController takes it, and finds the controller
 // there; Drift's AppDelegate (set by main.swift before ChromeMain) is kept beside it, and the
@@ -224,7 +247,7 @@ id<NSApplicationDelegate> EmbedderAppDelegate() {
 }
 
 + (NSInteger)backgroundActivations {
-  return 0;
+  return g_background_activations;
 }
 
 @end
