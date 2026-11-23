@@ -51,6 +51,22 @@ extension PageChat {
         public var inProgress: Bool { self == .reading || self == .thinking || self == .answering }
     }
 
+    /// The step over an answer that read several tabs: their titles, the first two by name.
+    public static func readingStep(_ pages: [Page]) -> String {
+        guard pages.count > 1 else { return pages.first.map(readingStep) ?? "Read the page" }
+        let names = pages.map { page -> String in
+            let t = page.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return t.isEmpty ? "a page" : "\u{201C}\(t.count > 32 ? String(t.prefix(31)) + "…" : t)\u{201D}"
+        }
+        if names.count == 2 { return "Read \(names[0]) and \(names[1])" }
+        return "Read \(names[0]), \(names[1]) and \(names.count - 2) more"
+    }
+
+    /// The line under the page's title over the field when other tabs are asked about too.
+    public static func otherTabsNote(_ count: Int) -> String? {
+        count <= 0 ? nil : count == 1 ? "and 1 other tab" : "and \(count) other tabs"
+    }
+
     /// The step over an answer that says what of the page it read.
     public static func readingStep(_ page: Page) -> String {
         let title = page.title?.trimmingCharacters(in: .whitespacesAndNewlines)

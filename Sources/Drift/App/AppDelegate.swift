@@ -1173,7 +1173,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             // Ask on Page: ask=<question>, askQuote=<n> (Find on Page on the nth quote), askState=<label>.
             if let q = dict["ask"] { main.askOnPage(q); return }
             // Page Chat. pageChat=open|close|new|state|ask|retry|stop|cite, with q=<question> for ask
-            // and n=<number> for cite (a citation of the last answer);
+            // and n=<number> for cite (a citation of the last answer); pageChatTabs=all|split|none
+            // picks the other tabs in the space it reads too;
             // pageChatAction=summarize|analyze|explain. aiProvider=apple, or a kind
             // (openAI|anthropic|openAICompatible) with base=<url>&model=<name>, picks the model.
             if let what = dict["pageChat"] {
@@ -1189,6 +1190,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 }
                 return
             }
+            if let t = dict["pageChatTabs"] { main.pageChat.debugIncludeTabs(t); return }
             if let a = dict["pageChatAction"].flatMap(PageChat.Action.init(rawValue:)) { main.pageChat.view.debugAction(a); return }
             if let kind = dict["aiProvider"] {
                 let store = AIProviderStore.shared

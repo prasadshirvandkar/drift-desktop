@@ -36,4 +36,15 @@ struct PageChatMotionTests {
         let long = PageChat.Page(title: String(repeating: "a", count: 80), url: nil, excerpt: .init(text: "x", fraction: 1))
         #expect(PageChat.readingStep(long).count == "Read “”".count + 48)
     }
+
+    @Test func severalTabs() {
+        func page(_ t: String?) -> PageChat.Page { .init(title: t, url: nil, excerpt: .init(text: "x", fraction: 0.5)) }
+        #expect(PageChat.readingStep([page("A")]) == "Read 50% of “A”")
+        #expect(PageChat.readingStep([page("A"), page(nil)]) == "Read “A” and a page")
+        #expect(PageChat.readingStep([page("A"), page("B"), page("C"), page("D")]) == "Read “A”, “B” and 2 more")
+        #expect(PageChat.otherTabsNote(0) == nil && PageChat.otherTabsNote(1) == "and 1 other tab" && PageChat.otherTabsNote(3) == "and 3 other tabs")
+        #expect(PageChat.budget(onDevice: false, pages: 3) == 20_000)
+        #expect(PageChat.budget(onDevice: true, pages: 20) == 1_000)
+        #expect(PageChat.budget(onDevice: true, pages: 1) == PageChat.budget(onDevice: true))
+    }
 }
