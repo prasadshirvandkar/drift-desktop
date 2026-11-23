@@ -582,7 +582,7 @@
 #350   Packages/DriftCore/Tests/DriftCoreTests/FloatingSidebarGeometryTests.swift::theRevealsPeakNeverUncoversThePage  327195487380
 #350   Packages/DriftCore/Tests/DriftCoreTests/FloatingSidebarGeometryTests.swift::theSpringIsArcsUpToArcsTravelAndDampedMorePastIt  20aa45140cd4
 #350   Packages/DriftCore/Tests/DriftCoreTests/FloatingSidebarGeometryTests.swift::theStripLeadsOutToo  e241a01a9d64
-#350   Tests/FloatingSidebarTests.swift::pointerPastTheLeftEdge  c3d2fe432f66
+#350   Tests/FloatingSidebarTests.swift::pointerPastTheLeftEdge  096bbb259c2e
 #350   Tests/FloatingSidebarTests.swift::thePanelsStayInsideTheWindow  73d72ca99e68
 #350   Tests/FloatingSidebarTests.swift::theRevealSwingsPastItsEdge  9009fb6ed80f
 #354   Packages/DriftCore/Tests/DriftCoreTests/PageWindowStartTests.swift::aNewPageWindowStartsOnTheWindowInUseNotOnThePrimaryDisplay  383e67250302
