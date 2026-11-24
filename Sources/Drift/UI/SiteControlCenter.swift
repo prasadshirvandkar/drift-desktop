@@ -56,7 +56,7 @@ final class SiteControlCenterView: NSView {
     /// The tiles by extension ID, whose icons follow the extensions' own changes in place.
     private var extensionTiles: [String: SiteExtensionTile] = [:]
 
-    init(url: String, secure: Bool, dark: Bool, profile: String, tab: UUID?, protectedMedia: String? = nil,
+    init(url: String, secure: Bool, dark: Bool, panel: NSColor? = nil, profile: String, tab: UUID?, protectedMedia: String? = nil,
          safariEngine: Bool? = nil, actions: SiteControlCenterActions, store: SidebarStore) {
         self.protectedMedia = protectedMedia
         self.safariEngine = safariEngine
@@ -64,7 +64,7 @@ final class SiteControlCenterView: NSView {
         self.secure = secure
         self.profile = profile
         self.tab = tab
-        colors = SiteControlCenterColors(dark: dark)
+        colors = SiteControlCenterColors(dark: dark, panel: panel)
         self.actions = actions
         self.store = store
         super.init(frame: NSRect(x: 0, y: 0, width: M.width, height: 100))
@@ -240,7 +240,9 @@ extension SiteControlCenterView {
 /// these sit on it. `background` is the badges' ring, near the backdrop's own shade.
 struct SiteControlCenterColors {
     let dark: Bool
-    var background: NSColor { dark ? NSColor(hex: "#272728") : NSColor(hex: "#F4F4F5") }
+    /// The space's colour at the popup's top, under its extensions: the pin badges' ring.
+    var panel: NSColor? = nil
+    var background: NSColor { panel ?? (dark ? NSColor(hex: "#272728") : NSColor(hex: "#F4F4F5")) }
     var tile: NSColor { dark ? .white.withAlphaComponent(0.07) : .black.withAlphaComponent(0.05) }
     var tileHover: NSColor { dark ? .white.withAlphaComponent(0.09) : .black.withAlphaComponent(0.08) }
     var text: NSColor { dark ? NSColor(hex: "#DCDCDC") : NSColor(hex: "#232325") }
@@ -800,7 +802,8 @@ final class SiteControlCenterPopover: NSObject {
         // The page opens again in the other engine: the content would be the old page's.
         acts.chooseSafariEngine = { [weak self] on in self?.close(); actions.chooseSafariEngine(on) }
         let make = { (engine: Bool?) in
-            SiteControlCenterView(url: url, secure: secure, dark: palette.isDark, profile: profile, tab: tab, protectedMedia: protectedMedia,
+            SiteControlCenterView(url: url, secure: secure, dark: palette.isDark, panel: palette.gradientColors.first.map { NSColor($0).withAlphaComponent(1) },
+                                  profile: profile, tab: tab, protectedMedia: protectedMedia,
                                   safariEngine: engine, actions: acts, store: store)
         }
         rebuild = make
