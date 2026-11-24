@@ -32,7 +32,7 @@ struct PageChatModelsSection: View {
                 })
             }
             SettingsCardDivider()
-            SettingsPlainRow("Add a model", detail: "Your own OpenAI or Anthropic account, or a server on this Mac that speaks OpenAI’s API (Ollama, LM Studio).",
+            SettingsPlainRow("Add a model", detail: "Your own OpenAI, Anthropic or Google Gemini account, or a server on this Mac that speaks OpenAI’s API (Ollama, LM Studio).",
                              trailing: { Button("Add Model…") { adding = true } })
         }
         .sheet(isPresented: $adding) {
@@ -76,6 +76,9 @@ private struct AIProviderForm: View {
                 TextField("Model", text: $provider.model)
                 SecureField(provider.kind.needsKey ? "API key" : "API key (if the server needs one)", text: $key,
                             prompt: Text(isNew ? "" : "Leave empty to keep the saved key"))
+                if let page = provider.kind.keyPage {
+                    Link("Get an API key from \(page.host ?? provider.kind.title)", destination: page).font(.system(size: 11))
+                }
             }
             .formStyle(.columns)
             Text(AIProvider(kind: provider.kind, baseURL: provider.baseURL).isLocal

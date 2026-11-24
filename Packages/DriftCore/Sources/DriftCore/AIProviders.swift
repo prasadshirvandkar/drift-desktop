@@ -1,16 +1,19 @@
 import Foundation
 
 /// A model the reader adds in Settings ▸ Apple Intelligence for Page Chat, beside the Mac's own:
-/// their OpenAI or Anthropic account, or any server that speaks OpenAI's chat API (Ollama, LM
-/// Studio, OpenRouter). Its API key is in the Keychain, never in this file.
+/// their OpenAI, Anthropic or Google Gemini account, or any server that speaks OpenAI's chat API
+/// (Ollama, LM Studio, OpenRouter). Its API key is in the Keychain, never in this file.
 public struct AIProvider: Codable, Equatable, Identifiable, Sendable {
     public enum Kind: String, Codable, CaseIterable, Sendable {
-        case openAI, anthropic, openAICompatible
+        /// Google's Gemini API, through its OpenAI-compatible endpoint: an API key from Google AI
+        /// Studio (a Gemini app subscription doesn't include one), sent as a bearer token.
+        case openAI, anthropic, gemini, openAICompatible
 
         public var title: String {
             switch self {
             case .openAI: "OpenAI"
             case .anthropic: "Anthropic"
+            case .gemini: "Google Gemini"
             case .openAICompatible: "OpenAI-compatible server"
             }
         }
@@ -19,6 +22,7 @@ public struct AIProvider: Codable, Equatable, Identifiable, Sendable {
             switch self {
             case .openAI: "https://api.openai.com/v1"
             case .anthropic: "https://api.anthropic.com/v1"
+            case .gemini: "https://generativelanguage.googleapis.com/v1beta/openai"
             case .openAICompatible: "http://localhost:11434/v1"
             }
         }
@@ -27,12 +31,23 @@ public struct AIProvider: Codable, Equatable, Identifiable, Sendable {
             switch self {
             case .openAI: "gpt-5-mini"
             case .anthropic: "claude-sonnet-5-5"
+            case .gemini: "gemini-2.5-flash"
             case .openAICompatible: "llama3.2"
             }
         }
 
         /// A local server (Ollama, LM Studio) usually has no key.
         public var needsKey: Bool { self != .openAICompatible }
+
+        /// Where the provider hands out API keys, for the sheet's link; nil for a server of one's own.
+        public var keyPage: URL? {
+            switch self {
+            case .openAI: URL(string: "https://platform.openai.com/api-keys")
+            case .anthropic: URL(string: "https://console.anthropic.com/settings/keys")
+            case .gemini: URL(string: "https://aistudio.google.com/apikey")
+            case .openAICompatible: nil
+            }
+        }
     }
 
     public var id: UUID
@@ -103,7 +118,7 @@ public enum AIProviderAPI {
             if let key, !key.isEmpty { r.setValue(key, forHTTPHeaderField: "x-api-key") }
             r.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
             body = ["model": provider.model, "system": system, "messages": turns, "max_tokens": maxTokens, "stream": true]
-        case .openAI, .openAICompatible:
+        case .openAI, .gemini, .openAICompatible:
             if let key, !key.isEmpty { r.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
             body = ["model": provider.model, "messages": [["role": "system", "content": system]] + turns, "stream": true]
         }
@@ -123,7 +138,7 @@ public enum AIProviderAPI {
             guard json["type"] as? String == "content_block_delta",
                   let d = json["delta"] as? [String: Any], d["type"] as? String == "text_delta" else { return nil }
             return d["text"] as? String
-        case .openAI, .openAICompatible:
+        case .openAI, .gemini, .openAICompatible:
             let choice = (json["choices"] as? [[String: Any]])?.first
             return (choice?["delta"] as? [String: Any])?["content"] as? String
         }

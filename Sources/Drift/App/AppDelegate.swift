@@ -1177,7 +1177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             // and n=<number> for cite and followup (of the last answer); pageChatTabs=all|split|none
             // picks the other tabs in the space it reads too;
             // pageChatAction=summarize|analyze|explain. aiProvider=apple, or a kind
-            // (openAI|anthropic|openAICompatible) with base=<url>&model=<name>, picks the model.
+            // (openAI|anthropic|gemini|openAICompatible) with base=<url>&model=<name>, picks the model.
             // Library ▸ Bookmarks: libraryBookmarks=state logs its rows ("# space", "> folder",
             // titles); =site or =space groups it that way first.
             if let what = dict["libraryBookmarks"] {

@@ -86,6 +86,30 @@ struct AIProviderTests {
         #expect(body["system"] as? String == "sys" && body["max_tokens"] as? Int == 1_500)
     }
 
+    /// Google Gemini as its own provider: Google's OpenAI-compatible endpoint, a key, and the
+    /// same request and stream as OpenAI's.
+    @Test func geminiIsBuiltIn() throws {
+        let p = AIProvider(kind: .gemini)
+        #expect(p.name == "Google Gemini" && p.host == "generativelanguage.googleapis.com" && !p.isLocal)
+        #expect(p.kind.needsKey && p.kind.keyPage?.host == "aistudio.google.com")
+        #expect(AIProvider.Kind.allCases == [.openAI, .anthropic, .gemini, .openAICompatible])
+        let r = try AIProviderAPI.request(AIProvider(kind: .gemini, model: "gemini-test"), key: "AIza",
+                                          system: "sys", messages: [.init(role: .user, text: "hi")])
+        #expect(r.url?.absoluteString == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions")
+        #expect(r.value(forHTTPHeaderField: "Authorization") == "Bearer AIza")
+        #expect(r.value(forHTTPHeaderField: "x-api-key") == nil)
+        let body = try #require(try JSONSerialization.jsonObject(with: r.httpBody!) as? [String: Any])
+        #expect(body["model"] as? String == "gemini-test" && body["stream"] as? Bool == true)
+        let msgs = try #require(body["messages"] as? [[String: String]])
+        #expect(msgs == [["role": "system", "content": "sys"], ["role": "user", "content": "hi"]])
+        // Gemini's stream is OpenAI's shape.
+        #expect(AIProviderAPI.delta(.gemini, line: #"data: {"choices":[{"delta":{"content":"Hi","role":"assistant"},"index":0}]}"#) == "Hi")
+        #expect(AIProviderAPI.delta(.gemini, line: "data: [DONE]") == nil)
+        // A saved Gemini provider comes back as one.
+        let list = AIProviderList(providers: [p], selectedID: p.id)
+        #expect(try JSONDecoder().decode(AIProviderList.self, from: JSONEncoder().encode(list)).selected?.kind == .gemini)
+    }
+
     @Test func badURLIsRefused() {
         #expect(throws: AIProviderAPI.Failure.badURL) {
             try AIProviderAPI.request(AIProvider(kind: .openAI, baseURL: "ftp://x"), key: nil, system: "", messages: [])
