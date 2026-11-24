@@ -1,7 +1,6 @@
 # Arc parity sweep (docs/arc-parity.md, Arc 1.172.1): Window ▸ Stay On Top floats the window and
 # turns off again; Collapse All Folders / Expand All Folders close and open every folder in the
-# space; View ▸ Collapse Pinned Tabs collapses the section and Tabs ▸ Reveal Tab in Sidebar (⌃Space)
-# opens it again for the pinned tab that is open.
+# space, and Tabs ▸ Reveal Tab in Sidebar (⌃Space) leaves them open.
 budget rss=700 stalls50=10
 drift://open?url=${PAGE}?n=one
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
@@ -21,12 +20,9 @@ expect-log Drift browser windows closed: .* openFolders=0/2
 drift://action/expandAllFolders
 drift://debug?browserWindows=opened
 expect-log Drift browser windows opened: .* openFolders=2/2
-drift://action/collapsePinned
-drift://debug?browserWindows=collapsed
-expect-log Drift browser windows collapsed: .* pinnedCollapsed=1
 drift://action/revealTab
 drift://debug?browserWindows=revealed
-expect-log Drift browser windows revealed: .* pinnedCollapsed=0
+expect-log Drift browser windows revealed: .* openFolders=2/2
 drift://action/resetSpaceTabs
 drift://action/showArchive
 drift://action/openExtensions

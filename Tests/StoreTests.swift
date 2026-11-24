@@ -36,7 +36,7 @@ enum StoreTests {
         folderSymbols()
         moveTabToSpace()
         folderPeek()
-        collapsedPinnedPeek()
+        pinnedAlwaysListed()
         closeSuccessor()
         favoritesEmptyState()
         sharedFavorites()
@@ -1081,41 +1081,27 @@ enum StoreTests {
         expect(store.integrityProblems().isEmpty, "and the sidebar stays sound")
     }
 
-    /// A collapsed pinned section keeps the pinned tab you were last on in sight once you pick a
-    /// favorite or a Today tab (Arc's peekedPinnedSidebarItemID; X DM 6 Nov 2026: Reddit vanished
-    /// from under the space name as soon as YouTube was picked).
+    /// The Pinned section doesn't collapse: it lists every pinned row, whichever tab is open, in
+    /// every window.
     @MainActor
-    private static func collapsedPinnedPeek() {
+    private static func pinnedAlwaysListed() {
         let store = AppComposition(clock: ManualScheduler()).store
         let space = store.focusedSpace
         let favorite = store.createTab(url: "https://youtube.com/", pinned: true, select: false, parent: space.favoritesContainerID)
         let reddit = store.createTab(url: "https://reddit.com/", pinned: true, select: false, parent: space.pinnedContainerID)
         let mail = store.createTab(url: "https://mail.example/", pinned: true, select: false, parent: space.pinnedContainerID)
         let today = store.createTab(url: "https://example.net/", select: true)
-        store.togglePinnedCollapsed(space.id)
-        let listed = { store.listedPinnedItems(in: store.focusedSpace).map(\.id) }
-        expect(listed().isEmpty, "a collapsed section on a Today tab lists nothing")
-
+        let listed = { Set(store.listedPinnedItems(in: store.focusedSpace).map(\.id)) }
+        let all = Set(store.children(of: space.pinnedContainerID).map(\.id))
+        expect(all.isSuperset(of: [reddit.id, mail.id]), "both tabs are pinned")
+        expect(listed() == all, "a Today tab open, every pinned tab shows")
+        store.selectTab(favorite.id)
+        expect(listed() == all, "and with a favorite open")
         store.selectTab(reddit.id)
-        expect(listed() == [reddit.id], "picking a pinned tab lists it")
-        store.selectTab(favorite.id)
-        expect(listed() == [reddit.id], "it stays in sight when a favorite is picked")
-        store.selectTab(today.id)
-        expect(listed() == [reddit.id], "and when a Today tab is picked")
-        store.selectTab(mail.id)
-        store.selectTab(favorite.id)
-        expect(listed() == [mail.id], "only the last pinned tab stays, not every one you were on")
-
+        expect(listed() == all, "and with a pinned tab open")
         let other = store.addWindow(spaceID: space.id, frame: nil)
-        expect(store.listedPinnedItems(in: store.focusedSpace, window: other.id).isEmpty, "another window keeps its own")
-
-        store.togglePinnedCollapsed(space.id)
-        store.togglePinnedCollapsed(space.id)
-        expect(listed().isEmpty, "collapsing again keeps only the open tab's row, as a closed folder does")
-        store.selectTab(reddit.id)
+        expect(Set(store.listedPinnedItems(in: store.focusedSpace, window: other.id).map(\.id)) == all, "in another window too")
         store.selectTab(today.id)
-        _ = store.resetPinnedTab(reddit.id)
-        expect(listed().isEmpty, "closing it (⌘W) takes it out")
         expect(store.integrityProblems().isEmpty, "and the sidebar stays sound")
     }
 
@@ -1928,8 +1914,7 @@ enum StoreTests {
         expect(store.integrityProblems().isEmpty, "and the sidebar stays sound")
     }
 
-    /// Arc's Reveal Tab in Sidebar (⌃Space): the folders around the tab open, and a collapsed
-    /// pinned section opens when the tab is in it.
+    /// Arc's Reveal Tab in Sidebar (⌃Space): the folders around the tab open.
     @MainActor
     private static func revealInSidebar() {
         let store = AppComposition(clock: ManualScheduler()).store
@@ -1939,14 +1924,8 @@ enum StoreTests {
         let inner = store.createFolder(named: "Inner", in: outer.id)
         let tab = store.createTab(url: "https://deep.example/", in: sid, pinned: true, select: false, parent: inner.id)
         store.setAllFoldersExpanded(false, inSpace: sid)
-        store.togglePinnedCollapsed(sid)
         store.revealInSidebar(tab.id)
         expect(store.isExpanded(outer.id) && store.isExpanded(inner.id), "both folders around the tab open")
-        expect(!store.isPinnedCollapsed(sid), "and the collapsed pinned section opens")
-        let today = store.createTab(url: "https://today.example/", in: sid, select: false)
-        store.togglePinnedCollapsed(sid)
-        store.revealInSidebar(today.id)
-        expect(store.isPinnedCollapsed(sid), "a Today tab leaves the pinned section as it is")
     }
 
     private static func expect(_ condition: @autoclosure () -> Bool, _ message: String) {

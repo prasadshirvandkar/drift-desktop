@@ -746,7 +746,6 @@ public struct WindowSession: Codable, Equatable, Identifiable {
 public struct WindowPrefs: Codable, Equatable {
     public var sidebarWidth: Double = 328
     public var expandedFolders: Set<UUID> = []
-    public var collapsedPinnedSpaces: Set<UUID> = []
     /// Arc's topAppsEmptyStateDismissedForProfiles: favorites containers whose empty-state card
     /// ("Drag to add Favorites") was closed with its ×. It stays closed.
     public var favoritesEmptyStateDismissed: Set<UUID> = []
@@ -769,13 +768,12 @@ public struct WindowPrefs: Codable, Equatable {
     /// Today tab groups the user folded. Absent means every group is open.
     public var collapsedTabGroups: Set<UUID> = []
 
-    public init(sidebarWidth: Double = 328, expandedFolders: Set<UUID> = [], collapsedPinnedSpaces: Set<UUID> = [],
+    public init(sidebarWidth: Double = 328, expandedFolders: Set<UUID> = [],
                 favoritesEmptyStateDismissed: Set<UUID> = [], peekedFolders: [UUID: [UUID]] = [:],
                 windows: [WindowSession] = [WindowSession()], littleWindowSize: String? = nil,
                 collapsedTabGroups: Set<UUID> = []) {
         self.sidebarWidth = sidebarWidth
         self.expandedFolders = expandedFolders
-        self.collapsedPinnedSpaces = collapsedPinnedSpaces
         self.favoritesEmptyStateDismissed = favoritesEmptyStateDismissed
         self.peekedFolders = peekedFolders
         self.windows = windows
@@ -904,7 +902,6 @@ extension WindowPrefs {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         sidebarWidth = try c.decodeIfPresent(Double.self, forKey: .sidebarWidth) ?? 328
         expandedFolders = try c.decodeIfPresent(Set<UUID>.self, forKey: .expandedFolders) ?? []
-        collapsedPinnedSpaces = try c.decodeIfPresent(Set<UUID>.self, forKey: .collapsedPinnedSpaces) ?? []
         favoritesEmptyStateDismissed = try c.decodeIfPresent(Set<UUID>.self, forKey: .favoritesEmptyStateDismissed) ?? []
         searchSuggestionsNoticeDismissed = try c.decodeIfPresent(Bool.self, forKey: .searchSuggestionsNoticeDismissed) ?? false
         peekedFolders = (try? c.decodeIfPresent([UUID: [UUID]].self, forKey: .peekedFolders)) ?? [:]

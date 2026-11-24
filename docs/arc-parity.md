@@ -52,7 +52,7 @@ Arc's actions (Settings ▸ Shortcuts, 106 rows) that Drift has no action for:
 
 | Arc action | Arc shortcut | Drift |
 |---|---|---|
-| Collapse Pinned Tabs (View) | — | done |
+| Collapse Pinned Tabs (View) | — | removed: Pinned always shows |
 | Reveal Tab in Sidebar (Tabs) / Reveal Current Tab | ⌃Space | done |
 | Reset all tabs in this Space (Tabs) | — | done |
 | View Archive… / Clear Archive (Archive menu) | — | done |
@@ -141,7 +141,7 @@ in this sweep (Essential Shortcuts window, Library pages).
   Edit ▸ Copy URL as Quote (⌃⇧⌘C, a text-fragment link instead of Arc's arc.net card).
 - Copy URL, Copy URL as Markdown and the sidebar's Copy Link leave out utm_* and click ids
   (CleanURL).
-- View ▸ Collapse/Expand Pinned Tabs; View ▸ Appearance (Automatic / Light / Dark for websites and the browser).
+- View ▸ Appearance (Automatic / Light / Dark for websites and the browser).
 - Tabs ▸ Reveal Tab in Sidebar (⌃Space) and Reset all tabs in this Space; Archive ▸ View Archive… and
   Clear Archive; Collapse All Folders / Expand All Folders; Open Extensions (⌘E); Switch to Split
   View 1–4 (⌃⇧1…4); Next/Previous Tab on ⌘} / ⌘{ too; Developer Tools on F12 too; ⌘9 = last tab.

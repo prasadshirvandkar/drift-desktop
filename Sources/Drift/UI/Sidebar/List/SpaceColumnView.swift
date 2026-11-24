@@ -95,12 +95,8 @@ final class SpaceColumnView: NSView {
 
 // MARK: - Space header
 
-/// The space's emoji and name. Arc 1.171 (live, 1 Nov): a click collapses or expands the pinned
-/// tabs; on hover the fill comes in, the chevron takes the icon's place and the ••• button
-/// (sidebarSpaceEditButton) shows at the trailing edge, all in one frame. The ••• and a
-/// right-click open the same space menu at the pointer. Collapsed, the chevron points right. Arc keeps
-/// it in the icon's place while collapsed; Drift shows the icon at rest and the chevron only on hover
-/// (X DM, 4 Nov), except for a space without an icon, where the chevron is all that shows the state.
+/// The Pinned section's header: a pin and "Pinned". Unlike Arc's, it doesn't collapse the pinned
+/// tabs: they always show. A Blank Window's header is its own (Move to…).
 /// A Blank Window's header, Arc 1.172 2x captures (6 Nov): the name's glyphs 16.5 pt from the
 /// window's edge, "Move to…" (grey, 11 pt medium, 49 pt wide) ending 25.5 pt from the sidebar's
 /// edge. The offsets are fitted on Drift's own captures of the same points.
@@ -118,10 +114,6 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
     private let title = NSTextField.sidebarLabel(size: 13, weight: .semibold)
     /// An Icon-tab glyph in the emoji's place.
     private let symbol = NSImageView()
-    private let chevron = NSImageView()
-    /// Holds the chevron at a fixed 20 pt frame, so it turns about its own centre while layout
-    /// moves the box.
-    private let chevronBox = NSView()
     private lazy var more = SidebarGlyphButton(symbol: "ellipsis", size: 24, height: 24, iconSize: 13, weight: .semibold, help: "", colors: colors) { [weak self] in
         self?.showMenu(NSApp.currentEvent)
     }
@@ -140,7 +132,6 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
     private var hovering = false { didSet { if hovering != oldValue { refresh() } } }
     /// Arc keeps the hover look while the space menu is open.
     private var menuOpen = false { didSet { if menuOpen != oldValue { refresh() } } }
-    private var collapsed = false
     private var colors = SidebarColors()
     private var syncQueued = false
     /// The column lays out again when Arc's single-space mode hides or shows the header.
@@ -154,12 +145,6 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerRadius = 12
-        // Pixel-fitted to Arc's 2x capture (chevron.down 12.5 bold, ellipsis 13 semibold; #57).
-        chevron.image = SidebarSymbols.image("chevron.down", size: 12.5, weight: .bold)
-        chevron.imageScaling = .scaleNone
-        chevron.wantsLayer = true
-        chevron.frame = NSRect(x: 0, y: 0, width: 20, height: 20)
-        chevronBox.addSubview(chevron)
         done.stringValue = "Done"
         done.isHidden = true
         symbol.imageScaling = .scaleNone
@@ -168,7 +153,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         moveToPill.wantsLayer = true
         moveToPill.layer?.cornerRadius = 8
         moveToPill.isHidden = true
-        for v in [emoji, symbol, title, chevronBox, more, done, moveToPill, moveTo] { addSubview(v) }
+        for v in [emoji, symbol, title, more, done, moveToPill, moveTo] { addSubview(v) }
         sync()
     }
 
@@ -195,7 +180,6 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
     private func sync() {
         syncQueued = false
         var hide = false
-        let wasCollapsed = collapsed
         withObservationTracking {
             guard let space = store.space(spaceID) else { return }
             blank = space.standaloneWindowID != nil
@@ -211,7 +195,6 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
                 title.stringValue = "Pinned"
             }
             colors = SidebarColors(space.theme.palette)
-            collapsed = store.isPinnedCollapsed(spaceID)
             hide = store.hidesSpaceHeader(spaceID)
             _ = ui.renamingSpaceID
         } onChange: { [weak self] in
@@ -221,7 +204,6 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
                 self.sync()
             }
         }
-        if collapsed != wasCollapsed { turnChevron() }
         refresh()
         if hide != isHidden {
             isHidden = hide
@@ -244,16 +226,11 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
     }
 
     private func refresh() {
-        let lit = hovering || menuOpen || renameField != nil
+        // Nothing to click: lit only while renaming or its menu is open.
+        let lit = menuOpen || renameField != nil
         title.textColor = colors.sectionTitle
         done.textColor = colors.textTertiary
-        chevron.contentTintColor = colors.textSecondary
         more.tint = colors.textSecondary
-        let hasIcon = !(emoji.stringValue.isEmpty && symbol.image == nil)
-        let showsChevron = lit || (collapsed && !hasIcon)
-        chevron.alphaValue = showsChevron ? 1 : 0
-        emoji.alphaValue = showsChevron ? 0 : 1
-        symbol.alphaValue = showsChevron ? 0 : 1
         symbol.contentTintColor = colors.textSecondary
         more.colors = colors
         // The space's menu lives by its name at the bottom now (SpaceDockView); the header is Pinned's.
@@ -264,7 +241,6 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         moveToPill.isHidden = !blank || !menuOpen
         moveToPill.layer?.backgroundColor = (colors.isDark ? NSColor.white.withAlphaComponent(0.1) : colors.hoverFill).cgColor
         if blank {
-            chevron.alphaValue = 0
             layer?.backgroundColor = .clear
             needsLayout = true
             return
@@ -275,22 +251,8 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         needsLayout = true
     }
 
-    /// Arc points the chevron down while the pinned tabs show and right while they are collapsed,
-    /// and turns it a quarter over about 0.12 s (a 60 fps capture, 1 Nov). The turn is AppKit's own
-    /// rotation: one set on the layer was reset by AppKit's layer geometry, so a space that opened
-    /// collapsed showed the chevron pointing down.
-    private func turnChevron() {
-        let degrees: CGFloat = collapsed ? 90 : 0
-        guard window != nil else { chevron.frameCenterRotation = degrees; return }
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.12
-            ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            chevron.animator().frameCenterRotation = degrees
-        }
-    }
-
     /// Arc 1.171, 2x captures (1 Nov): a 14.5 pt emoji centred in the icon's 26 pt box 5 pt in (its
-    /// line box sits 0.75 pt low), the chevron (13 pt semibold) in the icon's place, the name (13 pt
+    /// line box sits 0.75 pt low), the name (13 pt
     /// semibold) 36 pt in, the ••• (24 pt fill in a 26 pt frame) centred 18.5 pt from the trailing edge.
     /// The name stops 2 pt before that frame, or 8.5 pt from the edge while the button is hidden.
     override func layout() {
@@ -300,9 +262,6 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         let ew = emoji.attributedStringValue.size().width
         emoji.frame = NSRect(x: 18.25 - ew / 2 - SidebarText.inset, y: (h - es.height) / 2 - 1.25, width: ew + 2 * SidebarText.inset, height: es.height)
         symbol.frame = iconRect
-        // Turned right, Arc's chevron sits a little higher than chevron.down turned about its centre.
-        let (cx, cy): (CGFloat, CGFloat) = collapsed ? (18.5, h / 2 - 0.25) : (18.25, h / 2 + 0.5)
-        chevronBox.frame = NSRect(x: cx - 10, y: cy - 10, width: 20, height: 20)
         more.frame = NSRect(x: w - 18.5 - 12, y: (h - 24) / 2 + 0.5, width: 24, height: 24)
         let dw = ceil(done.attributedStringValue.size().width) + 2 * SidebarText.inset
         let dh = done.intrinsicContentSize.height
@@ -340,16 +299,14 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
     override func mouseUp(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
         guard bounds.contains(p) else { return }
-        // A Blank Window has nothing pinned to collapse; its one button is "Move to…".
+        // A Blank Window's one button is "Move to…"; Pinned's header does nothing on a click.
         if blank {
             if !moveTo.isHidden, moveTo.frame.insetBy(dx: -6, dy: -6).contains(p) { showMenu(event) }
             return
         }
         if renameField != nil {
             if done.frame.insetBy(dx: -6, dy: -6).contains(p) { commitRename() }
-            return
         }
-        store.togglePinnedCollapsed(spaceID)
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {

@@ -76,7 +76,7 @@ pick = lambda t: next(i["id"] for i in items if i.get("title") == t)
 sel = [x for sid, t in zip(order, ["Drift - Free, open-source Arc replacement for macOS", "Copenhagen", "Faroe Islands", "Arc (web browser)"]) for x in (sid, pick(t))]
 launch = next(i["id"] for i in items if i.get("title") == "Launch")
 first_tab = next(i["id"] for i in items if i.get("title") == "Drift - Free, open-source Arc replacement for macOS")
-json.dump({"littleWindowSize": "{780, 520}", "sidebarWidth": 260, "expandedFolders": [launch], "collapsedPinnedSpaces": [],
+json.dump({"littleWindowSize": "{780, 520}", "sidebarWidth": 260, "expandedFolders": [launch],
            "windows": [{"id": U(), "focusedSpaceID": order[0], "selectedTabPerSpace": sel, "frame": frame,
                         "sidebarVisible": True, "isIncognito": False}]}, open(f"{out}/windows.json", "w"))
 fav = os.path.join(out, "Favicons"); os.makedirs(fav, exist_ok=True)
