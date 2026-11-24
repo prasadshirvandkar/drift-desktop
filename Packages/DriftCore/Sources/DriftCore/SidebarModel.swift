@@ -579,6 +579,11 @@ public struct AppSettings: Codable, Equatable {
     public var fingerprintingProtection: Bool = false
     /// Arc's View ▸ Appearance: what websites see as the colour scheme.
     public var websiteAppearance: WebsiteAppearance = .automatic
+    /// View ▸ Appearance ▸ Force Dark Websites: Chromium's auto-dark on every page while websites
+    /// are dark, for sites with no dark theme of their own (SiteAppearance.look). Off by default.
+    public var forceDarkWebsites: Bool = false
+    /// Each site's own appearance (the Site Control Center), by SiteAppearance.key; none is Automatic.
+    public var siteAppearances: [String: SiteAppearance] = [:]
     /// Arc's Settings ▸ Advanced "Play Arc sound effects" (the capture shutter), on by default.
     public var soundEffects: Bool = true
     /// Arc's Settings ▸ Links ▸ "Archive Little Arcs after:".
@@ -862,6 +867,8 @@ extension AppSettings {
         httpsOnly = try c.decodeIfPresent(Bool.self, forKey: .httpsOnly) ?? false
         fingerprintingProtection = try c.decodeIfPresent(Bool.self, forKey: .fingerprintingProtection) ?? false
         websiteAppearance = (try? c.decodeIfPresent(WebsiteAppearance.self, forKey: .websiteAppearance)) ?? .automatic
+        forceDarkWebsites = try c.decodeIfPresent(Bool.self, forKey: .forceDarkWebsites) ?? false
+        siteAppearances = (try? c.decodeIfPresent([String: SiteAppearance].self, forKey: .siteAppearances)) ?? [:]
         soundEffects = try c.decodeIfPresent(Bool.self, forKey: .soundEffects) ?? true
         littleWindowArchiveAfter = (try? c.decodeIfPresent(LittleWindowArchive.self, forKey: .littleWindowArchiveAfter)) ?? .sixHours
         restoreWindows = try c.decodeIfPresent(Bool.self, forKey: .restoreWindows) ?? true
@@ -963,38 +970,6 @@ extension TabData {
         tileColor = try c.decodeIfPresent(String.self, forKey: .tileColor)
         themeColor = try c.decodeIfPresent(String.self, forKey: .themeColor)
         homeTitle = try c.decodeIfPresent(String.self, forKey: .homeTitle)
-    }
-}
-
-/// Arc's View ▸ Appearance ("Websites, Easels, and Notes will use:", in the command bar "Switch to
-/// Light Mode" and the like): Automatic follows the Mac. Light and Dark turn the browser as well as
-/// its pages, as Arc's do: its windows, menus, command bar and Auto space themes (#362).
-public enum WebsiteAppearance: String, Codable, CaseIterable, Sendable {
-    case automatic, light, dark
-
-    /// The appearance the browser itself takes: true dark, false light, nil the Mac's.
-    public var forcesDark: Bool? {
-        switch self {
-        case .automatic: nil
-        case .light: false
-        case .dark: true
-        }
-    }
-
-    public var title: String {
-        switch self {
-        case .automatic: "Automatic"
-        case .light: "Light"
-        case .dark: "Dark"
-        }
-    }
-    /// What Chromium's colour mode takes: 0 the system's, 1 light, 2 dark.
-    public var chromiumMode: Int {
-        switch self {
-        case .automatic: 0
-        case .light: 1
-        case .dark: 2
-        }
     }
 }
 

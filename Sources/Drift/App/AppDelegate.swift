@@ -256,6 +256,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             DriftCEFRuntime.setWebsiteAppearance(appearance.chromiumMode)
             NSApp.appearance = appearance.forcesDark.flatMap { NSAppearance(named: $0 ? .darkAqua : .aqua) } ?? Self.testAppearance
         }
+        // Each page's own appearance (SiteAppearance): again on every open page when View ▸ Appearance,
+        // Force Dark Websites, a site's choice or the app's appearance changes.
+        observeChanges(of: { [store] in
+            "\(store.settings.websiteAppearance.rawValue)|\(store.settings.forceDarkWebsites)|"
+                + store.settings.siteAppearances.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value.rawValue)" }.joined(separator: ",")
+                + "|\(SystemAppearance.shared.isDark)"
+        }) { [weak self] _ in
+            DispatchQueue.main.async { for m in self?.mainWindows ?? [] { m.browsers.applySiteAppearanceEverywhere() } }
+        }
         observeChanges(of: { [store] in store.settings.soundEffects }) { CaptureSound.enabled = $0 }
         observeLinkMenu()
         logSecureDNS()
@@ -1896,6 +1905,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "stayOnTop": item.state = (keyLittleWindow?.staysOnTop ?? main.staysOnTop) ? .on : .off
         case "appearanceAutomatic", "appearanceLight", "appearanceDark":
             item.state = "appearance" + store.settings.websiteAppearance.title == item.representedObject as? String ? .on : .off
+        case "forceDarkWebsites": item.state = store.settings.forceDarkWebsites ? .on : .off
         case "copyURLQuote", "savePageAs", "share":
             if let little = keyLittleWindow { return little.hasPage }
             return store.selectedTabID != nil
@@ -2178,6 +2188,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "appearanceAutomatic": store.settings.websiteAppearance = .automatic
         case "appearanceLight": store.settings.websiteAppearance = .light
         case "appearanceDark": store.settings.websiteAppearance = .dark
+        case "forceDarkWebsites":
+            store.settings.forceDarkWebsites.toggle()
+            // Auto-dark only darkens while websites are dark: turning it on in a light Mac's Automatic
+            // or in Light would look like nothing happened.
+            if store.settings.forceDarkWebsites, !(store.settings.websiteAppearance == .dark
+                || (store.settings.websiteAppearance == .automatic && SystemAppearance.shared.isDark)) {
+                main.showToast("Force Dark applies while websites are Dark")
+            }
         case "essentialShortcuts":
             EssentialShortcutsWindow.shared.show(bindings: bindings) { [weak self] in
                 self?.showSettingsWindow()
@@ -2441,6 +2459,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             m.title = a.title
             appearance.addItem(m)
         }
+        appearance.addItem(.separator())
+        appearance.addItem(item("forceDarkWebsites"))
         view.addItem(submenu: appearance, title: "Appearance")
         view.addItem(.separator())
         view.addItem(item("toggleSidebar")); view.addItem(item("toggleToolbar")); view.addItem(item("collapsePinned")); view.addItem(item("pageChat"))

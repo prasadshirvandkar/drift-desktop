@@ -177,8 +177,15 @@ final class SiteControlCenterView: NSView {
             ("gearshape.fill", "Automatic Picture-In-Picture", autoPiP ? "Allowed" : "Disabled",
              autoPiP, { store.settings.toggleAutoPictureInPicture(url: url) }),
         ]
-        // Chromium's blocker doesn't see a WebKit page: no switch that does nothing there.
-        if protectedMedia != nil { rowsSpec.remove(at: 1) }
+        // The site's own appearance (SiteAppearance): a menu of its four choices.
+        if let site = SiteAppearance.key(for: url) {
+            let choice = store.settings.siteAppearances[site] ?? .automatic
+            rowsSpec.append(("circle.lefthalf.filled", "Appearance", choice.title, choice != .automatic, {
+                Self.showAppearanceMenu(site: site, current: choice, store: store)
+            }))
+        }
+        // Chromium's blocker and its appearance don't reach a WebKit page: no rows that do nothing there.
+        if protectedMedia != nil { rowsSpec.removeAll { $0.1 == "Block Ads & Trackers" || $0.1 == "Appearance" } }
         // A page that plays DRM, or one in WebKit: which engine plays this site (docs/protected-media.md).
         if let on = safariEngine {
             let choose = actions.chooseSafariEngine
@@ -211,6 +218,20 @@ final class SiteControlCenterView: NSView {
             setFrameSize(size)
             onResize(size)
         }
+    }
+}
+
+extension SiteControlCenterView {
+    /// The Appearance row's menu, at the pointer: the site's choice ticked. Automatic forgets it.
+    static func showAppearanceMenu(site: String, current: SiteAppearance, store: SidebarStore) {
+        let menu = NSMenu()
+        for choice in SiteAppearance.allCases {
+            MenuItems.add(menu, choice.title, on: choice == current) {
+                store.settings.siteAppearances[site] = choice == .automatic ? nil : choice
+            }
+            if choice == .automatic { menu.addItem(.separator()) }
+        }
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     }
 }
 

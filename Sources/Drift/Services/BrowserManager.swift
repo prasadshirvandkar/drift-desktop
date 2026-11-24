@@ -8,6 +8,8 @@ final class TabRuntime {
     let tabID: UUID
     let browser: DriftBrowser
     var progress: Double = 0
+    /// The colour scheme and auto-dark sent to the page (SiteAppearance), nil until the first.
+    var appliedLook: SiteAppearance.PageLook?
     var themeColor: String = ""
     /// What the page paints behind its content ("#RRGGBB", "" until reported).
     var backgroundColor: String = ""
@@ -1362,10 +1364,40 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         // Start-up phases: firstPageShown, then the page's navigation committed, then loaded.
         if committed, id == visibleTabID { Perf.phase("firstPageCommitted") }
         if committed {
+            applySiteAppearance(id)
             shareTheme(id, with: browser)
             if let css = store.cookieBannerCSS(item: id) { adopt(css, as: "__driftCookieBanners", in: browser) }
         }
         delegate?.browserManagerDidUpdate(id)
+    }
+
+    /// The page's appearance (SiteAppearance): its site's own choice, or View ▸ Appearance with
+    /// Force Dark Websites. Sent over the page's DevTools session, which keeps it for the page's
+    /// life; only when it changes (a site with another choice, a setting, the Mac's appearance).
+    /// WebKit pages keep their own.
+    func applySiteAppearance(_ id: UUID) {
+        guard let rt = runtimes[id], rt.browser.isCreated, !rt.browser.isClosed, !(rt.browser is WebKitBrowser) else { return }
+        let url = rt.browser.currentURL
+        let systemDark = NSApp?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let choice = SiteAppearance.key(for: url).flatMap { store.settings.siteAppearances[$0] }
+        let look = SiteAppearance.look(choice: choice, websites: store.settings.websiteAppearance,
+                                       forceDark: store.settings.forceDarkWebsites, systemDark: systemDark)
+        // A fresh page has no emulation: nothing to send for the native look.
+        guard look != (rt.appliedLook ?? .native) else { rt.appliedLook = look; return }
+        rt.appliedLook = look
+        let media = #"{"media":"","features":[{"name":"prefers-color-scheme","value":"\#(look.scheme)"}]}"#
+        rt.browser.sendDevToolsMethod("Emulation.setEmulatedMedia", params: media) { _, _ in }
+        // Without `enabled` the override is cleared and Chromium's own setting applies.
+        rt.browser.sendDevToolsMethod("Emulation.setAutoDarkModeOverride", params: look.autoDark ? #"{"enabled":true}"# : "{}") { [weak self] _, error in
+            if let error { DispatchQueue.main.async { self?.log(id, "auto-dark not applied: \(error)") } }
+        }
+        log(id, "appearance: scheme=\(look.scheme.isEmpty ? "native" : look.scheme) autoDark=\(look.autoDark ? 1 : 0)")
+    }
+
+    /// Every open page again, after View ▸ Appearance, Force Dark Websites, a site's choice or the
+    /// Mac's appearance changed.
+    func applySiteAppearanceEverywhere() {
+        for id in runtimes.keys { applySiteAppearance(id) }
     }
 
     /// Arc's "Allow websites to get your theme data": the space's palette as `--arc-palette-*` and

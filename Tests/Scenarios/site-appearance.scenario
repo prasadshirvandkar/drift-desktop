@@ -1,0 +1,12 @@
+# A site's own appearance (Site Control Center ▸ Appearance, SiteAppearance): Force Dark gives the
+# site's pages the dark colour scheme and Chromium's auto-dark, which darkens a page with no dark
+# theme of its own (the local page's white background paints 18,18,18). Websites are Light here.
+budget stalls50=60
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "siteAppearances": {"127.0.0.1": "forceDark"}}
+drift://open?url=${PAGE}?n=look
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+expect-log appearance: scheme=dark autoDark=1
+wait 1
+drift://debug?cdp=Runtime.evaluate&params={"expression":"'dark-'+matchMedia('(prefers-color-scheme: dark)').matches"}
+expect-log "value":"dark-true"
+reject-log auto-dark not applied

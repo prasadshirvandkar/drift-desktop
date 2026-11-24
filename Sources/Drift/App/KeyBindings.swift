@@ -193,6 +193,9 @@ final class KeyBindingRegistry {
                       triggers: ["switch light mode", "light mode", "light websites"], symbol: "sun.max"),
             KeyAction(id: "appearanceDark", name: "Switch to Dark Mode", section: .none, shortcuts: [],
                       triggers: ["switch dark mode", "dark mode", "night mode", "dark websites"], symbol: "moon.stars.fill"),
+            // Drift's: Chromium's auto-dark on every page while websites are dark (SiteAppearance).
+            KeyAction(id: "forceDarkWebsites", name: "Force Dark Websites", section: .none, shortcuts: [],
+                      triggers: ["force dark", "dark mode for all sites", "darken websites", "auto dark"], symbol: "moon.circle"),
             // Arc: View ▸ Collapse Pinned Tabs / Expand Pinned Tabs.
             KeyAction(id: "collapsePinned", name: "Collapse Pinned Tabs", section: .view, shortcuts: [], triggers: ["collapse pinned", "expand pinned"]),
             KeyAction(id: "stop", name: "Stop Loading", section: .view, shortcuts: [Shortcut(".", cmd)], inCommandBar: false),
