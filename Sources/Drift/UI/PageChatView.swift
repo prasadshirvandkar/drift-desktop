@@ -46,9 +46,20 @@ final class PageChatView: NSView, NSTextViewDelegate {
     var onCite: (Int, Int) -> Void = { _, _ in }
     /// The model menu's items, asked for each time it opens.
     var modelMenu: () -> NSMenu = { NSMenu() }
+    /// The look picked in the Aa menu: kept by the controller.
+    var onAppearance: (PageChatAppearance) -> Void = { _ in }
+    /// How the conversation and the field read (text size, font, spacing).
+    var look = PageChatAppearance() {
+        didSet {
+            guard look != oldValue else { return }
+            applyAppearance()
+            onAppearance(look)
+        }
+    }
 
     private let topBar = NSView()
     private let newChatButton = ToolbarGlyphButton()
+    private let appearanceButton = ToolbarGlyphButton()
     private let closeButton = ToolbarGlyphButton()
     private let modelButton = NSButton(title: "", target: nil, action: nil)
     private let scroll = NSScrollView()
@@ -81,6 +92,9 @@ final class PageChatView: NSView, NSTextViewDelegate {
         addSubview(topBar)
         for b in [newChatButton, closeButton] { topBar.addSubview(b) }
         newChatButton.action = { [weak self] in self?.onNewChat() }
+        topBar.addSubview(appearanceButton)
+        appearanceButton.action = { [weak self] in self?.showAppearanceMenu() }
+        appearanceButton.setAccessibilityIdentifier("pageChat.appearance")
         closeButton.action = { [weak self] in self?.onClose() }
         modelButton.bezelStyle = .inline
         modelButton.isBordered = false
@@ -210,6 +224,8 @@ final class PageChatView: NSView, NSTextViewDelegate {
         layer?.backgroundColor = (dark ? NSColor(calibratedRed: 0.13, green: 0.14, blue: 0.16, alpha: 1)
                                        : NSColor(calibratedRed: 0.95, green: 0.97, blue: 0.99, alpha: 1)).cgColor
         let hover = NSColor(white: dark ? 1 : 0, alpha: 0.08)
+        appearanceButton.configure(symbol: "textformat.size", image: nil, help: "Text Size and Font", enabled: true, width: 28, iconSize: 13,
+                                   tint: ink.withAlphaComponent(0.6), hover: hover)
         newChatButton.configure(symbol: "square.and.pencil", image: nil, help: "New Chat", enabled: true, width: 28, iconSize: 13,
                                 tint: ink.withAlphaComponent(0.6), hover: hover)
         closeButton.configure(symbol: "xmark", image: nil, help: "Close Chat", enabled: true, width: 28, iconSize: 12,
@@ -268,6 +284,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
                 guard let self, let b, let i = self.bubbles.firstIndex(where: { $0 === b }) else { return }
                 self.beginEditing(i)
             }
+            b.look = look
             b.onCite = { [weak self, weak b] n in
                 guard let self, let b, let i = self.bubbles.firstIndex(where: { $0 === b }) else { return }
                 self.onCite(i, n)
@@ -388,6 +405,81 @@ final class PageChatView: NSView, NSTextViewDelegate {
         return true
     }
 
+    // MARK: Appearance
+
+    /// The field, the placeholder and every message in the picked look.
+    private func applyAppearance() {
+        field.font = look.font(13)
+        placeholder.font = look.font(13)
+        for b in bubbles { b.look = look }
+        textDidChange(Notification(name: NSText.didChangeNotification))
+        layoutMessages()
+        needsLayout = true
+    }
+
+    /// The Aa menu: text size, font and line spacing for the conversation.
+    private func appearanceMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        let a = look
+        func header(_ title: String) {
+            let h = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            h.isEnabled = false
+            menu.addItem(h)
+        }
+        func item(_ title: String, key: String = "", on: Bool = false, enabled: Bool = true, font: NSFont? = nil,
+                  _ next: PageChatAppearance) {
+            let it = PageChatMenuAction.item(title, on: on) { [weak self] in self?.look = next }
+            it.keyEquivalent = key
+            it.keyEquivalentModifierMask = key.isEmpty ? [] : .command
+            it.isEnabled = enabled
+            if let font { it.attributedTitle = NSAttributedString(string: title, attributes: [.font: font]) }
+            menu.addItem(it)
+        }
+        header("Text Size: \(Int(a.textSize)) pt")
+        item("Bigger", key: "+", enabled: a.canGrow, a.bigger())
+        item("Smaller", key: "-", enabled: a.canShrink, a.smaller())
+        item("Actual Size", key: "0", enabled: a.textSize != PageChatAppearance.defaultSize,
+             PageChatAppearance(font: a.font, spacing: a.spacing))
+        menu.addItem(.separator())
+        header("Font")
+        for f in PageChatAppearance.Font.allCases {
+            var next = a
+            next.font = f
+            item(f.title, on: a.font == f, font: next.face(13), next)
+        }
+        menu.addItem(.separator())
+        header("Line Spacing")
+        for sp in PageChatAppearance.Spacing.allCases {
+            var next = a
+            next.spacing = sp
+            item(sp.title, on: a.spacing == sp, next)
+        }
+        if !a.isDefault {
+            menu.addItem(.separator())
+            item("Reset to Default", PageChatAppearance())
+        }
+        return menu
+    }
+
+    private func showAppearanceMenu() {
+        appearanceMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: appearanceButton.bounds.height + 4), in: appearanceButton)
+    }
+
+    /// ⌘+, ⌘− and ⌘0 size the chat's text while it has the keys (the page's zoom otherwise).
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard event.modifierFlags.intersection([.command, .option, .control]) == .command,
+              let responder = window?.firstResponder as? NSView, responder.isDescendant(of: self) else {
+            return super.performKeyEquivalent(with: event)
+        }
+        switch event.charactersIgnoringModifiers {
+        case "=", "+": look = look.bigger(); return true
+        case "-": look = look.smaller(); return true
+        case "0": look.textSize = PageChatAppearance.defaultSize; return true
+        default: return super.performKeyEquivalent(with: event)
+        }
+    }
+
     @objc private func showModelMenu() {
         let menu = modelMenu()
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: modelButton.bounds.height + 4), in: modelButton)
@@ -418,9 +510,10 @@ final class PageChatView: NSView, NSTextViewDelegate {
         let barH: CGFloat = 40
         topBar.frame = NSRect(x: 0, y: b.height - barH, width: b.width, height: barH)
         newChatButton.frame = NSRect(x: 8, y: (barH - 28) / 2, width: 28, height: 28)
+        appearanceButton.frame = NSRect(x: newChatButton.frame.maxX + 2, y: (barH - 28) / 2, width: 28, height: 28)
         closeButton.frame = NSRect(x: b.width - 8 - 28, y: (barH - 28) / 2, width: 28, height: 28)
         let ms = modelButton.fittingSize
-        let mw = min(ms.width, max(0, closeButton.frame.minX - newChatButton.frame.maxX - 16))
+        let mw = min(ms.width, max(0, closeButton.frame.minX - appearanceButton.frame.maxX - 16))
         modelButton.frame = NSRect(x: closeButton.frame.minX - 6 - mw, y: (barH - ms.height) / 2, width: mw, height: ms.height)
 
         privacy.frame = NSRect(x: pad, y: 6, width: b.width - pad * 2, height: 14)
@@ -464,7 +557,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
         for bubble in bubbles {
             let h = bubble.height(width: w - pad * 2)
             bubble.frame = NSRect(x: pad, y: y, width: w - pad * 2, height: h)
-            y += h + 12
+            y += h + CGFloat(look.messageSpacing)
         }
         content.frame = NSRect(x: 0, y: 0, width: w, height: max(y, scroll.contentSize.height))
     }
@@ -611,6 +704,21 @@ final class PageChatBubble: NSView {
     private let caret = NSView()
 
     var entry = PageChatEntry(role: .user, text: "") { didSet { if entry != oldValue { render(from: oldValue) } } }
+    /// The conversation's look: a change draws the message again in it.
+    var look = PageChatAppearance() {
+        didSet {
+            guard look != oldValue else { return }
+            label.font = look.font(13)
+            note.font = look.font(11)
+            status.look = look
+            steps.look = look
+            error.look = look
+            shownText = nil
+            followUpButtons.forEach { $0.removeFromSuperview() }
+            followUpButtons = []
+            render(from: nil)
+        }
+    }
 
     override var isFlipped: Bool { true }
 
@@ -691,7 +799,7 @@ final class PageChatBubble: NSView {
             b.imageHugsTitle = true
             b.contentTintColor = .controlAccentColor
             b.attributedTitle = NSAttributedString(string: " " + q, attributes: [
-                .font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.controlAccentColor])
+                .font: look.font(12, weight: .medium), .foregroundColor: NSColor.controlAccentColor])
             (b.cell as? NSButtonCell)?.lineBreakMode = .byTruncatingTail
             b.toolTip = q
             b.tag = i
@@ -755,7 +863,7 @@ final class PageChatBubble: NSView {
         label.isHidden = !user
         if user {
             label.attributedStringValue = NSAttributedString(string: entry.text, attributes: [
-                .font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.labelColor])
+                .font: look.font(13), .foregroundColor: NSColor.labelColor])
         } else {
             steps.set(entry.steps)
             show(steps, !entry.steps.isEmpty)
@@ -791,7 +899,7 @@ final class PageChatBubble: NSView {
         if text != shownText || fade != shownFade {
             let arriving = entry.arriving || !reveal.caughtUp
             answer.set(blocks: PageChatMarkdown.parse(text, streaming: arriving), fadeTail: fade,
-                       citations: entry.sources.map(\.passage))
+                       citations: entry.sources.map(\.passage), look: look)
             shownText = text
             shownFade = fade
             needsLayout = true
@@ -882,8 +990,9 @@ final class PageChatBubble: NSView {
             y += h
         }
         if entry.phase == .stopped {
-            f.note = NSRect(x: 0, y: y + 4, width: w, height: 14)
-            y += 18
+            let nh = ceil(note.intrinsicContentSize.height)
+            f.note = NSRect(x: 0, y: y + 4, width: w, height: nh)
+            y += nh + 4
         }
         if showsCopy || showsRegenerate {
             f.copy = NSRect(x: -2, y: y + 4, width: 18, height: 16)
@@ -893,8 +1002,9 @@ final class PageChatBubble: NSView {
             y += 6
             for b in followUpButtons {
                 let width = min(w, ceil(b.fittingSize.width) + 20)
-                f.followUps.append(NSRect(x: 0, y: y, width: width, height: 26))
-                y += 26 + 6
+                let h = max(26, ceil(b.fittingSize.height) + 8)
+                f.followUps.append(NSRect(x: 0, y: y, width: width, height: h))
+                y += h + 6
             }
         }
         f.height = y

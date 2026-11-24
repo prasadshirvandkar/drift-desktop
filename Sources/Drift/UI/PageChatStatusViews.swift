@@ -67,6 +67,14 @@ final class PageChatStatusView: NSView {
     private let label = NSTextField(labelWithString: "")
     private let shimmer = CAGradientLayer()
     private(set) var phase: PageChat.Phase?
+    /// The conversation's look: the words follow its size and font.
+    var look = PageChatAppearance() {
+        didSet {
+            label.font = look.font(13)
+            icon.image = icon.image?.withSymbolConfiguration(.init(pointSize: look.scaled(12), weight: .medium))
+            needsLayout = true
+        }
+    }
 
     override var isFlipped: Bool { true }
 
@@ -101,7 +109,7 @@ final class PageChatStatusView: NSView {
         }
         label.stringValue = text
         icon.image = NSImage(systemSymbolName: phase == .reading ? "doc.text.magnifyingglass" : "sparkles", accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: 12, weight: .medium))
+            .withSymbolConfiguration(.init(pointSize: look.scaled(12), weight: .medium))
         setAccessibilityLabel(text)
         needsLayout = true
     }
@@ -134,13 +142,15 @@ final class PageChatStatusView: NSView {
         shimmer.add(move, forKey: "shimmer")
     }
 
-    var fittingHeight: CGFloat { 20 }
+    var fittingHeight: CGFloat { max(20, ceil(label.intrinsicContentSize.height) + 4) }
 
     override func layout() {
         super.layout()
-        icon.frame = NSRect(x: 0, y: 2, width: 16, height: 16)
+        let h = fittingHeight, i = look.scaled(16)
+        icon.frame = NSRect(x: 0, y: (h - i) / 2, width: i, height: i)
         let s = label.intrinsicContentSize
-        label.frame = NSRect(x: 22, y: (20 - s.height) / 2, width: min(s.width + 2, max(0, bounds.width - 22)), height: s.height)
+        let x = i + 6
+        label.frame = NSRect(x: x, y: (h - s.height) / 2, width: min(s.width + 2, max(0, bounds.width - x)), height: s.height)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         shimmer.frame = label.bounds
@@ -151,6 +161,8 @@ final class PageChatStatusView: NSView {
 /// What an answer did before it started: "Read “Title”", each with a check.
 final class PageChatStepsView: NSTextField {
     private(set) var steps: [String] = []
+    /// The conversation's look: the steps follow its size and font.
+    var look = PageChatAppearance() { didSet { if look != oldValue { let s = steps; steps = []; set(s) } } }
 
     convenience init() {
         self.init(labelWithString: "")
@@ -167,11 +179,11 @@ final class PageChatStepsView: NSTextField {
             if i > 0 { out.append(NSAttributedString(string: "\n")) }
             let check = NSTextAttachment()
             check.image = NSImage(systemSymbolName: "checkmark.circle.fill", accessibilityDescription: nil)?
-                .withSymbolConfiguration(.init(pointSize: 10, weight: .medium))
+                .withSymbolConfiguration(.init(pointSize: look.scaled(10), weight: .medium))
             out.append(NSAttributedString(attachment: check))
             out.append(NSAttributedString(string: "  " + step))
         }
-        out.addAttributes([.font: NSFont.systemFont(ofSize: 11.5), .foregroundColor: NSColor.tertiaryLabelColor],
+        out.addAttributes([.font: look.font(11.5), .foregroundColor: NSColor.tertiaryLabelColor],
                           range: NSRange(location: 0, length: out.length))
         attributedStringValue = out
     }
@@ -184,6 +196,8 @@ final class PageChatStepsView: NSTextField {
 /// An answer that failed: what went wrong, and Try Again.
 final class PageChatErrorView: NSView {
     var onRetry: () -> Void = {}
+    /// The conversation's look: the message follows its size and font.
+    var look = PageChatAppearance() { didSet { message.font = look.font(12.5); needsLayout = true } }
     private let icon = NSImageView()
     private let message = NSTextField(wrappingLabelWithString: "")
     private let retry = NSButton(title: "Try Again", target: nil, action: nil)
