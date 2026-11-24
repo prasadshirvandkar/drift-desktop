@@ -43,9 +43,10 @@ final class PageChatMarkdownView: NSView, NSTextViewDelegate {
     var renderedText: String { storage.string }
 
     /// `fadeTail`: the last characters fade in, the newest nearly clear (an answer arriving).
-    func set(blocks new: [PageChatMarkdown.Block], fadeTail: Int = 0, citations: [String] = []) {
+    func set(blocks new: [PageChatMarkdown.Block], fadeTail: Int = 0, citations: [String] = [],
+             look: PageChatAppearance = PageChatAppearance()) {
         blocks = new
-        let built = PageChatMarkdownRenderer.attributed(new, tips: citations)
+        let built = PageChatMarkdownRenderer.attributed(new, tips: citations, look: look)
         codeBlocks = built.code
         let text = NSMutableAttributedString(attributedString: built.text)
         PageChatMarkdownRenderer.fade(text, tail: fadeTail)
@@ -219,8 +220,11 @@ final class PageChatTextBlock: NSTextBlock {
 /// Builds the attributed text for an answer's blocks.
 @MainActor
 enum PageChatMarkdownRenderer {
-    static let bodySize: CGFloat = 13
-    static let codeSize: CGFloat = 12
+    /// The look the text being built is in (set by `attributed` for the length of one build).
+    private static var look = PageChatAppearance()
+    private static var bodySize: CGFloat { look.scaled(13) }
+    private static var codeSize: CGFloat { look.scaled(12) }
+    private static func sz(_ base: CGFloat) -> CGFloat { look.scaled(base) }
     private static let listIndent: CGFloat = 20
     private static let bullets = ["•", "◦", "▪︎"]
 
@@ -239,11 +243,14 @@ enum PageChatMarkdownRenderer {
         var tips: [String] = []
     }
 
-    static func attributed(_ blocks: [PageChatMarkdown.Block], tips: [String] = []) -> Built {
+    static func attributed(_ blocks: [PageChatMarkdown.Block], tips: [String] = [],
+                           look: PageChatAppearance = PageChatAppearance()) -> Built {
+        Self.look = look
         let out = NSMutableAttributedString()
         var code: [(NSTextBlock, String)] = []
         var c = Context()
         c.tips = tips
+        c.spacing = CGFloat(look.paragraphSpacing)
         append(blocks, to: out, context: c, code: &code)
         // The last paragraph's newline and spacing would only add height under the answer.
         if out.string.hasSuffix("\n") { out.deleteCharacters(in: NSRange(location: out.length - 1, length: 1)) }
@@ -267,7 +274,7 @@ enum PageChatMarkdownRenderer {
 
     private static func paragraph(_ c: Context, spacing: CGFloat? = nil, head: CGFloat? = nil) -> NSMutableParagraphStyle {
         let p = NSMutableParagraphStyle()
-        p.lineSpacing = 2
+        p.lineSpacing = CGFloat(look.lineSpacing)
         p.paragraphSpacing = spacing ?? c.spacing
         p.firstLineHeadIndent = c.indent
         p.headIndent = head ?? c.indent
@@ -281,23 +288,23 @@ enum PageChatMarkdownRenderer {
             let last = n == blocks.count - 1
             switch block {
             case .paragraph(let spans):
-                let p = paragraph(c, spacing: last && c.listDepth > 0 ? 3 : c.spacing)
+                let p = paragraph(c, spacing: last && c.listDepth > 0 ? sz(3) : c.spacing)
                 out.append(inline(spans, size: bodySize, weight: .regular, color: c.color, paragraph: p, tips: c.tips))
                 out.append(newline(p))
             case .heading(let level, let spans):
-                let size: CGFloat = level == 1 ? 17 : level == 2 ? 15 : 13.5
-                let p = paragraph(c, spacing: 4)
-                p.paragraphSpacingBefore = n == 0 ? 0 : 6
+                let size: CGFloat = sz(level == 1 ? 17 : level == 2 ? 15 : 13.5)
+                let p = paragraph(c, spacing: sz(4))
+                p.paragraphSpacingBefore = n == 0 ? 0 : sz(6)
                 out.append(inline(spans, size: size, weight: level <= 2 ? .bold : .semibold, color: c.color, paragraph: p, tips: c.tips))
                 out.append(newline(p))
             case .list(let ordered, let start, let items):
-                let marker: CGFloat = ordered ? 22 : 16
+                let marker: CGFloat = sz(ordered ? 22 : 16)
                 for (k, item) in items.enumerated() {
                     let label = ordered ? "\(start + k)." : bullets[c.listDepth % bullets.count]
                     var inner = c
                     inner.indent = c.indent + marker
                     inner.listDepth = c.listDepth + 1
-                    inner.spacing = 3
+                    inner.spacing = sz(3)
                     let itemText = NSMutableAttributedString()
                     append(item.isEmpty ? [.paragraph([])] : item, to: itemText, context: inner, code: &code)
                     // The marker hangs in the item's first line, left of its text.
@@ -310,7 +317,7 @@ enum PageChatMarkdownRenderer {
                     p.tabStops = [NSTextTab(textAlignment: .left, location: c.indent + marker)]
                     p.defaultTabInterval = marker
                     itemText.addAttribute(.paragraphStyle, value: p, range: firstRange)
-                    let font: NSFont = ordered ? .monospacedDigitSystemFont(ofSize: bodySize, weight: .regular) : .systemFont(ofSize: bodySize)
+                    let font: NSFont = ordered ? .monospacedDigitSystemFont(ofSize: bodySize, weight: .regular) : look.face(bodySize)
                     itemText.insert(NSAttributedString(string: label + "\t", attributes: [
                         .font: font, .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: p]), at: 0)
                     out.append(itemText)
@@ -351,7 +358,7 @@ enum PageChatMarkdownRenderer {
                 q.blocks = c.blocks + [bar]
                 q.indent = 0
                 q.color = .secondaryLabelColor
-                q.spacing = 4
+                q.spacing = sz(4)
                 append(inner, to: out, context: q, code: &code)
             case .table(let header, let alignments, let rows):
                 appendTable(header: header, alignments: alignments, rows: rows, to: out, context: c)
@@ -400,7 +407,7 @@ enum PageChatMarkdownRenderer {
                 case .trailing: p.alignment = .right
                 }
                 let spans = col < row.count ? row[col] : []
-                out.append(inline(spans, size: 12, weight: r == 0 ? .semibold : .regular, color: c.color, paragraph: p, tips: c.tips))
+                out.append(inline(spans, size: sz(12), weight: r == 0 ? .semibold : .regular, color: c.color, paragraph: p, tips: c.tips))
                 out.append(newline(p))
             }
         }
@@ -416,7 +423,7 @@ enum PageChatMarkdownRenderer {
     }
 
     private static func newline(_ p: NSParagraphStyle) -> NSAttributedString {
-        NSAttributedString(string: "\n", attributes: [.font: NSFont.systemFont(ofSize: bodySize), .paragraphStyle: p])
+        NSAttributedString(string: "\n", attributes: [.font: look.face(bodySize), .paragraphStyle: p])
     }
 
     /// Where a citation pill links: drift-cite:<n>.
@@ -439,15 +446,21 @@ enum PageChatMarkdownRenderer {
                 // Narrow no-break spaces in place of the space before it: the pill never wraps away
                 // from the words it cites.
                 while out.string.hasSuffix(" ") { out.deleteCharacters(in: NSRange(location: out.length - 1, length: 1)) }
-                out.append(NSAttributedString(string: "\u{202F}", attributes: [.font: NSFont.systemFont(ofSize: size), .paragraphStyle: paragraph]))
+                out.append(NSAttributedString(string: "\u{202F}", attributes: [.font: look.face(size), .paragraphStyle: paragraph]))
                 out.append(NSAttributedString(string: "\u{202F}\(n)\u{202F}", attributes: attrs))
                 continue
             }
             var font: NSFont = s.style.contains(.code) ? .monospacedSystemFont(ofSize: size - 1, weight: weight)
-                : .systemFont(ofSize: size, weight: s.style.contains(.bold) ? .semibold : weight)
+                : look.face(size, weight: s.style.contains(.bold) ? .semibold : weight)
             if s.style.contains(.bold), s.style.contains(.code) { font = .monospacedSystemFont(ofSize: size - 1, weight: .semibold) }
-            if s.style.contains(.italic) { font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask) }
+            var slant = false
+            if s.style.contains(.italic) {
+                font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
+                // A family with no italic (SF Rounded) slants instead, so emphasis still shows.
+                slant = !NSFontManager.shared.traits(of: font).contains(.italicFontMask)
+            }
             var attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color, .paragraphStyle: paragraph]
+            if slant { attrs[.obliqueness] = 0.18 }
             if s.style.contains(.code) {
                 attrs[.backgroundColor] = NSColor(name: nil) { a in
                     NSColor(white: a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? 1 : 0, alpha: 0.08)

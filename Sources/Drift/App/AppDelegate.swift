@@ -1208,6 +1208,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 return
             }
             if let t = dict["pageChatTabs"] { main.pageChat.debugIncludeTabs(t); return }
+            if let a = dict["pageChatAppearance"] { main.pageChat.debugAppearance(a); return }
             if let a = dict["pageChatAction"].flatMap(PageChat.Action.init(rawValue:)) { main.pageChat.view.debugAction(a); return }
             if let kind = dict["aiProvider"] {
                 let store = AIProviderStore.shared

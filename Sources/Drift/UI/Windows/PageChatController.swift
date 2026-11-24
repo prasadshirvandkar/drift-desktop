@@ -47,6 +47,17 @@ final class PageChatController {
             owner.store.createTab(url: url.absoluteString, select: true, window: owner.windowID)
         }
         view.modelMenu = { [weak self] in self?.modelMenu() ?? NSMenu() }
+        // The look picked in the Aa menu, kept between launches and shared by every window's chat.
+        view.look = PageChatAppearance.saved
+        view.onAppearance = { look in
+            guard look != PageChatAppearance.saved else { return }
+            PageChatAppearance.saved = look
+            DriftLog.note("page chat appearance: \(Self.describe(look))")
+            NotificationCenter.default.post(name: Self.appearanceChanged, object: nil)
+        }
+        NotificationCenter.default.addObserver(forName: Self.appearanceChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.view.look = PageChatAppearance.saved }
+        }
         view.tabsMenu = { [weak self] in self?.tabsMenu() ?? NSMenu() }
     }
 
@@ -488,6 +499,29 @@ final class PageChatController {
 
     // MARK: drift://debug
 
+    /// One window's chat picked a new look: the others take it too.
+    private static let appearanceChanged = Notification.Name("DriftPageChatAppearanceChanged")
+
+    private static func describe(_ a: PageChatAppearance) -> String {
+        "\(Int(a.textSize))pt \(a.font.rawValue) \(a.spacing.rawValue)"
+    }
+
+    /// drift://debug?pageChatAppearance=bigger|smaller|reset|system|rounded|serif|compact|standard|relaxed,
+    /// as the Aa menu picks it; anything else logs the look as it is.
+    func debugAppearance(_ what: String) {
+        var a = view.look
+        switch what {
+        case "bigger": a = a.bigger()
+        case "smaller": a = a.smaller()
+        case "reset": a = PageChatAppearance()
+        default:
+            if let f = PageChatAppearance.Font(rawValue: what) { a.font = f }
+            else if let s = PageChatAppearance.Spacing(rawValue: what) { a.spacing = s }
+            else { return DriftLog.note("page chat appearance: \(Self.describe(a))") }
+        }
+        view.look = a
+    }
+
     func stateDescription() -> String {
         let model = AIProviderStore.shared.selected.map { "\($0.kind.rawValue):\($0.model)" } ?? "apple"
         let lines = entries.map { e in "\(e.role.rawValue)\(e.pending ? "…" : "")\(e.failed ? "!" : ""): \(e.text.replacingOccurrences(of: "\n", with: " ⏎ "))" }
@@ -497,7 +531,7 @@ final class PageChatController {
 }
 
 /// A menu row that runs a closure.
-private final class PageChatMenuAction: NSObject {
+final class PageChatMenuAction: NSObject {
     let run: () -> Void
     init(_ run: @escaping () -> Void) { self.run = run }
     @objc func fire() { run() }

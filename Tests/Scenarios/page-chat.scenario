@@ -70,6 +70,15 @@ wait 1
 drift://debug?pageChat=state
 expect-log Pages: 2\. \| user: How is tracking different\? \| assistant: Stub answer\.[^|]*\]
 drift://debug?pageChatTabs=none
+# The Aa menu's text size, font and line spacing, kept for the next chat.
+drift://debug?pageChatAppearance=bigger
+expect-log page chat appearance: 14pt system standard
+drift://debug?pageChatAppearance=serif
+expect-log page chat appearance: 14pt serif standard
+drift://debug?pageChatAppearance=relaxed
+expect-log page chat appearance: 14pt serif relaxed
+drift://debug?pageChatAppearance=reset
+expect-log page chat appearance: 13pt system standard
 drift://debug?pageChat=close
 expect-log page chat hides
 drift://debug?pageChat=state
