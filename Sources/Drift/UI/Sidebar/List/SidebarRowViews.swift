@@ -2554,28 +2554,66 @@ enum BroomGlyph {
 
 // MARK: - Tab group header
 
+struct GroupCardStyle {
+    let fill: NSColor
+    let border: NSColor
+    let headerText: NSColor
+
+    init(hex: String, isDark: Bool) {
+        let raw = (NSColor(Color(hex: hex)).usingColorSpace(.sRGB)) ?? NSColor(white: 0.5, alpha: 1)
+        let lum = 0.2126 * raw.redComponent + 0.7152 * raw.greenComponent + 0.0722 * raw.blueComponent
+        if isDark {
+            let lifted = lum < 0.28 ? (raw.blended(withFraction: 0.58, of: .white) ?? raw) : raw
+            fill = lifted.withAlphaComponent(0.14)
+            border = lifted.withAlphaComponent(0.22)
+            headerText = (lifted.blended(withFraction: 0.65, of: .white) ?? lifted).withAlphaComponent(0.92)
+        } else {
+            let toned = lum > 0.82 ? (raw.blended(withFraction: 0.25, of: .black) ?? raw) : raw
+            fill = raw.withAlphaComponent(0.24)
+            border = toned.withAlphaComponent(0.18)
+            headerText = (toned.blended(withFraction: 0.55, of: .black) ?? toned).withAlphaComponent(0.88)
+        }
+    }
+}
+
 struct GroupHeaderRowModel: Equatable {
+    struct PreviewIcon: Equatable {
+        var image: NSImage?
+        var flip: Bool
+    }
+
     var id: UUID
     var title: String
     var color: String
     var collapsed: Bool
+    var symbol: FolderSymbol? = nil
+    var tabCount: Int = 0
+    var previews: [PreviewIcon] = []
 }
 
-/// Arc's TabGroupHeaderCellView: a group's name over its tabs in Today (13 pt semibold in the space
-/// header's tone, at the tabs' icon inset, a tab row's height). Hovered, it offers "Create Folder"
-/// and "Close tab group"; its menu has "Remove header". Arc 1.171, offline copy, 4 Nov 2026.
+/// Today's tab group header inside its tinted card: optional icon, title with inline chevron,
+/// and when collapsed up to three mini favicons plus the tab count. Hovered, it offers
+/// "Create Folder" and "Close tab group"; its menu has "Remove header".
 final class GroupHeaderRowView: SidebarRowView {
     private(set) var model: GroupHeaderRowModel?
+    private let iconView = NSImageView()
     private let titleLabel = NSTextField.sidebarLabel(size: 13, weight: .semibold)
     private let chevron = NSImageView()
+    private let countLabel = NSTextField.sidebarLabel(size: 12, weight: .medium)
+    private var previewViews: [SidebarFaviconView] = []
     private var buttons: [SidebarGlyphButton] = []
 
     override init(key: SpaceListView.RowKey, list: SpaceListView, colors: SidebarColors) {
         super.init(key: key, list: list, colors: colors)
         wantsLayer = true
+        iconView.imageScaling = .scaleProportionallyDown
+        iconView.isHidden = true
         chevron.imageScaling = .scaleProportionallyDown
-        addSubview(chevron)
+        countLabel.isHidden = true
+        addSubview(iconView)
         addSubview(titleLabel)
+        addSubview(chevron)
+        addSubview(countLabel)
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
     }
@@ -2585,10 +2623,32 @@ final class GroupHeaderRowView: SidebarRowView {
     func apply(_ m: GroupHeaderRowModel) {
         guard m != model else { return }
         model = m
+        let style = GroupCardStyle(hex: m.color, isDark: colors.isDark)
+        if let symbol = m.symbol {
+            iconView.image = symbol.image.withSymbolConfiguration(.init(pointSize: 13, weight: .medium))
+            iconView.contentTintColor = style.headerText
+            iconView.isHidden = false
+        } else {
+            iconView.image = nil
+            iconView.isHidden = true
+        }
         titleLabel.stringValue = m.title
-        titleLabel.textColor = colors.sectionTitle
-        chevron.image = NSImage(systemSymbolName: m.collapsed ? "chevron.right" : "chevron.down", accessibilityDescription: nil)
-        chevron.contentTintColor = colors.sectionTitle
+        titleLabel.textColor = style.headerText
+        chevron.image = SidebarSymbols.image(m.collapsed ? "chevron.down" : "chevron.up", size: 9, weight: .semibold)
+        chevron.contentTintColor = style.headerText.withAlphaComponent(0.75)
+
+        if previewViews.count != m.previews.count {
+            previewViews.forEach { $0.removeFromSuperview() }
+            previewViews = m.previews.map { _ in SidebarFaviconView(size: 15) }
+            previewViews.forEach { addSubview($0) }
+        }
+        for (view, preview) in zip(previewViews, m.previews) {
+            view.show(preview.image, flip: preview.flip, colors: colors)
+        }
+        countLabel.stringValue = "\(m.tabCount)"
+        countLabel.textColor = style.headerText.withAlphaComponent(0.85)
+        updateTrailingVisibility()
+
         setAccessibilityLabel(m.collapsed ? "\(m.title), collapsed" : m.title)
         needsLayout = true
     }
@@ -2600,10 +2660,16 @@ final class GroupHeaderRowView: SidebarRowView {
         if let m = model { model = nil; apply(m) }
     }
 
-    /// Hovered, the Pinned header's fill (SpaceHeaderView): white 10 % on a dark space.
+    /// Resting fill is drawn by the group card backdrop in SpaceListView.
     override func baseFill() -> NSColor {
         guard isHovered else { return .clear }
-        return colors.isDark ? NSColor.white.withAlphaComponent(0.1) : colors.hoverFill
+        return colors.isDark ? NSColor.white.withAlphaComponent(0.06) : NSColor.black.withAlphaComponent(0.04)
+    }
+
+    private func updateTrailingVisibility() {
+        let showSummary = (model?.collapsed == true) && (model?.tabCount ?? 0) > 0 && !isHovered
+        countLabel.isHidden = !showSummary
+        for v in previewViews { v.isHidden = !showSummary }
     }
 
     override func hoverChanged() {
@@ -2627,23 +2693,43 @@ final class GroupHeaderRowView: SidebarRowView {
             buttons.forEach { $0.removeFromSuperview() }
             buttons = []
         }
+        updateTrailingVisibility()
     }
 
     override func layout() {
         super.layout()
         let h = bounds.height
-        // Arc: the ✕ ends 5 pt in from the row, the folder button right before it.
-        var right = bounds.width - 5
-        for b in buttons.reversed() {
-            b.frame = NSRect(x: right - b.size.width, y: (h - b.size.height) / 2, width: b.size.width, height: b.size.height)
-            right = b.frame.minX
+        var right = bounds.width - 10
+        if !buttons.isEmpty {
+            right = bounds.width - 5
+            for b in buttons.reversed() {
+                b.frame = NSRect(x: right - b.size.width, y: (h - b.size.height) / 2, width: b.size.width, height: b.size.height)
+                right = b.frame.minX
+            }
+        } else if !countLabel.isHidden {
+            let cw = countLabel.intrinsicContentSize.width
+            let ch = countLabel.intrinsicContentSize.height
+            countLabel.frame = NSRect(x: right - cw - SidebarText.inset, y: (h - ch) / 2, width: cw + 2 * SidebarText.inset, height: ch)
+            right = right - cw - 6
+            for v in previewViews.reversed() {
+                v.frame = NSRect(x: right - 15, y: (h - 15) / 2, width: 15, height: 15)
+                right -= 18
+            }
         }
-        // No icon: the chevron where a folder's glyph goes, the name after it.
-        let x = DriftMetrics.rowLeading
-        chevron.frame = NSRect(x: x + 3, y: (h - 10) / 2, width: 10, height: 10)
+
+        var x = DriftMetrics.rowLeading + 2
+        if !iconView.isHidden {
+            iconView.frame = NSRect(x: x, y: (h - 16) / 2, width: 16, height: 16)
+            x += 22
+        }
+        let chevronW: CGFloat = 10
+        let chevronGap: CGFloat = 5
+        let maxTitleW = max(0, right - 8 - chevronW - chevronGap - x)
+        let naturalTitleW = titleLabel.intrinsicContentSize.width
+        let titleW = min(maxTitleW, naturalTitleW)
         let th = titleLabel.intrinsicContentSize.height
-        let textX = x + 20
-        titleLabel.frame = NSRect(x: textX - SidebarText.inset, y: (h - th) / 2, width: max(0, right - 8 - textX) + 2 * SidebarText.inset, height: th)
+        titleLabel.frame = NSRect(x: x - SidebarText.inset, y: (h - th) / 2, width: titleW + 2 * SidebarText.inset, height: th)
+        chevron.frame = NSRect(x: x + titleW + chevronGap, y: (h - 10) / 2, width: chevronW, height: 10)
     }
 
     // As a folder's row (FolderRowView.click): a click opens or closes it, a drag or a press

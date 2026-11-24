@@ -74,6 +74,8 @@ final class SpaceListView: NSView, NSDraggingSource {
     private let pinnedHighlight = CALayer()
     private let todayHighlight = CALayer()
     private let dropLine = CALayer()
+    private var groupCards: [UUID: CALayer] = [:]
+    private var groupCardFrames: [(id: UUID, color: String, frame: CGRect)] = []
     private let jumpPill = SidebarJumpPill()
     private var syncQueued = false
     private var synced = false
@@ -250,9 +252,16 @@ final class SpaceListView: NSView, NSDraggingSource {
             if item.isTabGroup {
                 let expanded = store.isExpanded(item.id)
                 let name = item.title ?? "Untitled"
+                let groupTabs = store.tabs(under: item.id)
+                let previews: [GroupHeaderRowModel.PreviewIcon] = expanded ? [] : groupTabs.prefix(3).map { t in
+                    let (img, flip) = icon(t.tab?.iconKey)
+                    return GroupHeaderRowModel.PreviewIcon(image: img, flip: flip)
+                }
+                let color = item.groupColor ?? GroupTone.color(name: name, hosts: groupTabs.compactMap { $0.tab.flatMap { URL(string: $0.url)?.host } })
                 row.content = .groupHeader(GroupHeaderRowModel(
                     id: item.id, title: name,
-                    color: item.groupColor ?? GroupTone.color(name: name), collapsed: !expanded))
+                    color: color, collapsed: !expanded,
+                    symbol: item.folderSymbol, tabCount: groupTabs.count, previews: previews))
                 out.append(row)
                 let kids = item.children
                 // Its tabs one level in, as a folder's; closed, only the open tab stays in sight.
@@ -545,8 +554,24 @@ final class SpaceListView: NSView, NSDraggingSource {
         var y: CGFloat = 3
         let pinnedTop = y
         var afterLine = false
+        groupCardFrames.removeAll(keepingCapacity: true)
+        var activeGroup: (id: UUID, color: String, depth: Int, startY: CGFloat, hasChildren: Bool)?
+        var justClosedGroup = false
+
+        func closeGroup(addGap: Bool) {
+            guard let g = activeGroup else { return }
+            if g.hasChildren { y += 4 }
+            groupCardFrames.append((id: g.id, color: g.color, frame: NSRect(x: DriftMetrics.rowInset, y: g.startY, width: inner, height: y - g.startY)))
+            if addGap { y += 5 }
+            activeGroup = nil
+            justClosedGroup = true
+        }
+
         for i in 0..<rows.count {
             let isDivider = rows[i].key == .divider
+            if let g = activeGroup, isDivider || rows[i].depth <= g.depth {
+                closeGroup(addGap: !isDivider)
+            }
             if i == pinnedCount {
                 pinnedFrame = NSRect(x: DriftMetrics.rowInset, y: pinnedTop, width: inner, height: y - pinnedTop)
             }
@@ -555,15 +580,24 @@ final class SpaceListView: NSView, NSDraggingSource {
                 let h: CGFloat = afterLine ? 18 : 0
                 rows[i].frame = NSRect(x: 0, y: y, width: width, height: h)
                 y += h
+                justClosedGroup = false
                 continue
             }
             if !(afterLine && i == pinnedCount + 1) { y += DriftMetrics.rowSpacing }
+            if case .groupHeader(let m) = rows[i].content {
+                if !(afterLine && i == pinnedCount + 1) && !justClosedGroup { y += 5 }
+                activeGroup = (id: m.id, color: m.color, depth: rows[i].depth, startY: y, hasChildren: false)
+            } else if let g = activeGroup, rows[i].depth > g.depth {
+                activeGroup?.hasChildren = true
+            }
+            justClosedGroup = false
             let h: CGFloat
             if case .pinnedGrid(let ms) = rows[i].content { h = PinnedGridRowView.height(count: ms.count, width: inner) }
             else { h = DriftMetrics.rowHeight }
             rows[i].frame = NSRect(x: DriftMetrics.rowInset, y: y, width: inner, height: h)
             y += h
         }
+        closeGroup(addGap: false)
         let todayTop = rows.indices.contains(pinnedCount) ? rows[pinnedCount].frame.maxY : y
         todayFrame = NSRect(x: DriftMetrics.rowInset, y: todayTop, width: inner, height: max(0, y - todayTop))
         contentBottom = y
@@ -577,6 +611,7 @@ final class SpaceListView: NSView, NSDraggingSource {
     private func placed(_ row: Row) -> NSRect { row.frame.offsetBy(dx: 0, dy: row.decor.nudge) }
 
     private func placeViews(animated: Bool, fresh: [SidebarRowView], gone: [SidebarRowView]) {
+        updateGroupCards(animated: animated)
         guard animated else {
             for row in rows { views[row.key]?.frame = placed(row) }
             gone.forEach { $0.removeFromSuperview() }
@@ -602,6 +637,44 @@ final class SpaceListView: NSView, NSDraggingSource {
         } completionHandler: {
             gone.forEach { $0.removeFromSuperview() }
         }
+    }
+
+    private func updateGroupCards(animated: Bool) {
+        let keep = Set(groupCardFrames.map(\.id))
+        for (id, layer) in groupCards where !keep.contains(id) {
+            layer.removeFromSuperlayer()
+            groupCards[id] = nil
+        }
+        CATransaction.begin()
+        if animated {
+            CATransaction.setAnimationDuration(SidebarListMetrics.duration)
+            CATransaction.setAnimationTimingFunction(SidebarListMetrics.timing)
+        } else {
+            CATransaction.setDisableActions(true)
+        }
+        for card in groupCardFrames {
+            let style = GroupCardStyle(hex: card.color, isDark: colors.isDark)
+            let layer: CALayer
+            if let existing = groupCards[card.id] {
+                layer = existing
+            } else {
+                layer = CALayer()
+                layer.cornerRadius = DriftMetrics.rowCorner
+                layer.cornerCurve = .continuous
+                layer.borderWidth = 1
+                layer.zPosition = -1
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                layer.frame = card.frame
+                CATransaction.commit()
+                document.layer?.addSublayer(layer)
+                groupCards[card.id] = layer
+            }
+            layer.backgroundColor = style.fill.cgColor
+            layer.borderColor = style.border.cgColor
+            if layer.frame != card.frame { layer.frame = card.frame }
+        }
+        CATransaction.commit()
     }
 
     private func updateDropChrome() {
