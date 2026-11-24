@@ -2595,24 +2595,26 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         siteControlCenterSpaceID = focusedSpaceID
         let show = { [weak self] (safariEngine: Bool?) in
             guard let self, let window = self.window, window.isVisible else { return }
-            self.siteControlCenter.show(relativeTo: rect, of: content, url: url, secure: secure, dark: SystemAppearance.shared.isDark,
+            self.siteControlCenter.show(relativeTo: rect, of: content, url: url, secure: secure, palette: self.focusedSpace.theme.palette,
                                         profile: self.profileDirectoryName, tab: self.selectedTabID,
                                         protectedMedia: self.browsers.visibleTabID.flatMap { self.sidebarUI.navState(for: $0).protectedMedia },
                                         safariEngine: safariEngine, toggleChecked: true, store: self.store, actions: actions)
         }
         // The Safari's Engine switch: on for a WebKit page; for a Chromium page only once it asked
-        // for Widevine (PageScript's `drm`), else no switch. Asked in Drift's world; a page that
-        // doesn't answer within 0.3 s opens without it.
+        // for Widevine (PageScript's `drm`), else no switch. It shows on the click, without the
+        // switch; the page's answer (asked in Drift's world) adds it in place.
         guard let b = currentBrowser, url.hasPrefix("http") else { return show(nil) }
         if b is WebKitBrowser { return show(true) }
-        var shown = false
-        let once = { (value: Bool?) in if !shown { shown = true; show(value) } }
+        show(nil)
+        let shownFor = selectedTabID
         b.evaluate(inIsolatedWorld: PageScript.world, params: #"{"expression":"window.__drift?.drm === true","returnByValue":true}"#) { result, _ in
             let drm = result.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
                 .flatMap { $0["result"] as? [String: Any] }?["value"] as? Bool == true
-            DispatchQueue.main.async { once(drm ? false : nil) }
+            guard drm else { return }
+            DispatchQueue.main.async { [weak self] in
+                if self?.selectedTabID == shownFor { self?.siteControlCenter.update(safariEngine: false) }
+            }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { once(nil) }
     }
 
     func debugChooseSafariEngine(_ on: Bool) {

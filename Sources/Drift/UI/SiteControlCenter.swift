@@ -69,7 +69,7 @@ final class SiteControlCenterView: NSView {
         self.store = store
         super.init(frame: NSRect(x: 0, y: 0, width: M.width, height: 100))
         wantsLayer = true
-        layer?.backgroundColor = colors.background.cgColor
+        // Clear: it sits on the popup's backdrop, the sidebar's (SiteControlCenterPopover).
         observe()
         // An extension changing its icon redraws only its tile, so the one under the pointer
         // keeps its hover. Ends with the view: then nothing observable is read.
@@ -236,7 +236,8 @@ extension SiteControlCenterView {
 }
 
 /// Arc's site control center palette (dark values sampled from Arc 1.170; light ones mirror them).
-/// `dark` is macOS's appearance, not the space's: like Arc's menus, the popover follows the Mac (#171).
+/// `dark` is the space's theme: the popup wears the sidebar's backdrop (SiteControlCenterPopover), and
+/// these sit on it. `background` is the badges' ring, near the backdrop's own shade.
 struct SiteControlCenterColors {
     let dark: Bool
     var background: NSColor { dark ? NSColor(hex: "#272728") : NSColor(hex: "#F4F4F5") }
@@ -246,8 +247,16 @@ struct SiteControlCenterColors {
     var header: NSColor { dark ? NSColor(hex: "#D4D4D5") : NSColor(hex: "#2A2A2C") }
     var secondary: NSColor { dark ? NSColor(hex: "#979798") : NSColor(hex: "#6E6E73") }
     var divider: NSColor { dark ? .white.withAlphaComponent(0.1) : .black.withAlphaComponent(0.1) }
-    var footerFill: NSColor { dark ? NSColor(hex: "#363536") : .black.withAlphaComponent(0.05) }
-    var moreFill: NSColor { dark ? NSColor(hex: "#403F40") : .black.withAlphaComponent(0.08) }
+    // Translucent white on dark themes: the space's colour shows through, as on the sidebar's own rows.
+    var footerFill: NSColor { dark ? .white.withAlphaComponent(0.08) : .black.withAlphaComponent(0.05) }
+    var moreFill: NSColor { dark ? .white.withAlphaComponent(0.12) : .black.withAlphaComponent(0.08) }
+    /// SwiftUI's .brightness(0.04) on hover; on a translucent white, a little more of it.
+    func hovered(_ fill: NSColor) -> NSColor {
+        let c = fill.usingColorSpace(.sRGB) ?? fill
+        if dark { return c.withAlphaComponent(min(1, c.alphaComponent + 0.05)) }
+        return NSColor(srgbRed: min(1, c.redComponent + 0.04), green: min(1, c.greenComponent + 0.04),
+                       blue: min(1, c.blueComponent + 0.04), alpha: c.alphaComponent)
+    }
     /// Pinned badge and active setting circles.
     /// Light themes invert Arc's dark-theme pair: a near-white badge vanishes on light tiles.
     var accent: NSColor { dark ? NSColor(hex: "#F0F1FE") : NSColor(hex: "#232325") }
@@ -258,11 +267,11 @@ struct SiteControlCenterColors {
     /// The pin glyph: cut out of the badge in the panel colour (dark), white on light themes.
     var pinGlyph: NSColor { dark ? background : .white }
     func actionFill(hovered: Bool) -> [NSColor] {
-        dark ? [NSColor(hex: hovered ? "#3C3C3C" : "#363636"), NSColor(hex: hovered ? "#272727" : "#212121")]
+        dark ? [.white.withAlphaComponent(hovered ? 0.17 : 0.13), .white.withAlphaComponent(hovered ? 0.11 : 0.07)]
              : [NSColor(hex: hovered ? "#FFFFFF" : "#FDFDFD"), NSColor(hex: hovered ? "#F2F2F2" : "#EDEDED")]
     }
-    var actionHighlight: NSColor { dark ? NSColor(hex: "#69696A") : .white }
-    var actionOutline: NSColor { dark ? NSColor(hex: "#141115") : .black.withAlphaComponent(0.14) }
+    var actionHighlight: NSColor { dark ? .white.withAlphaComponent(0.22) : .white }
+    var actionOutline: NSColor { dark ? .black.withAlphaComponent(0.35) : .black.withAlphaComponent(0.14) }
 }
 
 /// A view that tracks the pointer and acts on release, the base of the popover's controls.
@@ -677,10 +686,7 @@ private final class SiteSecurityPill: SiteHoverView {
     required init?(coder: NSCoder) { fatalError() }
 
     override func refresh() {
-        // The More button's hover: SwiftUI's .brightness(0.04).
-        let c = colors.footerFill.usingColorSpace(.sRGB) ?? colors.footerFill
-        layer?.backgroundColor = (hovered && clickable ? NSColor(srgbRed: min(1, c.redComponent + 0.04), green: min(1, c.greenComponent + 0.04),
-                                                                  blue: min(1, c.blueComponent + 0.04), alpha: c.alphaComponent) : c).cgColor
+        layer?.backgroundColor = (hovered && clickable ? colors.hovered(colors.footerFill) : colors.footerFill).cgColor
     }
 }
 
@@ -719,10 +725,7 @@ private final class SiteMoreButton: SiteHoverView {
     required init?(coder: NSCoder) { fatalError() }
 
     override func refresh() {
-        // SwiftUI's .brightness(0.04) on hover.
-        let c = colors.moreFill.usingColorSpace(.sRGB) ?? colors.moreFill
-        layer?.backgroundColor = (hovered ? NSColor(srgbRed: min(1, c.redComponent + 0.04), green: min(1, c.greenComponent + 0.04),
-                                                    blue: min(1, c.blueComponent + 0.04), alpha: c.alphaComponent) : c).cgColor
+        layer?.backgroundColor = (hovered ? colors.hovered(colors.moreFill) : colors.moreFill).cgColor
     }
 }
 
@@ -737,49 +740,56 @@ final class BlockMenuItem: NSMenuItem {
     @objc private func run() { block() }
 }
 
-/// Shows the Site Control Center in an NSPopover under a toolbar or pill button.
+/// Shows the Site Control Center under a toolbar or pill button: Drift's own popup window, not an
+/// NSPopover. It wears the sidebar's backdrop and the space's colours (the + menu's, SidebarCreationMenu),
+/// arrow included, and it shows on the click: an NSPopover took ~25-35 ms to show before its own
+/// open animation, and it waited for the page's DRM answer (up to 0.3 s on a busy page) first.
 @MainActor
-final class SiteControlCenterPopover: NSObject, NSPopoverDelegate {
-    private var popover: NSPopover?
-    /// When the mouse-down that closed the popover from outside happened (event time).
+final class SiteControlCenterPopover: NSObject {
+    private static let arrowHeight: CGFloat = 8
+    private static let cornerRadius: CGFloat = 12
+
+    private var panel: SiteControlCenterWindow?
+    private var container: SiteControlCenterContainer?
+    private var monitors: [Any] = []
+    private var observers: [NSObjectProtocol] = []
+    /// The share list is up over it: only Drift closes it then.
+    private var held = false
+    /// When the mouse-down that closed it from outside happened (event time).
     private var closingClick: TimeInterval?
+    /// The arrow's tip on screen: the popup hangs from it as its content grows or shrinks.
+    private var tip = NSPoint.zero
+    /// Builds the content again with the Safari's Engine switch the page's late answer asked for.
+    private var rebuild: ((Bool?) -> SiteControlCenterView)?
 
-    var isShown: Bool { popover?.isShown == true }
+    var isShown: Bool { panel != nil }
 
-    /// The sliders button pressed while the popover is up, or by the click that just closed it:
-    /// it closes (and stays closed) instead of opening again. Asked before anything slower than
-    /// the click itself (the page's DRM question), while the click is still the current event.
+    /// The sliders button pressed while it is up, or by the click that just closed it: it closes
+    /// (and stays closed) instead of opening again. Asked while the click is the current event.
     func closesInstead() -> Bool {
-        // A transient popover closes on the mouse-down outside it; the button fires on that
-        // click's mouse-up. The same click on the sliders button closes it, as in Arc,
-        // however long the press took (GitHub #42): the latest mouse-down is the closing one.
+        // The outside-click monitor closes it on the mouse-down; the button fires on that click's
+        // mouse-up. The same click on the sliders button closes it, as in Arc, however long the
+        // press took (GitHub #42): the latest mouse-down is the closing one.
         let closedByThisClick = closingClick.map { t in
             NSApp.currentEvent?.type == .leftMouseUp
                 && abs(ProcessInfo.processInfo.systemUptime - CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown) - t) < 0.05
         } ?? false
         closingClick = nil
-        if let popover, popover.isShown { popover.performClose(nil); return true }
+        if isShown { close(); return true }
         return closedByThisClick
     }
 
-    func show(relativeTo rect: NSRect, of view: NSView, url: String, secure: Bool, dark: Bool, profile: String, tab: UUID?,
+    func show(relativeTo rect: NSRect, of view: NSView, url: String, secure: Bool, palette: SpacePalette, profile: String, tab: UUID?,
               protectedMedia: String? = nil, safariEngine: Bool? = nil, toggleChecked: Bool = false,
               store: SidebarStore, actions: SiteControlCenterActions) {
         if !toggleChecked, closesInstead() { return }
-        if let popover, popover.isShown { popover.performClose(nil) }
-        let p = NSPopover()
-        // Closes on a click outside, as Arc's does. A test copy runs behind other apps
-        // (DRIFT_TEST_BACKGROUND), where a transient popover closed at once on their events.
-        p.behavior = HitchMonitor.background ? .applicationDefined : .transient
-        p.animates = true
-        p.delegate = self
-        p.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        close(animated: false)
+        guard let parent = view.window else { return }
         var acts = actions
-        // Every action ends the popover, as in Arc (pinning keeps it open, and the share list
-        // opens over it).
-        func closing(_ f: @escaping () -> Void) -> () -> Void { { [weak p] in p?.performClose(nil); f() } }
+        // Every action ends it, as in Arc (pinning keeps it open, and the share list opens over it).
+        func closing(_ f: @escaping () -> Void) -> () -> Void { { [weak self] in self?.close(); f() } }
         acts.copyURL = closing(actions.copyURL)
-        acts.runExtension = { [weak p] id in p?.performClose(nil); actions.runExtension(id) }
+        acts.runExtension = { [weak self] id in self?.close(); actions.runExtension(id) }
         acts.addExtension = closing(actions.addExtension)
         acts.manageExtensions = closing(actions.manageExtensions)
         acts.siteSettings = closing(actions.siteSettings)
@@ -787,30 +797,216 @@ final class SiteControlCenterPopover: NSObject, NSPopoverDelegate {
         acts.clearCookies = closing(actions.clearCookies)
         acts.showCertificate = actions.showCertificate.map(closing)
         acts.learnAboutProtectedMedia = closing(actions.learnAboutProtectedMedia)
-        // The page opens again in the other engine: the popover's content would be the old page's.
-        acts.chooseSafariEngine = { [weak p] on in p?.performClose(nil); actions.chooseSafariEngine(on) }
-        let content = SiteControlCenterView(url: url, secure: secure, dark: dark, profile: profile, tab: tab, protectedMedia: protectedMedia,
-                                            safariEngine: safariEngine, actions: acts, store: store)
-        let host = NSViewController()
-        host.view = content
-        host.preferredContentSize = content.frame.size
-        content.onResize = { [weak host] in host?.preferredContentSize = $0 }
-        p.contentViewController = host
-        popover = p
-        p.show(relativeTo: rect, of: view, preferredEdge: .minY)
+        // The page opens again in the other engine: the content would be the old page's.
+        acts.chooseSafariEngine = { [weak self] on in self?.close(); actions.chooseSafariEngine(on) }
+        let make = { (engine: Bool?) in
+            SiteControlCenterView(url: url, secure: secure, dark: palette.isDark, profile: profile, tab: tab, protectedMedia: protectedMedia,
+                                  safariEngine: engine, actions: acts, store: store)
+        }
+        rebuild = make
+        let anchor = parent.convertToScreen(view.convert(rect, to: nil))
+        tip = NSPoint(x: anchor.midX, y: anchor.minY)
+        let backdrop = SidebarCreationMenuColors(sidebar: palette).backdrop?() ?? NSView()
+        let box = SiteControlCenterContainer(backdrop: backdrop, arrowHeight: Self.arrowHeight, radius: Self.cornerRadius)
+        container = box
+        let w = SiteControlCenterWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
+        w.backgroundColor = .clear
+        w.isOpaque = false
+        w.hasShadow = true
+        w.isReleasedWhenClosed = false
+        w.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
+        w.appearance = NSAppearance(named: palette.isDark ? .darkAqua : .aqua)
+        w.contentView = box
+        w.onEscape = { [weak self] in self?.close() }
+        panel = w
+        setContent(make(safariEngine))
+        parent.addChildWindow(w, ordered: .above)
+        w.makeKeyAndOrderFront(nil)
+        box.animate(opening: true)
+        watchForClosing(parent: parent)
     }
 
-    func close() { popover?.performClose(nil) }
-
-    /// While the share list is up the popover only closes when Drift closes it: a transient one
-    /// can go when a menu opens over it.
-    func holdOpen(_ hold: Bool) { popover?.behavior = hold || HitchMonitor.background ? .applicationDefined : .transient }
-
-    func popoverWillClose(_ notification: Notification) {
-        if let e = NSApp.currentEvent, e.type == .leftMouseDown { closingClick = e.timestamp }
+    /// The page answered after the popup showed: its Safari's Engine switch, in place.
+    func update(safariEngine: Bool?) {
+        guard isShown, let rebuild else { return }
+        setContent(rebuild(safariEngine))
     }
 
-    func popoverDidClose(_ notification: Notification) { popover = nil }
+    private func setContent(_ content: SiteControlCenterView) {
+        guard let panel, let container else { return }
+        container.setContent(content)
+        place(content.frame.size)
+        content.onResize = { [weak self] size in self?.place(size) }
+        _ = panel
+    }
+
+    /// Hangs the popup from the arrow's tip, its card `size` under the arrow, on screen.
+    private func place(_ size: NSSize) {
+        guard let panel, let container else { return }
+        let h = size.height + Self.arrowHeight
+        let screen = panel.parent?.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? .infinite
+        let x = min(max(tip.x - size.width / 2, screen.minX + 4), screen.maxX - size.width - 4)
+        panel.setFrame(NSRect(x: x, y: tip.y - h, width: size.width, height: h), display: true)
+        container.arrowX = tip.x - x
+    }
+
+    func close() { close(animated: true) }
+
+    private func close(animated: Bool) {
+        guard let w = panel else { return }
+        panel = nil
+        rebuild = nil
+        held = false
+        for m in monitors { NSEvent.removeMonitor(m) }
+        monitors = []
+        for o in observers { NotificationCenter.default.removeObserver(o) }
+        observers = []
+        let parent = w.parent
+        let finish = {
+            parent?.removeChildWindow(w)
+            w.orderOut(nil)
+        }
+        if animated, let box = w.contentView as? SiteControlCenterContainer {
+            w.ignoresMouseEvents = true
+            box.animate(opening: false) { finish() }
+        } else {
+            finish()
+        }
+        if NSApp.isActive, let parent, parent.isVisible { parent.makeKey() }
+    }
+
+    /// While the share list is up it only closes when Drift closes it: a click on the list is
+    /// outside the popup.
+    func holdOpen(_ hold: Bool) { held = hold }
+
+    /// Closes on a click outside it, in Drift or in another app, and when Drift stops being the
+    /// active app, as a transient popover does. A test copy behind other apps (DRIFT_TEST_BACKGROUND)
+    /// would see those all the time: it closes only when Drift closes it.
+    private func watchForClosing(parent: NSWindow) {
+        guard !HitchMonitor.background else { return }
+        if let m = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown], handler: { [weak self] e in
+            guard let self, let panel = self.panel, !self.held, e.window !== panel else { return e }
+            self.closingClick = e.timestamp
+            self.close()
+            return e
+        }) { monitors.append(m) }
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
+            MainActor.assumeIsolated { if self?.held == false { self?.close() } }
+        }) { monitors.append(m) }
+        observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { if self?.held == false { self?.close(animated: false) } }
+        })
+        observers.append(NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: parent, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.close(animated: false) }
+        })
+    }
+}
+
+/// The popup's window: borderless, the keyboard's while it shows (Escape closes it).
+private final class SiteControlCenterWindow: NSWindow {
+    var onEscape: () -> Void = {}
+    override var canBecomeKey: Bool { true }
+    override func cancelOperation(_ sender: Any?) { onEscape() }
+    override func keyDown(with event: NSEvent) {
+        if event.keyCode == 53 { onEscape() } else { super.keyDown(with: event) }
+    }
+}
+
+/// The sidebar's backdrop cut to the card and its arrow, with the content on it.
+private final class SiteControlCenterContainer: NSView {
+    private let backdrop: NSView
+    private let arrowHeight: CGFloat
+    private let radius: CGFloat
+    private var content: NSView?
+    var arrowX: CGFloat = 0 { didSet { if arrowX != oldValue { needsLayout = true } } }
+
+    init(backdrop: NSView, arrowHeight: CGFloat, radius: CGFloat) {
+        self.backdrop = backdrop
+        self.arrowHeight = arrowHeight
+        self.radius = radius
+        super.init(frame: .zero)
+        wantsLayer = true
+        backdrop.wantsLayer = true
+        addSubview(backdrop)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func setContent(_ view: NSView) {
+        content?.removeFromSuperview()
+        content = view
+        view.wantsLayer = true
+        view.layer?.backgroundColor = NSColor.clear.cgColor
+        view.layer?.cornerRadius = radius
+        view.layer?.cornerCurve = .continuous
+        view.layer?.masksToBounds = true
+        addSubview(view)
+        needsLayout = true
+    }
+
+    /// The card with its arrow on top, in this view's coordinates (y up).
+    private var shape: NSBezierPath {
+        let card = NSRect(x: 0, y: 0, width: bounds.width, height: max(0, bounds.height - arrowHeight))
+        let path = NSBezierPath(roundedRect: card, xRadius: radius, yRadius: radius)
+        let arrow = NSBezierPath()
+        let x = min(max(arrowX, radius + arrowHeight + 2), bounds.width - radius - arrowHeight - 2)
+        arrow.move(to: NSPoint(x: x - arrowHeight - 1, y: card.maxY - 1))
+        arrow.line(to: NSPoint(x: x, y: bounds.height))
+        arrow.line(to: NSPoint(x: x + arrowHeight + 1, y: card.maxY - 1))
+        arrow.close()
+        path.append(arrow)
+        return path
+    }
+
+    override func layout() {
+        super.layout()
+        backdrop.frame = bounds
+        for v in backdrop.subviews { v.frame = backdrop.bounds }
+        content?.frame = NSRect(x: 0, y: 0, width: bounds.width, height: max(0, bounds.height - arrowHeight))
+        let path = shape
+        let mask = CAShapeLayer()
+        mask.frame = backdrop.bounds
+        mask.path = path.cgPath
+        backdrop.layer?.mask = mask
+        // A behind-window blur is cut by its own mask image, not a layer mask.
+        let image = NSImage(size: bounds.size, flipped: false) { _ in
+            NSColor.black.setFill()
+            path.fill()
+            return true
+        }
+        for case let blur as NSVisualEffectView in backdrop.subviews { blur.maskImage = image }
+    }
+
+    /// The + menu's motion: from 95 % and transparent to whole in 0.1 s, around the arrow's tip;
+    /// out in 0.07 s.
+    func animate(opening: Bool, completion: (() -> Void)? = nil) {
+        guard let layer else { completion?(); return }
+        layoutSubtreeIfNeeded()
+        let tipX = arrowX - bounds.width * layer.anchorPoint.x, tipY = bounds.height * (1 - layer.anchorPoint.y)
+        var small = CATransform3DMakeTranslation(tipX, tipY, 0)
+        small = CATransform3DScale(small, 0.95, 0.95, 1)
+        small = CATransform3DTranslate(small, -tipX, -tipY, 0)
+        let timing = CAMediaTimingFunction(controlPoints: 0.215, 0.61, 0.355, 1)
+        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let scale = CABasicAnimation(keyPath: "transform")
+        scale.fromValue = NSValue(caTransform3D: opening ? (reduce ? CATransform3DIdentity : small) : layer.presentation()?.transform ?? layer.transform)
+        scale.toValue = NSValue(caTransform3D: opening || reduce ? CATransform3DIdentity : small)
+        scale.duration = opening ? 0.1 : 0.07
+        scale.timingFunction = timing
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = opening ? 0 : (layer.presentation()?.opacity ?? 1)
+        fade.toValue = opening ? 1 : 0
+        fade.duration = opening ? 0.06 : 0.07
+        fade.timingFunction = timing
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        CATransaction.setCompletionBlock { completion?() }
+        layer.transform = opening || reduce ? CATransform3DIdentity : small
+        layer.opacity = opening ? 1 : 0
+        layer.add(scale, forKey: "siteControlsTransform")
+        layer.add(fade, forKey: "siteControlsOpacity")
+        CATransaction.commit()
+    }
 }
 
 /// The Site Control Center's share list (GitHub #90). macOS finds the share extensions the
