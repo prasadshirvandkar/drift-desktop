@@ -31,6 +31,8 @@ final class SidebarView: NSView {
     private let trayHost: DownloadsTrayView
     private let trayMask = CAGradientLayer()
     private let dock: SpaceDockView
+    /// Scenario hook: the + menu at the bottom, opened or closed as its button does.
+    func debugToggleCreationMenu() { dock.toggleCreationMenu() }
     private var libraryHost: LibraryView?
     /// The palette drawn now; the theme-shown scenario hook reads it (#155).
     private(set) var palette: SpacePalette
@@ -986,7 +988,7 @@ final class SpaceDockView: NSView {
         super.viewWillMove(toWindow: newWindow)
     }
 
-    private func toggleCreationMenu() {
+    func toggleCreationMenu() {
         guard !store.isBlank(window: ui.windowID) else { return }
         ArcTooltipController.shared.dismiss()
         let selected = store.selectedTabID(window: ui.windowID)
@@ -999,12 +1001,10 @@ final class SpaceDockView: NSView {
         ]
         let items = entries.map { id, title, symbol, enabled in
             SidebarCreationMenuItem(title: title, symbol: symbol, shortcut: KeyBindingRegistry.shared.action(id)?.primary?.display ?? "",
-                                    enabled: enabled) { [actions] in actions.performAction(id) }
+                                    enabled: enabled, startsGroup: id == "addSplitView") { [actions] in actions.performAction(id) }
         }
-        let tones = ArcMenuTones(theme: store.focusedSpace(window: ui.windowID).theme.shown)
-        func ink(_ c: RGB) -> NSColor { NSColor(srgbRed: c.r, green: c.g, blue: c.b, alpha: 1) }
-        let colors = SidebarCreationMenuColors(fill: ink(tones.fill), hover: ink(tones.hover), separator: ink(tones.separator),
-                                               shortcut: ink(tones.shortcut), disabled: ink(tones.disabled))
+        // The sidebar's own look, not Arc's dark menu palette: the menu matches the sidebar it opens from.
+        let colors = SidebarCreationMenuColors(sidebar: store.focusedSpace(window: ui.windowID).theme.palette)
         creationMenu.toggle(from: plus, items: items, colors: colors) { [weak plus] open in
             plus?.highlighted = open
             plus?.setMenuOpen(open)

@@ -39,13 +39,17 @@ enum SidebarPlusMark {
     }
 }
 
-/// The menu's colours, from the space's dark semantic palette (DriftCore ArcMenuTones).
+/// The menu's colours. With a `backdrop` (the sidebar's look, SidebarCreationMenu+Sidebar), the
+/// menu wears what it makes under its rows, cut to the card; without one, the flat `fill` (Arc's
+/// default theme, for the tests).
 struct SidebarCreationMenuColors {
     var fill = NSColor(srgbRed: 5 / 255, green: 6 / 255, blue: 39 / 255, alpha: 1)
     var hover = NSColor(srgbRed: 47 / 255, green: 51 / 255, blue: 145 / 255, alpha: 1)
     var separator = NSColor(srgbRed: 47 / 255, green: 51 / 255, blue: 145 / 255, alpha: 1)
     var shortcut = NSColor(srgbRed: 118 / 255, green: 119 / 255, blue: 128 / 255, alpha: 1)
     var disabled = NSColor(srgbRed: 121 / 255, green: 120 / 255, blue: 129 / 255, alpha: 1)
+    var title = NSColor.white
+    var backdrop: (() -> NSView)?
 }
 
 struct SidebarCreationMenuItem {
@@ -53,7 +57,13 @@ struct SidebarCreationMenuItem {
     let symbol: String
     let shortcut: String
     let enabled: Bool
+    /// A rule above this row: it starts a group.
+    var startsGroup = false
     let action: () -> Void
+
+    init(title: String, symbol: String, shortcut: String, enabled: Bool, startsGroup: Bool = false, action: @escaping () -> Void) {
+        (self.title, self.symbol, self.shortcut, self.enabled, self.startsGroup, self.action) = (title, symbol, shortcut, enabled, startsGroup, action)
+    }
 }
 
 @MainActor
@@ -178,20 +188,43 @@ private final class SidebarCreationMenuWindow: NSWindow, CAAnimationDelegate {
 final class SidebarCreationMenuView: NSView {
     private let items: [SidebarCreationMenuItem]
     private let onPick: (Int?) -> Void
-    private let rowOrigins: [CGFloat] = [8, 48, 105, 145, 202, 242]
+    /// Arc's rows: 40 pt, 8 pt in from the top; a group's rule 8 pt under its last row, the next
+    /// group 17 pt under it; the card ends 8 pt under the last row, then the 6 pt tail.
+    private let rowOrigins: [CGFloat]
+    private let rules: [CGFloat]
+    private let cardHeight: CGFloat
     private let colors: SidebarCreationMenuColors
+    private let ink = InkView()
+    private var backdrop: NSView?
     /// Arc opens the menu with its last row (New Tab) picked, so Return makes a tab.
-    private(set) var selected: Int? { didSet { needsDisplay = true } }
+    private(set) var selected: Int? { didSet { ink.needsDisplay = true } }
     private var pressed: Int?
-    var arrowX: CGFloat = 190.5 { didSet { needsDisplay = true } }
+    var arrowX: CGFloat = 190.5 { didSet { ink.needsDisplay = true; shapeBackdrop() } }
 
     init(items: [SidebarCreationMenuItem], colors: SidebarCreationMenuColors = .init(), onPick: @escaping (Int?) -> Void) {
         self.items = items
         self.colors = colors
         self.onPick = onPick
+        var origins: [CGFloat] = [], rules: [CGFloat] = [], y: CGFloat = 8
+        for (i, item) in items.enumerated() {
+            if i > 0, item.startsGroup {
+                rules.append(y + 8)
+                y += 17
+            }
+            origins.append(y)
+            y += 40
+        }
+        rowOrigins = origins
+        self.rules = rules
+        cardHeight = y + 8
         selected = items.indices.last { items[$0].enabled }
-        super.init(frame: NSRect(x: 0, y: 0, width: 210, height: 296))
+        super.init(frame: NSRect(x: 0, y: 0, width: 210, height: cardHeight + 6))
         wantsLayer = true
+        if let make = colors.backdrop { addBackdrop(make()) }
+        ink.frame = bounds
+        ink.autoresizingMask = [.width, .height]
+        ink.draw = { [unowned self] in self.drawContents() }
+        addSubview(ink)
         setAccessibilityRole(.menu)
         for (index, item) in items.enumerated() {
             let row = NSButton(frame: rowRect(index))
@@ -206,7 +239,7 @@ final class SidebarCreationMenuView: NSView {
             let icon = NSImageView(frame: NSRect(x: 9, y: 8, width: 24, height: 24))
             icon.image = NSImage(systemSymbolName: item.symbol, accessibilityDescription: nil)?
                 .withSymbolConfiguration(.init(pointSize: 20, weight: .medium))
-            icon.contentTintColor = item.enabled ? .white : colors.disabled
+            icon.contentTintColor = item.enabled ? colors.title : colors.disabled
             icon.imageScaling = .scaleProportionallyDown
             row.addSubview(icon)
             addSubview(row)
@@ -259,26 +292,63 @@ final class SidebarCreationMenuView: NSView {
         NSRect(x: 8, y: rowOrigins[index], width: bounds.width - 16, height: 40)
     }
 
-    override func draw(_ dirtyRect: NSRect) {
-        colors.fill.setFill()
-        NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: bounds.width, height: 290), xRadius: 12, yRadius: 12).fill()
+    /// The card and its tail, in this view's flipped coordinates.
+    private var shape: NSBezierPath {
+        let path = NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: bounds.width, height: cardHeight), xRadius: 12, yRadius: 12)
         let arrow = NSBezierPath()
-        arrow.move(to: NSPoint(x: arrowX - 6, y: 289))
-        arrow.line(to: NSPoint(x: arrowX, y: 296))
-        arrow.line(to: NSPoint(x: arrowX + 6, y: 289))
+        arrow.move(to: NSPoint(x: arrowX - 6, y: cardHeight - 1))
+        arrow.line(to: NSPoint(x: arrowX, y: cardHeight + 6))
+        arrow.line(to: NSPoint(x: arrowX + 6, y: cardHeight - 1))
         arrow.close()
-        arrow.fill()
+        path.append(arrow)
+        return path
+    }
+
+    /// The sidebar's backdrop under the rows, cut to the card and its tail.
+    private func addBackdrop(_ host: NSView) {
+        host.frame = bounds
+        host.autoresizingMask = [.width, .height]
+        host.wantsLayer = true
+        for v in host.subviews { v.frame = host.bounds }
+        addSubview(host)
+        backdrop = host
+        shapeBackdrop()
+    }
+
+    private func shapeBackdrop() {
+        guard let backdrop else { return }
+        let path = shape
+        let mask = CAShapeLayer()
+        mask.frame = backdrop.bounds
+        // The layer's y runs up; the path's down.
+        var flip = CGAffineTransform(scaleX: 1, y: -1).translatedBy(x: 0, y: -bounds.height)
+        mask.path = path.cgPath.copy(using: &flip)
+        backdrop.layer?.mask = mask
+        // A behind-window blur is cut by its own mask image, not a layer mask.
+        let image = NSImage(size: bounds.size, flipped: true) { _ in
+            NSColor.black.setFill()
+            path.fill()
+            return true
+        }
+        for case let blur as NSVisualEffectView in backdrop.subviews { blur.maskImage = image }
+    }
+
+    private func drawContents() {
+        if colors.backdrop == nil {
+            colors.fill.setFill()
+            shape.fill()
+        }
         if let selected {
             colors.hover.setFill()
             NSBezierPath(roundedRect: rowRect(selected), xRadius: 7, yRadius: 7).fill()
         }
         colors.separator.setFill()
-        for y: CGFloat in [96, 193] {
+        for y in rules {
             NSRect(x: 10, y: y, width: bounds.width - 20, height: 1).fill()
         }
         for (index, item) in items.enumerated() {
             let rect = rowRect(index)
-            let ink = item.enabled ? NSColor.white : colors.disabled
+            let ink = item.enabled ? colors.title : colors.disabled
             let shortcutInk = item.enabled ? colors.shortcut : colors.disabled
             let text = item.title as NSString
             let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: ink]
@@ -335,6 +405,14 @@ final class SidebarCreationMenuView: NSView {
         }
         return true
     }
+}
+
+/// The menu's own drawing (rows' fills, titles, shortcuts, rules), above the backdrop.
+private final class InkView: NSView {
+    var draw: () -> Void = {}
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func draw(_ dirtyRect: NSRect) { draw() }
 }
 
 private final class SidebarCreationMenuCell: NSButtonCell {

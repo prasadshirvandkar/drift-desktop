@@ -1130,6 +1130,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             // an icon-only one). stripDrag=<from>,<to>: the tab at index from dragged onto the one at
             // index to, as a pointer would. toggleTabs: ⌘S. pinFirst: the first Today tab pinned.
             // pinnedIcons=0|1: Settings ▸ "Pinned tabs as icons".
+            // creationMenu=1: the sidebar's + menu opens (or closes), as its button does.
+            if dict["creationMenu"] != nil { (main.shell.sidebarHost as? SidebarView)?.debugToggleCreationMenu(); return }
             if let label = dict["stripTabs"] {
                 let shell: ShellView = main.shell
                 let gap = Int((shell.bounds.height - shell.contentContainer.frame.maxY).rounded())

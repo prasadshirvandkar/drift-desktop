@@ -27,45 +27,50 @@ enum SidebarCreationMenuTests {
         let entries = [
             ("New Space", "plus.rectangle.on.rectangle", "", true),
             ("New Folder", "folder", "", true),
-            ("New Easel", "scribble.variable", "⌃⇧E", true),
-            ("New Boost", "paintbrush.pointed", "", false),
             ("New Split", "rectangle.split.2x1", "⌃⇧=", false),
             ("New Tab", "plus.rectangle", "⌘T", true),
         ]
         var actions: [Int] = []
         let items = entries.enumerated().map { index, entry in
-            SidebarCreationMenuItem(title: entry.0, symbol: entry.1, shortcut: entry.2, enabled: entry.3) { actions.append(index) }
+            SidebarCreationMenuItem(title: entry.0, symbol: entry.1, shortcut: entry.2, enabled: entry.3,
+                                    startsGroup: index == 2) { actions.append(index) }
         }
         var picks: [Int?] = []
         let menu = SidebarCreationMenuView(items: items) { picks.append($0) }
-        expect(menu.selected == 5, "Arc opens the menu with New Tab picked")
-        expect(menu.handleKey(key(36)) && picks == [5], "Return on a fresh menu makes a new tab")
-        for _ in 0..<4 { _ = menu.handleKey(key(125)) }
-        _ = menu.handleKey(key(36))
-        expect(picks == [5, 5], "Down skips disabled Boost and Split rows")
+        // Drift's four rows in two groups: 8 pt in, 40 pt rows, the rule 8 pt under the second, the
+        // next group 17 pt under it, the card 8 pt past the last row and its 6 pt tail; no empty band.
+        let tall: CGFloat = 199  // 8 + 2 × 40 + 17 + 2 × 40 + 8, then the 6 pt tail
+        expect(menu.frame.height == tall, "the menu is as tall as its rows")
+        expect(menu.selected == 3, "Arc opens the menu with New Tab picked")
+        expect(menu.handleKey(key(36)) && picks == [3], "Return on a fresh menu makes a new tab")
         _ = menu.handleKey(key(125))
         _ = menu.handleKey(key(36))
         expect(picks.last == 0, "Down wraps from the last row to the first")
+        _ = menu.handleKey(key(125))
+        _ = menu.handleKey(key(125))
+        _ = menu.handleKey(key(36))
+        expect(picks.last == 3, "Down skips the disabled Split row")
+        _ = menu.handleKey(key(125))
         _ = menu.handleKey(key(126))
         _ = menu.handleKey(key(36))
-        expect(picks.last == 5, "Up wraps from the first row to the last")
+        expect(picks.last == 3, "Up wraps from the first row to the last")
         _ = menu.handleKey(key(53))
         expect(picks.count == 5 && picks[4] == nil, "Escape dismisses without choosing a row")
         expect(SidebarCreationMenuView.shortcutText("⌃⇧=") == "⌃+" && SidebarCreationMenuView.shortcutText("⌃⇧E") == "⌃⇧E",
                "Arc shows Add Split View's ⌃⇧= as ⌃+")
         expect(!menu.handleKey(key(0, characters: "a")), "unhandled keys can reach the browser's shortcuts")
         let buttons = menu.subviews.compactMap { $0 as? NSButton }
-        buttons[2].performClick(nil)
-        expect(picks.last == 2, "accessibility buttons select their own action")
+        buttons[1].performClick(nil)
+        expect(picks.last == 1, "accessibility buttons select their own action")
         let pickCount = picks.count
-        buttons[3].performClick(nil)
+        buttons[2].performClick(nil)
         expect(picks.count == pickCount, "disabled accessibility buttons cannot invoke an action")
 
         let parent = NSWindow(contentRect: NSRect(x: -10000, y: -10000, width: 600, height: 500),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
         parent.isReleasedWhenClosed = false
         parent.contentView = menu
-        let point = menu.convert(NSPoint(x: 80, y: 165), to: nil)
+        let point = menu.convert(NSPoint(x: 80, y: 125), to: nil)
         menu.mouseDown(with: mouse(.leftMouseDown, point: point, window: parent))
         menu.mouseUp(with: mouse(.leftMouseUp, point: point, window: parent))
         expect(picks.count == pickCount, "clicking a disabled row does not pick it")
@@ -103,7 +108,7 @@ enum SidebarCreationMenuTests {
         expect((openingFade.fromValue as? NSNumber)?.doubleValue == 0
                && (openingFade.toValue as? NSNumber)?.doubleValue == 1,
                "the menu fades in rather than showing its first frame fully opaque")
-        let folderButton = popupMenu.subviews[1] as! NSButton
+        let folderButton = popupMenu.subviews.compactMap { $0 as? NSButton }[1]
         NSApp.sendAction(folderButton.action!, to: folderButton.target, from: folderButton)
         expect(actions == [1] && popup.ignoresMouseEvents,
                "choosing an action disables pointer input while the menu fades away")
