@@ -64,6 +64,13 @@ final class PageChatSourcesView: NSView {
         needsLayout = true
     }
 
+    /// Once the answer is done: "Sources" and its rows come in one after another.
+    func playEntrance() {
+        PageChatAnimation.enter(header)
+        for (i, r) in rows.enumerated() { PageChatAnimation.enter(r, delay: 0.05 * Double(i + 1)) }
+        if !more.isHidden { PageChatAnimation.enter(more, delay: 0.05 * Double(rows.count + 1)) }
+    }
+
     @objc private func toggle() {
         expanded.toggle()
         rebuild()

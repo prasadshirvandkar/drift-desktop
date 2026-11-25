@@ -30,7 +30,8 @@ enum PageChatAnimation {
     }
 
     /// A message coming in: it fades up from a little below (Reduce Motion: it only fades).
-    static func enter(_ view: NSView) {
+    /// `delay`: it waits, unseen, so several come in one after another.
+    static func enter(_ view: NSView, delay: TimeInterval = 0) {
         guard let layer = view.layer else { return }
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = 0
@@ -48,6 +49,10 @@ enum PageChatAnimation {
         group.animations = animations
         group.duration = PageChatMotion.messageDuration
         group.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
+        if delay > 0 {
+            group.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) + delay
+            group.fillMode = .backwards
+        }
         layer.add(group, forKey: "enter")
     }
 

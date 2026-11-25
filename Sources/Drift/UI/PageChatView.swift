@@ -340,7 +340,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
         syncCompact()
         layoutMessages()
         if wasAtBottom || new.last?.role == .user || !entering.isEmpty { scrollToBottom() }
-        if window != nil { entering.forEach(PageChatAnimation.enter) }
+        if window != nil { entering.forEach { PageChatAnimation.enter($0) } }
     }
 
     func focusField() { window?.makeFirstResponder(field) }
@@ -1065,7 +1065,9 @@ final class PageChatBubble: NSView {
                 : []
             sourcesList.look = look
             sourcesList.set(cited)
+            let sourcesArrive = animate && showsSources && sourcesList.isHidden
             show(sourcesList, showsSources)
+            if sourcesArrive, !PageChatAnimation.reduceMotion { sourcesList.playEntrance() }
             show(copyButton, showsCopy)
             show(regenerateButton, showsRegenerate)
             syncFollowUps(animate: animate)

@@ -519,6 +519,9 @@ private final class StripTabView: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     func apply(_ item: TabStripView.Item, image: NSImage?, dark: Bool, openFill: NSColor) {
+        // Opened or left, or its site's colour changing: the fill fades rather than snaps.
+        let fades = styled && (item.selected != isOpen || (isOpen && openFill != self.openFill)) && window != nil
+            && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let changed = !styled || item.selected != isOpen || dark != self.dark || openFill != self.openFill
             || item.iconOnly != iconOnly
         styled = true
@@ -531,7 +534,7 @@ private final class StripTabView: NSView {
         toolTip = item.title
         setAccessibilityLabel(item.title)
         setAccessibilityValue(item.selected ? 1 : 0)
-        if changed { refresh(animated: false) }
+        if changed { refresh(animated: fades) }
         needsLayout = true
     }
 

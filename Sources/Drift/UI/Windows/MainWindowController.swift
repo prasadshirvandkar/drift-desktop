@@ -2877,9 +2877,41 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         if commandPanel.parent == nil { window.addChildWindow(commandPanel, ordered: .above) }
         commandBarOpenedAt = Date()
         if !HitchMonitor.background { NSApp.activate(ignoringOtherApps: true) }
-        // Key immediately (typing never waits); CommandBarView fades itself in.
+        // Key immediately (typing never waits); the bar fades in as it comes.
+        let wasShown = commandPanel.isVisible
         commandPanel.makeKeyAndOrderFront(nil)
+        if !wasShown { animateCommandPanelIn() }
         observeCommandBar()
+    }
+
+    /// The bar coming: a quick fade, and a short drop into place over the toolbar (horizontal
+    /// tabs' Edit URL) or a slight grow in the window's middle. Reduce Motion: the fade only.
+    private func animateCommandPanelIn() {
+        guard let layer = commandPanel.contentView?.layer else { return }
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0
+        fade.toValue = 1
+        var parts: [CAAnimation] = [fade]
+        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            let b = layer.bounds
+            let move = CABasicAnimation(keyPath: "transform")
+            if commandAnchor != nil {
+                // From 6 pt higher (the layer's y runs up).
+                move.fromValue = NSValue(caTransform3D: CATransform3DMakeTranslation(0, 6, 0))
+            } else {
+                // 97 % about the bar's middle (the layer's anchor is its corner).
+                var t = CATransform3DMakeTranslation(b.midX, b.midY, 0)
+                t = CATransform3DScale(t, 0.97, 0.97, 1)
+                move.fromValue = NSValue(caTransform3D: CATransform3DTranslate(t, -b.midX, -b.midY, 0))
+            }
+            move.toValue = NSValue(caTransform3D: CATransform3DIdentity)
+            parts.append(move)
+        }
+        let group = CAAnimationGroup()
+        group.animations = parts
+        group.duration = 0.16
+        group.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
+        layer.add(group, forKey: "commandBarIn")
     }
 
     private func observeCommandBar() {

@@ -278,15 +278,26 @@ final class PaneToolbarView: NSView {
     private func apply(old: Model) {
         let m = model
         // A tab's bar fades to the colour its page reports, like Arc's (white to the page's colour over
-        // 14-16 frames at 100 fps, ease in and out, measured for GitHub #84). A tab switch is instant.
-        if m.kind == .normal, old.kind == .normal, m.tabID != nil, m.tabID == old.tabID, m.fill != old.fill, let layer {
+        // 14-16 frames at 100 fps, ease in and out, measured for GitHub #84). A tab switch crossfades
+        // too, a little quicker, the address with it: the bar never snaps from one site's colour to
+        // the next.
+        let switched = m.tabID != old.tabID && old.tabID != nil
+        let animates = m.kind == .normal && old.kind == .normal && m.tabID != nil && m.fill != old.fill
+            && window != nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if animates, let layer {
             let fade = CABasicAnimation(keyPath: "backgroundColor")
             fade.fromValue = layer.presentation()?.backgroundColor ?? old.fill.cgColor
-            fade.duration = 0.18
+            fade.duration = switched ? 0.15 : 0.18
             fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             layer.add(fade, forKey: "barFade")
         } else {
             layer?.removeAnimation(forKey: "barFade")
+        }
+        if switched, m.kind == .normal, old.kind == .normal, window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            let t = CATransition()
+            t.type = .fade
+            t.duration = 0.15
+            urlButton.layer?.add(t, forKey: "addressFade")
         }
         layer?.backgroundColor = m.fill.cgColor
         stripes.isHidden = !m.stripes
