@@ -1,5 +1,13 @@
 import AppKit
 
+/// The page a question was asked about, as its chip showed it.
+struct PageChatAttachment {
+    var title: String?
+    var host: String?
+    var icon: NSImage?
+    var others = 0
+}
+
 /// A passage an answer can cite, and the tab it's on.
 struct PageChatSource: Equatable {
     var tabID: UUID?
@@ -219,10 +227,29 @@ final class PageChatView: NSView, NSTextViewDelegate {
 
     private var dark: Bool { effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua }
 
+    /// The space's backdrop behind the chat (the sidebar's: its blur, lift and colours), once a
+    /// space's theme is set.
+    private var backdrop: NSView?
+
+    /// The chat wears the space's theme, as Dia's does the browser's: the sidebar's backdrop
+    /// behind it, and the space's light or dark for its text and controls, whatever the Mac's.
+    func setTheme(_ palette: SpacePalette) {
+        backdrop?.removeFromSuperview()
+        let v = SidebarCreationMenuColors(sidebar: palette).backdrop?() ?? NSView()
+        v.frame = bounds
+        v.autoresizingMask = [.width, .height]
+        for s in v.subviews { s.frame = v.bounds; s.autoresizingMask = [.width, .height] }
+        addSubview(v, positioned: .below, relativeTo: nil)
+        backdrop = v
+        appearance = NSAppearance(named: palette.isDark ? .darkAqua : .aqua)
+        refreshColors()
+    }
+
     private func refreshColors() {
         let ink = dark ? NSColor(white: 1, alpha: 0.85) : NSColor(white: 0, alpha: 0.75)
-        layer?.backgroundColor = (dark ? NSColor(calibratedRed: 0.13, green: 0.14, blue: 0.16, alpha: 1)
-                                       : NSColor(calibratedRed: 0.95, green: 0.97, blue: 0.99, alpha: 1)).cgColor
+        layer?.backgroundColor = backdrop != nil ? NSColor.clear.cgColor
+            : (dark ? NSColor(calibratedRed: 0.13, green: 0.14, blue: 0.16, alpha: 1)
+                    : NSColor(calibratedRed: 0.95, green: 0.97, blue: 0.99, alpha: 1)).cgColor
         let hover = NSColor(white: dark ? 1 : 0, alpha: 0.08)
         appearanceButton.configure(symbol: "textformat.size", image: nil, help: "Text Size and Font", enabled: true, width: 28, iconSize: 13,
                                    tint: ink.withAlphaComponent(0.6), hover: hover)
@@ -235,7 +262,10 @@ final class PageChatView: NSView, NSTextViewDelegate {
             b.layer?.backgroundColor = NSColor(white: dark ? 1 : 0, alpha: dark ? 0.08 : 0.05).cgColor
             b.contentTintColor = ink.withAlphaComponent(0.75)
         }
-        composer.layer?.backgroundColor = (dark ? NSColor(white: 0.19, alpha: 1) : NSColor.white).cgColor
+        // On the space's backdrop the composer is a lighter pane of it (Dia's), else a solid card.
+        composer.layer?.backgroundColor = (backdrop != nil
+            ? (dark ? NSColor(white: 1, alpha: 0.08) : NSColor(white: 1, alpha: 0.72))
+            : (dark ? NSColor(white: 0.19, alpha: 1) : NSColor.white)).cgColor
         composer.layer?.borderColor = NSColor(white: dark ? 1 : 0, alpha: 0.08).cgColor
         field.textColor = .labelColor
         field.insertionPointColor = .controlAccentColor
@@ -303,8 +333,11 @@ final class PageChatView: NSView, NSTextViewDelegate {
         // Regenerate is on the last answer, once it's done.
         for (i, b) in bubbles.enumerated() { b.isLast = i == new.count - 1 && !busy }
         entries = new
+        // A new question carries the page it was asked about, over its bubble (Dia's).
+        for b in entering where b.entry.role == .user { b.attachment = contextChip.shown }
         if window != nil { PageChatAnimation.setShown(empty, new.isEmpty) } else { empty.isHidden = !new.isEmpty }
         syncSendButton()
+        syncCompact()
         layoutMessages()
         if wasAtBottom || new.last?.role == .user || !entering.isEmpty { scrollToBottom() }
         if window != nil { entering.forEach(PageChatAnimation.enter) }
@@ -340,7 +373,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
         sendButton.layer?.backgroundColor = (on ? NSColor.controlAccentColor : NSColor(white: dark ? 1 : 0, alpha: 0.12)).cgColor
         sendButton.isEnabled = on
         placeholder.isHidden = !field.string.isEmpty
-        for b in chips { b.isEnabled = !busy }
+        for b in chips { b.isEnabled = !busy && !shownCompact }
     }
 
     // MARK: Input
@@ -383,6 +416,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
         textDidChange(Notification(name: NSText.didChangeNotification))
         PageChatAnimation.setShown(editingNote, true)
         PageChatAnimation.setShown(cancelEditButton, true)
+        syncCompact()
         focusField()
     }
 
@@ -396,6 +430,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
         editingIndex = nil
         PageChatAnimation.setShown(editingNote, false)
         PageChatAnimation.setShown(cancelEditButton, false)
+        syncCompact()
     }
 
     /// ↑ in an empty field: the last question, to edit.
@@ -518,6 +553,13 @@ final class PageChatView: NSView, NSTextViewDelegate {
 
         privacy.frame = NSRect(x: pad, y: 6, width: b.width - pad * 2, height: 14)
         let fh = fieldHeight
+        if shownCompact {
+            layoutCompact(fieldHeight: fh)
+            return
+        }
+        composer.layer?.cornerRadius = 16
+        contextChip.alphaValue = 1
+        addTabsButton.alphaValue = 1
         let chipH: CGFloat = 34
         let composerH = 12 + chipH + 8 + fh + 8 + 30 + 10
         composer.frame = NSRect(x: pad, y: privacy.frame.maxY + 6, width: b.width - pad * 2, height: composerH)
@@ -541,10 +583,65 @@ final class PageChatView: NSView, NSTextViewDelegate {
             let w = ceil(c.fittingSize.width) + 22
             c.frame = NSRect(x: x, y: chipY, width: w, height: 28)
             c.isHidden = x + w > b.width - pad
+            c.alphaValue = 1
             x += w + 6
         }
         let top = topBar.frame.minY
         let bottom = chipY + 28 + 8
+        scroll.frame = NSRect(x: 0, y: bottom, width: b.width, height: max(0, top - bottom))
+        empty.frame = scroll.frame
+        layoutMessages()
+    }
+
+    /// Once the conversation has started, the composer folds to one line, Dia's "Ask another
+    /// question…": the field, Ask About Other Tabs and Send in a row; the page chip and the
+    /// quick actions step aside (each question carries its page over its bubble instead).
+    private var compact: Bool { !entries.isEmpty && editingIndex == nil }
+    private var shownCompact = false
+
+    private func syncCompact() {
+        guard compact != shownCompact else { return }
+        shownCompact = compact
+        for b in chips { b.isEnabled = !busy && !compact }
+        placeholder.stringValue = compact ? "Ask another question…" : "Ask a question about this page…"
+        guard window != nil, !PageChatAnimation.reduceMotion else { needsLayout = true; return }
+        // Only the composer's parts and the list's edge move; the messages lay out as ever (an
+        // animated pass would grow a new message's parts out of nothing).
+        let moving: [NSView] = [composer, sendButton, addTabsButton, fieldScroll, placeholder, contextChip, scroll, empty] + chips
+        let before = moving.map { ($0.frame, $0.alphaValue) }
+        layout()
+        let after = moving.map { ($0.frame, $0.alphaValue) }
+        for (v, (f, a)) in zip(moving, before) { v.frame = f; v.alphaValue = a }
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = PageChatMotion.composerDuration
+            ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
+            for (v, (f, a)) in zip(moving, after) {
+                v.animator().frame = f
+                v.animator().alphaValue = a
+            }
+        }
+    }
+
+    private func layoutCompact(fieldHeight fh: CGFloat) {
+        let b = bounds
+        let rowH = max(44, fh + 26)
+        composer.frame = NSRect(x: pad, y: privacy.frame.maxY + 6, width: b.width - pad * 2, height: rowH)
+        composer.layer?.cornerRadius = min(22, rowH / 2)
+        let cw = composer.bounds.width
+        sendButton.frame = NSRect(x: cw - 8 - 28, y: (rowH - 28) / 2, width: 28, height: 28)
+        addTabsButton.frame = NSRect(x: sendButton.frame.minX - 6 - 26, y: (rowH - 26) / 2, width: 26, height: 26)
+        addTabsButton.alphaValue = 1
+        fieldScroll.frame = NSRect(x: 16, y: (rowH - fh) / 2, width: max(0, addTabsButton.frame.minX - 8 - 16), height: fh)
+        field.frame.size.width = fieldScroll.contentSize.width
+        field.minSize = NSSize(width: 0, height: fh)
+        placeholder.sizeToFit()
+        placeholder.frame.origin = NSPoint(x: 16, y: fieldScroll.frame.maxY - placeholder.frame.height)
+        // Out of sight in the row; still the page the next question reads.
+        contextChip.alphaValue = 0
+        contextChip.frame = NSRect(x: 16, y: rowH, width: contextChip.frame.width, height: contextChip.frame.height)
+        for c in chips { c.alphaValue = 0 }
+        let top = topBar.frame.minY
+        let bottom = composer.frame.maxY + 8
         scroll.frame = NSRect(x: 0, y: bottom, width: b.width, height: max(0, top - bottom))
         empty.frame = scroll.frame
         layoutMessages()
@@ -605,8 +702,12 @@ final class PageChatContextChip: NSView {
 
     private(set) var others = 0
 
+    /// What it shows: a question takes it over its bubble.
+    private(set) var shown: PageChatAttachment?
+
     func set(title t: String?, host h: String?, icon image: NSImage?, others: Int = 0) {
         self.others = others
+        shown = PageChatAttachment(title: t, host: h, icon: image, others: others)
         host.textColor = others > 0 ? .controlAccentColor : .secondaryLabelColor
         title.stringValue = t?.isEmpty == false ? t! : "This page"
         host.stringValue = h ?? ""
@@ -702,6 +803,36 @@ final class PageChatBubble: NSView {
     private var shownText: String?
     private var shownFade = 0
     private let caret = NSView()
+    /// The page this question was asked about, in a chip over its bubble (Dia's): a soft box
+    /// with the page's icon, title and host, laid out by the bubble itself.
+    private let attachmentBox = NSView()
+    private let attachmentIcon = NSImageView()
+    private let attachmentTitle = NSTextField(labelWithString: "")
+    private let attachmentHost = NSTextField(labelWithString: "")
+    var attachment: PageChatAttachment? {
+        didSet {
+            if let a = attachment {
+                attachmentTitle.stringValue = a.title?.isEmpty == false ? a.title! : "This page"
+                attachmentHost.stringValue = PageChat.otherTabsNote(a.others) ?? a.host ?? ""
+                attachmentIcon.image = a.icon ?? NSImage(systemSymbolName: "globe", accessibilityDescription: nil)
+            }
+            render(from: nil)
+        }
+    }
+    private var attachmentWidth: CGFloat {
+        8 + 20 + 8 + max(attachmentTitle.intrinsicContentSize.width, attachmentHost.intrinsicContentSize.width) + 12
+    }
+    private static let attachmentHeight: CGFloat = 40
+    private static let showsCaret = false
+    private var showsAttachment: Bool { entry.role == .user && attachment != nil }
+    /// "Thought for 4 seconds ›" over an answer, as Dia's: how long it took to start. A click
+    /// shows what it did meanwhile (its steps), folded away by default.
+    private let thoughtButton = NSButton()
+    private var thinkingSince: Date?
+    private var thoughtSeconds: Int?
+    private var stepsOpen = false
+    private var showsThought: Bool { entry.role == .assistant && thoughtSeconds != nil && !showsStatus && !entry.failed }
+    private var showsSteps: Bool { entry.role == .assistant && !entry.steps.isEmpty && (!showsThought || stepsOpen) }
 
     var entry = PageChatEntry(role: .user, text: "") { didSet { if entry != oldValue { render(from: oldValue) } } }
     /// The conversation's look: a change draws the message again in it.
@@ -743,6 +874,25 @@ final class PageChatBubble: NSView {
         caret.layer?.cornerRadius = 1
         caret.isHidden = true
         addSubview(caret)
+        attachmentBox.wantsLayer = true
+        attachmentBox.layer?.cornerRadius = 10
+        attachmentBox.layer?.cornerCurve = .continuous
+        attachmentIcon.imageScaling = .scaleProportionallyUpOrDown
+        attachmentTitle.font = .systemFont(ofSize: 12, weight: .medium)
+        attachmentHost.font = .systemFont(ofSize: 10.5)
+        attachmentHost.textColor = .secondaryLabelColor
+        for l in [attachmentTitle, attachmentHost] { l.lineBreakMode = .byTruncatingTail; l.cell?.usesSingleLineMode = true }
+        for v: NSView in [attachmentBox, attachmentIcon, attachmentTitle, attachmentHost] {
+            v.isHidden = true
+            addSubview(v)
+        }
+        thoughtButton.isBordered = false
+        thoughtButton.target = self
+        thoughtButton.action = #selector(thoughtPressed)
+        thoughtButton.wantsLayer = true
+        thoughtButton.isHidden = true
+        thoughtButton.setAccessibilityIdentifier("pageChat.thought")
+        addSubview(thoughtButton)
         copyButton.isBordered = false
         copyButton.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: "Copy")?
             .withSymbolConfiguration(.init(pointSize: 11, weight: .regular))
@@ -777,6 +927,11 @@ final class PageChatBubble: NSView {
     }
 
     @objc private func regeneratePressed() { onRegenerate() }
+
+    @objc private func thoughtPressed() {
+        stepsOpen.toggle()
+        render(from: entry)
+    }
 
     private var showsFollowUps: Bool { entry.role == .assistant && isLast && entry.phase == .done && !entry.followUps.isEmpty }
 
@@ -859,14 +1014,31 @@ final class PageChatBubble: NSView {
             if animate { PageChatAnimation.setShown(v, on) } else { v.isHidden = !on; v.alphaValue = 1 }
         }
         background.isHidden = !user
-        background.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(dark ? 0.35 : 0.14).cgColor
+        // Dia's question: a deep accent pill with white text on a dark theme.
+        background.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(dark ? 0.55 : 0.16).cgColor
         label.isHidden = !user
+        for v: NSView in [attachmentBox, attachmentIcon, attachmentTitle, attachmentHost] { v.isHidden = !showsAttachment }
+        attachmentBox.layer?.backgroundColor = NSColor(white: dark ? 1 : 0, alpha: dark ? 0.08 : 0.05).cgColor
         if user {
             label.attributedStringValue = NSAttributedString(string: entry.text, attributes: [
-                .font: look.font(13), .foregroundColor: NSColor.labelColor])
+                .font: look.font(13), .foregroundColor: dark ? NSColor.white : NSColor.labelColor])
         } else {
+            // How long it thought: from "Reading…"/"Thinking…" to the answer's first words.
+            if entry.pending, thinkingSince == nil { thinkingSince = Date() }
+            if !entry.pending, !entry.text.isEmpty, thoughtSeconds == nil, let since = thinkingSince {
+                thoughtSeconds = max(1, Int(Date().timeIntervalSince(since).rounded()))
+            }
+            if let n = thoughtSeconds {
+                let title = NSMutableAttributedString(string: "Thought for \(n) second\(n == 1 ? "" : "s") ", attributes: [
+                    .font: look.font(12, weight: .medium), .foregroundColor: NSColor.secondaryLabelColor])
+                title.append(NSAttributedString(string: stepsOpen ? "⌄" : "›", attributes: [
+                    .font: look.font(12, weight: .semibold), .foregroundColor: NSColor.tertiaryLabelColor]))
+                thoughtButton.attributedTitle = title
+                thoughtButton.setAccessibilityLabel(stepsOpen ? "Hide what it did" : "Show what it did")
+            }
+            show(thoughtButton, showsThought)
             steps.set(entry.steps)
-            show(steps, !entry.steps.isEmpty)
+            show(steps, showsSteps)
             if entry.phase.status != nil { status.set(entry.phase) }
             show(status, showsStatus)
             error.set(message: entry.failed ? entry.text : "")
@@ -935,9 +1107,9 @@ final class PageChatBubble: NSView {
         if window == nil { stopRevealing() } else if !reveal.caughtUp || reveal.fading > 0 { startRevealing() }
     }
 
-    /// The caret at the end of an answer arriving, blinking unless the Mac asks for less motion.
+    /// No caret at the end of an answer arriving: its last words fade in instead (Dia's).
     private func placeCaret() {
-        guard showsMarkdown, entry.arriving, let r = answer.endCaretRect() else {
+        guard showsMarkdown, entry.arriving, Self.showsCaret, let r = answer.endCaretRect() else {
             caret.isHidden = true
             caret.layer?.removeAnimation(forKey: "blink")
             return
@@ -963,7 +1135,7 @@ final class PageChatBubble: NSView {
 
     private struct Frames {
         var steps = NSRect.zero, status = NSRect.zero, error = NSRect.zero, answer = NSRect.zero
-        var note = NSRect.zero, copy = NSRect.zero
+        var note = NSRect.zero, copy = NSRect.zero, thought = NSRect.zero
         var followUps: [NSRect] = []
         var height: CGFloat = 0
     }
@@ -972,7 +1144,10 @@ final class PageChatBubble: NSView {
     private func frames(width w: CGFloat) -> Frames {
         var f = Frames()
         var y: CGFloat = 0
-        if !entry.steps.isEmpty {
+        // Thinking: "Thinking…" first, what it's doing under it (Dia's). Answering: "Thought for
+        // N seconds ›", its steps under that when opened, then the answer.
+        func placeSteps() {
+            guard showsSteps else { return }
             let h = steps.height(width: w)
             f.steps = NSRect(x: 0, y: y, width: w, height: h)
             y += h + 6
@@ -980,6 +1155,18 @@ final class PageChatBubble: NSView {
         if showsStatus {
             f.status = NSRect(x: 0, y: y, width: w, height: status.fittingHeight)
             y += status.fittingHeight
+            if showsSteps { y += 6 }
+            placeSteps()
+        } else {
+            if showsThought {
+                let th = max(18, ceil(thoughtButton.fittingSize.height))
+                f.thought = NSRect(x: 0, y: y, width: min(w, ceil(thoughtButton.fittingSize.width) + 4), height: th)
+                y += th + 6
+            }
+            placeSteps()
+        }
+        if showsStatus {
+            // Nothing else while it thinks.
         } else if entry.failed {
             let h = error.height(width: w)
             f.error = NSRect(x: 0, y: y, width: w, height: h)
@@ -1012,7 +1199,9 @@ final class PageChatBubble: NSView {
     }
 
     func height(width: CGFloat) -> CGFloat {
-        if entry.role == .user { return ceil(labelSize(width: width * 0.85 - 24).height) + 16 }
+        if entry.role == .user {
+            return ceil(labelSize(width: width * 0.85 - 24).height) + 16 + (showsAttachment ? Self.attachmentHeight + 6 : 0)
+        }
         return frames(width: width).height
     }
 
@@ -1024,13 +1213,28 @@ final class PageChatBubble: NSView {
             let s = labelSize(width: maxW)
             let w = min(maxW, ceil(s.width) + 2)
             let h = ceil(s.height)
-            background.frame = NSRect(x: b.width - w - 24, y: 0, width: w + 24, height: h + 16)
-            label.frame = NSRect(x: background.frame.minX + 12, y: 8, width: w, height: h)
-            editButton.frame = NSRect(x: background.frame.minX - 26, y: (h + 16 - 20) / 2, width: 20, height: 20)
+            // The page it was asked about over it, right-aligned like the bubble.
+            var top: CGFloat = 0
+            if showsAttachment {
+                let cw = min(b.width * 0.85, attachmentWidth), ch = Self.attachmentHeight
+                let box = NSRect(x: b.width - cw, y: 0, width: cw, height: ch)
+                attachmentBox.frame = box
+                attachmentIcon.frame = NSRect(x: box.minX + 8, y: (ch - 18) / 2, width: 18, height: 18)
+                let tx = attachmentIcon.frame.maxX + 8, tw = max(0, box.maxX - 8 - tx)
+                // The bubble is flipped: the title above the host.
+                attachmentTitle.frame = NSRect(x: tx, y: ch / 2 - 16, width: tw, height: 16)
+                attachmentHost.frame = NSRect(x: tx, y: ch / 2 + 1, width: tw, height: 14)
+                top = ch + 6
+            }
+            background.frame = NSRect(x: b.width - w - 28, y: top, width: w + 28, height: h + 18)
+            background.layer?.cornerRadius = min(18, (h + 18) / 2)
+            label.frame = NSRect(x: background.frame.minX + 14, y: top + 9, width: w, height: h)
+            editButton.frame = NSRect(x: background.frame.minX - 26, y: top + (h + 18 - 20) / 2, width: 20, height: 20)
         } else {
             let f = frames(width: b.width)
             // A part fading out keeps its place until it's gone.
-            if !entry.steps.isEmpty { steps.frame = f.steps }
+            if showsSteps { steps.frame = f.steps }
+            if showsThought { thoughtButton.frame = f.thought }
             if showsStatus { status.frame = f.status }
             if entry.failed { error.frame = f.error }
             if showsMarkdown { answer.frame = f.answer }

@@ -83,6 +83,7 @@ final class PageChatController {
                 PageChatAnimation.setShown(view, true)
             }
         }
+        view.setTheme(owner.focusedSpace.theme.palette)
         refreshModel()
         refreshContext()
         render()

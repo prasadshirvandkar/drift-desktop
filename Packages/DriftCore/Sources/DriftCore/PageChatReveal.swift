@@ -9,8 +9,8 @@ public struct PageChatReveal: Equatable, Sendable {
     public static let maximumLag = 0.35
     /// Once the answer is all in, the rest shows within this.
     public static let finishLag = 0.2
-    /// How long a character takes to fade in.
-    public static let fadeDuration = 0.2
+    /// How long a character takes to fade in: about a line fades at the end as it arrives (Dia's).
+    public static let fadeDuration = 0.45
     /// The caret at the end of an answer arriving blinks once in this.
     public static let caretBlink: TimeInterval = 1.0
 

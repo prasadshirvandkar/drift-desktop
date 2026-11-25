@@ -72,6 +72,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     private(set) lazy var sidePanel = ExtensionSidePanelController(app: app, shell: shell, owner: self)
     /// Page Chat, made the first time it opens (PageChatController).
     private var pageChatController: PageChatController?
+    /// The theme Page Chat last wore, to set it again only when it changes.
+    private var chatTheme: (theme: SpaceTheme, dark: Bool)?
     var pageChat: PageChatController {
         if let c = pageChatController { return c }
         let c = PageChatController(shell: shell, owner: self)
@@ -554,6 +556,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         guard !isTornDown else { return }
         let space = focusedSpace
         let palette = space.theme.palette
+        // Page Chat wears the space's theme: again when the space or its theme changes.
+        if let chat = pageChatController, chat.isShowing,
+           chatTheme.map({ $0.theme != space.theme || $0.dark != palette.isDark }) ?? true {
+            chatTheme = (space.theme, palette.isDark)
+            chat.view.setTheme(palette)
+        }
         // Its extensions belong to the space's profile.
         if siteControlCenter.isShown, siteControlCenterSpaceID != space.id { siteControlCenter.close() }
         // refresh runs on every store change (each page title, each window move). A new root
