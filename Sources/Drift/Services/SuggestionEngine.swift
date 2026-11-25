@@ -87,7 +87,9 @@ final class SuggestionEngine {
         // Incognito: the window's own tabs, search and commands; nothing from the normal profile.
         if !incognito {
             items.append(contentsOf: archiveSuggestions(q))
-            items.append(contentsOf: historySuggestions(q, openURLs: searchIndex.openURLs))
+            // The page in front's site ranks its other pages a little higher (Dia's context).
+            let here = currentTabID.flatMap { store.item($0)?.tab?.url }.flatMap(AddressCompletion.site(of:))
+            items.append(contentsOf: historySuggestions(q, openURLs: searchIndex.openURLs, here: here))
             items.append(contentsOf: topDomainSuggestions(q))
         }
         items.append(contentsOf: commandSuggestions(q, currentTabID: currentTabID, spaceShown: spaceShown))
@@ -113,8 +115,9 @@ final class SuggestionEngine {
         }.map(\.element)
 
         // Arc's order: the row that supplies the inline completion comes first,
-        // then what you typed, then everything else.
-        let completion = inlineCompletion(q, candidates: items)
+        // then what you typed, then everything else. The site you use most completes first,
+        // from one letter (AddressCompletion); else Arc's completion from the rows.
+        let completion = siteCompletion(q, items: &items, mode: mode) ?? inlineCompletion(q, candidates: items)
         if let completion, let idx = items.firstIndex(where: { $0.id == completion.candidateID }) {
             let c = items.remove(at: idx)
             items.insert(c, at: 0)
@@ -210,6 +213,8 @@ final class SuggestionEngine {
         var archive: [(ArchivedItem, Searchable)] = []
         var history: [(HistoryEntry, Searchable)] = []
         var openURLs: Set<String> = []
+        /// Each site's score for completing by site (AddressCompletion).
+        var sites: [String: Double] = [:]
     }
 
     private var index: SearchIndex?
@@ -223,6 +228,8 @@ final class SuggestionEngine {
         i.openURLs = Set(tabs.compactMap { $0.tab?.url })
         i.archive = store.archive.prefix(400).compactMap { e in e.item.tab.map { (e, Searchable(title: e.item.displayTitle, url: $0.url)) } }
         i.history = store.history.values.map { ($0, Searchable(title: $0.title, url: $0.url)) }
+        i.sites = AddressCompletion.scores(history: store.history.values.map { ($0.url, $0.visitCount, $0.lastVisit) },
+                                           openURLs: Array(i.openURLs), now: Date())
         index = i
         return i
     }
@@ -344,13 +351,14 @@ final class SuggestionEngine {
         return out
     }
 
-    private func historySuggestions(_ q: String, openURLs: Set<String>) -> [Suggestion] {
+    private func historySuggestions(_ q: String, openURLs: Set<String>, here: String?) -> [Suggestion] {
         var out: [Suggestion] = []
         for (h, key) in searchIndex.history where !openURLs.contains(h.url) {
             let text = Self.score(q, key)
             var score = text * 0.8
             if score < 30 { continue }
             score += min(Double(h.visitCount), 20) * 1.5 + recencyBoost(h.lastVisit) * 0.6
+            if let here, AddressCompletion.site(of: h.url) == here { score += 8 }
             out.append(Suggestion(id: "hist:\(h.url)", kind: .history, title: h.title.isEmpty ? Self.humanURL(h.url) : h.title,
                                   subtitle: Self.humanURL(h.url), url: h.url, faviconKey: FaviconKey.key(for: h.url),
                                   symbol: "clock", trailing: nil, score: score, loose: text < Self.looseBelow))
@@ -524,6 +532,25 @@ final class SuggestionEngine {
             s.score = kept.score
             return s
         }
+    }
+
+    /// The site `q` completes to by how much it's used (AddressCompletion), and the row that leads
+    /// for it: a tab open on it (Return switches to it), else a row for the site itself, "Open in
+    /// New Tab" (the reference browser's), added when no row has it.
+    private func siteCompletion(_ q: String, items: inout [Suggestion], mode: CommandBarMode) -> (text: String, candidateID: String)? {
+        guard !incognito, let site = AddressCompletion.complete(q, scores: searchIndex.sites) else { return nil }
+        let onSite = { (s: Suggestion) in s.url.flatMap(AddressCompletion.site(of:)) == site }
+        if let tab = items.first(where: { $0.tabID != nil && onSite($0) }), let url = tab.url {
+            let address = CommandBarDedupe.completionAddress(url)
+            return (address.lowercased().hasPrefix(q) && address.count > q.count ? address : site, tab.id)
+        }
+        let url = Self.urlFromInput(site)
+        items.removeAll { $0.kind == .topDomain && onSite($0) }
+        let row = Suggestion(id: "host:\(site)", kind: .navigate, title: site, subtitle: url,
+                             url: url, faviconKey: FaviconKey.key(for: url), symbol: "globe",
+                             trailing: mode == .newTab ? "Open in New Tab" : nil, score: 999)
+        items.insert(row, at: 0)
+        return (site, row.id)
     }
 
     private func inlineCompletion(_ q: String, candidates: [Suggestion]) -> (text: String, candidateID: String)? {

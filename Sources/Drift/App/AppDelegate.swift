@@ -1421,6 +1421,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             }
             // commandBarRows=<label>: the open command bar's rows, top to bottom, each as kind:address
             // (the title when it has none), so a scenario reads which tabs ⌘T found (#307).
+            // commandBarType=<text>: typed into the open bar key by key (TestGesture can't reach its panel).
+            if let text = dict["commandBarType"] { main.debugTypeInCommandBar(text); return }
             if let label = dict["commandBarRows"] {
                 let bar = main.commandBar
                 let rows = bar.result.items.map { row -> String in

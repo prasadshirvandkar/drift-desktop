@@ -2649,6 +2649,19 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// Scenario hook (#314): the command bar's (i) ("badge") or a banner button ("settings", "dismiss",
     /// "learnMore") pressed as a click would, then the bar as it stands:
     /// "command bar notice badge: pressed true, badge false, banner true, rows 4, bar open, dismissed false".
+    /// Types `text` into the open bar a character at a time, as keys do (the inline completion
+    /// follows each), and logs what the field shows and what of it is the completion.
+    func debugTypeInCommandBar(_ text: String) {
+        guard let editor = commandPanel.firstResponder as? NSTextView else { return DriftLog.note("command bar typed: no field") }
+        for ch in text { editor.insertText(String(ch), replacementRange: editor.selectedRange()) }
+        // After the bar has redrawn (it syncs on the next turns) and applied the completion.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            let s = editor.string as NSString, r = editor.selectedRange()
+            let completion = r.length > 0 && NSMaxRange(r) == s.length ? s.substring(with: r) : ""
+            DriftLog.note("command bar typed \(text): field=\(s) completion=\(completion)")
+        }
+    }
+
     func debugCommandBarNotice(_ step: String) {
         let pressed = step == "badge" ? commandHost.debugPressBadge() : step == "state" ? true : commandHost.debugPressNotice(step)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in

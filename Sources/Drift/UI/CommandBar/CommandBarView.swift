@@ -96,6 +96,33 @@ final class CommandBarView: NSView {
 
     required init?(coder: NSCoder) { fatalError() }
 
+    /// Settings ▸ Tabs ▸ "Liquid Glass address bar": the glass in place of the material and tint.
+    private var glass: NSView?
+
+    /// Shows the glass tinted `tint`, or hides it with nil; false where macOS has no Liquid Glass.
+    @discardableResult
+    private func setGlass(tint color: NSColor?) -> Bool {
+        guard #available(macOS 26.0, *) else { return false }
+        guard let color else {
+            glass?.isHidden = true
+            return false
+        }
+        let view: NSGlassEffectView
+        if let g = glass as? NSGlassEffectView {
+            view = g
+        } else {
+            view = NSGlassEffectView(frame: bounds)
+            view.style = .regular
+            addSubview(view, positioned: .above, relativeTo: self.tint)
+            glass = view
+            needsLayout = true
+        }
+        view.cornerRadius = Self.corner
+        view.tintColor = color
+        view.isHidden = false
+        return true
+    }
+
     private var shownTones: (SpaceTheme?, Bool, CommandBarTones)?
 
     /// The space's palette in the bar's own appearance (DriftCore CommandBarTones), worked out once per
@@ -151,15 +178,46 @@ final class CommandBarView: NSView {
         // Arc 1.172.1 live: a neutral dark panel, (48,48,48)–(51,50,50) over light pages; Drift's hudWindow
         // material under this tint (white ≈ 0.5 through 3 %) comes to ≈ (48,47,47).
         material.material = dark ? .hudWindow : .popover
-        tint.layer?.backgroundColor = (dark ? NSColor(srgbRed: 46 / 255, green: 45 / 255, blue: 45 / 255, alpha: 0.97) : NSColor.white.withAlphaComponent(0.94)).cgColor
+        // The space's colour through the bar, as the reference browser themes its address bar:
+        // deepened on a dark bar, lightened on a light one, a lighter edge of it round it. Only
+        // when the space's own light or dark matches the bar's, so text never lands on the wrong
+        // ground; else Arc's neutral panel.
+        // Settings ▸ Tabs: how much of the space's colour (0 neutral … 1), and how see-through.
+        let settings = controller.store.settings
+        let amount = CGFloat(settings.addressBarTint)
+        let opacity = CGFloat(1 - settings.addressBarTransparency)
+        let themed = controller.theme.map { $0.palette }.flatMap { p -> NSColor? in
+            guard p.isDark == dark, let first = p.gradientColors.first else { return nil }
+            return NSColor(first).usingColorSpace(.sRGB)
+        }
+        let neutral = dark ? NSColor(srgbRed: 46 / 255, green: 45 / 255, blue: 45 / 255, alpha: 1) : NSColor.white
+        var ground = neutral
+        if let base = themed, amount > 0 {
+            let deep = dark ? (base.blended(withFraction: 0.35, of: NSColor(srgbRed: 0.1, green: 0.1, blue: 0.1, alpha: 1)) ?? base)
+                            : (base.blended(withFraction: 0.55, of: .white) ?? base)
+            ground = neutral.blended(withFraction: amount, of: deep) ?? deep
+            border.strokeColor = (dark ? (base.blended(withFraction: 0.45, of: .white) ?? base).withAlphaComponent(0.12 + 0.16 * amount)
+                                       : (base.blended(withFraction: 0.3, of: .black) ?? base).withAlphaComponent(0.08 + 0.1 * amount)).cgColor
+        } else {
+            border.strokeColor = NSColor.labelColor.withAlphaComponent(dark ? 0.12 : 0.08).cgColor
+        }
+        // Liquid Glass (macOS 26): the glass is the bar, tinted with the same colour; else the
+        // standard panel, the material under the tint.
+        if settings.addressBarGlass, card == nil, setGlass(tint: ground.withAlphaComponent(min(0.9, 0.25 + 0.55 * amount))) {
+            tint.layer?.backgroundColor = NSColor.clear.cgColor
+            material.isHidden = true
+        } else {
+            setGlass(tint: nil)
+            tint.layer?.backgroundColor = ground.withAlphaComponent(opacity).cgColor
+            material.isHidden = false
+        }
         // Arc 1.172.1 live: the badge is the space's backgroundExtra, its glyph (148,146,140) on a gold space.
         let tones = self.tones(dark: dark)
         info.layer?.backgroundColor = Self.ink(tones.badge).cgColor
         info.contentTintColor = dark ? NSColor.white.withAlphaComponent(0.55) : NSColor.labelColor.withAlphaComponent(0.55)
-        border.strokeColor = NSColor.labelColor.withAlphaComponent(dark ? 0.12 : 0.08).cgColor
         divider.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.08).cgColor
         // The card's bar is Little Arc's own: opaque, a light hairline round it, a ✕ tile (Arc 1.172.1, #337).
-        material.isHidden = card != nil
+        if card != nil { material.isHidden = true }
         closeTile.isHidden = card == nil
         if card != nil {
             tint.layer?.backgroundColor = LittlePalette.cardBar.cgColor
@@ -261,6 +319,7 @@ final class CommandBarView: NSView {
         if let splash, let window { splash.setFrame(window.frame.insetBy(dx: -Self.splashMargin, dy: -Self.splashMargin), display: false) }
         material.frame = b
         tint.frame = b
+        glass?.frame = b
         // Drift rounds the bar more than Arc's 12 pt (10 at the top under the toolbar).
         let top: CGFloat = card?.top ?? (attached ? 14 : Self.corner)
         let path = Self.path(b, top: top, bottom: card?.bottom ?? Self.corner)
@@ -541,7 +600,7 @@ final class CommandBarRowView: NSView {
             icon.imageScaling = .scaleNone
             icon.contentTintColor = selected ? .white : ink
         }
-        let t = NSMutableAttributedString(string: s.title, attributes: [.font: NSFont.systemFont(ofSize: 14, weight: .semibold), .foregroundColor: ink])
+        let t = NSMutableAttributedString(string: s.title, attributes: [.font: NSFont.systemFont(ofSize: 14, weight: .medium), .foregroundColor: ink])
         t.append(NSAttributedString(string: Self.detail(s), attributes: [.font: NSFont.systemFont(ofSize: 14), .foregroundColor: secondaryInk]))
         label.attributedStringValue = t
         let isTab = s.tabID != nil

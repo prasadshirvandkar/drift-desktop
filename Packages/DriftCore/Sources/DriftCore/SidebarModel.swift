@@ -617,6 +617,13 @@ public struct AppSettings: Codable, Equatable {
     /// Drift's own: the sidebar and the margin round the page are Liquid Glass tinted with the
     /// space's colour, the desktop showing through (macOS 26 and later). Off is the space's gradient.
     public var liquidGlassSidebar: Bool = false
+    /// Settings ▸ Tabs ▸ the address bar (the command bar): how much of the space's colour it
+    /// takes, 0 (Arc's neutral panel) to 1, and how see-through it is, 0 (solid) to 0.4.
+    public var addressBarTint: Double = 0.7
+    public var addressBarTransparency: Double = 0.06
+    /// The address bar in Liquid Glass (macOS 26 and later), tinted the same way; off keeps the
+    /// standard panel.
+    public var addressBarGlass: Bool = false
     /// Drift's own: with the sidebar hidden, a narrow strip of the space's tab icons stays at the
     /// window's left edge (TabIconRailView) instead of nothing. Off hides the sidebar completely.
     public var sidebarIconRail: Bool = false
@@ -883,6 +890,9 @@ extension AppSettings {
         commandBarCurrentSpaceOnly = try c.decodeIfPresent(Bool.self, forKey: .commandBarCurrentSpaceOnly) ?? false
         editAddressInPlace = try c.decodeIfPresent(Bool.self, forKey: .editAddressInPlace) ?? false
         liquidGlassSidebar = try c.decodeIfPresent(Bool.self, forKey: .liquidGlassSidebar) ?? false
+        addressBarTint = min(1, max(0, try c.decodeIfPresent(Double.self, forKey: .addressBarTint) ?? 0.7))
+        addressBarTransparency = min(0.4, max(0, try c.decodeIfPresent(Double.self, forKey: .addressBarTransparency) ?? 0.06))
+        addressBarGlass = try c.decodeIfPresent(Bool.self, forKey: .addressBarGlass) ?? false
         sidebarIconRail = try c.decodeIfPresent(Bool.self, forKey: .sidebarIconRail) ?? false
         horizontalTabs = try c.decodeIfPresent(Bool.self, forKey: .horizontalTabs) ?? false
         pinnedTabsAsIcons = try c.decodeIfPresent(Bool.self, forKey: .pinnedTabsAsIcons) ?? false

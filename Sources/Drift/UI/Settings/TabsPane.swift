@@ -44,6 +44,30 @@ struct TabsPane: View {
                                   isOn: $store.settings.liquidGlassSidebar,
                                   enabled: Self.glassAvailable)
                 SettingsCardDivider()
+                SettingsPlainRow("Address bar tint",
+                                 detail: "How much of the space’s colour the address bar takes, from a neutral panel to the space’s own.",
+                                 trailing: {
+                    Slider(value: $store.settings.addressBarTint, in: 0...1)
+                        .frame(width: 160)
+                        .labelsHidden()
+                })
+                SettingsCardDivider()
+                SettingsPlainRow("Address bar transparency",
+                                 detail: "How much of the page shows through the address bar.",
+                                 trailing: {
+                    Slider(value: $store.settings.addressBarTransparency, in: 0...0.4)
+                        .frame(width: 160)
+                        .labelsHidden()
+                        .disabled(store.settings.addressBarGlass && Self.glassAvailable)
+                })
+                SettingsCardDivider()
+                SettingsToggleRow("Liquid Glass address bar",
+                                  detail: Self.glassAvailable
+                                      ? "The address bar turns to Liquid Glass tinted with the space’s colour. Off keeps the standard panel."
+                                      : "The address bar turns to Liquid Glass tinted with the space’s colour. Needs macOS 26 or later.",
+                                  isOn: $store.settings.addressBarGlass,
+                                  enabled: Self.glassAvailable)
+                SettingsCardDivider()
                 SettingsPlainRow("Group new tabs",
                                  detail: "A link you open in a new tab (Open Link in New Tab, or ⌘-click) groups with the page it came from, named for what they’re about. Tabs are never grouped just because they share a website. Tidy, beside Clear, groups the rest by hand. " + TabGroupModel.explanation,
                                  trailing: {

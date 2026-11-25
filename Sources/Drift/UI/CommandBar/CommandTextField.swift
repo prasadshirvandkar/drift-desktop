@@ -2,8 +2,10 @@ import AppKit
 
 /// The command bar's NSTextField with Chrome/Arc-style inline completion: the
 /// completed suffix is inserted selected, so typing replaces it and
-/// Backspace removes it without re-completing. CommandBarView calls `update`
-/// whenever the controller changes.
+/// Backspace removes it without re-completing. It shows faded, not highlighted, as the
+/// reference browsers draw it: easy to tell from what was typed. Tab or → takes it, Return
+/// goes there, Backspace or Escape drops it. CommandBarView calls `update` whenever the
+/// controller changes.
 @MainActor
 final class CommandTextField {
     let controller: CommandBarController
@@ -32,7 +34,8 @@ final class CommandTextField {
         field.isBezeled = false
         field.drawsBackground = false
         field.focusRingType = .none
-        field.font = .systemFont(ofSize: 18, weight: .medium)
+        // Lighter than Arc's medium: what you type reads cleaner, the completion fading after it.
+        field.font = .systemFont(ofSize: 18, weight: .regular)
         // Arc's typed text is (230,231,233) on its dark bar.
         field.textColor = NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 0.9, alpha: 1) : .labelColor }
         field.placeholderAttributedString = placeholder(controller.placeholder)
@@ -47,7 +50,7 @@ final class CommandTextField {
 
     private static func placeholder(_ text: String) -> NSAttributedString {
         NSAttributedString(string: text, attributes: [
-            .font: NSFont.systemFont(ofSize: 18, weight: .medium),
+            .font: NSFont.systemFont(ofSize: 18, weight: .regular),
             // Arc 1.172.1 live: the placeholder's ink peaks at (163,162,162).
             .foregroundColor: NSColor(white: 0.64, alpha: 1),
         ])
@@ -68,6 +71,7 @@ final class CommandTextField {
             DispatchQueue.main.async {
                 field.window?.makeFirstResponder(field)
                 guard let editor = field.currentEditor() else { return }
+                coord.fadeSelection(false)
                 if selected { editor.selectAll(nil) } else { editor.selectedRange = NSRange(location: (field.stringValue as NSString).length, length: 0) }
             }
         }
@@ -104,8 +108,26 @@ final class CommandTextField {
             pendingCompletion = completion
             suppressChange = true
             field.stringValue = typed + remainder
+            fadeSelection(true)
             editor.selectedRange = NSRange(location: (typed as NSString).length, length: (remainder as NSString).length)
             suppressChange = false
+        }
+
+        /// The field editor's selection as it was before a completion faded it.
+        private var plainSelection: [NSAttributedString.Key: Any]?
+
+        /// A completion's suffix is the selection: drawn in the typed text's ink at a third, with no
+        /// highlight, while it shows; any other selection keeps the usual highlight.
+        func fadeSelection(_ on: Bool) {
+            guard let editor = field?.currentEditor() as? NSTextView else { return }
+            if on {
+                if plainSelection == nil { plainSelection = editor.selectedTextAttributes }
+                let ink = field?.textColor ?? .labelColor
+                editor.selectedTextAttributes = [.foregroundColor: ink.withAlphaComponent(0.38), .backgroundColor: NSColor.clear]
+            } else if let plain = plainSelection {
+                editor.selectedTextAttributes = plain
+                plainSelection = nil
+            }
         }
 
         /// Show the arrowed-to row's text, or restore what was typed.
@@ -116,6 +138,7 @@ final class CommandTextField {
             field.stringValue = shown
             lastTyped = shown
             pendingCompletion = nil
+            fadeSelection(false)
             field.currentEditor()?.selectedRange = NSRange(location: (shown as NSString).length, length: 0)
             suppressChange = false
         }
@@ -127,9 +150,22 @@ final class CommandTextField {
         /// (reported on X, 1 Nov 2026).
         private func acceptSelectedCompletion(_ textView: NSTextView) {
             guard pendingCompletion != nil, textView.selectedRange.length > 0 else { return }
+            fadeSelection(false)
             if controller.result.inlineCompletion == pendingCompletion, controller.result.items.first?.tabID != nil { return }
             lastTyped = textView.string
             controller.update(query: textView.string, allowCompletion: false)
+        }
+
+        /// The completion goes, what was typed stays.
+        private func dropCompletion(_ textView: NSTextView) {
+            let typed = lastTyped
+            pendingCompletion = nil
+            fadeSelection(false)
+            suppressChange = true
+            textView.string = typed
+            textView.setSelectedRange(NSRange(location: (typed as NSString).length, length: 0))
+            suppressChange = false
+            controller.update(query: typed, allowCompletion: false)
         }
 
         func controlTextDidChange(_ obj: Notification) {
@@ -138,6 +174,7 @@ final class CommandTextField {
             let deleting = text.count < lastTyped.count || (pendingCompletion != nil && text == lastTyped)
             lastTyped = text
             pendingCompletion = nil
+            fadeSelection(false)
             controller.update(query: text, allowCompletion: !deleting)
         }
 
@@ -163,6 +200,11 @@ final class CommandTextField {
                 controller.commitInSplit()
                 return true
             case #selector(NSResponder.cancelOperation(_:)):
+                // Escape drops a completion first, as the reference browsers do; then the scope, then the bar.
+                if pendingCompletion != nil, textView.selectedRange.length > 0 {
+                    dropCompletion(textView)
+                    return true
+                }
                 if controller.scope != nil { controller.cancelScope() } else { controller.close() }
                 return true
             case #selector(NSResponder.insertTab(_:)) where controller.enterScope():
@@ -170,6 +212,7 @@ final class CommandTextField {
             case #selector(NSResponder.insertTab(_:)), #selector(NSResponder.moveRight(_:)), #selector(NSResponder.moveToEndOfLine(_:)):
                 if pendingCompletion != nil, textView.selectedRange.length > 0 {
                     let text = textView.string
+                    fadeSelection(false)
                     textView.setSelectedRange(NSRange(location: (text as NSString).length, length: 0))
                     lastTyped = text
                     pendingCompletion = nil
@@ -184,13 +227,7 @@ final class CommandTextField {
                 }
                 if pendingCompletion != nil, textView.selectedRange.length > 0 {
                     // Remove the suggestion, keep what was typed.
-                    let typed = lastTyped
-                    pendingCompletion = nil
-                    suppressChange = true
-                    textView.string = typed
-                    textView.setSelectedRange(NSRange(location: (typed as NSString).length, length: 0))
-                    suppressChange = false
-                    controller.update(query: typed, allowCompletion: false)
+                    dropCompletion(textView)
                     return true
                 }
                 return false

@@ -1,0 +1,17 @@
+# The command bar completes to the site you use most from the first letter (AddressCompletion),
+# shown faded after what was typed (the completion is the field's selection, drawn without a
+# highlight), and the row for it leads: here a tab open on it, so Return switches to it; then
+# what was typed, searched.
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "searchSuggestions": false}
+drift://debug?windowSize=1280x800
+drift://open?url=${PAGE}?n=one
+wait 2
+drift://open?url=${PAGE}?n=two
+wait 2
+drift://action/newTab
+wait 1
+drift://debug?commandBarType=1
+wait 1
+expect-log command bar typed 1: field=127\.0\.0\.1:[0-9]+/page\.html\?n=[a-z]+ completion=27\.0\.0\.1:
+drift://debug?commandBarRows=one
+expect-log command bar rows one: open=1 tab:http://127\.0\.0\.1:[0-9]+/page\.html\?n=[a-z]+ \| other:https://www\.google\.com/search\?q=1
