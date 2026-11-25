@@ -65,6 +65,19 @@ struct TabsPane: View {
                                   detail: "Your tabs run in a strip across the top of the window instead of down the sidebar, and the address goes in the toolbar above the page.",
                                   isOn: $store.settings.horizontalTabs)
                 SettingsCardDivider()
+                SettingsPlainRow("Tab colour",
+                                 detail: "The open tab and the toolbar take the website’s colour. Match the page reads the colour along the top of the page; Theme colour uses the one the site declares.",
+                                 trailing: {
+                    Picker("Tab colour", selection: $store.settings.siteColorSource) {
+                        Text("Match the page").tag(SiteColorSource.page)
+                        Text("Theme colour").tag(SiteColorSource.themeColor)
+                        Divider()
+                        Text("Off").tag(SiteColorSource.off)
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                })
+                SettingsCardDivider()
                 SettingsToggleRow("Show tab icons when the sidebar is hidden",
                                   detail: "Hiding the sidebar leaves a narrow strip of your tabs’ icons at the window’s edge. Click one to open it, or the button at the top to bring the sidebar back.",
                                   isOn: $store.settings.sidebarIconRail)

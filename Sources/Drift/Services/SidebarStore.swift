@@ -660,6 +660,11 @@ final class SidebarStore {
         sidebarFile.save(document, delay: 2)
     }
 
+    /// Settings ▸ Tabs ▸ "Tab colour" turned Off: no tab keeps a site's colour.
+    func clearThemeColors() {
+        for (id, it) in items.all where !(it.tab?.themeColor ?? "").isEmpty { setThemeColor(id, "") }
+    }
+
     /// Only saved: nothing on screen reads it back until the tab's page is made again. Incognito
     /// tabs are never restored, so they keep none.
     func setThemeColor(_ id: UUID, _ hex: String) {

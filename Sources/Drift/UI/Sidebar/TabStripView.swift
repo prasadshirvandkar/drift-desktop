@@ -245,7 +245,10 @@ final class TabStripView: NSView {
             - CGFloat(max(0, shown - 1)) * Self.gap
         let tabW = shown == 0 ? 0 : min(Self.maxTab, max(Self.minTab, floor(room / CGFloat(shown))))
 
-        var x: CGFloat = 0
+        // The row starts a foot's width in: the open tab's foot curves out past its left edge, and
+        // the scroll view would cut it off on the first tab.
+        let f = StripTabView.foot
+        var x: CGFloat = f
         // A tab's view runs from just above the pills to the strip's foot, where the open one meets
         // the card; its content keeps to the pill's band.
         let tabTop = top - 2, tabH = b.height - tabTop
@@ -288,10 +291,10 @@ final class TabStripView: NSView {
         CATransaction.commit()
         // + follows the last tab; when the tabs overflow it stays at the strip's end, in sight, and
         // the tabs scroll beside it.
-        let overflow = x > available - Self.pill - 6
-        scroll.frame = NSRect(x: left, y: 0, width: overflow ? available - Self.pill - 6 : available, height: b.height)
-        place(newTab, NSRect(x: overflow ? scroll.frame.maxX + 6 : left + x, y: top, width: Self.pill, height: Self.pill))
-        row.frame = NSRect(x: 0, y: 0, width: max(x, scroll.contentSize.width), height: b.height)
+        let overflow = x - f > available - Self.pill - 6
+        scroll.frame = NSRect(x: left - f, y: 0, width: (overflow ? available - Self.pill - 6 : available) + f, height: b.height)
+        place(newTab, NSRect(x: overflow ? scroll.frame.maxX + 6 : left - f + x, y: top, width: Self.pill, height: Self.pill))
+        row.frame = NSRect(x: 0, y: 0, width: max(x + f, scroll.contentSize.width), height: b.height)
         // Keep the open tab in view when the tabs scroll (the dragged one while dragging).
         if let id = dragID, let v = tabViews[id] {
             row.scrollToVisible(v.frame)
@@ -338,7 +341,7 @@ final class TabStripView: NSView {
             v.setDragging(true)
         case .moved:
             guard dragID == id else { return }
-            dragX = min(max(0, px - grab), max(0, row.frame.width - dragW))
+            dragX = min(max(StripTabView.foot, px - grab), max(StripTabView.foot, row.frame.width - StripTabView.foot - dragW))
             // The slot: how many of the other tabs sit left of the dragged one's middle. A tab the
             // drag passes slides the other way, so its middle stays on the same side: no flicker.
             let mid = dragX + dragW / 2
@@ -469,7 +472,8 @@ private func isDarkFill(_ fill: NSColor) -> Bool {
 /// toolbar's colour from the pill's top down to the strip's foot, curving out into the card.
 @MainActor
 private final class StripTabView: NSView {
-    static let foot: CGFloat = 8
+    /// The foot's curve: the top corners' radius, so the tab is rounded alike top and bottom (Dia's).
+    static let foot: CGFloat = 10
     var onPress: () -> Void = {}
     var onClose: () -> Void = {}
     fileprivate var onDrag: (TabStripView.DragPhase, NSEvent) -> Void = { _, _ in }
@@ -571,7 +575,7 @@ private final class StripTabView: NSView {
     /// The open tab: rounded top corners, straight sides, and at the foot a quarter curve out each
     /// side into the card's top edge (Dia's, Chrome's).
     private static func openPath(width w: CGFloat, top: CGFloat, bottom: CGFloat) -> CGPath {
-        let r: CGFloat = 10, f = foot
+        let r: CGFloat = 10, f = min(foot, w / 2)
         let p = CGMutablePath()
         p.move(to: CGPoint(x: -f, y: bottom))
         p.addArc(tangent1End: CGPoint(x: 0, y: bottom), tangent2End: CGPoint(x: 0, y: bottom - f), radius: f)

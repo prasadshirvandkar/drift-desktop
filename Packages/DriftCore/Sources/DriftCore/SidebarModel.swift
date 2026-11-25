@@ -584,6 +584,9 @@ public struct AppSettings: Codable, Equatable {
     public var forceDarkWebsites: Bool = false
     /// Each site's own appearance (the Site Control Center), by SiteAppearance.key; none is Automatic.
     public var siteAppearances: [String: SiteAppearance] = [:]
+    /// Settings ▸ Tabs ▸ "Tab colour": where the open tab and its toolbar take their colour
+    /// (SiteColor). Match the page by default, as Dia does.
+    public var siteColorSource: SiteColorSource = .page
     /// Arc's Settings ▸ Advanced "Play Arc sound effects" (the capture shutter), on by default.
     public var soundEffects: Bool = true
     /// Arc's Settings ▸ Links ▸ "Archive Little Arcs after:".
@@ -866,6 +869,7 @@ extension AppSettings {
         fingerprintingProtection = try c.decodeIfPresent(Bool.self, forKey: .fingerprintingProtection) ?? false
         websiteAppearance = (try? c.decodeIfPresent(WebsiteAppearance.self, forKey: .websiteAppearance)) ?? .automatic
         forceDarkWebsites = try c.decodeIfPresent(Bool.self, forKey: .forceDarkWebsites) ?? false
+        siteColorSource = try c.decodeIfPresent(SiteColorSource.self, forKey: .siteColorSource) ?? .page
         siteAppearances = (try? c.decodeIfPresent([String: SiteAppearance].self, forKey: .siteAppearances)) ?? [:]
         soundEffects = try c.decodeIfPresent(Bool.self, forKey: .soundEffects) ?? true
         littleWindowArchiveAfter = (try? c.decodeIfPresent(LittleWindowArchive.self, forKey: .littleWindowArchiveAfter)) ?? .sixHours

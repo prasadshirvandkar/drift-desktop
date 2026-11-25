@@ -47,6 +47,8 @@ enum TestRoot { case today }
         var websiteAppearance: WebsiteAppearance = .automatic
         var forceDarkWebsites = false
         var siteAppearances: [String: SiteAppearance] = [:]
+        /// The declared theme-color only: the harness answers no page-colour probe (SiteColor).
+        var siteColorSource: SiteColorSource = .themeColor
     }
     func cookieBannerCSS(item: UUID) -> String? { settings.blockCookieBanners ? "#onetrust-banner-sdk { display: none !important; }" : nil }
     func themeDataCSS(item: UUID, systemDark: Bool) -> String? {
@@ -74,6 +76,7 @@ enum TestRoot { case today }
         if let title { items[id]?.tab?.savedTitle = title }
     }
     func setThemeColor(_ id: UUID, _ hex: String) { items[id]?.tab?.themeColor = hex }
+    func clearThemeColors() { for id in items.keys { items[id]?.tab?.themeColor = "" } }
     func setFaviconKey(_ id: UUID, _ key: String) { items[id]?.tab?.faviconKey = key }
     /// The URLs a finished load counted as visits, in order.
     var visits: [String] = []

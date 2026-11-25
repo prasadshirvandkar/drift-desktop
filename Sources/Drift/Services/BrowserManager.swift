@@ -10,7 +10,15 @@ final class TabRuntime {
     var progress: Double = 0
     /// The colour scheme and auto-dark sent to the page (SiteAppearance), nil until the first.
     var appliedLook: SiteAppearance.PageLook?
+    /// The colour the tab and its toolbar wear (SiteColor.pick of the two below), "" for none.
     var themeColor: String = ""
+    /// The page's own `<meta name="theme-color">`, and the colour along its top edge (SiteColor's
+    /// probe), "" until known. `pageColorKnown` is false from a navigation's start until the new
+    /// page's top has been read: till then the tab keeps the colour it had, rather than flashing.
+    var declaredThemeColor: String = ""
+    var pageColor: String = ""
+    var pageColorKnown = false
+    var colorProbes: [DispatchWorkItem] = []
     /// What the page paints behind its content ("#RRGGBB", "" until reported).
     var backgroundColor: String = ""
     /// Drift popped this tab's video out because the user left the tab (Arc's
@@ -345,7 +353,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
                 returnToTab(rt)
                 // A page can change its colours while hidden. One still loading reports them as it
                 // paints; asked now, before its styles arrive, it would answer white.
-                if !rt.browser.isLoading { rt.browser.probeBackgroundColor() }
+                if !rt.browser.isLoading { rt.browser.probeBackgroundColor(); probePageColor(id, after: 0.05) }
             }
             rt.hiddenAt = nil
             rt.sleepProbeAfter = nil
@@ -1344,6 +1352,15 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     func browser(_ browser: DriftBrowser, didChangeLoading loading: Bool, canGoBack: Bool, canGoForward: Bool) {
         guard let id = tabID(of: browser) else { return }
         if loading { runtimes[id]?.navigationRevision &+= 1 }
+        // A new page: its top edge is read again; the tab keeps its colour until then.
+        if loading, let rt = runtimes[id] {
+            rt.colorProbes.forEach { $0.cancel() }
+            rt.colorProbes = []
+            rt.pageColorKnown = false
+        } else {
+            probePageColor(id, after: 0.05)
+            probePageColor(id, after: 1.5)
+        }
         HitchMonitor.mark(loading ? "load-start" : "load-end")
         if loading { Perf.begin(.pageLoad, id.uuidString) } else {
             Perf.end(.pageLoad, id.uuidString)
@@ -1365,6 +1382,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         if committed, id == visibleTabID { Perf.phase("firstPageCommitted") }
         if committed {
             applySiteAppearance(id)
+            probePageColor(id, after: 0.5)
             shareTheme(id, with: browser)
             if let css = store.cookieBannerCSS(item: id) { adopt(css, as: "__driftCookieBanners", in: browser) }
         }
@@ -1471,10 +1489,60 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
 
     func browser(_ browser: DriftBrowser, didReportThemeColor hex: String) {
         // The blank document a discard leaves answers the load end's probe with white (#237).
-        guard let id = tabID(of: browser), runtimes[id]?.discarded != true else { return }
-        runtimes[id]?.themeColor = hex
+        guard let id = tabID(of: browser), let rt = runtimes[id], !rt.discarded else { return }
+        rt.declaredThemeColor = hex
+        applySiteColor(id)
+    }
+
+    /// The tab's colour from Settings ▸ Tabs ▸ "Tab colour" (SiteColor), saved with the tab so a
+    /// slept or restored page keeps its bar while it loads.
+    func applySiteColor(_ id: UUID) {
+        guard let rt = runtimes[id], !rt.discarded else { return }
+        let source = store.settings.siteColorSource
+        // Matching the page, a new page's colour waits for its top edge to be read.
+        if source == .page, !rt.pageColorKnown { return }
+        let hex = SiteColor.pick(source, themeColor: rt.declaredThemeColor, pageColor: rt.pageColor)
+        guard hex != rt.themeColor || store.item(id)?.tab?.themeColor != hex else { return }
+        rt.themeColor = hex
         store.setThemeColor(id, hex)
+        log(id, "tab colour: \(hex.isEmpty ? "none" : hex) (\(source.rawValue))")
         delegate?.browserManagerDidUpdate(id)
+    }
+
+    /// Every open page again, and no saved colour for the rest when "Tab colour" is Off.
+    func applySiteColorEverywhere() {
+        if store.settings.siteColorSource == .off { store.clearThemeColors() }
+        for (id, rt) in runtimes {
+            // Pages read before only if Match the page was on: the rest are read now.
+            if store.settings.siteColorSource == .page, !rt.pageColorKnown, !rt.browser.isLoading { probePageColor(id, after: 0) }
+            applySiteColor(id)
+        }
+    }
+
+    /// Reads the colour along the page's top edge (SiteColor.topEdgeProbe) after `delay` seconds,
+    /// only while "Tab colour" matches the page.
+    private func probePageColor(_ id: UUID, after delay: TimeInterval) {
+        guard let rt = runtimes[id], store.settings.siteColorSource == .page else { return }
+        let revision = rt.navigationRevision
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, let rt = self.runtimes[id], rt.navigationRevision == revision, !rt.discarded,
+                  !rt.browser.isClosed, rt.browser.isCreated else { return }
+            let params = (try? JSONSerialization.data(withJSONObject: ["expression": SiteColor.topEdgeProbe, "returnByValue": true]))
+                .flatMap { String(data: $0, encoding: .utf8) } ?? ""
+            rt.browser.evaluate(inIsolatedWorld: PageScript.world, params: params) { [weak self] result, _ in
+                let value = result.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
+                    .flatMap { $0["result"] as? [String: Any] }?["value"] as? String
+                DispatchQueue.main.async {
+                    // A page that couldn't be read gives its theme-color.
+                    guard let self, let rt = self.runtimes[id], rt.navigationRevision == revision else { return }
+                    rt.pageColor = value ?? ""
+                    rt.pageColorKnown = true
+                    self.applySiteColor(id)
+                }
+            }
+        }
+        rt.colorProbes.append(work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
     func browser(_ browser: DriftBrowser, didReportBackgroundColor hex: String) {

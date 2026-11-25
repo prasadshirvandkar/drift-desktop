@@ -265,6 +265,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }) { [weak self] _ in
             DispatchQueue.main.async { for m in self?.mainWindows ?? [] { m.browsers.applySiteAppearanceEverywhere() } }
         }
+        // Settings ▸ Tabs ▸ "Tab colour": every open tab's colour again (SiteColor).
+        observeChanges(of: { [store] in store.settings.siteColorSource }) { [weak self] _ in
+            DispatchQueue.main.async { for m in self?.mainWindows ?? [] { m.browsers.applySiteColorEverywhere() } }
+        }
         observeChanges(of: { [store] in store.settings.soundEffects }) { CaptureSound.enabled = $0 }
         observeLinkMenu()
         logSecureDNS()
@@ -1281,6 +1285,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             }
             // macOS' appearance as the app sees it (light, dark, or system to undo): Auto space
             // themes switch halves without changing the Mac's own setting (#155).
+            // siteColor=page|themeColor|off: Settings ▸ Tabs ▸ "Tab colour".
+            if let v = dict["siteColor"], let source = SiteColorSource(rawValue: v) {
+                store.settings.siteColorSource = source
+                return
+            }
             if let v = dict["systemAppearance"] {
                 NSApp.appearance = v == "system" ? Self.testAppearance : NSAppearance(named: v == "dark" ? .darkAqua : .aqua)
                 return

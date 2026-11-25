@@ -1,0 +1,22 @@
+# Settings ▸ Tabs ▸ "Tab colour" (SiteColor): the open tab and its toolbar wear the website's colour.
+# top-bar.html paints an orange bar along its top and declares theme-color #123456.
+# - Match the page (the default): the orange read off the page's top edge.
+# - Theme colour: the declared #123456, as before.
+# - Off: no site's colour.
+budget stalls50=20
+# A tab never wears the theme-color first while the page's top is read (no flash of the declared colour).
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "horizontalTabs": true, "autoGroupTabs": "off"}
+drift://debug?windowSize=1280x800
+drift://open?url=${ORIGIN}/top-bar.html
+wait 4
+expect-log tab colour: .ff6a00 \(page\)
+reject-log tab colour: .123456 \(page\)
+drift://debug?siteColor=themeColor
+wait 1
+expect-log tab colour: .123456 \(themeColor\)
+drift://debug?siteColor=off
+wait 1
+expect-log tab colour: none \(off\)
+drift://debug?siteColor=page
+wait 2
+expect-log tab colour: .ff6a00 \(page\)
