@@ -22,6 +22,9 @@ final class PaneToolbarView: NSView {
         typealias Kind = ToolbarComposition.Kind
         struct Ext: Equatable { let id: String; let name: String; let icon: NSImage?; let badge: ExtensionBadge? }
         var kind = Kind.noTab
+        /// Horizontal tabs (Dia's bar): the address sits left, right after reload, with no copy
+        /// glyph, and editing it opens the command bar over the bar (MainWindowController).
+        var leftAddress = false
         var inSplit = false
         var focusedPane = true
         /// The pointer is over the bar: an unfocused pane shows its controls (Arc's onHover blueprint).
@@ -158,6 +161,7 @@ final class PaneToolbarView: NSView {
         let palette = store.focusedSpace(window: ui.windowID).theme.palette
         let item = paneTabID.flatMap { store.item($0) } ?? (paneTabID == nil ? store.selectedTab(window: ui.windowID) : nil)
         m.inSplit = paneTabID != nil && ui.splitPaneIDs.count > 1
+        m.leftAddress = store.settings.horizontalTabs
         m.focusedPane = paneTabID == nil || store.selectedTabID(window: ui.windowID) == paneTabID
         m.hovered = m.inSplit && hovered
         let nav = paneTabID.map { ui.navState(for: $0) }
@@ -231,6 +235,18 @@ final class PaneToolbarView: NSView {
 
     /// A pinned extension's button (screen rect), for popups opened from the menu bar or a shortcut.
     func extensionButtonFrameOnScreen(_ id: String) -> NSRect? { buttonFrameOnScreen("ext:" + id) }
+
+    /// Where the right-hand buttons start, in the bar (layout).
+    private var trailingStart: CGFloat = 0
+
+    /// Dia's address editor over the bar (screen rect): from a little before the address, room
+    /// for the field's search glyph, to just before the right-hand buttons. Nil with no address.
+    func addressEditorFrameOnScreen() -> NSRect? {
+        guard model.leftAddress, model.kind == .normal, !urlButton.isHidden, let window else { return nil }
+        let x = max(4, urlButton.frame.minX - 34)
+        let r = NSRect(x: x, y: 0, width: max(0, trailingStart - 6 - x), height: bounds.height)
+        return window.convertToScreen(convert(r, to: nil))
+    }
 
     /// The sliders button (screen rect), for the Site Control Center opened from elsewhere (a toast's Why?).
     func siteControlsButtonFrameOnScreen() -> NSRect? { buttonFrameOnScreen("extensions") }
@@ -427,6 +443,7 @@ final class PaneToolbarView: NSView {
             showsCopy = !ToolbarRoom.plan(pins: [], reload: 37, settings: 32 + PaneToolbarView.rightGap, needed: urlButton.idealWidth(withCopy: true),
                                           room: fullRoom).hidesSettings
         }
+        if m.leftAddress { showsCopy = false }
         urlButton.showsCopy = showsCopy
         var plan = ToolbarRoom.Plan()
         if m.kind == .normal {
@@ -483,9 +500,14 @@ final class PaneToolbarView: NSView {
             }
         }
         let rightStart = rx
+        trailingStart = rightStart
         // The middle, between the groups with the HStack's 6 pt spacing around it.
         let a = leftEnd + (left.isEmpty ? 0 : 6), b = rightStart - (right.isEmpty ? 0 : 6)
         switch m.kind {
+        case .normal where m.leftAddress:
+            // Dia: "host / title" from just after reload, as wide as it reads.
+            let start = a + 4
+            urlButton.frame = NSRect(x: start, y: (h - 28) / 2, width: min(urlButton.idealWidth, max(0, b - 8 - start)), height: 28)
         case .normal:
             // Spacer(min 8) either side, the URL centred between them.
             let room = max(0, b - a - 2 * (8 + 6))

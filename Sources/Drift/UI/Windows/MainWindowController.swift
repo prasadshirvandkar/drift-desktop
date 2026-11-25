@@ -2833,6 +2833,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     // MARK: Command bar
 
+    /// Where the command bar opens over the toolbar (horizontal tabs' Edit URL), nil for centred.
+    private var commandAnchor: NSRect?
+
     func openCommandBar(_ mode: CommandBarMode) {
         guard let window else { return }
         // The bar takes over from the sidebar's address field edited in place (#344).
@@ -2853,9 +2856,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         // Arc draws the New Tab row as the active one while the bar makes a new tab; the
         // sidebar scrolls to it (SpaceListView.revealActiveRow).
         sidebarUI.newTabPlaceholderActive = effectiveMode == .newTab && !fillingEmptyPane
-        // Always centred in the window, also when opened from the toolbar.
+        // Centred in the window; with horizontal tabs, editing the address opens it over the
+        // toolbar instead, as wide as the address row (Dia's bar).
         commandBar.attached = false
-        commandBar.panelWidth = min(DriftMetrics.commandBarWidth, window.frame.width - 80)
+        commandAnchor = effectiveMode == .editURL && shell.panesShowBars
+            ? (shell.focusedCard?.toolbarHost as? PaneToolbarView)?.addressEditorFrameOnScreen() : nil
+        commandBar.panelWidth = commandAnchor.map { max(420, min($0.width, window.frame.width - 16)) }
+            ?? min(DriftMetrics.commandBarWidth, window.frame.width - 80)
         // The panel keeps no appearance of its own, so it follows macOS like the menus, sheets and
         // popovers (#171): Arc's bar is dark over a light space while the Mac runs dark (#187).
         positionCommandPanel()
@@ -2888,6 +2895,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         let h = CommandBarView.height(forRows: commandBar.rowPlaces)
         let w = commandBar.panelWidth
         let wf = window.frame
+        if let a = commandAnchor {
+            // Over the toolbar (Dia): its top a little above the bar's, clear of the tabs, the
+            // field over the bar and the rows hanging over the page.
+            let top = a.maxY + 3
+            let x = min(max(a.minX, wf.minX + 8), wf.maxX - 8 - w)
+            commandPanel.setFrame(NSRect(x: x, y: top - h, width: w, height: h), display: true)
+            return
+        }
         // The field stays put and rows hang below it: centred as a full bar would be, so a
         // shorter list while typing doesn't move what you type into.
         let top = wf.midY + CommandBarView.height(forRows: SuggestionEngine.maxRows) / 2 + 40
