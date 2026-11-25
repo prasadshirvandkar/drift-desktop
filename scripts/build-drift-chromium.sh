@@ -11,17 +11,13 @@
 #   DRIFT_CHROMIUM_APP    where the app goes (default build/Drift-Chromium.app; a release names
 #                         it Drift.app, which its packages are named after)
 #   DRIFT_VERSION, DRIFT_BUILD, DRIFT_BUNDLE_ID, DRIFT_SIGN_IDENTITY, DRIFT_PROVISIONING_PROFILE
-#                         as for scripts/build.sh (.signing.env too)
+#                         as for scripts/build.sh (which reads .signing.env; this script doesn't)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
-if [ -f "$ROOT/.signing.env" ]; then
-  while IFS='=' read -r key value; do
-    case "$key" in DRIFT_SIGN_IDENTITY|DRIFT_PROVISIONING_PROFILE|DRIFT_BUNDLE_ID)
-      [ -z "${!key:-}" ] && export "$key=$value" ;;
-    esac
-  done < <(grep -E '^[A-Z_]+=' "$ROOT/.signing.env")
-fi
+# .signing.env is scripts/build.sh's alone: a test or dev copy built here directly keeps Drift's
+# own bundle id (dev.drift.native), so it never shares your Drift's preferences (Page Chat's
+# width and text settings live in its UserDefaults) or its keychain items.
 CHROMIUM_DIR="${CHROMIUM_DIR:-$HOME/chromium.noindex}"
 [ "$(uname -m)" = arm64 ] || { echo "Drift is built on and for Apple silicon only (this Mac is $(uname -m))." >&2; exit 1; }
 ARCH=arm64
