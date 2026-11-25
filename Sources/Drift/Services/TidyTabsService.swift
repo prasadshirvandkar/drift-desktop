@@ -7,8 +7,8 @@ import FoundationModels
 
 /// Tidy Tabs on the Mac's own Apple Intelligence model (FoundationModels, macOS 26): free, and
 /// nothing leaves the Mac. Arc sent the same "id: title" list to its server (Arc Max). Without
-/// Apple Intelligence (an older macOS, a Mac that can't run it, or it is off) the Tidy button
-/// doesn't show at all. What the answer does to the sidebar is TidyTabs (DriftCore) and the store.
+/// Apple Intelligence, a model added by API key answers instead (TabGroupModel), else Drift's own
+/// topic rules. What the answer does to the sidebar is TidyTabs (DriftCore) and the store.
 @MainActor @Observable
 final class TidyTabsService {
     static let shared = TidyTabsService()
@@ -98,35 +98,37 @@ final class TidyTabsService {
         store.settings.tidyTabs && store.canTidy(sid)
     }
 
-    /// The Tidy button: the space's loose Today tabs into groups by Drift's topic and site rules
-    /// (TabAutoGroup, as new tabs are grouped), so a tab goes where a new one like it would. Apple
-    /// Intelligence, where it runs, is asked only when the rules find no group at all: asked about
-    /// the leftovers, it put a lone shop's tab in "Tech" and a local page in a site's group.
+    /// The Tidy button: the space's loose Today tabs into groups by the task or topic they serve,
+    /// as a model reads them (TabGroupModel: Apple Intelligence, else a provider by API key). Without
+    /// a model, or when it has no answer, by the topics Drift knows (TabAutoGroup), never by website.
     func tidy(_ sid: UUID, store: SidebarStore) {
         guard !store.tidyingSpaces.contains(sid) else { return }
         let loose = Array(store.looseTodayTabs(sid).prefix(TidyTabs.maximumTabs))
         guard !loose.isEmpty else { return }
         let groups = store.tabGroups(in: sid).map { $0.title ?? "" }
         let ids = loose.map(\.id)
-        let rules = TabAutoGroup.tidyProposals(urls: loose.map { $0.tab?.url ?? "" }, existingGroups: groups,
-                                               mode: store.settings.autoGroupTabs)
-        let placed = Set(rules.flatMap(\.tabs))
-        let rest = loose.indices.filter { !placed.contains($0) }
-        let tabs = rest.map { i in
-            TidyTabs.Tab(title: loose[i].displayTitle, host: loose[i].tab.flatMap { URL(string: $0.url)?.host() } ?? "")
+        let urls = loose.map { $0.tab?.url ?? "" }
+        let tabs = loose.map { t in
+            TidyTabs.Tab(title: t.displayTitle, host: t.tab.flatMap { URL(string: $0.url)?.host() } ?? "")
         }
-        let ask = modelAvailable && rules.isEmpty && tabs.count >= 2
-        let prompt = TidyTabs.prompt(tabs: tabs, existingGroups: groups + rules.map(\.name))
+        let source = TabGroupModel.source
+        let prompt = TidyTabs.prompt(tabs: tabs, existingGroups: groups)
         store.setTidying(sid, true)
         let started = Date()
         Task { @MainActor in
-            // The model numbers the leftover tabs from 0; they go back to their place in `loose`.
-            let answer = ask ? await Self.ask(prompt) : nil
-            let asked = (answer ?? []).map { p in TidyTabs.Proposal(name: p.name, tabs: p.tabs.compactMap { rest.indices.contains($0) ? rest[$0] : nil }) }
-            let proposals = rules + asked
+            var answer: [TidyTabs.Proposal]?
+            if tabs.count >= 2 {
+                switch source {
+                case .apple: answer = await Self.ask(prompt)
+                case .provider(let p): answer = await TabGroupModel.tidyByProvider(p, prompt: prompt)
+                case .none: answer = nil
+                }
+            }
+            let byModel = !(answer ?? []).isEmpty
+            let proposals = byModel ? answer! : TabAutoGroup.tidyProposals(urls: urls, existingGroups: groups)
             // Counts and time only: tab titles stay out of the log (it goes into diagnostics).
-            DriftLog.note(String(format: "Tidy Tabs: %d tabs, %d groups by rules, %d by the model in %.1f s", loose.count, rules.count,
-                               ask ? (answer?.count ?? -1) : 0, Date().timeIntervalSince(started)))
+            DriftLog.note(String(format: "Tidy Tabs: %d tabs, %d groups %@ in %.1f s", loose.count, proposals.count,
+                                 byModel ? "by the model" : "by topic", Date().timeIntervalSince(started)))
             // The squiggle runs at least one full swing of the broom, so a quick answer doesn't flash.
             let wait = SidebarTidyMetrics.minimumRun - Date().timeIntervalSince(started)
             if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
@@ -163,20 +165,21 @@ final class TidyTabsService {
 
     static let fakeModel = ProcessInfo.processInfo.environment["DRIFT_TIDY_FAKE_MODEL"] == "1"
 
-    /// Groups tabs by site, named after it, after a model-like pause: enough to drive the UI in a
-    /// test copy on a Mac without Apple Intelligence.
+    /// Groups tabs by the topic Drift knows for their site, after a model-like pause: enough to
+    /// drive the UI in a test copy on a Mac without Apple Intelligence.
     private static func fakeAnswer(_ prompt: String) async -> [TidyTabs.Proposal] {
         try? await Task.sleep(for: .seconds(1.6))
-        var bySite: [String: [Int]] = [:]
+        var byTopic: [String: [Int]] = [:]
         var order: [String] = []
         for line in prompt.split(separator: "\n") {
             guard let colon = line.firstIndex(of: ":"), let id = Int(line[..<colon]),
                   let open = line.lastIndex(of: "("), line.hasSuffix(")") else { continue }
-            let site = String(line[line.index(after: open)..<line.index(before: line.endIndex)])
-            if bySite[site] == nil { order.append(site) }
-            bySite[site, default: []].append(id)
+            let host = String(line[line.index(after: open)..<line.index(before: line.endIndex)])
+            guard let topic = TabAutoGroup.topic(host: host, url: "https://\(host)/") else { continue }
+            if byTopic[topic] == nil { order.append(topic) }
+            byTopic[topic, default: []].append(id)
         }
-        return order.map { TidyTabs.Proposal(name: $0.replacingOccurrences(of: "www.", with: ""), tabs: bySite[$0] ?? []) }
+        return order.map { TidyTabs.Proposal(name: $0, tabs: byTopic[$0] ?? []) }
     }
 }
 

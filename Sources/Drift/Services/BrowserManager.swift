@@ -1609,7 +1609,8 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         let tab = store.createTab(url: url, in: sourceSpace, select: !background,
                                   parent: parentIndex != nil ? source.flatMap { store.item($0)?.parentID } : nil,
                                   index: parentIndex, window: windowID, referrer: source)
-        store.autoGroup(tab.id)
+        // Settings ▸ Tabs ▸ "Group new tabs": a link opened from a page groups with its tab.
+        store.autoGroup(tab.id, url: url, openedFrom: source)
         if background {
             store.markUnread(tab.id, true)
             ensureRuntime(for: tab.id)  // load it so the title and favicon fill in

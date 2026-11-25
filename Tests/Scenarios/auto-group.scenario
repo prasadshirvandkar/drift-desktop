@@ -1,53 +1,47 @@
-# Settings ▸ Tabs ▸ "Group new tabs": tabs opened from links join a Today group by topic once two
-# share one, where the first of them was; a lone tab stays loose and a third of the topic joins
-# the group. (Links open right below the tab they came from, so the newest is highest.)
-# Eleven background tabs each cost a ~95 ms page creation, past the default ten stalls.
+# Settings ▸ Tabs ▸ "Group new tabs" (TabAutoGroup). Off by default: links stay loose. With "Links
+# opened from a page", a link opened in a new tab groups with the tab it came from, where that tab
+# was, under a name for what they're about; a second link from the group joins it. Never by
+# website: Tidy (beside Clear) sorts the loose tabs by what they're for (here the test copy's
+# stand-in model, by topic), and two pages of one unknown site stay loose.
+# (Links open right below the tab they came from.)
 budget stalls50=20
+env DRIFT_TIDY_FAKE_MODEL=1
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
 arg --host-resolver-rules=MAP * ~NOTFOUND
 drift://open?url=${PAGE}?n=start
 wait 1
 drift://debug?openLink=https://www.theverge.com/a
-drift://debug?openLink=https://www.etsy.com/listing/1
-drift://debug?todayTree=one
-expect-log today one: 127\.0\.0\.1 www\.etsy\.com www\.theverge\.com$
+drift://debug?todayTree=off
+expect-log today off: 127\.0\.0\.1 www\.theverge\.com$
+# A link from the open, loose tab: the two make a group where it was.
+drift://debug?autoGroupTabs=links
 drift://debug?openLink=https://techcrunch.com/b
-drift://debug?todayTree=two
-expect-log today two: 127\.0\.0\.1 www\.etsy\.com Tech\[www\.theverge\.com,techcrunch\.com\]$
+drift://debug?todayTree=links
+expect-log today links: [^ []+( [^ []+)*\[127\.0\.0\.1,techcrunch\.com\] www\.theverge\.com$
+# Another link from the grouped tab joins its group, right below it.
 drift://debug?openLink=https://arstechnica.com/c
-drift://debug?todayTree=three
-expect-log today three: 127\.0\.0\.1 www\.etsy\.com Tech\[www\.theverge\.com,techcrunch\.com,arstechnica\.com\]$
-# By site: two pages of one site group under its name.
-drift://debug?autoGroupTabs=site
-drift://debug?openLink=https://www.etsy.com/listing/2
-drift://debug?todayTree=site
-expect-log today site: .*Etsy\[www\.etsy\.com,www\.etsy\.com\]
-
-# Tidy groups the loose tabs by the same rules (here without Apple Intelligence's model): tabs
-# that share a topic make a group, one that matches a group joins it, a lone tab stays loose,
-# and the model (where it runs) is asked only about tabs the rules can't place: here two lone ones.
+drift://debug?todayTree=join
+expect-log today join: .*\[127\.0\.0\.1,arstechnica\.com,techcrunch\.com\] www\.theverge\.com$
+# Folded, the group hides all its tabs, the open one too (its header lights instead).
+drift://debug?toggleGroup=Dev
+wait 0.5
+drift://debug?sidebarRows=folded
+expect-log sidebar rows folded: .*> Dev \| www\.theverge\.com
+# Tidy: loose tabs by what they're for; one site's unrelated pages stay apart.
 drift://debug?autoGroupTabs=off
-drift://debug?openLink=https://www.nytimes.com/a
-drift://debug?openLink=https://www.reuters.com/b
-drift://debug?openLink=https://www.wired.com/c
-drift://debug?openLink=https://www.walmart.com/d
-drift://debug?autoGroupTabs=topic
+drift://open?url=https://www.nytimes.com/a
+drift://open?url=https://www.reuters.com/b
+drift://open?url=https://www.wired.com/c
+drift://open?url=https://www.walmart.com/d
+drift://open?url=https://blog.example.org/1
+drift://open?url=https://blog.example.org/2
+wait 1
 drift://debug?tidy=1
 wait 3
 drift://debug?todayTree=tidy
-expect-log today tidy: .*Tech\[www\.theverge\.com,techcrunch\.com,arstechnica\.com,www\.wired\.com\]
-expect-log today tidy: .*News\[www\.reuters\.com,www\.nytimes\.com\]
-expect-log today tidy: 127\.0\.0\.1 www\.walmart\.com
-expect-log Tidy Tabs: 5 tabs, 2 groups by rules, 0 by the model
-
-# A group folds and opens with a click on its header also while the open tab is outside it
-# (it didn't redraw then: only the open tab's peek told the rows). The open tab is the first page;
-# the first header is Etsy's, then Tech's.
-drift://debug?sidebarRows=open
-expect-log sidebar rows open: .*\| v Etsy \| [^|]+ \| [^|]+ \| v Tech \|
-drift://debug?clickRow=GroupHeaderRowView
-drift://debug?sidebarRows=folded
-expect-log sidebar rows folded: .*\| > Etsy \| v Tech \|
-drift://debug?clickRow=GroupHeaderRowView
-drift://debug?sidebarRows=reopened
-expect-log sidebar rows reopened: .*\| v Etsy \| [^|]+ \| [^|]+ \| v Tech \|
+expect-log today tidy: .*News\[(www\.nytimes\.com,www\.reuters\.com|www\.reuters\.com,www\.nytimes\.com)\]
+expect-log today tidy: .*Tech\[[^]]*www\.theverge\.com[^]]*\]
+expect-log today tidy: .*Tech\[[^]]*www\.wired\.com[^]]*\]
+expect-log today tidy: .*blog\.example\.org.*blog\.example\.org
+reject-log today tidy: .*\[[^]]*blog\.example\.org
+reject-log today tidy: .*Shopping\[

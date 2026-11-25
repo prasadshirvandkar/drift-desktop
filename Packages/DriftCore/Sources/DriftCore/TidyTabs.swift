@@ -5,9 +5,9 @@ import Foundation
 /// named group headers (Arc's `SidebarItemData.tabGroup`): the model only proposes names and members;
 /// everything here decides what the sidebar does with that answer. Arc 1.171, 4 Nov 2026.
 public enum TidyTabs {
-    /// Arc 1.171 (canAutoOrganizeTodayTabs, offline copy, 4 Nov 2026): Tidy shows once Today holds six
-    /// tabs, grouped ones included (five loose tabs: only Clear; two loose and six grouped: Tidy).
-    public static let minimumTabs = 6
+    /// Tidy shows beside Clear once two tabs are loose: grouping by hand whenever there's something
+    /// to group (Arc waited for six Today tabs, canAutoOrganizeTodayTabs).
+    public static let minimumLooseTabs = 2
     /// A model answer can't hold a sidebar's worth of tabs: the on-device model reads ~4K tokens.
     public static let maximumTabs = 60
     static let maximumTitleLength = 80
@@ -45,21 +45,81 @@ public enum TidyTabs {
         public var isEmpty: Bool { newGroups.isEmpty && joins.isEmpty }
     }
 
-    /// Whether the divider offers Tidy: Today holds enough tabs, one of them loose, and a loose tab
-    /// came in since the last run (`tidied`: Today's tabs then). Arc hid the button after a run, even
-    /// one that grouped nothing, and a second click on that spot did nothing.
-    public static func offers<ID: Hashable>(todayTabs: Int, looseTabs: [ID], tidied: Set<ID>?) -> Bool {
-        guard todayTabs >= minimumTabs, !looseTabs.isEmpty else { return false }
+    /// Whether the divider offers Tidy: two tabs are loose, and a loose tab came in since the last
+    /// run (`tidied`: Today's tabs then). Arc hid the button after a run, even one that grouped
+    /// nothing, and a second click on that spot did nothing.
+    public static func offers<ID: Hashable>(looseTabs: [ID], tidied: Set<ID>?) -> Bool {
+        guard looseTabs.count >= minimumLooseTabs else { return false }
         guard let tidied else { return true }
         return looseTabs.contains { !tidied.contains($0) }
     }
 
+    /// What a good group is, shared by Tidy and by naming a group (`namingInstructions`).
+    public static let grouping = """
+    Group tabs by the task or topic they serve: what each page is about and what the person is doing \
+    with it, never just which website it is on. Tabs from one website stay apart unless their content \
+    or purpose is clearly related. For example: Capital One Travel, Expedia and Tripadvisor pages \
+    planning a vacation are "Travel"; Amazon, Walmart and Target pages comparing things to buy are \
+    "Shopping"; flights, hotels, restaurants and activities for one San Diego vacation are "San Diego \
+    Trip"; Google Maps, menus and reservation pages for dinner are "Dinner Plans"; Gmail, Google \
+    Calendar and a video-call link for the same meeting are "Project Kickoff"; documentation, API \
+    references and GitHub issues for one feature are "Feature Development"; articles and papers about \
+    climate change are "Climate Research"; job listings, career pages and application materials are \
+    "Job Search"; banking, credit-card and budgeting pages are "Monthly Budget"; recipes, groceries \
+    and meal planning for one dinner are "Dinner Recipes"; news articles about one event take a short \
+    name for that event. A name is one to three words in title case, with no emoji and no quotes, \
+    and never only a website's name.
+    """
+
     public static let instructions = """
     You sort a person's open browser tabs into groups, like tidying loose papers into labelled folders. \
-    Put tabs about the same topic, task or project in one group, even when they come from different websites. \
-    Make two to six groups and give each tab to exactly one group if it fits; a group needs at least two tabs. \
-    Name each group with the topic, not the website.
+    \(grouping) Make two to six groups and give each tab to at most one group; a group needs at least \
+    two tabs, and a tab that fits no group stays out of all of them.
     """
+
+    /// The same for a model with no structured answer (a provider's, by API key): it answers JSON.
+    public static let jsonInstructions = instructions + """
+     Answer with JSON only, nothing before or after it: {"groups": [{"name": "Travel", "tabs": [0, 2]}]}
+    """
+
+    /// A provider model's JSON answer as proposals; nil when there's none in it.
+    public static func proposals(fromJSON text: String) -> [Proposal]? {
+        guard let start = text.firstIndex(of: "{"), let end = text.lastIndex(of: "}"), start < end,
+              let data = String(text[start...end]).data(using: .utf8),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let groups = json["groups"] as? [[String: Any]] else { return nil }
+        return groups.compactMap { g in
+            guard let name = g["name"] as? String else { return nil }
+            let tabs = (g["tabs"] as? [Any] ?? []).compactMap { ($0 as? Int) ?? ($0 as? String).flatMap(Int.init) }
+            return Proposal(name: name, tabs: tabs)
+        }
+    }
+
+    /// Naming one group: the model answers with its name alone.
+    public static let namingInstructions = """
+    You name a group of a person's open browser tabs, like labelling a folder. \(grouping) \
+    Answer with the name alone.
+    """
+
+    /// The tabs to name, as 'title (site)' lines.
+    public static func namingPrompt(tabs: [Tab]) -> String {
+        (["Name a group of these tabs:"] + tabs.prefix(12).map { t in
+            let title = clip(t.title.isEmpty ? t.host : t.title, maximumTitleLength)
+            return t.host.isEmpty ? "- \(title)" : "- \(title) (\(t.host))"
+        }).joined(separator: "\n")
+    }
+
+    /// A model's name made fit for a header: its first line, quotes and a trailing full stop off,
+    /// three words at most, capped; nil when nothing is left.
+    public static func cleanName(_ answer: String) -> String? {
+        let line = answer.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+        var name = line.trimmingCharacters(in: .whitespaces)
+        if let colon = name.range(of: ":"), name.lowercased().hasPrefix("name") { name = String(name[colon.upperBound...]) }
+        name = name.trimmingCharacters(in: CharacterSet(charactersIn: "\"'“”‘’*`.").union(.whitespaces))
+        let words = name.split(whereSeparator: \.isWhitespace).prefix(3)
+        let out = clip(words.joined(separator: " "), maximumNameLength)
+        return out.isEmpty ? nil : out
+    }
 
     /// The request: Arc's "Here are my tabs, in the format 'id: title':", plus the site, and the
     /// groups Today already has so new tabs can join them (Arc does that on a second Tidy).

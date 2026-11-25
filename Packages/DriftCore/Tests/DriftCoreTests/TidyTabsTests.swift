@@ -4,18 +4,31 @@ import Testing
 
 /// Arc's Tidy Tabs with the Mac's own model: what the sidebar makes of the model's answer.
 struct TidyTabsTests {
-    @Test func offeredFromSixTodayTabsUntilTidied() {
+    @Test func offeredFromTwoLooseTabsUntilTidied() {
         let six = ["a", "b", "c", "d", "e", "f"]
-        #expect(TidyTabs.offers(todayTabs: 6, looseTabs: six, tidied: nil))
-        #expect(!TidyTabs.offers(todayTabs: 5, looseTabs: Array(six.prefix(5)), tidied: nil))
-        // Grouped tabs count (Arc: two loose and six grouped offered Tidy); nothing loose, nothing to do.
-        #expect(TidyTabs.offers(todayTabs: 8, looseTabs: ["a", "b"], tidied: nil))
-        #expect(!TidyTabs.offers(todayTabs: 8, looseTabs: [String](), tidied: nil))
+        #expect(TidyTabs.offers(looseTabs: ["a", "b"], tidied: nil))
+        // One loose tab has nothing to group with.
+        #expect(!TidyTabs.offers(looseTabs: ["a"], tidied: nil))
+        #expect(!TidyTabs.offers(looseTabs: [String](), tidied: nil))
         // After a run (even one that grouped nothing) the tabs it saw don't bring it back…
-        #expect(!TidyTabs.offers(todayTabs: 6, looseTabs: six.reversed(), tidied: Set(six)))
-        #expect(!TidyTabs.offers(todayTabs: 6, looseTabs: ["a"], tidied: Set(six)))
+        #expect(!TidyTabs.offers(looseTabs: six.reversed(), tidied: Set(six)))
         // …a new tab does.
-        #expect(TidyTabs.offers(todayTabs: 7, looseTabs: ["a", "g"], tidied: Set(six)))
+        #expect(TidyTabs.offers(looseTabs: ["a", "g"], tidied: Set(six)))
+    }
+
+    /// A provider model's JSON answer, with words around it, as proposals.
+    @Test func jsonAnswersBecomeProposals() {
+        let p = TidyTabs.proposals(fromJSON: "Sure! {\"groups\": [{\"name\": \"Travel\", \"tabs\": [0, \"2\"]}]} Done.")
+        #expect(p == [.init(name: "Travel", tabs: [0, 2])])
+        #expect(TidyTabs.proposals(fromJSON: "no json here") == nil)
+    }
+
+    /// A model's group name, trimmed to a header's few words.
+    @Test func namesAreCleaned() {
+        #expect(TidyTabs.cleanName("\"San Diego Trip\".") == "San Diego Trip")
+        #expect(TidyTabs.cleanName("Name: Dinner Plans\nBecause…") == "Dinner Plans")
+        #expect(TidyTabs.cleanName("A very long name for a group") == "A very long")
+        #expect(TidyTabs.cleanName("  ") == nil)
     }
 
     @Test func promptListsTabsWithIdsAndExistingGroups() {

@@ -45,11 +45,10 @@ struct TabsPane: View {
                                   enabled: Self.glassAvailable)
                 SettingsCardDivider()
                 SettingsPlainRow("Group new tabs",
-                                 detail: "A tab you open from a link or the command bar joins a group with tabs like it in Today, once two share a topic (Shopping, Tech, Finance…) or a site. Click a group to fold it.",
+                                 detail: "A link you open in a new tab (Open Link in New Tab, or ⌘-click) groups with the page it came from, named for what they’re about. Tabs are never grouped just because they share a website. Tidy, beside Clear, groups the rest by hand. " + TabGroupModel.explanation,
                                  trailing: {
                     Picker("Group new tabs", selection: $store.settings.autoGroupTabs) {
-                        Text("By topic").tag(TabAutoGroup.Mode.topic)
-                        Text("By site").tag(TabAutoGroup.Mode.site)
+                        Text("Links opened from a page").tag(TabAutoGroup.Mode.links)
                         Divider()
                         Text("Off").tag(TabAutoGroup.Mode.off)
                     }

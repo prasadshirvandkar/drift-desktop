@@ -1,72 +1,56 @@
 import Foundation
 
-/// Drift's own: a tab opened from a link or the command bar joins a Today tab group with the tabs
-/// like it, by topic (Shopping, Tech, Finance…) or by site. A group appears once two loose tabs
-/// share one, never around a lone tab, and a tab already in a group (a link opened from a grouped
-/// tab) stays where it is. The groups are ordinary tab groups: they fold, rename and ungroup.
+/// Drift's own: Settings ▸ Tabs ▸ "Group new tabs". Off by default. With "Links opened from a
+/// page", a link opened in a new tab (Open Link in New Tab, ⌘-click) groups with the tab it came
+/// from: into that tab's group, or a new group of the two, named for what they're about (a model
+/// names it once the page has loaded; `fallbackName` until then, or without one). Tabs are never
+/// grouped just because they share a website. The groups are ordinary tab groups: they fold,
+/// rename and ungroup.
 public enum TabAutoGroup {
     public enum Mode: String, Codable, CaseIterable, Sendable {
         case off
-        /// The page's topic when Drift knows it, else its site.
-        case topic
-        /// The page's site only (theverge.com, github.com…).
-        case site
-    }
+        /// A link opened in a new tab from a page groups with that page's tab.
+        case links
 
-    /// The group a page belongs in under `mode`, by name; nil for pages that join none (Drift's
-    /// own pages, a blank tab, a search results page in topic mode with no topic).
-    public static func groupName(for url: String, mode: Mode) -> String? {
-        guard mode != .off, let host = host(of: url) else { return nil }
-        if mode == .topic, let topic = topic(host: host, url: url) { return topic }
-        return siteName(host: host)
-    }
-
-    // MARK: Where the new tab goes
-
-    public struct Tab: Equatable, Sendable {
-        public let id: UUID
-        public let url: String
-        public init(id: UUID, url: String) {
-            self.id = id
-            self.url = url
+        /// "topic" and "site", the modes before, group by website: they read as Off.
+        public init(from decoder: Decoder) throws {
+            self = Mode(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .off
         }
     }
 
-    public struct Group: Equatable, Sendable {
-        public let id: UUID
-        public let name: String
-        public init(id: UUID, name: String) {
-            self.id = id
-            self.name = name
+    /// A short name for tabs until a model names them, or without one: the topic they share when
+    /// Drift knows it (Shopping, Travel…), else the first words of the first tab's title, its
+    /// site's name left off ("Kerning – Wikipedia" → "Kerning"). Never just a website's name.
+    public static func fallbackName(titles: [String], urls: [String]) -> String {
+        let topics = urls.compactMap { u in host(of: u).flatMap { topic(host: $0, url: u) } }
+        if let first = topics.first, topics.count == urls.count, topics.allSatisfy({ $0 == first }) { return first }
+        for title in titles {
+            let words = cleanTitle(title).split(whereSeparator: \.isWhitespace).prefix(3)
+            // A title that is only an address (a page still loading shows its host) names a site.
+            if words.count == 1, let w = words.first, w.contains("."), !w.hasSuffix(".") { continue }
+            if !words.isEmpty { return words.joined(separator: " ") }
         }
+        return topics.first ?? "Related"
     }
 
-    public enum Placement: Equatable, Sendable {
-        /// Into this existing group.
-        case join(UUID)
-        /// A new group of this name holding these loose tabs (in Today order) and the new one.
-        case create(name: String, with: [UUID])
+    /// A page title without its site: the part before " - ", " | ", " – " or " — ".
+    static func cleanTitle(_ title: String) -> String {
+        var t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        for sep in [" | ", " – ", " — ", " - ", " · "] {
+            if let r = t.range(of: sep) { t = String(t[..<r.lowerBound]) }
+        }
+        return t.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
     }
 
-    /// Where `tab`, just opened loose in Today, goes: into the group named for it, else into a new
-    /// one with the loose tabs that share its name. Nil leaves it alone.
-    public static func placement(of tab: Tab, groups: [Group], loose: [Tab], mode: Mode) -> Placement? {
-        guard let name = groupName(for: tab.url, mode: mode) else { return nil }
-        if let g = groups.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) { return .join(g.id) }
-        let mates = loose.filter { $0.id != tab.id && groupName(for: $0.url, mode: mode) == name }.map(\.id)
-        return mates.isEmpty ? nil : .create(name: name, with: mates)
-    }
-
-    /// Tidy without Apple Intelligence, or when it has no answer: the loose tabs (`urls`, in
-    /// prompt order) by topic or site, as Tidy's proposals. A name shared by two tabs, or already
-    /// a group's, makes a proposal (TidyTabs.plan joins those to the group); lone tabs stay loose.
-    public static func tidyProposals(urls: [String], existingGroups: [String], mode: Mode) -> [TidyTabs.Proposal] {
-        let mode: Mode = mode == .off ? .topic : mode
+    /// Tidy without a model: the loose tabs (`urls`, in prompt order) by the topics Drift knows
+    /// (Shopping, Travel, News…), never by website alone. A topic shared by two tabs, or already a
+    /// group's, makes a proposal (TidyTabs.plan joins those to the group); the rest stay loose.
+    public static func tidyProposals(urls: [String], existingGroups: [String]) -> [TidyTabs.Proposal] {
         let existing = Set(existingGroups.map { $0.lowercased() })
         var order: [String] = []
         var members: [String: [Int]] = [:]
         for (i, url) in urls.enumerated() {
-            guard let name = groupName(for: url, mode: mode) else { continue }
+            guard let h = host(of: url), let name = topic(host: h, url: url) else { continue }
             if members[name] == nil { order.append(name) }
             members[name, default: []].append(i)
         }

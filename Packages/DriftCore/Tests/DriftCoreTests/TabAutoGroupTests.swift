@@ -2,54 +2,45 @@ import DriftCore
 import Foundation
 import Testing
 
-/// New tabs join a Today group by topic or by site (TabAutoGroup).
+/// Settings ▸ Tabs ▸ "Group new tabs" (TabAutoGroup): off by default; links opened from a page
+/// group with it, named for what they're about, never for their website alone.
 struct TabAutoGroupTests {
+    /// "topic" and "site", the modes before, grouped by website: they read as Off now.
+    @Test func earlierModesReadAsOff() throws {
+        for raw in ["topic", "site", "off"] {
+            let mode = try JSONDecoder().decode(TabAutoGroup.Mode.self, from: Data("\"\(raw)\"".utf8))
+            #expect(mode == .off)
+        }
+        #expect(try JSONDecoder().decode(TabAutoGroup.Mode.self, from: Data("\"links\"".utf8)) == .links)
+    }
+
+    /// Until a model names a group: the topic its tabs share, else the first tab's title without
+    /// its site, never the site's name.
+    @Test func fallbackNames() {
+        #expect(TabAutoGroup.fallbackName(titles: ["", ""], urls: ["https://www.amazon.com/a", "https://www.walmart.com/b"]) == "Shopping")
+        #expect(TabAutoGroup.fallbackName(titles: ["Kerning – Wikipedia", "Tracking"],
+                                          urls: ["https://en.wikipedia.org/wiki/Kerning", "https://example.com/t"]) == "Kerning")
+        #expect(TabAutoGroup.fallbackName(titles: ["The Long History of Type | Example"], urls: ["https://example.com/"]) == "The Long History")
+        #expect(TabAutoGroup.fallbackName(titles: [""], urls: ["https://example.com/"]) == "Related")
+        // A page still loading shows its address as its title: that names a site, so it's skipped.
+        #expect(TabAutoGroup.fallbackName(titles: ["127.0.0.1", "techcrunch.com"],
+                                          urls: ["http://127.0.0.1/", "https://techcrunch.com/b"]) == "Dev")
+    }
+
+    /// Topics still come from the sites Drift knows, for the fallback name and Tidy without a model.
     @Test func topicsComeFromTheSite() {
-        #expect(TabAutoGroup.groupName(for: "https://www.theverge.com/tech/123", mode: .topic) == "Tech")
-        #expect(TabAutoGroup.groupName(for: "https://www.amazon.com/dp/B0", mode: .topic) == "Shopping")
-        #expect(TabAutoGroup.groupName(for: "https://finance.yahoo.com/quote/AAPL", mode: .topic) == "Finance")
-        #expect(TabAutoGroup.groupName(for: "https://github.com/apple/swift", mode: .topic) == "Dev")
-        #expect(TabAutoGroup.groupName(for: "https://m.youtube.com/watch?v=1", mode: .topic) == "Video")
-        #expect(TabAutoGroup.groupName(for: "https://news.bbc.co.uk/world", mode: .topic) == "News")
-    }
-
-    @Test func anUnknownSiteFallsBackToItsSiteOrItsAddressWords() {
-        #expect(TabAutoGroup.groupName(for: "https://blog.example.com/post", mode: .topic) == "Example")
-        #expect(TabAutoGroup.groupName(for: "https://example.com/cart", mode: .topic) == "Shopping")
-    }
-
-    @Test func siteModeGroupsBySiteWithItsUsualName() {
-        #expect(TabAutoGroup.groupName(for: "https://www.theverge.com/a", mode: .site) == "The Verge")
-        #expect(TabAutoGroup.groupName(for: "https://shop.example.co.uk/a", mode: .site) == "Example")
+        #expect(TabAutoGroup.topic(host: "www.theverge.com", url: "https://www.theverge.com/tech/123") == "Tech")
+        #expect(TabAutoGroup.topic(host: "finance.yahoo.com", url: "https://finance.yahoo.com/quote/AAPL") == "Finance")
+        #expect(TabAutoGroup.topic(host: "example.com", url: "https://example.com/cart") == "Shopping")
+        #expect(TabAutoGroup.topic(host: "blog.example.com", url: "https://blog.example.com/post") == nil)
         #expect(TabAutoGroup.site(host: "news.bbc.co.uk") == "bbc.co.uk")
     }
 
-    @Test func drift_sOwnPagesAndOtherSchemesJoinNothing() {
-        #expect(TabAutoGroup.groupName(for: "https://notes.drift/", mode: .topic) == nil)
-        #expect(TabAutoGroup.groupName(for: "chrome://settings", mode: .topic) == nil)
-        #expect(TabAutoGroup.groupName(for: "", mode: .topic) == nil)
-        #expect(TabAutoGroup.groupName(for: "https://www.theverge.com", mode: .off) == nil)
-    }
-
-    @Test func aTabJoinsTheGroupNamedForIt() {
-        let group = UUID(), tab = TabAutoGroup.Tab(id: UUID(), url: "https://techcrunch.com/x")
-        let placement = TabAutoGroup.placement(of: tab, groups: [.init(id: group, name: "tech")], loose: [], mode: .topic)
-        #expect(placement == .join(group))
-    }
-
-    @Test func twoLooseTabsOfOneTopicMakeAGroupButALoneTabStaysLoose() {
-        let verge = TabAutoGroup.Tab(id: UUID(), url: "https://www.theverge.com/a")
-        let shop = TabAutoGroup.Tab(id: UUID(), url: "https://www.etsy.com/a")
-        let tab = TabAutoGroup.Tab(id: UUID(), url: "https://arstechnica.com/b")
-        #expect(TabAutoGroup.placement(of: tab, groups: [], loose: [verge, shop, tab], mode: .topic)
-                == .create(name: "Tech", with: [verge.id]))
-        #expect(TabAutoGroup.placement(of: tab, groups: [], loose: [shop, tab], mode: .topic) == nil)
-    }
-
-    @Test func tidyGroupsTabsThatShareATopicAndJoinsExistingGroups() {
+    /// Tidy without a model groups by topic only: two pages of one unknown site stay loose.
+    @Test func tidyWithoutAModelNeverGroupsBySite() {
         let urls = ["https://www.theverge.com/a", "https://www.etsy.com/1", "https://techcrunch.com/b",
-                    "https://nytimes.com/c", "https://example.com/"]
-        let proposals = TabAutoGroup.tidyProposals(urls: urls, existingGroups: ["news"], mode: .topic)
+                    "https://nytimes.com/c", "https://example.com/1", "https://example.com/2"]
+        let proposals = TabAutoGroup.tidyProposals(urls: urls, existingGroups: ["news"])
         #expect(proposals == [.init(name: "Tech", tabs: [0, 2]), .init(name: "News", tabs: [3])])
         let plan = TidyTabs.plan(proposals, tabCount: urls.count, existingGroups: ["news"])
         #expect(plan.newGroups.map(\.name) == ["Tech"] && plan.joins == [0: [3]])

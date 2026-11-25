@@ -265,6 +265,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }) { [weak self] _ in
             DispatchQueue.main.async { for m in self?.mainWindows ?? [] { m.browsers.applySiteAppearanceEverywhere() } }
         }
+        // A group made from a link gets a model's name once its page has loaded (TabGroupNaming).
+        TabGroupNaming.start(store: store)
         // Settings ▸ Tabs ▸ "Tab colour": every open tab's colour again (SiteColor).
         observeChanges(of: { [store] in store.settings.siteColorSource }) { [weak self] _ in
             DispatchQueue.main.async { for m in self?.mainWindows ?? [] { m.browsers.applySiteColorEverywhere() } }

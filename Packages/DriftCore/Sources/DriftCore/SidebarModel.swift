@@ -628,7 +628,7 @@ public struct AppSettings: Codable, Equatable {
     public var pinnedTabsAsIcons: Bool = false
     /// Drift's own: a tab opened from a link or the command bar joins a Today tab group with the
     /// tabs like it, by topic or by site (TabAutoGroup). Off leaves new tabs loose.
-    public var autoGroupTabs: TabAutoGroup.Mode = .topic
+    public var autoGroupTabs: TabAutoGroup.Mode = .off
     /// Arc's showSpaceHeaderOnSingleUnnamedSpaces: with only one space, its header (and the
     /// dock's lone space icon) can be hidden, for people who don't use spaces.
     public var showSpaceHeaderOnSingleSpace: Bool = true
@@ -886,7 +886,7 @@ extension AppSettings {
         sidebarIconRail = try c.decodeIfPresent(Bool.self, forKey: .sidebarIconRail) ?? false
         horizontalTabs = try c.decodeIfPresent(Bool.self, forKey: .horizontalTabs) ?? false
         pinnedTabsAsIcons = try c.decodeIfPresent(Bool.self, forKey: .pinnedTabsAsIcons) ?? false
-        autoGroupTabs = (try? c.decodeIfPresent(TabAutoGroup.Mode.self, forKey: .autoGroupTabs)) ?? .topic
+        autoGroupTabs = (try? c.decodeIfPresent(TabAutoGroup.Mode.self, forKey: .autoGroupTabs)) ?? .off
         showSpaceHeaderOnSingleSpace = try c.decodeIfPresent(Bool.self, forKey: .showSpaceHeaderOnSingleSpace) ?? true
         sharedFavorites = try c.decodeIfPresent(Bool.self, forKey: .sharedFavorites) ?? false
         edgeToEdgeContent = try c.decodeIfPresent(Bool.self, forKey: .edgeToEdgeContent) ?? false

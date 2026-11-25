@@ -253,7 +253,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                 let expanded = store.isExpanded(item.id)
                 let name = item.title ?? "Untitled"
                 let groupTabs = store.tabs(under: item.id)
-                let previews: [GroupHeaderRowModel.PreviewIcon] = expanded ? [] : groupTabs.prefix(3).map { t in
+                let first = groupTabs.first.map { t -> GroupHeaderRowModel.PreviewIcon in
                     let (img, flip) = icon(t.tab?.iconKey)
                     return GroupHeaderRowModel.PreviewIcon(image: img, flip: flip)
                 }
@@ -261,18 +261,15 @@ final class SpaceListView: NSView, NSDraggingSource {
                 row.content = .groupHeader(GroupHeaderRowModel(
                     id: item.id, title: name,
                     color: color, collapsed: !expanded,
-                    symbol: item.folderSymbol, tabCount: groupTabs.count, previews: previews))
+                    symbol: item.folderSymbol, tabCount: groupTabs.count, icon: first,
+                    holdsOpenTab: groupTabs.contains { store.isSelected($0.id, window: window) }))
                 out.append(row)
                 let kids = item.children
-                // Its tabs one level in, as a folder's; closed, only the open tab stays in sight.
+                // Its tabs one level in, as a folder's; closed, none, the open one too: the group
+                // folds away completely, its header lit where the open tab went.
                 if expanded {
                     for c in store.children(of: item.id) {
                         add(c, depth: depth + 1, pinned: pinned, parent: item.id, index: kids.firstIndex(of: c.id) ?? 0)
-                    }
-                } else {
-                    for t in store.peekedTabs(in: item.id) {
-                        let index = kids.firstIndex(of: t.id) ?? 0
-                        add(t, depth: depth + 1, pinned: pinned, parent: item.id, index: index, peeked: true)
                     }
                 }
             } else if item.isFolder {
@@ -670,12 +667,33 @@ final class SpaceListView: NSView, NSDraggingSource {
                 CATransaction.commit()
                 document.layer?.addSublayer(layer)
                 groupCards[card.id] = layer
+                // A group made while the list shows (a link, Tidy): its card fades and grows in
+                // around its tabs as they slide under the header. Reduce Motion: it only fades.
+                if synced { Self.animateCardIn(layer) }
             }
             layer.backgroundColor = style.fill.cgColor
             layer.borderColor = style.border.cgColor
             if layer.frame != card.frame { layer.frame = card.frame }
         }
         CATransaction.commit()
+    }
+
+    private static func animateCardIn(_ layer: CALayer) {
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0
+        fade.toValue = 1
+        var parts: [CAAnimation] = [fade]
+        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            let grow = CABasicAnimation(keyPath: "transform.scale")
+            grow.fromValue = 0.94
+            grow.toValue = 1
+            parts.append(grow)
+        }
+        let group = CAAnimationGroup()
+        group.animations = parts
+        group.duration = 0.32
+        group.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
+        layer.add(group, forKey: "cardIn")
     }
 
     private func updateDropChrome() {

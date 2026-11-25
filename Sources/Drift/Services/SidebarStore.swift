@@ -1460,40 +1460,39 @@ final class SidebarStore {
         return group
     }
 
-    /// Settings ▸ Tabs ▸ "Group new tabs" (TabAutoGroup): `id`, a tab just opened from a link or
-    /// the command bar, joins the Today group named for its topic or site, or makes one with the
-    /// loose Today tabs that share it, where the first of them was. A tab already in a group, a
-    /// pinned one, a split's, or one in an incognito or Blank Window stays where it is.
+    /// Settings ▸ Tabs ▸ "Group new tabs" (TabAutoGroup), "Links opened from a page": `id`, a tab
+    /// just opened from `openedFrom`'s page (Open Link in New Tab, ⌘-click), groups with it. Opened
+    /// from a tab in a group, it is already in that group, right below it. Opened from a loose
+    /// Today tab, the two make a new group where that tab was, under a name for what they're about
+    /// until a model names it (TabGroupNaming). Off, or a tab from the command bar or a pinned tab,
+    /// or one in an incognito or Blank Window: nothing happens. Never grouped by website.
     /// `url` is the page it is about to load, for an empty tab the address hasn't reached yet.
-    func autoGroup(_ id: UUID, url: String? = nil) {
-        let mode = settings.autoGroupTabs
-        guard mode != .off, let tab = items[id], tab.isTab, let url = url ?? tab.tab?.url,
-              let sid = spaceID(ofItem: id), !isStandalone(space: sid), let space = spaces[sid],
-              tab.parentID == space.todayContainerID else { return }
-        let today = children(of: space.todayContainerID)
-        let groups = today.filter(\.isTabGroup).map { TabAutoGroup.Group(id: $0.id, name: $0.title ?? "") }
-        let loose = today.compactMap { t in t.isTab ? t.tab.map { TabAutoGroup.Tab(id: t.id, url: $0.url) } : nil }
-        switch TabAutoGroup.placement(of: .init(id: id, url: url), groups: groups, loose: loose, mode: mode) {
-        case .join(let group)?:
-            moveItem(id, to: group, index: nil)
-        case .create(let name, let mates)?:
-            // Made as Tidy makes its groups: filled before the store is touched, which drops an
-            // empty group (pruneEmptyGroups).
-            let tabs = mates + [id]
-            let hosts = tabs.compactMap { items[$0]?.tab?.url }.compactMap { LittleAddress.host(of: $0) }
-            var group = SidebarItem.tabGroup(name, parent: space.todayContainerID, color: GroupTone.color(name: name, hosts: hosts))
-            group.createdAt = clock.now
-            items[group.id] = group
-            guard var t = items[space.todayContainerID] else { return }
-            let at = t.children.firstIndex { $0 == mates.first } ?? t.children.count
-            t.children.insert(group.id, at: at)
-            items[space.todayContainerID] = t
-            moveItems(tabs, to: group.id, index: nil)
-            touch()
-        case nil:
-            break
-        }
+    func autoGroup(_ id: UUID, url: String? = nil, openedFrom: UUID? = nil) {
+        guard settings.autoGroupTabs == .links, let source = openedFrom, source != id,
+              let tab = items[id], tab.isTab, let opener = items[source], opener.isTab,
+              let sid = spaceID(ofItem: id), !isStandalone(space: sid), !isIncognito(space: sid), let space = spaces[sid],
+              tab.parentID == space.todayContainerID, opener.parentID == space.todayContainerID else { return }
+        let url = url ?? tab.tab?.url ?? ""
+        let members = [source, id]
+        let urls = [opener.tab?.url ?? "", url]
+        let name = TabAutoGroup.fallbackName(titles: [opener.displayTitle, tab.displayTitle], urls: urls)
+        let hosts = urls.compactMap { LittleAddress.host(of: $0) }
+        // Made as Tidy makes its groups: filled before the store is touched, which drops an empty
+        // group (pruneEmptyGroups).
+        var group = SidebarItem.tabGroup(name, parent: space.todayContainerID, color: GroupTone.color(name: name, hosts: hosts))
+        group.createdAt = clock.now
+        items[group.id] = group
+        guard var t = items[space.todayContainerID] else { return }
+        let at = t.children.firstIndex(of: source) ?? t.children.count
+        t.children.insert(group.id, at: at)
+        items[space.todayContainerID] = t
+        moveItems(members, to: group.id, index: nil)
+        touch()
+        onGroupMade?(group.id, name)
     }
+
+    /// A group just made from a link: named by a model once its pages have loaded (MainWindowController).
+    @ObservationIgnored var onGroupMade: ((UUID, String) -> Void)?
 
     /// Drop a tab onto another: both go into a new folder at the target's
     /// place. Folders only live in pinned sections, so a Today target puts
@@ -1786,9 +1785,8 @@ final class SidebarStore {
 
     /// Whether the divider offers Tidy now (the Apple Intelligence check is the caller's).
     func canTidy(_ sid: UUID) -> Bool {
-        guard let space = spaces[sid], !isIncognito(space: sid) else { return false }
-        return TidyTabs.offers(todayTabs: tabs(under: space.todayContainerID).count,
-                               looseTabs: looseTodayTabs(sid).map(\.id), tidied: tidiedTabs[sid])
+        guard spaces[sid] != nil, !isIncognito(space: sid) else { return false }
+        return TidyTabs.offers(looseTabs: looseTodayTabs(sid).map(\.id), tidied: tidiedTabs[sid])
     }
 
     func setTidying(_ sid: UUID, _ on: Bool) {

@@ -2410,6 +2410,8 @@ final class TidyButton: NSView {
         wantsLayer = true
         label.stringValue = "Tidy"
         label.sizeToFit()
+        // Which model sorts the tabs, and why when it isn't Apple Intelligence (TabGroupModel).
+        toolTip = "Group your Today tabs by what they’re for. " + TabGroupModel.explanation
         addSubview(label)
         broomMask.contents = BroomGlyph.image
         broom.mask = broomMask
@@ -2588,19 +2590,23 @@ struct GroupHeaderRowModel: Equatable {
     var collapsed: Bool
     var symbol: FolderSymbol? = nil
     var tabCount: Int = 0
-    var previews: [PreviewIcon] = []
+    /// Its first tab's icon, beside the title when the group has no symbol of its own.
+    var icon: PreviewIcon? = nil
+    /// The open tab is in it: folded, the header shows where it went.
+    var holdsOpenTab = false
 }
 
-/// Today's tab group header inside its tinted card: optional icon, title with inline chevron,
-/// and when collapsed up to three mini favicons plus the tab count. Hovered, it offers
-/// "Create Folder" and "Close tab group"; its menu has "Remove header".
+/// Today's tab group header inside its tinted card: its icon (the group's symbol, else its first
+/// tab's), the title with an inline chevron, and folded, how many tabs it holds. A folded group
+/// hides all its tabs, the open one too; then its header lights as an open tab's row does.
+/// Hovered, it offers "Create Folder" and "Close tab group"; its menu has "Remove header".
 final class GroupHeaderRowView: SidebarRowView {
     private(set) var model: GroupHeaderRowModel?
     private let iconView = NSImageView()
+    private let tabIcon = SidebarFaviconView(size: 16)
     private let titleLabel = NSTextField.sidebarLabel(size: 13, weight: .semibold)
     private let chevron = NSImageView()
     private let countLabel = NSTextField.sidebarLabel(size: 12, weight: .medium)
-    private var previewViews: [SidebarFaviconView] = []
     private var buttons: [SidebarGlyphButton] = []
 
     override init(key: SpaceListView.RowKey, list: SpaceListView, colors: SidebarColors) {
@@ -2610,6 +2616,8 @@ final class GroupHeaderRowView: SidebarRowView {
         iconView.isHidden = true
         chevron.imageScaling = .scaleProportionallyDown
         countLabel.isHidden = true
+        tabIcon.isHidden = true
+        addSubview(tabIcon)
         addSubview(iconView)
         addSubview(titleLabel)
         addSubview(chevron)
@@ -2628,28 +2636,24 @@ final class GroupHeaderRowView: SidebarRowView {
             iconView.image = symbol.image.withSymbolConfiguration(.init(pointSize: 13, weight: .medium))
             iconView.contentTintColor = style.headerText
             iconView.isHidden = false
+            tabIcon.isHidden = true
         } else {
             iconView.image = nil
             iconView.isHidden = true
+            if let icon = m.icon { tabIcon.show(icon.image, flip: icon.flip, colors: colors) }
+            tabIcon.isHidden = m.icon == nil
         }
         titleLabel.stringValue = m.title
         titleLabel.textColor = style.headerText
         chevron.image = SidebarSymbols.image(m.collapsed ? "chevron.down" : "chevron.up", size: 9, weight: .semibold)
         chevron.contentTintColor = style.headerText.withAlphaComponent(0.75)
 
-        if previewViews.count != m.previews.count {
-            previewViews.forEach { $0.removeFromSuperview() }
-            previewViews = m.previews.map { _ in SidebarFaviconView(size: 15) }
-            previewViews.forEach { addSubview($0) }
-        }
-        for (view, preview) in zip(previewViews, m.previews) {
-            view.show(preview.image, flip: preview.flip, colors: colors)
-        }
         countLabel.stringValue = "\(m.tabCount)"
         countLabel.textColor = style.headerText.withAlphaComponent(0.85)
         updateTrailingVisibility()
 
-        setAccessibilityLabel(m.collapsed ? "\(m.title), collapsed" : m.title)
+        setAccessibilityLabel(m.collapsed ? "\(m.title), collapsed, \(m.tabCount) tabs" : m.title)
+        refreshBackground()
         needsLayout = true
     }
 
@@ -2660,16 +2664,16 @@ final class GroupHeaderRowView: SidebarRowView {
         if let m = model { model = nil; apply(m) }
     }
 
-    /// Resting fill is drawn by the group card backdrop in SpaceListView.
+    /// Resting fill is drawn by the group card backdrop in SpaceListView; folded over the open
+    /// tab, the open row's fill.
     override func baseFill() -> NSColor {
+        if let m = model, m.collapsed, m.holdsOpenTab { return colors.selectedFill }
         guard isHovered else { return .clear }
         return colors.isDark ? NSColor.white.withAlphaComponent(0.06) : NSColor.black.withAlphaComponent(0.04)
     }
 
     private func updateTrailingVisibility() {
-        let showSummary = (model?.collapsed == true) && (model?.tabCount ?? 0) > 0 && !isHovered
-        countLabel.isHidden = !showSummary
-        for v in previewViews { v.isHidden = !showSummary }
+        countLabel.isHidden = !((model?.collapsed == true) && (model?.tabCount ?? 0) > 0 && !isHovered)
     }
 
     override func hoverChanged() {
@@ -2711,17 +2715,14 @@ final class GroupHeaderRowView: SidebarRowView {
             let ch = countLabel.intrinsicContentSize.height
             countLabel.frame = NSRect(x: right - cw - SidebarText.inset, y: (h - ch) / 2, width: cw + 2 * SidebarText.inset, height: ch)
             right = right - cw - 6
-            for v in previewViews.reversed() {
-                v.frame = NSRect(x: right - 15, y: (h - 15) / 2, width: 15, height: 15)
-                right -= 18
-            }
         }
 
+        // The icon sits on the row like a tab's, wholly inside it, beside the title.
         var x = DriftMetrics.rowLeading + 2
-        if !iconView.isHidden {
-            iconView.frame = NSRect(x: x, y: (h - 16) / 2, width: 16, height: 16)
-            x += 22
-        }
+        let icon = NSRect(x: x, y: (h - 16) / 2, width: 16, height: 16)
+        iconView.frame = icon
+        tabIcon.frame = icon
+        if !iconView.isHidden || !tabIcon.isHidden { x += 24 }
         let chevronW: CGFloat = 10
         let chevronGap: CGFloat = 5
         let maxTitleW = max(0, right - 8 - chevronW - chevronGap - x)
@@ -2733,7 +2734,7 @@ final class GroupHeaderRowView: SidebarRowView {
     }
 
     // As a folder's row (FolderRowView.click): a click opens or closes it, a drag or a press
-    // on its buttons doesn't, and a closed group keeps its open tab in sight.
+    // on its buttons doesn't. A closed group folds away all its tabs, the open one too.
     override func click(_ event: NSEvent, at point: NSPoint) {
         if buttons.contains(where: { $0.frame.contains(point) }) { return }
         guard let m = model, let list else { return }
