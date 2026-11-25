@@ -832,6 +832,10 @@ final class PageChatBubble: NSView {
     private var thoughtSeconds: Int?
     private var stepsOpen = false
     private var showsThought: Bool { entry.role == .assistant && thoughtSeconds != nil && !showsStatus && !entry.failed }
+    /// The passages the answer cited, listed under it once it's done.
+    private let sourcesList = PageChatSourcesView()
+    private var cited: [PageChatSourcesView.Item] = []
+    private var showsSources: Bool { showsCopy && !cited.isEmpty }
     private var showsSteps: Bool { entry.role == .assistant && !entry.steps.isEmpty && (!showsThought || stepsOpen) }
 
     var entry = PageChatEntry(role: .user, text: "") { didSet { if entry != oldValue { render(from: oldValue) } } }
@@ -874,6 +878,14 @@ final class PageChatBubble: NSView {
         caret.layer?.cornerRadius = 1
         caret.isHidden = true
         addSubview(caret)
+        sourcesList.isHidden = true
+        sourcesList.onPick = { [weak self] n in self?.onCite(n) }
+        sourcesList.onResize = { [weak self] in
+            self?.needsLayout = true
+            self?.superview?.needsLayout = true
+            self?.onResize()
+        }
+        addSubview(sourcesList)
         attachmentBox.wantsLayer = true
         attachmentBox.layer?.cornerRadius = 10
         attachmentBox.layer?.cornerCurve = .continuous
@@ -1044,6 +1056,16 @@ final class PageChatBubble: NSView {
             error.set(message: entry.failed ? entry.text : "")
             show(error, entry.failed)
             show(note, entry.phase == .stopped)
+            // Each passage cited, in the order first cited, that the answer's sources still have.
+            // Read only once it's done: while it arrives the list doesn't show.
+            cited = showsCopy && !entry.sources.isEmpty
+                ? PageChatCitationTidy.numbers(PageChatMarkdown.parse(entry.text))
+                    .filter { $0 >= 1 && $0 <= entry.sources.count }
+                    .map { PageChatSourcesView.Item(number: $0, passage: entry.sources[$0 - 1].passage) }
+                : []
+            sourcesList.look = look
+            sourcesList.set(cited)
+            show(sourcesList, showsSources)
             show(copyButton, showsCopy)
             show(regenerateButton, showsRegenerate)
             syncFollowUps(animate: animate)
@@ -1070,7 +1092,7 @@ final class PageChatBubble: NSView {
         let fade = PageChatAnimation.reduceMotion ? 0 : reveal.fading
         if text != shownText || fade != shownFade {
             let arriving = entry.arriving || !reveal.caughtUp
-            answer.set(blocks: PageChatMarkdown.parse(text, streaming: arriving), fadeTail: fade,
+            answer.set(blocks: PageChatCitationTidy.tidy(PageChatMarkdown.parse(text, streaming: arriving)), fadeTail: fade,
                        citations: entry.sources.map(\.passage), look: look)
             shownText = text
             shownFade = fade
@@ -1135,7 +1157,7 @@ final class PageChatBubble: NSView {
 
     private struct Frames {
         var steps = NSRect.zero, status = NSRect.zero, error = NSRect.zero, answer = NSRect.zero
-        var note = NSRect.zero, copy = NSRect.zero, thought = NSRect.zero
+        var note = NSRect.zero, copy = NSRect.zero, thought = NSRect.zero, sources = NSRect.zero
         var followUps: [NSRect] = []
         var height: CGFloat = 0
     }
@@ -1181,9 +1203,14 @@ final class PageChatBubble: NSView {
             f.note = NSRect(x: 0, y: y + 4, width: w, height: nh)
             y += nh + 4
         }
+        if showsSources {
+            let h = sourcesList.height(width: w)
+            f.sources = NSRect(x: 0, y: y + 12, width: w, height: h)
+            y += 12 + h
+        }
         if showsCopy || showsRegenerate {
-            f.copy = NSRect(x: -2, y: y + 4, width: 18, height: 16)
-            y += 22
+            f.copy = NSRect(x: -2, y: y + 6, width: 18, height: 16)
+            y += 24
         }
         if showsFollowUps {
             y += 6
@@ -1235,6 +1262,7 @@ final class PageChatBubble: NSView {
             // A part fading out keeps its place until it's gone.
             if showsSteps { steps.frame = f.steps }
             if showsThought { thoughtButton.frame = f.thought }
+            if showsSources { sourcesList.frame = f.sources }
             if showsStatus { status.frame = f.status }
             if entry.failed { error.frame = f.error }
             if showsMarkdown { answer.frame = f.answer }

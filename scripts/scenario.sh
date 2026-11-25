@@ -177,6 +177,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             # "cite": an answer that cites passage 2 of the page (Page Chat numbers them).
             if "cite" in question:
                 text = "The page is about typography [2]."
+            # "sources sample": citations as small models place them, leading list items and in a
+            # closing line of their own (Page Chat moves and drops them, and lists the sources).
+            if "sources sample" in question:
+                text = ("The page is an article about typography [1].\n\n- [2] Type has a long history.\n"
+                        "- [3] Printers argued about margins, paper and ink.\n- [4] It goes on for many sections.\n\n[2][3][4]")
             if "markdown sample" in question:
                 import time
                 text = ("## Kerning, briefly\n\nKerning is **the space between _pairs_ of letters**, set per pair [2]; "

@@ -426,6 +426,27 @@ enum PageChatMarkdownRenderer {
         NSAttributedString(string: "\n", attributes: [.font: look.face(bodySize), .paragraphStyle: p])
     }
 
+    /// A citation's pill: its number in the accent colour on a soft accent capsule, sized to the
+    /// text around it. Drawn when shown, so it follows the light or dark it's drawn in.
+    static func citationPill(_ n: Int, size: CGFloat) -> NSImage {
+        let font = NSFont.monospacedDigitSystemFont(ofSize: max(9, (size * 0.72).rounded()), weight: .semibold)
+        let label = NSAttributedString(string: "\(n)", attributes: [.font: font])
+        let ts = label.size()
+        let h = ceil(ts.height) + 3
+        let w = max(h, ceil(ts.width) + 9)
+        let image = NSImage(size: NSSize(width: w, height: h), flipped: false) { r in
+            let dark = NSAppearance.currentDrawing().bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            NSColor.controlAccentColor.withAlphaComponent(dark ? 0.28 : 0.14).setFill()
+            NSBezierPath(roundedRect: r, xRadius: h / 2, yRadius: h / 2).fill()
+            let ink = dark ? (NSColor.controlAccentColor.blended(withFraction: 0.55, of: .white) ?? .white) : NSColor.controlAccentColor
+            NSAttributedString(string: "\(n)", attributes: [.font: font, .foregroundColor: ink])
+                .draw(at: NSPoint(x: (w - ts.width) / 2, y: (h - ts.height) / 2))
+            return true
+        }
+        image.accessibilityDescription = "Source \(n)"
+        return image
+    }
+
     /// Where a citation pill links: drift-cite:<n>.
     static let citationScheme = "drift-cite"
 
@@ -434,20 +455,26 @@ enum PageChatMarkdownRenderer {
         let out = NSMutableAttributedString()
         for s in spans {
             if s.style.contains(.citation), let n = Int(s.text) {
-                // A small pill a little above the line, in the accent color: the passage it cites
-                // shows on hover, and a click finds it on the page.
+                // A small rounded pill on the line, in the accent colour: the passage it cites
+                // shows on hover, and a click finds it on the page. Drawn as an image, so it keeps
+                // its shape (a text background made a tall square box).
+                let body = look.face(size)
+                let pill = NSTextAttachment()
+                let image = citationPill(n, size: size)
+                pill.image = image
+                pill.bounds = NSRect(x: 0, y: ((body.capHeight - image.size.height) / 2).rounded(),
+                                     width: image.size.width, height: image.size.height)
+                let attachment = NSMutableAttributedString(attachment: pill)
                 var attrs: [NSAttributedString.Key: Any] = [
-                    .font: NSFont.monospacedDigitSystemFont(ofSize: max(9.5, size - 3), weight: .semibold),
-                    .foregroundColor: NSColor.controlAccentColor, .baselineOffset: 2.5, .paragraphStyle: paragraph,
-                    .backgroundColor: NSColor.controlAccentColor.withAlphaComponent(0.14),
-                    .link: URL(string: "\(citationScheme):\(n)")!,
+                    .font: body, .paragraphStyle: paragraph, .link: URL(string: "\(citationScheme):\(n)")!,
                 ]
                 if n - 1 < tips.count { attrs[.toolTip] = String(tips[n - 1].prefix(280)) }
-                // Narrow no-break spaces in place of the space before it: the pill never wraps away
-                // from the words it cites.
+                attachment.addAttributes(attrs, range: NSRange(location: 0, length: attachment.length))
+                // A narrow no-break space in place of the space before it: the pill never wraps
+                // away from the words it cites; one between pills side by side.
                 while out.string.hasSuffix(" ") { out.deleteCharacters(in: NSRange(location: out.length - 1, length: 1)) }
-                out.append(NSAttributedString(string: "\u{202F}", attributes: [.font: look.face(size), .paragraphStyle: paragraph]))
-                out.append(NSAttributedString(string: "\u{202F}\(n)\u{202F}", attributes: attrs))
+                out.append(NSAttributedString(string: "\u{202F}", attributes: [.font: body, .paragraphStyle: paragraph]))
+                out.append(attachment)
                 continue
             }
             var font: NSFont = s.style.contains(.code) ? .monospacedSystemFont(ofSize: size - 1, weight: weight)
