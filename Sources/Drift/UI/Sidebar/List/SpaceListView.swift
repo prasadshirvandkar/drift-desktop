@@ -410,9 +410,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         let wasSynced = synced
         palette = b.palette
         (scrollView.verticalScroller as? SidebarScroller)?.isDarkTheme = b.palette.isDark
-        let newColors = SidebarColors(b.palette)
-        let recolor = newColors != colors
-        colors = newColors
+        colors = SidebarColors(b.palette)
         let oldFrames = Dictionary(rows.map { ($0.key, $0.frame) }, uniquingKeysWith: { a, _ in a })
         rows = b.rows
         pinnedCount = b.pinnedCount
@@ -439,7 +437,10 @@ final class SpaceListView: NSView, NSDraggingSource {
                 view = v
             }
             guard let view else { continue }
-            if recolor { view.setColors(colors) }
+            // Every row, every time (each skips colours it already has): a row out of range when
+            // the theme changed (the sidebar hidden behind the icon rail as the Mac went dark)
+            // kept its old fills under the new text.
+            view.setColors(colors)
             configure(view, row.content)
         }
         var gone: [SidebarRowView] = []

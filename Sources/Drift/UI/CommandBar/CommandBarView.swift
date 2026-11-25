@@ -175,11 +175,12 @@ final class CommandBarView: NSView {
         }
         shownScope = c.isOpen ? scope : nil
         // A site's brand colour; the tabs scope and Chromium's other keywords take the space's own
-        // colour (CommandBarTones.highlight), or on a neutral space its palette's focus colour.
+        // colour (CommandBarTones.highlight), or on a neutral space the Mac's accent colour, as
+        // macOS's own lists select: Arc's grey focus colour read as a muddy grey under white text.
         let highlight: NSColor
         if case .site(let site) = scope, let hex = site.color { highlight = NSColor(hex: hex) }
         else if let h = tones.highlight { highlight = NSColor(srgbRed: h.r, green: h.g, blue: h.b, alpha: 1) }
-        else { highlight = Self.selectionFill(tones.selection) }
+        else { highlight = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .controlAccentColor }
         divider.isHidden = items.isEmpty && !c.showsNoticeBanner
         pill.isHidden = scope == nil
         if let scope {
@@ -400,13 +401,6 @@ final class CommandBarView: NSView {
     /// The bar's corner radius, and its rows' (CommandResultRow).
     static let corner: CGFloat = 20
     static let rowCorner: CGFloat = 10
-
-    /// The selected row's fill from the space's focus colour: darker than Arc's and opaque, so the
-    /// white text on it reads clearly whatever the space's colour.
-    static func selectionFill(_ tone: ArcThemeData.Color) -> NSColor {
-        let base = ink(tone.rgb, 1)
-        return base.blended(withFraction: 0.32, of: .black) ?? base
-    }
 
     /// Room around the bar for the glow's blur.
     private static let splashMargin: CGFloat = 420
