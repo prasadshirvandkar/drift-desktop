@@ -775,6 +775,8 @@ struct TabRowModel: Equatable {
     var homeFlipIcon: Bool
     /// Tidy Tab Titles just renamed it: the row plays Arc's rename once.
     var tidyRename: TidyTitlesService.Effect? = nil
+    /// A pinned app's unread count ("Pinned tabs work like apps", AppBadge).
+    var badge: String? = nil
 }
 
 final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
@@ -801,6 +803,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
     private var renameOld: NSTextField?
     private var renameSparkles: CALayer?
     private var renameBright = false
+    private lazy var badgeView = AppBadgeView()
 
     override init(key: SpaceListView.RowKey, list: SpaceListView, colors: SidebarColors) {
         super.init(key: key, list: list, colors: colors)
@@ -1185,7 +1188,10 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         }
         soundButton.isHidden = !sound
         if sound != showsSound { showsSound = sound; needsLayout = true }
-        if m.unread && !m.selected && !isHovered {
+        if let badge = m.badge, !isHovered {
+            badgeView.set(badge, colors: colors)
+            shown.append(badgeView)
+        } else if m.unread && !m.selected && !isHovered {
             unreadDot.layer?.backgroundColor = colors.textPrimary.withAlphaComponent(0.55).cgColor
             shown.append(unreadDot)
         }
@@ -2797,5 +2803,41 @@ final class PinPlaceholderRowView: SidebarRowView {
         let x = (bounds.width - w) / 2
         icon.frame = NSRect(x: x, y: 0, width: 14, height: bounds.height)
         label.frame = NSRect(x: x + 20, y: (bounds.height - ls.height) / 2, width: ls.width, height: ls.height)
+    }
+}
+
+
+/// A pinned app's unread count, a Dock badge's shape: a red capsule with the count in white.
+final class AppBadgeView: NSView {
+    private let label = NSTextField(labelWithString: "")
+
+    init() {
+        super.init(frame: NSRect(x: 0, y: 0, width: 18, height: 16))
+        wantsLayer = true
+        layer?.backgroundColor = NSColor.systemRed.cgColor
+        layer?.cornerCurve = .continuous
+        label.font = .systemFont(ofSize: 10.5, weight: .semibold)
+        label.textColor = .white
+        label.alignment = .center
+        addSubview(label)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.staticText)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func set(_ text: String, colors: SidebarColors) {
+        label.stringValue = text
+        setAccessibilityLabel("\(text) unread")
+        let w = max(16, ceil(label.intrinsicContentSize.width) + 10)
+        setFrameSize(NSSize(width: w, height: 16))
+        layer?.cornerRadius = 8
+        needsLayout = true
+    }
+
+    override func layout() {
+        super.layout()
+        let h = label.intrinsicContentSize.height
+        label.frame = NSRect(x: 0, y: (bounds.height - h) / 2, width: bounds.width, height: h)
     }
 }

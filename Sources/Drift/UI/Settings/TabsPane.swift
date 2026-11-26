@@ -159,6 +159,10 @@ struct TabsPane: View {
                                   isOn: $store.settings.hapticFeedbackOnReorder,
                                   enabled: store.settings.hapticFeedback)
                 SettingsCardDivider()
+                SettingsToggleRow("Pinned tabs work like apps",
+                                  detail: "Pinned tabs and Favorites show unread counts as a badge, open links to other sites in a new tab so they stay on their own page, and never sleep.",
+                                  isOn: $store.settings.pinnedTabsAsApps)
+                SettingsCardDivider()
                 // #154: Arc's favorites, one set per profile.
                 SettingsToggleRow("Share Favorites across Spaces",
                                   detail: "Spaces on the same profile show the same Favorites, as in Arc. Turning it on combines their Favorites; turning it off gives each Space its own copy.",

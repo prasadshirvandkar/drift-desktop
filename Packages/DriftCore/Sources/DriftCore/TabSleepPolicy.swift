@@ -192,6 +192,8 @@ public struct TabSleepPolicy: Equatable, Sendable {
         public var capturing = false
         public var audible = false
         public var devTools = false
+        /// A pinned tab or favorite while "Pinned tabs work like apps" is on: it stays awake like an app.
+        public var pinnedApp = false
 
         public init(discarded: Bool = false, hiddenAt: Date?, audibleAt: Date? = nil, visible: Bool = false, created: Bool = true,
                     closed: Bool = false, loading: Bool = false, pictureInPicture: Bool = false, capturing: Bool = false,
@@ -214,13 +216,14 @@ public struct TabSleepPolicy: Equatable, Sendable {
     /// that came 27 passes late could not say which). The raw values are `sleepSkip`'s keys in
     /// perf.json and the words in drift.log.
     public enum Hold: String, CaseIterable, Sendable {
-        case discarded, shown, sound, notCreated, closing, loading, pictureInPicture, capturing, audible, devTools
+        case discarded, shown, sound, notCreated, closing, loading, pictureInPicture, capturing, audible, devTools, pinnedApp
     }
 
     /// nil when the page may be asked to sleep: out of sight and silent since before `cutoff`, made,
     /// not loading, and in no Picture in Picture, capture or DevTools.
     public static func hold(_ p: PageState, before cutoff: Date) -> Hold? {
         if p.discarded { return .discarded }
+        if p.pinnedApp { return .pinnedApp }
         if p.visible || p.hiddenAt.map({ $0 < cutoff }) != true { return .shown }
         if p.audibleAt.map({ $0 < cutoff }) == false { return .sound }
         if !p.created { return .notCreated }

@@ -533,6 +533,15 @@ enum MenuItems {
 /// every space has its own. While the toolbar is hidden the profile's pinned extensions sit
 /// over the tiles in a grid of their own (PinnedExtensionGrid), as in Arc.
 final class FavoritesGridView: NSView {
+    /// The panes' unread counts added up, as one badge.
+    static func badge(_ titles: [String]) -> String? {
+        let counts = titles.compactMap { AppBadge.read($0).badge }
+        guard !counts.isEmpty else { return nil }
+        if counts.contains("99+") { return "99+" }
+        let n = counts.compactMap(Int.init).reduce(0, +)
+        return n > 99 ? "99+" : String(n)
+    }
+
     private let spaceID: UUID
     let store: SidebarStore
     let ui: SidebarUIState
@@ -633,7 +642,8 @@ final class FavoritesGridView: NSView {
                 models.append((item.id, FavoriteTileModel(title: title, cells: cells, vertical: item.split?.orientation == .vertical,
                                                           tileColor: item.tab?.tileColor, selected: open != nil, openCell: open,
                                                           unread: panes.contains(where: \.isUnread), focus: ui.keyboardFocusID == item.id,
-                                                          logoOutline: logoOutline)))
+                                                          logoOutline: logoOutline,
+                                                          badge: store.settings.pinnedTabsAsApps ? Self.badge(panes.map(\.displayTitle)) : nil)))
             }
         } onChange: { [weak self] in
             Task { @MainActor in
@@ -1100,6 +1110,8 @@ struct FavoriteTileModel: Equatable {
     var focus: Bool
     /// Settings ▸ Tabs "Outline the open favorite in its logo’s colors" (off: Arc's neutral rim).
     var logoOutline = false
+    /// The unread count its pages' titles carry ("Pinned tabs work like apps", AppBadge).
+    var badge: String? = nil
 }
 
 enum FavoriteTileMetrics {
@@ -1141,6 +1153,7 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
     /// Cuts a split's tile into its cells.
     private let cutMask = CAShapeLayer()
     private let unreadDot = CALayer()
+    private let badgeView = AppBadgeView()
     private var focusRing: FocusRingLayer?
     private var model: FavoriteTileModel?
     private var palette: SpacePalette?
@@ -1230,7 +1243,12 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         var faviconColors = colors
         faviconColors.isDark = dark
         for (f, c) in zip(favicons, m.cells) { f.show(c.icon, flip: c.icon != nil && c.glyphDark == dark, colors: faviconColors) }
-        unreadDot.isHidden = !(m.unread && !m.selected)
+        if let b = m.badge {
+            badgeView.set(b, colors: colors)
+            if badgeView.superview == nil { addSubview(badgeView) }
+        }
+        badgeView.isHidden = m.badge == nil
+        unreadDot.isHidden = !(m.unread && !m.selected) || m.badge != nil
         unreadDot.backgroundColor = (m.tileColor == nil ? colors.textPrimary : (dark ? NSColor.white : NSColor.black)).withAlphaComponent(0.6).cgColor
         if m.focus != (focusRing != nil) {
             if m.focus {
@@ -1276,6 +1294,7 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
             cutMask.path = path
         }
         unreadDot.frame = CGRect(x: bounds.width - 5 - 6, y: 5, width: 6, height: 6)
+        badgeView.setFrameOrigin(NSPoint(x: bounds.width - badgeView.frame.width - 3, y: 3))
         focusRing?.frame = bounds
         CATransaction.commit()
     }

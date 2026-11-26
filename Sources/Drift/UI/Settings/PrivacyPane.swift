@@ -19,7 +19,7 @@ struct PrivacyPane: View {
             SettingsHeader("Content blocking")
             SettingsFeatureCard {
                 SettingsToggleRow("Block ads and trackers",
-                                  detail: "Requests to known ad and tracker domains are cancelled, unless the domain belongs to the site you’re on.",
+                                  detail: "Requests to known ad and tracker domains are cancelled, unless the domain belongs to the site you’re on, and the empty spaces ads leave are hidden. Uses EasyList, EasyPrivacy and Peter Lowe’s list, downloaded and updated weekly.",
                                   isOn: $store.settings.blockAdsAndTrackers)
                 SettingsCardDivider()
                 // Arc: Settings ▸ General "Block Cookie Banners", off by default.

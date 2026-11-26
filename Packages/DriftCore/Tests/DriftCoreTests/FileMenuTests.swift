@@ -10,7 +10,7 @@ struct FileMenuTests {
             ["editURL"],
             ["newProfile"],
             tabSelected ? ["closeWindow", "closeTab"] : ["closeWindow"],
-            ["share", "savePageAs", "print"],
+            ["share", "savePageAs", "installSiteApp", "print"],
         ])
     }
 

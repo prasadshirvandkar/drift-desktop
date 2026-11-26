@@ -305,7 +305,13 @@ final class SpaceListView: NSView, NSDraggingSource {
                 let tidyRename = tidyEffects[item.id]
                 let subtitle = tidyRename != nil ? TidyTitlesService.subtitle : tab.sidebarSubtitle(developerMode: developerMode)
                 // Arc's tidy titles: a known site's page shows a shorter title unless the tab has a name.
-                let title = item.title == nil ? TidyTitleRules.arc.tidy(item.displayTitle, url: tab.url) : item.displayTitle
+                var title = item.title == nil ? TidyTitleRules.arc.tidy(item.displayTitle, url: tab.url) : item.displayTitle
+                // A pinned app's unread count moves from its title to a badge.
+                var badge: String?
+                if pinned, store.settings.pinnedTabsAsApps {
+                    let read = AppBadge.read(item.displayTitle)
+                    if let b = read.badge { badge = b; if item.title == nil { title = TidyTitleRules.arc.tidy(read.title, url: tab.url) } }
+                }
                 row.content = .tab(TabRowModel(
                     id: item.id, depth: depth, pinned: pinned, title: title, customTitle: item.title != nil,
                     renameText: item.title ?? title, subtitle: subtitle,
@@ -316,7 +322,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                     navigatedAway: navigatedAway,
                     focusRing: focusID == item.id, developerMode: developerMode, peeked: peeked,
                     homeIcon: homeImg, homeFlipIcon: homeFlip,
-                    tidyRename: tidyRename))
+                    tidyRename: tidyRename, badge: badge))
                 out.append(row)
             } else if item.isSplit {
                 let children = store.children(of: item.id).filter(\.isTab)

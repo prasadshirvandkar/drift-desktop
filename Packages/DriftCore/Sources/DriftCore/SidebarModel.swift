@@ -557,6 +557,10 @@ public struct AppSettings: Codable, Equatable {
     public var blockAdsAndTrackers: Bool = true
     /// Dia's Tabs ▸ "Haptic feedback when reordering tabs" (tabReorderingHapticsEnabled).
     public var hapticFeedbackOnReorder: Bool = true
+    /// Settings ▸ Tabs ▸ "Pinned tabs work like apps": a pinned tab or favorite shows its unread
+    /// count as a badge (AppBadge), a link to another site opens in a new tab beside it
+    /// (PinnedNavigation.linkLeavesSite), and it never sleeps.
+    public var pinnedTabsAsApps: Bool = true
     /// Settings ▸ Tabs ▸ "Haptic feedback": every trackpad haptic Drift plays (HapticCue).
     public var hapticFeedback: Bool = true
     /// Settings ▸ Tabs ▸ "Haptic strength" (HapticStrength).
@@ -872,6 +876,7 @@ extension AppSettings {
         folderPreviews = try c.decodeIfPresent(Bool.self, forKey: .folderPreviews) ?? true
         hapticFeedbackOnReorder = try c.decodeIfPresent(Bool.self, forKey: .hapticFeedbackOnReorder) ?? true
         hapticFeedback = try c.decodeIfPresent(Bool.self, forKey: .hapticFeedback) ?? true
+        pinnedTabsAsApps = try c.decodeIfPresent(Bool.self, forKey: .pinnedTabsAsApps) ?? true
         hapticStrength = (try? c.decodeIfPresent(HapticStrength.self, forKey: .hapticStrength)) ?? .medium
         warnBeforeQuitting = try c.decodeIfPresent(Bool.self, forKey: .warnBeforeQuitting) ?? false
         autoArchiveEnabled = try c.decodeIfPresent(Bool.self, forKey: .autoArchiveEnabled) ?? true

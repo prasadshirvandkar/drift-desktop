@@ -243,8 +243,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// checkbox). The bundled list (resources/blocklist) is parsed off the main thread;
     /// the switch follows the setting live, no restart.
     private func startContentBlocking() {
-        if let path = Bundle.main.path(forResource: "domains", ofType: "txt", inDirectory: "blocklist") {
-            DriftCEFRuntime.loadBlockedDomains(fromFile: path, completion: nil)
+        let bundled = Bundle.main.path(forResource: "domains", ofType: "txt", inDirectory: "blocklist")
+        if let bundled { DriftCEFRuntime.loadBlockedDomains(fromFile: bundled, completion: nil) }
+        // EasyList, EasyPrivacy and Peter Lowe's, downloaded on first use and weekly (FilterLists).
+        // A test copy stays offline.
+        if store.settings.blockAdsAndTrackers, !HitchMonitor.background { FilterLists.shared.start(bundledDomains: bundled) }
+        observeChanges(of: { [store] in store.settings.blockAdsAndTrackers }) { on in
+            if on, !HitchMonitor.background { FilterLists.shared.start(bundledDomains: bundled) }
         }
         observeContentBlocking()
         observeHttpsOnly()
@@ -942,7 +947,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             // or incognito one opens where it did before, in the space in use.
             let space = openableSpace(q("space").flatMap(UUID.init(uuidString:)))
             if little {
-                openLittleWindow(url: url, space: space)
+                // A site app (SiteApps) opened again: its window comes back.
+                if q("app") == "1", let host = URL(string: url)?.host,
+                   let w = littleWindows.first(where: { URL(string: $0.currentURL)?.host == host }) {
+                    w.show()
+                    NSApp.activate(ignoringOtherApps: true)
+                } else {
+                    openLittleWindow(url: url, space: space)
+                }
             } else if let space {
                 // Held: useNormalWindow(forSpace:) can change which window is main.
                 let target = useNormalWindow(forSpace: space)
@@ -2216,6 +2228,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "findPrevious": main.findNext(forward: false)
         case "useSelectionForFind": main.useSelectionForFind()
         case "jumpToSelection": main.jumpToSelection()
+        case "installSiteApp":
+            if let tab = store.selectedTab?.tab {
+                SiteApps.install(url: tab.url, title: store.selectedTab?.displayTitle ?? "", icon: favicons.image(forKey: tab.iconKey),
+                                 browser: main.currentBrowser, window: main.window) { [weak main] in main?.showCommandToast($0, action: nil) }
+            }
         case "hideAnything": HideAnything.toggle(main.currentBrowser) { [weak main] in main?.showCommandToast($0, action: nil) }
         case "toggleSidebar": main.toggleSidebar()
         case "toggleToolbar": store.settings.showToolbar.toggle()

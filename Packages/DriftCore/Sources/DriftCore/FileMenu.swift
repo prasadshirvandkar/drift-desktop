@@ -23,7 +23,7 @@ public enum FileMenu {
         ["editURL"],
         ["newProfile"],
         ["closeWindow", "closeTab"],
-        ["share", "savePageAs", "print"],
+        ["share", "savePageAs", "installSiteApp", "print"],
     ]
 
     /// Whether a row shows. Arc hides Close Tab while no tab is selected (its window shows the

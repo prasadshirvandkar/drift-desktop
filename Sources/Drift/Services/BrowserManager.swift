@@ -776,11 +776,12 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
 
     private func sleepHold(_ rt: TabRuntime, before cutoff: Date) -> TabSleepPolicy.Hold? {
         let b = rt.browser
-        return TabSleepPolicy.hold(.init(discarded: rt.discarded, hiddenAt: rt.hiddenAt, audibleAt: rt.audibleAt,
+        var state = TabSleepPolicy.PageState(discarded: rt.discarded, hiddenAt: rt.hiddenAt, audibleAt: rt.audibleAt,
                                          visible: visibleTabIDs.contains(rt.tabID), created: b.isCreated, closed: b.isClosed,
                                          loading: b.isLoading, pictureInPicture: b.isInPictureInPicture,
-                                         capturing: b.isCapturingMedia, audible: b.isAudible, devTools: b.hasDevTools),
-                                   before: cutoff)
+                                         capturing: b.isCapturingMedia, audible: b.isAudible, devTools: b.hasDevTools)
+        state.pinnedApp = store.settings.pinnedTabsAsApps && (store.isPinned(rt.tabID) || store.isFavorite(rt.tabID))
+        return TabSleepPolicy.hold(state, before: cutoff)
     }
 
     /// In Drift's isolated world: "" when the page has nothing to lose, else why it must stay: text
@@ -1449,6 +1450,7 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         guard let id = tabID(of: browser), runtimes[id]?.discarded != true else { return }
         log(id, "loaded \(site(url, id, browser)) (HTTP \(statusCode))")
         HideAnything.apply(browser, url: url)
+        FilterLists.shared.apply(browser, url: url, enabled: store.settings.blockAdsAndTrackers)
         if statusCode != 0 { runtimes[id]?.extensionPageRetries = 0 }
         guard !browser.isIncognito else { return }
         // The profile's extensions are up: imported Web Store copies become store installs (#203).
@@ -1630,6 +1632,18 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         let host = makePopupHost(for: tab.id, opener: browser)
         if !background { show(tab.id, focus: true) }
         return host
+    }
+
+    /// Settings ▸ Tabs ▸ "Pinned tabs work like apps": a plain click on a link to another site in a
+    /// pinned tab or favorite opens it in a new tab beside it, so the app stays on its own page.
+    /// Shift-click, ⌘-click and links that already open a new tab go their own way.
+    func browser(_ browser: DriftBrowser, opensPeekForURL url: String, shiftClick: Bool, newTab: Bool) -> Bool {
+        guard !shiftClick, !newTab, store.settings.pinnedTabsAsApps, let id = tabID(of: browser),
+              store.isPinned(id) || store.isFavorite(id),
+              PinnedNavigation.linkLeavesSite(url, from: browser.currentURL) else { return false }
+        log(id, "a link to \(site(url, id, browser)) opens in a new tab: the pinned tab stays on its site")
+        DispatchQueue.main.async { [weak self] in self?.openLinkTab(url, from: id, inBackground: false) }
+        return true
     }
 
     /// A page about to navigate where the other engine has to show it (ProtectedMediaSites): the
