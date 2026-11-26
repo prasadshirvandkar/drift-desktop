@@ -54,6 +54,34 @@ enum ChromiumHistorySwipe {
         }
         method_setImplementation(can, imp_implementationWithBlock(canBlock))
         method_setImplementation(go, imp_implementationWithBlock(goBlock))
+        installProgressHaptic()
+    }
+
+    private typealias ProgressIMP = @convention(c) (AnyObject, Selector, CGFloat, Bool) -> Void
+    private static let progressSel = NSSelectorFromString("setProgress:finished:")
+    /// The swipe's overlay last heard from: a new one is a new swipe.
+    private static var overlay: ObjectIdentifier?
+    private static var swipe = SwipeHapticProgress()
+
+    /// Chromium's swiper tells its overlay how far the swipe has gone (0 to 1, 1 where letting go
+    /// navigates) as the fingers move: one firm tick the moment it reaches 1, while they're still
+    /// down (SwipeHapticProgress), where the commit comes only as they lift and can't be felt.
+    private static func installProgressHaptic() {
+        guard let cls = NSClassFromString("HistoryOverlayController"), let m = class_getInstanceMethod(cls, progressSel) else {
+            DriftLog.note("history swipe: Chromium's overlay not found, a swipe won't tick")
+            return
+        }
+        let sel = progressSel
+        let original = unsafeBitCast(method_getImplementation(m), to: ProgressIMP.self)
+        let block: @convention(block) (AnyObject, CGFloat, Bool) -> Void = { controller, progress, finished in
+            original(controller, sel, progress, finished)
+            MainActor.assumeIsolated {
+                let id = ObjectIdentifier(controller)
+                if id != overlay { overlay = id; swipe = SwipeHapticProgress() }
+                if let cue = swipe.update(finished ? 1 : Double(progress)) { Haptics.play(cue) }
+            }
+        }
+        method_setImplementation(m, imp_implementationWithBlock(block))
     }
 
     /// One tick at a commit (`HistorySwipeHaptic`, Haptics), matching space-page detents.

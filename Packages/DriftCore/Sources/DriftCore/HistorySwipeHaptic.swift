@@ -8,6 +8,8 @@ import Foundation
 /// short of the threshold commits nothing and says nothing; the mouse's buttons never go
 /// through the swiper.
 public enum HistorySwipeHaptic: Sendable {
-    /// Whether a committed swipe (back or forward) should tick: always.
-    public static func shouldTickOnCommit(backwards: Bool) -> Bool { true }
+    /// Whether a committed swipe (back or forward) should tick: never now. The commit comes as the
+    /// fingers lift, so nothing could feel it; the swipe ticks as it goes and when it's ready
+    /// (SwipeHapticProgress) instead.
+    public static func shouldTickOnCommit(backwards: Bool) -> Bool { false }
 }

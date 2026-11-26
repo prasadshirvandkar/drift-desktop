@@ -268,7 +268,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // A group made from a link gets a model's name once its page has loaded (TabGroupNaming).
         TabGroupNaming.start(store: store)
         // Settings ▸ Tabs ▸ "Haptic feedback", and "…when reordering" for a drag's (Haptics).
-        Haptics.settings = { [store] in (store.settings.hapticFeedback, store.settings.hapticFeedbackOnReorder) }
+        Haptics.settings = { [store] in (store.settings.hapticFeedback, store.settings.hapticFeedbackOnReorder, store.settings.hapticStrength) }
         // Settings ▸ Tabs ▸ "Tab colour": every open tab's colour again (SiteColor).
         observeChanges(of: { [store] in store.settings.siteColorSource }) { [weak self] _ in
             DispatchQueue.main.async { for m in self?.mainWindows ?? [] { m.browsers.applySiteColorEverywhere() } }

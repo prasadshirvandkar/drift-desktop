@@ -141,6 +141,19 @@ struct TabsPane: View {
                                   detail: "A Force Touch trackpad taps lightly when a swipe goes back or forward, the sidebar or a split snaps into place, and Tidy groups your tabs. Not while you scroll, type or switch tabs.",
                                   isOn: $store.settings.hapticFeedback)
                 SettingsCardDivider()
+                SettingsPlainRow("Haptic strength",
+                                 detail: "How hard the trackpad taps. Stronger than macOS’s own haptics, which are faint.",
+                                 trailing: {
+                    Picker("Haptic strength", selection: $store.settings.hapticStrength) {
+                        Text("Light").tag(HapticStrength.light)
+                        Text("Medium").tag(HapticStrength.medium)
+                        Text("Strong").tag(HapticStrength.strong)
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                    .disabled(!store.settings.hapticFeedback)
+                })
+                SettingsCardDivider()
                 SettingsToggleRow("Haptic feedback when reordering",
                                   detail: "The trackpad taps as a dragged tab moves into a group, Pinned or a folder, and as it lands.",
                                   isOn: $store.settings.hapticFeedbackOnReorder,

@@ -59,3 +59,32 @@ struct HapticCueTests {
         #expect(HapticCue.dropTarget.pattern == .generic && HapticCue.dropTarget.isReordering)
     }
 }
+
+/// A back or forward swipe ticks once, firmly, when it's ready to navigate (SwipeHapticProgress).
+struct SwipeHapticProgressTests {
+    @Test func onlyTheThresholdTicks() {
+        var p = SwipeHapticProgress()
+        var cues: [HapticCue?] = []
+        for x in [0.1, 0.26, 0.51, 0.76, 0.9, 1.0, 1.0] { cues.append(p.update(x)) }
+        #expect(cues == [nil, nil, nil, nil, nil, .swipeReady, nil])
+    }
+
+    /// Hovering at the threshold doesn't repeat it; pulling back well below and pushing on does.
+    @Test func pullingBackRearms() {
+        var p = SwipeHapticProgress()
+        _ = p.update(1.0)
+        let jitter = p.update(0.97)
+        #expect(jitter == nil)
+        let still = p.update(1.0)
+        #expect(still == nil)
+        _ = p.update(0.6)
+        let again = p.update(1.0)
+        #expect(again == .swipeReady)
+    }
+
+    @Test func strengthsPickHarderWaveforms() {
+        #expect(HapticStrength.light.actuation(firm: false) < HapticStrength.strong.actuation(firm: false))
+        #expect(HapticStrength.medium.actuation(firm: true) == 6)
+        #expect(HapticCue.swipeReady.isFirm && !HapticCue.pageDetent.isFirm)
+    }
+}

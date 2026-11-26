@@ -8,12 +8,19 @@ import AppKit
 @MainActor
 enum Haptics {
     /// Settings ▸ Tabs: haptics on, and on for reordering (AppDelegate sets it).
-    static var settings: () -> (enabled: Bool, reordering: Bool) = { (true, true) }
+    static var settings: () -> (enabled: Bool, reordering: Bool, strength: HapticStrength) = { (true, true, .medium) }
     private static var gate = HapticGate()
 
     static func play(_ cue: HapticCue) {
         let s = settings()
         guard gate.allow(cue, at: ProcessInfo.processInfo.systemUptime, enabled: s.enabled, reordering: s.reordering) else { return }
+        // A test copy says which cue played, for its scenarios, and never moves the real trackpad.
+        if HitchMonitor.background {
+            DriftLog.note("haptic \(cue.rawValue)")
+            return
+        }
+        // The trackpad's actuator, at the strength picked (TrackpadActuator); else macOS's own.
+        if TrackpadActuator.actuate(s.strength.actuation(firm: cue.isFirm)) { return }
         let pattern: NSHapticFeedbackManager.FeedbackPattern
         switch cue.pattern {
         case .alignment: pattern = .alignment
@@ -21,7 +28,5 @@ enum Haptics {
         case .generic: pattern = .generic
         }
         NSHapticFeedbackManager.defaultPerformer.perform(pattern, performanceTime: cue.waitsForDraw ? .drawCompleted : .now)
-        // A test copy says which cue played, for its scenarios; Drift itself keeps quiet.
-        if HitchMonitor.background { DriftLog.note("haptic \(cue.rawValue)") }
     }
 }
