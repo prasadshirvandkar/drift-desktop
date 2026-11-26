@@ -55,6 +55,7 @@ enum ChromiumHistorySwipe {
         method_setImplementation(can, imp_implementationWithBlock(canBlock))
         method_setImplementation(go, imp_implementationWithBlock(goBlock))
         installProgressHaptic()
+        SwipeArrowView.install()
     }
 
     private typealias ProgressIMP = @convention(c) (AnyObject, Selector, CGFloat, Bool) -> Void
@@ -76,6 +77,7 @@ enum ChromiumHistorySwipe {
         let block: @convention(block) (AnyObject, CGFloat, Bool) -> Void = { controller, progress, finished in
             original(controller, sel, progress, finished)
             MainActor.assumeIsolated {
+                SwipeArrowView.progress(controller, progress, finished: finished)
                 let id = ObjectIdentifier(controller)
                 if id != overlay { overlay = id; swipe = SwipeHapticProgress() }
                 if let cue = swipe.update(finished ? 1 : Double(progress)) { Haptics.play(cue) }
