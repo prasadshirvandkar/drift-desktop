@@ -180,6 +180,8 @@ final class KeyBindingRegistry {
             // Arc: Edit ▸ Find ▸ Use Selection to Find (no key: ⌘E opens extensions) and Jump to Selection ⌘J.
             KeyAction(id: "useSelectionForFind", name: "Use Selection to Find", section: .edit, shortcuts: [], inCommandBar: false),
             KeyAction(id: "jumpToSelection", name: "Jump to Selection", section: .edit, shortcuts: [Shortcut("j", cmd)], inCommandBar: false),
+            // Safari's Hide Distracting Items: click boxes on the page away, for good (HideAnything).
+            KeyAction(id: "hideAnything", name: "Hide Anything…", section: .edit, shortcuts: [Shortcut("h", cmdShift)], triggers: ["hide", "distracting", "remove element", "block element"]),
             // View
             KeyAction(id: "toggleSidebar", name: "Hide Sidebar", section: .view, shortcuts: [Shortcut("s", cmd)], triggers: ["sidebar", "hide sidebar", "show sidebar"]),
             KeyAction(id: "toggleToolbar", name: "Hide Toolbar", section: .view, shortcuts: [Shortcut("d", cmdShift)], triggers: ["toolbar"]),

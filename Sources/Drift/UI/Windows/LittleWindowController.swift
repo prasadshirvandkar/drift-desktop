@@ -911,6 +911,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         case "copyURLQuote": PageCommands.copyURLAsQuote(self)
         case "savePageAs": PageCommands.savePageAs(self)
         case "jumpToSelection": PageCommands.jumpToSelection(browser)
+        case "hideAnything": HideAnything.toggle(browser) { [weak self] in self?.showToast($0) }
         case "pictureInPicture": browser?.requestPictureInPicture(automatic: false)
         case "cast": if browser?.runChromeCommand("IDC_ROUTE_MEDIA") != true { showToast("Nothing to Cast") }
         case "taskManager": if browser?.runChromeCommand("IDC_TASK_MANAGER") != true { showToast("Open a Page First") }

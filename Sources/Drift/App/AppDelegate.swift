@@ -2216,6 +2216,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "findPrevious": main.findNext(forward: false)
         case "useSelectionForFind": main.useSelectionForFind()
         case "jumpToSelection": main.jumpToSelection()
+        case "hideAnything": HideAnything.toggle(main.currentBrowser) { [weak main] in main?.showCommandToast($0, action: nil) }
         case "toggleSidebar": main.toggleSidebar()
         case "toggleToolbar": store.settings.showToolbar.toggle()
         case "pageChat": main.pageChat.toggle()
@@ -2454,6 +2455,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let find = NSMenu(title: "Find")
         for id in ["find", "findNext", "findPrevious", "useSelectionForFind", "jumpToSelection"] { find.addItem(item(id)) }
         edit.addItem(submenu: find, title: "Find")
+        edit.addItem(item("hideAnything"))
         menubar.addItem(submenu: edit, title: "Edit")
 
         let view = NSMenu(title: "View")
