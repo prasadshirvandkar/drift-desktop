@@ -57,9 +57,15 @@ final class SuggestionEngine {
     unowned let store: SidebarStore
     unowned let bindings: KeyBindingRegistry
     private let remote = SearchSuggestions()
-    /// Up to ten rows (Arc listed five): search suggestions make up what the tabs, history and
-    /// commands don't fill, so the bar keeps its height while you type.
-    static let maxRows = 10
+    /// At most eight rows (Arc listed five, always). The bar lists only what fits what's typed:
+    /// the search engine adds at most `searchRows` suggestions, so a query with few matches
+    /// gets a short bar, not one padded to the limit.
+    static let maxRows = 8
+    static let searchRows = 4
+    /// Matches by scattered letters only, after everything else: two at most.
+    static let looseRows = 2
+    /// The empty field's recent tabs.
+    static let recentRows = 6
 
     init(store: SidebarStore, bindings: KeyBindingRegistry) {
         self.store = store
@@ -75,7 +81,7 @@ final class SuggestionEngine {
         let q = query.lowercased()
         var result = SuggestionResult(query: query)
         if q.isEmpty {
-            result.items = Array(recentSuggestions(excluding: currentTabID).prefix(Self.maxRows))
+            result.items = Array(recentSuggestions(excluding: currentTabID).prefix(Self.recentRows))
             // Tab on the empty field lists the actions (Arc's typeTravel), with no hint at the end of it.
             result.scope = .actions
             return result
@@ -136,10 +142,17 @@ final class SuggestionEngine {
         } else {
             items.insert(typed, at: 0)
         }
+        // Scattered-letter matches only fill in, two at most.
+        var looseKept = 0
+        items.removeAll { s in
+            guard s.loose else { return false }
+            looseKept += 1
+            return looseKept > Self.looseRows
+        }
         if store.settings.searchSuggestions {
             let at = items.firstIndex(where: \.loose) ?? items.count
             if at < Self.maxRows {
-                items.insert(contentsOf: searchSuggestions(query, after: items).prefix(Self.maxRows - at), at: at)
+                items.insert(contentsOf: searchSuggestions(query, after: items).prefix(min(Self.searchRows, Self.maxRows - at)), at: at)
             }
         }
         result.items = Array(items.prefix(Self.maxRows))

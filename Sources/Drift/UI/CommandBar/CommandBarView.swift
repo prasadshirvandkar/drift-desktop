@@ -98,6 +98,7 @@ final class CommandBarView: NSView {
 
     /// Settings ▸ Tabs ▸ "Liquid Glass address bar": the glass in place of the material and tint.
     private var glass: NSView?
+    private var glassOn = false
 
     /// Shows the glass tinted `tint`, or hides it with nil; false where macOS has no Liquid Glass.
     @discardableResult
@@ -203,9 +204,14 @@ final class CommandBarView: NSView {
         }
         // Liquid Glass (macOS 26): the glass is the bar, tinted with the same colour; else the
         // standard panel, the material under the tint.
-        if settings.addressBarGlass, card == nil, setGlass(tint: ground.withAlphaComponent(min(0.9, 0.25 + 0.55 * amount))) {
+        // Glass reads as glass with little colour in it: the page shows through and the edges
+        // catch the light. A heavy tint made a murky slab.
+        glassOn = settings.addressBarGlass && card == nil && setGlass(tint: ground.withAlphaComponent(0.06 + 0.22 * amount))
+        if glassOn {
             tint.layer?.backgroundColor = NSColor.clear.cgColor
             material.isHidden = true
+            // The glass draws its own edge.
+            border.strokeColor = NSColor.white.withAlphaComponent(dark ? 0.1 : 0.35).cgColor
         } else {
             setGlass(tint: nil)
             tint.layer?.backgroundColor = ground.withAlphaComponent(opacity).cgColor
@@ -215,7 +221,8 @@ final class CommandBarView: NSView {
         let tones = self.tones(dark: dark)
         info.layer?.backgroundColor = Self.ink(tones.badge).cgColor
         info.contentTintColor = dark ? NSColor.white.withAlphaComponent(0.55) : NSColor.labelColor.withAlphaComponent(0.55)
-        divider.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.08).cgColor
+        divider.layer?.backgroundColor = (glassOn ? NSColor.white.withAlphaComponent(dark ? 0.12 : 0.4)
+                                                  : NSColor.labelColor.withAlphaComponent(0.08)).cgColor
         // The card's bar is Little Arc's own: opaque, a light hairline round it, a ✕ tile (Arc 1.172.1, #337).
         if card != nil { material.isHidden = true }
         closeTile.isHidden = card == nil
@@ -304,7 +311,9 @@ final class CommandBarView: NSView {
             guard i < items.count else { r.isHidden = true; continue }
             r.isHidden = false
             let s = items[i]
-            r.show(s, icon: s.faviconKey.flatMap { favicons.image(forKey: $0) }, selected: i == c.selectedIndex, highlight: highlight,
+            r.show(s, icon: s.faviconKey.flatMap { favicons.image(forKey: $0) }, selected: i == c.selectedIndex,
+                   // On glass the selected row lets a little of it through.
+                   highlight: glassOn ? highlight.withAlphaComponent(0.82) : highlight,
                    otherSpace: s.spaceID.flatMap { $0 != c.focusedSpaceID && s.tabID != nil ? c.spaceName($0) : nil },
                    dark: dark)
         }
