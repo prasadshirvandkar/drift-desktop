@@ -36,9 +36,10 @@ final class SearchSuggestions {
         let q = query.lowercased()
         if let hit = cache["\(engine.suggestURL)|\(q)"] { return hit }
         guard let last, pending == q else { return [] }
-        // What still starts the typed text first; the rest only holds the bar's height, since
-        // the engine often corrects the spelling ("ramayyana mov" → "ramayana movie").
-        let rest = last.items.filter { $0.text.lowercased() != q }
+        // While the answer for what's typed loads, only the last answer's suggestions that still
+        // fit it (SearchHistory.fits): one for "lenny's pro" ("lenny's protein cookies") is
+        // noise under "lenny's product pass". Those starting it come first.
+        let rest = last.items.filter { $0.text.lowercased() != q && SearchHistory.fits($0.text, typed: query) }
         let narrowed = rest.filter { $0.url == nil && $0.text.lowercased().hasPrefix(q) }
         return narrowed + rest.filter { !narrowed.contains($0) }
     }

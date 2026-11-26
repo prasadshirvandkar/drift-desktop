@@ -1,0 +1,16 @@
+# A search made before completes inline from its first letters (SearchHistory), faded as a site's
+# completion is, and leads the rows; the engine's suggestions for an earlier query that no longer
+# fit what's typed don't show.
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "searchSuggestions": false}
+seed history.json [{"url": "https://www.google.com/search?q=lennys+product+pass&ie=UTF-8", "title": "lennys product pass - Google Search", "lastVisit": "2026-11-20T10:00:00Z", "visitCount": 3}]
+drift://debug?windowSize=1280x800
+drift://open?url=${PAGE}?n=one
+wait 2
+drift://action/newTab
+wait 1
+drift://debug?commandBarType=lennys%20prod
+wait 1
+expect-log command bar typed lennys prod: field=lennys product pass completion=uct pass
+drift://debug?commandBarRows=past
+expect-log command bar rows past: open=1 other:https://www\.google\.com/search\?q=lennys(%20|\+)product(%20|\+)pass
+reject-log command bar rows past: .*history:https://www\.google\.com/search\?q=lennys

@@ -71,6 +71,15 @@ final class CommandTextField {
             DispatchQueue.main.async {
                 field.window?.makeFirstResponder(field)
                 guard let editor = field.currentEditor() else { return }
+                // An address bar types what it's given: no autocorrect ("lennys" → "major"), no
+                // text replacement, no red underlines.
+                if let tv = editor as? NSTextView {
+                    tv.isAutomaticSpellingCorrectionEnabled = false
+                    tv.isAutomaticTextReplacementEnabled = false
+                    tv.isContinuousSpellCheckingEnabled = false
+                    tv.isAutomaticQuoteSubstitutionEnabled = false
+                    tv.isAutomaticDashSubstitutionEnabled = false
+                }
                 coord.fadeSelection(false)
                 if selected { editor.selectAll(nil) } else { editor.selectedRange = NSRange(location: (field.stringValue as NSString).length, length: 0) }
             }

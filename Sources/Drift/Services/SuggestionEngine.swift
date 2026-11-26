@@ -57,9 +57,9 @@ final class SuggestionEngine {
     unowned let store: SidebarStore
     unowned let bindings: KeyBindingRegistry
     private let remote = SearchSuggestions()
-    /// Arc's command bar always lists five rows; search suggestions make up what the
-    /// tabs, history and commands don't fill, so the bar keeps its height while you type.
-    static let maxRows = 5
+    /// Up to ten rows (Arc listed five): search suggestions make up what the tabs, history and
+    /// commands don't fill, so the bar keeps its height while you type.
+    static let maxRows = 10
 
     init(store: SidebarStore, bindings: KeyBindingRegistry) {
         self.store = store
@@ -90,6 +90,7 @@ final class SuggestionEngine {
             // The page in front's site ranks its other pages a little higher (Dia's context).
             let here = currentTabID.flatMap { store.item($0)?.tab?.url }.flatMap(AddressCompletion.site(of:))
             items.append(contentsOf: historySuggestions(q, openURLs: searchIndex.openURLs, here: here))
+            items.append(contentsOf: pastSearchRows(query))
             items.append(contentsOf: topDomainSuggestions(q))
         }
         items.append(contentsOf: commandSuggestions(q, currentTabID: currentTabID, spaceShown: spaceShown))
@@ -107,6 +108,11 @@ final class SuggestionEngine {
             for i in items.indices where items[i].url == learned { items[i].score += 150 }
         }
 
+        // A past search's results page listed as a page is that search again: its search row says it.
+        let searched = Set(items.filter { $0.id.hasPrefix("past:") }.map { SearchHistory.normalized($0.title) })
+        if !searched.isEmpty {
+            items.removeAll { $0.kind == .history && $0.url.flatMap(SearchHistory.query(from:)).map { searched.contains(SearchHistory.normalized($0)) } == true }
+        }
         items = dedupe(items)
         // Stable: equal scores keep their order (tabs, archive, history, domains, then commands
         // in menu order), so "clear" lists Clear Cache before Clear Cookies, as Arc does.
@@ -118,6 +124,7 @@ final class SuggestionEngine {
         // then what you typed, then everything else. The site you use most completes first,
         // from one letter (AddressCompletion); else Arc's completion from the rows.
         let completion = siteCompletion(q, items: &items, mode: mode) ?? inlineCompletion(q, candidates: items)
+            ?? searchCompletion(query, items: items)
         if let completion, let idx = items.firstIndex(where: { $0.id == completion.candidateID }) {
             let c = items.remove(at: idx)
             items.insert(c, at: 0)
@@ -215,6 +222,8 @@ final class SuggestionEngine {
         var openURLs: Set<String> = []
         /// Each site's score for completing by site (AddressCompletion).
         var sites: [String: Double] = [:]
+        /// The searches made before, best first (SearchHistory).
+        var searches: [(text: String, score: Double)] = []
     }
 
     private var index: SearchIndex?
@@ -230,6 +239,7 @@ final class SuggestionEngine {
         i.history = store.history.values.map { ($0, Searchable(title: $0.title, url: $0.url)) }
         i.sites = AddressCompletion.scores(history: store.history.values.map { ($0.url, $0.visitCount, $0.lastVisit) },
                                            openURLs: Array(i.openURLs), now: Date())
+        i.searches = SearchHistory.searches(history: store.history.values.map { ($0.url, $0.visitCount, $0.lastVisit) }, now: Date())
         index = i
         return i
     }
@@ -532,6 +542,24 @@ final class SuggestionEngine {
             s.score = kept.score
             return s
         }
+    }
+
+    /// The searches made before that what's typed starts (SearchHistory), as search rows: above
+    /// the engine's suggestions, below the pages and tabs that match.
+    private func pastSearchRows(_ query: String) -> [Suggestion] {
+        let engine = searchEngine
+        return SearchHistory.matches(query, in: searchIndex.searches).enumerated().map { i, text in
+            Suggestion(id: "past:\(text.lowercased())", kind: .search, title: text, subtitle: "",
+                       url: engine.searchURL(text), faviconKey: nil, symbol: "clock.arrow.circlepath", trailing: nil,
+                       score: 78 - Double(i))
+        }
+    }
+
+    /// The past search `query` completes to inline (SearchHistory), its row leading.
+    private func searchCompletion(_ query: String, items: [Suggestion]) -> (text: String, candidateID: String)? {
+        guard !incognito, let text = SearchHistory.complete(query, in: searchIndex.searches),
+              let row = items.first(where: { $0.id == "past:\(text.lowercased())" }) else { return nil }
+        return (text, row.id)
     }
 
     /// The site `q` completes to by how much it's used (AddressCompletion), and the row that leads

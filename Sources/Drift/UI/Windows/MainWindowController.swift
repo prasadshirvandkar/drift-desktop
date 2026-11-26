@@ -2958,7 +2958,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         }
         // The field stays put and rows hang below it: centred as a full bar would be, so a
         // shorter list while typing doesn't move what you type into.
-        let top = wf.midY + CommandBarView.height(forRows: SuggestionEngine.maxRows) / 2 + 40
+        // Below the window's top edge, whatever room the ten rows take (a short window).
+        let top = min(wf.midY + CommandBarView.height(forRows: SuggestionEngine.maxRows) / 2 + 40, wf.maxY - 52)
         commandPanel.setFrame(NSRect(x: wf.midX - w / 2, y: top - h, width: w, height: h), display: true)
     }
 
