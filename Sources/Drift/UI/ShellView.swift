@@ -776,8 +776,12 @@ final class ShellView: NSView {
 
     private var dragStartFactors: [UUID: CGFloat] = [:]
 
+    /// The divider's snap to equal widths during this drag (HapticEdge).
+    private var splitSnapEdge = HapticEdge()
+
     private func beginPaneDrag(_ index: Int) {
         dragStartFactors = paneFactors
+        splitSnapEdge = HapticEdge()
         for c in paneCards { c.frozenWebBounds = nil }
         onPaneResizeBegan?()
     }
@@ -786,7 +790,10 @@ final class ShellView: NSView {
         let ids = paneCards.map(\.tabID)
         let panes = ids.map { SplitPaneLayout.Pane(id: $0, factor: dragStartFactors[$0] ?? (1 / CGFloat(max(1, ids.count)))) }
         let layout = SplitPaneLayout(panes: panes, orientation: splitOrientation, containerSize: paneArea(in: contentContainer.bounds).size)
-        paneFactors = layout.dragging(dividerAfter: index, by: delta).factors
+        let drag = layout.dragging(dividerAfter: index, by: delta)
+        paneFactors = drag.factors
+        // Snapping to equal widths ticks once, and leaving the snap re-arms it.
+        if splitSnapEdge.update(drag.snapped), drag.snapped { Haptics.play(.splitSnap) }
         layoutContentChildren()
     }
 

@@ -45,3 +45,5 @@ expect-log today tidy: .*Tech\[[^]]*www\.wired\.com[^]]*\]
 expect-log today tidy: .*blog\.example\.org.*blog\.example\.org
 reject-log today tidy: .*\[[^]]*blog\.example\.org
 reject-log today tidy: .*Shopping\[
+# Tidy grouped something: one haptic as the groups show (Haptics; a test copy logs it).
+expect-log haptic tidied

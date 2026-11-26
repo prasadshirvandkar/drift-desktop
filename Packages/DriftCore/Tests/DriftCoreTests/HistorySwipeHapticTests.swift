@@ -8,6 +8,6 @@ struct HistorySwipeHapticTests {
     }
 
     @Test func aForwardCommitIsSilent() {
-        #expect(!HistorySwipeHaptic.shouldTickOnCommit(backwards: false))
+        #expect(HistorySwipeHaptic.shouldTickOnCommit(backwards: false))
     }
 }

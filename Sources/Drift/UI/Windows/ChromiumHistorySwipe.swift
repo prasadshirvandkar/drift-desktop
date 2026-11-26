@@ -40,11 +40,11 @@ enum ChromiumHistorySwipe {
             return MainActor.assumeIsolated { closeToReferrer(delegate) != nil }
         }
         let goBlock: @convention(block) (AnyObject, Int32, NSWindow?) -> Void = { delegate, direction, window in
+            // Fingers up past the threshold: one tick, either way, then the navigation.
+            MainActor.assumeIsolated { tickCommit(backwards: direction == backwards) }
             guard direction == backwards else {
                 return originalGo(delegate, goSel, direction, window)
             }
-            // Fingers up past the back threshold: one detent tick, then history or referrer close.
-            MainActor.assumeIsolated { tickBackCommit() }
             guard !originalCan(delegate, canSel, direction, window),
                   let close = MainActor.assumeIsolated({ closeToReferrer(delegate) }) else {
                 return originalGo(delegate, goSel, direction, window)
@@ -56,10 +56,10 @@ enum ChromiumHistorySwipe {
         method_setImplementation(go, imp_implementationWithBlock(goBlock))
     }
 
-    /// One `.alignment` tick at a back commit (`HistorySwipeHaptic`), matching space-page detents.
-    private static func tickBackCommit() {
-        guard HistorySwipeHaptic.shouldTickOnCommit(backwards: true) else { return }
-        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+    /// One tick at a commit (`HistorySwipeHaptic`, Haptics), matching space-page detents.
+    private static func tickCommit(backwards: Bool) {
+        guard HistorySwipeHaptic.shouldTickOnCommit(backwards: backwards) else { return }
+        Haptics.play(.historySwipe)
     }
 
     /// The swipe back's close on the tab whose page `delegate` serves, when that page has nothing

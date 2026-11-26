@@ -137,9 +137,14 @@ struct TabsPane: View {
 
             SettingsHeader("Tabs and Favorites").padding(.top, 20)
             SettingsFeatureCard {
+                SettingsToggleRow("Haptic feedback",
+                                  detail: "A Force Touch trackpad taps lightly when a swipe goes back or forward, the sidebar or a split snaps into place, and Tidy groups your tabs. Not while you scroll, type or switch tabs.",
+                                  isOn: $store.settings.hapticFeedback)
+                SettingsCardDivider()
                 SettingsToggleRow("Haptic feedback when reordering",
-                                  detail: "The trackpad taps as a dragged tab moves past another one.",
-                                  isOn: $store.settings.hapticFeedbackOnReorder)
+                                  detail: "The trackpad taps as a dragged tab moves into a group, Pinned or a folder, and as it lands.",
+                                  isOn: $store.settings.hapticFeedbackOnReorder,
+                                  enabled: store.settings.hapticFeedback)
                 SettingsCardDivider()
                 // #154: Arc's favorites, one set per profile.
                 SettingsToggleRow("Share Favorites across Spaces",

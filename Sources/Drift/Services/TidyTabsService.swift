@@ -137,8 +137,11 @@ final class TidyTabsService {
                 store.markTidied(sid)
                 return
             }
-            // The list slides the tabs under their new headers (SpaceListView.placeViews).
-            store.applyTidy(TidyTabs.plan(proposals, tabCount: loose.count, existingGroups: groups), tabIDs: ids, in: sid)
+            // The list slides the tabs under their new headers (SpaceListView.placeViews); a run that
+            // groups something is felt as it shows, one that changes nothing isn't.
+            let plan = TidyTabs.plan(proposals, tabCount: loose.count, existingGroups: groups)
+            store.applyTidy(plan, tabIDs: ids, in: sid)
+            if !plan.isEmpty { Haptics.play(.tidied) }
         }
     }
 

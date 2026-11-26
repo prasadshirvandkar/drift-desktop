@@ -843,9 +843,7 @@ final class FavoritesGridView: NSView {
         } else {
             store.addToFavorites(d.id, in: spaceID, at: index)
         }
-        if store.settings.hapticFeedbackOnReorder {
-            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .drawCompleted)
-        }
+        Haptics.play(.drop)
         // The new order lands with the slot closing, so nothing jumps.
         sync()
         drop = nil

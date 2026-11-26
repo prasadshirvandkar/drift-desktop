@@ -34,6 +34,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     private var swipeSamples: [(time: TimeInterval, dx: CGFloat)] = []
     /// The trackpad ticks of the swipe: Arc's page detent, and one on release (issue #260).
     private var swipeHaptics = PageDetentHaptics()
+    /// The sidebar's drag past where it hides (HapticEdge): reset as each drag begins.
+    private var sidebarHideEdge = HapticEdge()
     /// Shift + wheel over the sidebar adding up toward a space change.
     private var wheelSpaceSwitch = WheelSpaceSwitch()
     /// The Library's reveal a swipe started from: 0 on the first space, 1 in the Library; nil
@@ -240,12 +242,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             guard let self else { return }
             sidebarResize = SidebarResize(startWidth: Double(shell.sidebarWidth))
             hiddenByResize = false
+            sidebarHideEdge = HapticEdge()
         }
         shell.resizeHandle.onResize = { [weak self] translation, speed in
             guard let self, var resize = sidebarResize else { return }
             let wasSnapped = resize.isSnapped
             let outcome = resize.update(translation: Double(translation), speed: Double(speed))
             sidebarResize = resize
+            // Past where the sidebar hides, or back: one tick each way, none while it stays.
+            if case .hidden = outcome { if sidebarHideEdge.update(true) { Haptics.play(.sidebarCollapse) } }
+            else if sidebarHideEdge.update(false) { Haptics.play(.sidebarCollapse) }
             switch outcome {
             case .hidden where !shell.floatingSidebar:
                 // Hidden this way, it keeps the width the drag started from (Arc: ⌘S brings back
@@ -265,9 +271,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
                 }
             }
             shell.layoutSubtreeIfNeeded()
-            if resize.isSnapped, !wasSnapped {
-                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-            }
+            if resize.isSnapped, !wasSnapped { Haptics.play(.sidebarSnap) }
         }
         shell.resizeHandle.onEnd = { [weak self] in
             guard let self else { return }
@@ -2097,7 +2101,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     }
 
     private func performSwipeHaptic() {
-        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        Haptics.play(.pageDetent)
     }
 
     // MARK: Swiping into the Library (LibrarySwipe)

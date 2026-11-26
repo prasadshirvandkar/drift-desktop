@@ -1069,16 +1069,31 @@ final class SpaceListView: NSView, NSDraggingSource {
         let drop = resolve(dragged: id, at: document.convert(info.draggingLocation, from: nil))
         if drop != ui.listDrop {
             ui.listDrop = drop
-            // A tick when a row starts offering to combine, so the change of meaning is felt as well as seen.
-            switch drop.target {
-            case .split?:
-                if store.settings.hapticFeedbackOnReorder { NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now) }
-            default: break
-            }
+            // A tick when the drop moves to another place (a group, Pinned, a folder, a tab to
+            // split with), so the change of meaning is felt as well as seen; slots within the list
+            // the tab came from are only reordering, and say nothing.
+            let area = drop.target.map(Self.dropArea)
+            if let area, area != dropArea, area != dragOrigin { Haptics.play(.dropTarget) }
+            if area != nil { dropArea = area }
             // A closed folder stays closed under a drag: Arc 1.172 only highlights its row, however
             // long the tab hovers (2.5 s, offline copy, 9 Nov 2026, #266).
         }
         return info.draggingSourceOperationMask.contains(.move) ? .move : .copy
+    }
+
+    /// The place a drop lands in, for the drag's tick: a container's slots are one place.
+    private static func dropArea(_ t: SidebarListDrop.Target) -> String {
+        switch t {
+        case .insert(let parent, _): return "in:\(parent)"
+        case .split(let with, _): return "split:\(with)"
+        case .into(let id): return "into:\(id)"
+        }
+    }
+
+    /// The place the current drag would drop last, and where the tab came from (its list).
+    private var dropArea: String?
+    private var dragOrigin: String? {
+        ui.draggingID.flatMap { store.item($0)?.parentID }.map { "in:\($0)" }
     }
 
     func dragExited() {
@@ -1107,9 +1122,8 @@ final class SpaceListView: NSView, NSDraggingSource {
             store.selectTab(id, window: ui.windowID)
         }
         // Dia: Tabs ▸ "Haptic feedback when reordering tabs".
-        if drop.target != nil, store.settings.hapticFeedbackOnReorder {
-            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .drawCompleted)
-        }
+        if drop.target != nil { Haptics.play(.drop) }
+        dropArea = nil
         ui.draggingID = nil
         return true
     }
