@@ -1,4 +1,4 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 7ab58deade921501f77ea11773d95f419bccb11f Mon Sep 17 00:00:00 2001
 From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
 Date: Sat, 21 Nov 2026 11:45:15 -0800
 Subject: [PATCH] Drift: fingerprinting protection
@@ -20,6 +20,8 @@ noise moved to Chrome 158's chunked rendering.
  .../drift_fingerprinting.cc                   | 144 ++++++++++++++++++
  .../drift_fingerprinting.h                    |  50 ++++++
  .../core/execution_context/navigator_base.cc  |   6 +
+ .../core/exported/web_settings_impl.cc        |   4 +
+ .../core/exported/web_settings_impl.h         |   2 +
  .../renderer/core/exported/web_view_impl.cc   |   2 +
  .../blink/renderer/core/frame/settings.json5  |   6 +
  .../core/html/canvas/html_canvas_element.cc   |   7 +-
@@ -29,12 +31,12 @@ noise moved to Chrome 158's chunked rendering.
  .../canvas2d/base_rendering_context_2d.cc     |  12 ++
  .../modules/webaudio/offline_audio_context.cc |   8 +
  .../webgl/webgl_rendering_context_base.cc     |  23 +++
- 20 files changed, 306 insertions(+), 2 deletions(-)
+ 22 files changed, 312 insertions(+), 2 deletions(-)
  create mode 100644 third_party/blink/renderer/core/canvas_interventions/drift_fingerprinting.cc
  create mode 100644 third_party/blink/renderer/core/canvas_interventions/drift_fingerprinting.h
 
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
-index d725f51d5a..c353c4efaa 100644
+index b190e6208e..b7043b8403 100644
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
 @@ -12,6 +12,7 @@
@@ -54,7 +56,7 @@ index d725f51d5a..c353c4efaa 100644
  #include "base/feature_list.h"
  #include "base/files/file_path.h"
  #include "base/functional/bind.h"
-@@ -4871,6 +4874,24 @@ void ChromeContentBrowserClient::OverrideWebPreferences(
+@@ -4882,6 +4885,24 @@ void ChromeContentBrowserClient::OverrideWebPreferences(
      web_prefs->strict_mixed_content_checking = true;
    }
  
@@ -80,10 +82,10 @@ index d725f51d5a..c353c4efaa 100644
    web_prefs->battery_saver_enabled = battery::IsBatterySaverEnabled();
    web_prefs->preloading_disabled = prefetch::GetPreloadPagesState(*prefs) ==
 diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
-index fdd05fad32..59216d8e56 100644
+index 4d70dcc519..f4d400c6c1 100644
 --- a/chrome/browser/prefs/browser_prefs.cc
 +++ b/chrome/browser/prefs/browser_prefs.cc
-@@ -2049,6 +2049,9 @@ void RegisterLocalState(PrefRegistrySimple* registry) {
+@@ -2111,6 +2111,9 @@ void RegisterLocalState(PrefRegistrySimple* registry) {
  void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
                            const std::string& locale) {
    TRACE_EVENT0("browser", "chrome::RegisterProfilePrefs");
@@ -119,10 +121,10 @@ index 180ee8bd4c..dc079054cf 100644
    out->allow_geolocation_on_insecure_origins =
        data.allow_geolocation_on_insecure_origins();
 diff --git a/third_party/blink/public/common/web_preferences/web_preferences.h b/third_party/blink/public/common/web_preferences/web_preferences.h
-index 2d9ccfb505..f5c1b7d0ff 100644
+index 30380b7ce2..8562192473 100644
 --- a/third_party/blink/public/common/web_preferences/web_preferences.h
 +++ b/third_party/blink/public/common/web_preferences/web_preferences.h
-@@ -109,6 +109,9 @@ struct BLINK_COMMON_EXPORT WebPreferences {
+@@ -112,6 +112,9 @@ struct BLINK_COMMON_EXPORT WebPreferences {
    bool allow_running_insecure_content = false;
    // If true, taints all <canvas> elements, regardless of origin.
    bool disable_reading_from_canvas = false;
@@ -404,11 +406,39 @@ index 83f427c5ec..af8425e539 100644
  
    probe::ApplyHardwareConcurrencyOverride(
        probe::ToCoreProbeSink(GetExecutionContext()), hardware_concurrency);
+diff --git a/third_party/blink/renderer/core/exported/web_settings_impl.cc b/third_party/blink/renderer/core/exported/web_settings_impl.cc
+index 5d6f429c9a..4042570ce9 100644
+--- a/third_party/blink/renderer/core/exported/web_settings_impl.cc
++++ b/third_party/blink/renderer/core/exported/web_settings_impl.cc
+@@ -521,6 +521,10 @@ void WebSettingsImpl::SetDisableReadingFromCanvas(bool enabled) {
+   settings_->SetDisableReadingFromCanvas(enabled);
+ }
+ 
++void WebSettingsImpl::SetDriftFingerprintingSeed(uint64_t seed) {
++  settings_->SetDriftFingerprintingSeed(seed);
++}
++
+ void WebSettingsImpl::SetStrictMixedContentChecking(bool enabled) {
+   settings_->SetStrictMixedContentChecking(enabled);
+ }
+diff --git a/third_party/blink/renderer/core/exported/web_settings_impl.h b/third_party/blink/renderer/core/exported/web_settings_impl.h
+index 9d59f3ccb2..6523368088 100644
+--- a/third_party/blink/renderer/core/exported/web_settings_impl.h
++++ b/third_party/blink/renderer/core/exported/web_settings_impl.h
+@@ -84,6 +84,8 @@ class CORE_EXPORT WebSettingsImpl final : public WebSettings {
+   void SetDefaultVideoPosterURL(const WebString&) override;
+ 
+   void SetDisableReadingFromCanvas(bool) override;
++  // Drift: SetFromStrings calls a setter here for every setting.
++  void SetDriftFingerprintingSeed(uint64_t);
+   void SetDontSendKeyEventsToJavascript(bool) override;
+   void SetDoubleTapToZoomEnabled(bool) override;
+   void SetDownloadableBinaryFontsEnabled(bool) override;
 diff --git a/third_party/blink/renderer/core/exported/web_view_impl.cc b/third_party/blink/renderer/core/exported/web_view_impl.cc
-index 5aca41e3ac..717b811328 100644
+index 8b6b3aecea..59585a3404 100644
 --- a/third_party/blink/renderer/core/exported/web_view_impl.cc
 +++ b/third_party/blink/renderer/core/exported/web_view_impl.cc
-@@ -1714,6 +1714,8 @@ void WebView::ApplyWebPreferences(const web_pref::WebPreferences& prefs,
+@@ -1717,6 +1717,8 @@ void WebView::ApplyWebPreferences(const web_pref::WebPreferences& prefs,
    settings->SetAllowRunningOfInsecureContent(
        prefs.allow_running_insecure_content);
    settings->SetDisableReadingFromCanvas(prefs.disable_reading_from_canvas);
@@ -418,10 +448,10 @@ index 5aca41e3ac..717b811328 100644
  
    settings->SetStrictlyBlockBlockableMixedContent(
 diff --git a/third_party/blink/renderer/core/frame/settings.json5 b/third_party/blink/renderer/core/frame/settings.json5
-index 2fd38b078e..c18ec33e27 100644
+index 83b82d307b..8136c47e6a 100644
 --- a/third_party/blink/renderer/core/frame/settings.json5
 +++ b/third_party/blink/renderer/core/frame/settings.json5
-@@ -836,6 +836,12 @@
+@@ -845,6 +845,12 @@
        name: "disableReadingFromCanvas",
        initial: false,
      },
@@ -435,10 +465,10 @@ index 2fd38b078e..c18ec33e27 100644
        name: "strictMixedContentChecking",
        initial: false,
 diff --git a/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc b/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
-index 5d9d963d79..7efe9f6553 100644
+index 09c4ad490c..6139b21b61 100644
 --- a/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
 +++ b/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
-@@ -61,6 +61,7 @@
+@@ -62,6 +62,7 @@
  #include "third_party/blink/renderer/bindings/core/v8/v8_image_encode_options.h"
  #include "third_party/blink/renderer/bindings/core/v8/v8_union_element_elementimage.h"
  #include "third_party/blink/renderer/bindings/core/v8/v8_update_element_geometry_options.h"
@@ -446,7 +476,7 @@ index 5d9d963d79..7efe9f6553 100644
  #include "third_party/blink/renderer/core/css/css_font_selector.h"
  #include "third_party/blink/renderer/core/css/style_change_reason.h"
  #include "third_party/blink/renderer/core/css/style_engine.h"
-@@ -1437,6 +1438,9 @@ String HTMLCanvasElement::ToDataURLInternal(
+@@ -1478,6 +1479,9 @@ String HTMLCanvasElement::ToDataURLInternal(
        ImageEncoderUtils::ToEncodingMimeType(mime_type);
  
    scoped_refptr<StaticBitmapImage> image_bitmap = Snapshot(source_buffer);
@@ -456,7 +486,7 @@ index 5d9d963d79..7efe9f6553 100644
    if (image_bitmap) {
      std::unique_ptr<ImageDataBuffer> data_buffer =
          ImageDataBuffer::Create(image_bitmap);
-@@ -1540,7 +1544,8 @@ void HTMLCanvasElement::toBlob(V8BlobCallback* callback,
+@@ -1581,7 +1585,8 @@ void HTMLCanvasElement::toBlob(V8BlobCallback* callback,
        ImageEncoderUtils::ToEncodingMimeType(mime_type);
  
    CanvasAsyncBlobCreator* async_creator = nullptr;
@@ -467,7 +497,7 @@ index 5d9d963d79..7efe9f6553 100644
      auto* options = ImageEncodeOptions::Create();
      options->setType(ImageEncoderUtils::MimeTypeName(encoding_mime_type));
 diff --git a/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc b/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc
-index c312b115c9..1e2dfa8f8d 100644
+index 5f1c6f5ed3..fceb4ccebd 100644
 --- a/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc
 +++ b/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc
 @@ -20,6 +20,7 @@
@@ -478,7 +508,7 @@ index c312b115c9..1e2dfa8f8d 100644
  #include "third_party/blink/renderer/core/css/css_font_selector.h"
  #include "third_party/blink/renderer/core/css/offscreen_font_selector.h"
  #include "third_party/blink/renderer/core/css/style_engine.h"
-@@ -568,7 +569,8 @@ ScriptPromise<Blob> OffscreenCanvas::convertToBlob(
+@@ -603,7 +604,8 @@ ScriptPromise<Blob> OffscreenCanvas::convertToBlob(
    }
  
    base::TimeTicks start_time = base::TimeTicks::Now();
@@ -532,10 +562,10 @@ index 45c60dd2c4..3c7f50d136 100644
    bool allow_running_of_insecure_content_ = false;
    bool strictly_block_blockable_mixed_content_ = false;
 diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
-index eaa71b910d..d837fe2b1a 100644
+index 95fa446219..a375e4d3ae 100644
 --- a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
 +++ b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
-@@ -56,6 +56,7 @@
+@@ -67,6 +67,7 @@
  #include "third_party/blink/renderer/bindings/modules/v8/v8_canvas_font_variant_caps.h"
  #include "third_party/blink/renderer/bindings/modules/v8/v8_canvas_text_rendering.h"
  #include "third_party/blink/renderer/bindings/modules/v8/v8_draw_element_image_options.h"
@@ -543,7 +573,7 @@ index eaa71b910d..d837fe2b1a 100644
  #include "third_party/blink/renderer/core/css/properties/computed_style_utils.h"
  #include "third_party/blink/renderer/core/css/style_change_reason.h"
  #include "third_party/blink/renderer/core/dom/dom_node_ids.h"
-@@ -934,6 +935,17 @@ ImageData* BaseRenderingContext2D::getImageDataInternal(
+@@ -1516,6 +1517,17 @@ ImageData* BaseRenderingContext2D::getImageDataInternal(
        SkIRect bounds =
            snapshot->PaintImageForCurrentFrame().GetSkImageInfo().bounds();
        DCHECK(!bounds.intersect(SkIRect::MakeXYWH(sx, sy, sw, sh)));
@@ -562,7 +592,7 @@ index eaa71b910d..d837fe2b1a 100644
    }
  
 diff --git a/third_party/blink/renderer/modules/webaudio/offline_audio_context.cc b/third_party/blink/renderer/modules/webaudio/offline_audio_context.cc
-index baf8b320c6..bc7731ec02 100644
+index 3200c4522c..d4e1e73c0f 100644
 --- a/third_party/blink/renderer/modules/webaudio/offline_audio_context.cc
 +++ b/third_party/blink/renderer/modules/webaudio/offline_audio_context.cc
 @@ -32,6 +32,7 @@
@@ -573,7 +603,7 @@ index baf8b320c6..bc7731ec02 100644
  #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
  #include "third_party/blink/renderer/bindings/modules/v8/v8_offline_audio_context_options.h"
  #include "third_party/blink/renderer/bindings/modules/v8/v8_union_audiocontextrendersizecategory_unsignedlong.h"
-@@ -578,6 +579,13 @@ void OfflineAudioContext::OnChunkRendered() {
+@@ -577,6 +578,13 @@ void OfflineAudioContext::OnChunkRendered() {
    Member<AudioBuffer> rendered_buffer = pending_render_targets_.front();
  
    CHECK(rendered_buffer);
@@ -588,7 +618,7 @@ index baf8b320c6..bc7731ec02 100644
    // can enqueue more chunks without starting a duplicate render.
    resolver->Resolve(rendered_buffer.Get());
 diff --git a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
-index 1a00418d11..f25c0ed4a6 100644
+index 44aa417551..db5ec753bf 100644
 --- a/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
 +++ b/third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
 @@ -74,6 +74,7 @@
@@ -599,7 +629,7 @@ index 1a00418d11..f25c0ed4a6 100644
  #include "third_party/blink/renderer/core/execution_context/execution_context.h"
  #include "third_party/blink/renderer/core/frame/local_dom_window.h"
  #include "third_party/blink/renderer/core/frame/local_frame.h"
-@@ -5453,6 +5454,28 @@ void WebGLRenderingContextBase::ReadPixelsHelper(GLint x,
+@@ -5516,6 +5517,28 @@ void WebGLRenderingContextBase::ReadPixelsHelper(GLint x,
      }
      ContextGL()->ReadPixels(x, y, width, height, format, type, data);
    }

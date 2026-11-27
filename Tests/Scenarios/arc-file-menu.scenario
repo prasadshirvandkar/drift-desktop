@@ -8,7 +8,7 @@ drift://open?url=${PAGE}
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1
 drift://debug?menuRows=File
-expect-log menu rows File: New Tab…\|New Window\|Blank Window\|New Incognito Window\|Restore Last Closed Tab\|──\|Open Command Bar\|──\|New Profile\|──\|Close Window\|Close Tab\|──\|Share…\|Save Page As\|Print$
+expect-log menu rows File: New Tab…\|New Window\|Blank Window\|New Incognito Window\|Restore Last Closed Tab\|──\|Open Command Bar\|──\|New Profile\|──\|Close Window\|Close Tab\|──\|Share…\|Save Page As\|Install Site as App…\|Print$
 drift://action/closeTab
 wait 1
 drift://debug?menuRows=File&label=no-tab

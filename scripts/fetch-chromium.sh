@@ -6,7 +6,7 @@
 #   CHROMIUM_DIR       where the checkout goes (default ~/chromium.noindex; .noindex keeps Spotlight out)
 #   DEPOT_TOOLS        depot_tools (default ~/depot_tools, cloned when missing)
 set -euo pipefail
-CHROMIUM_VERSION="${CHROMIUM_VERSION:-158.0.8127.37}"
+CHROMIUM_VERSION="${CHROMIUM_VERSION:-159.0.8154.34}"
 CHROMIUM_DIR="${CHROMIUM_DIR:-$HOME/chromium.noindex}"
 DEPOT_TOOLS="${DEPOT_TOOLS:-$HOME/depot_tools}"
 

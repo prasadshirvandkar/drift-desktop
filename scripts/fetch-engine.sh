@@ -10,13 +10,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-ENGINE_VERSION="${ENGINE_VERSION:-158.0.8127.37}"
+ENGINE_VERSION="${ENGINE_VERSION:-159.0.8154.34}"
 # Bump the suffix (drift2, …) when the engine changes but Chromium's version does not.
-ENGINE_RELEASE="${ENGINE_RELEASE:-engine-${ENGINE_VERSION}-drift6}"
+ENGINE_RELEASE="${ENGINE_RELEASE:-engine-${ENGINE_VERSION}-drift7}"
 # Apple silicon only.
 ARCH=arm64
 # scripts/publish-engine.sh fills these in.
-ENGINE_SHA256_arm64="09a880b4225eb73bea132b442c0aa7287324aef6e8f418c9a3035ca1a0cf96c6"
+ENGINE_SHA256_arm64="d595ab9d13b26a837b0e14693bdf673977e99d741f6d64d29800d716165e59ca"
 ASSET="drift-engine-${ARCH}.tar.gz"
 ENGINE_ASSET_BASE="${ENGINE_ASSET_BASE:-https://github.com/prasadshirvandkar/drift-desktop/releases/download}"
 URL="${ENGINE_URL:-${ENGINE_ASSET_BASE}/${ENGINE_RELEASE}/${ASSET}}"

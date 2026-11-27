@@ -117,7 +117,7 @@ class BindingsDelegate : public DevToolsUIBindings::Delegate {
   void SetInspectedPageBounds(const gfx::Rect&) override {}
   void InspectElementCompleted() override {}
   void SetIsDocked(bool) override {}
-  void OpenInNewTab(const std::string& url) override;
+  void OpenInNewTab(const std::string& url, const std::optional<std::string>&) override;
   void OpenSearchResultsInNewTab(const std::string&) override {}
   void SetWhitelistedShortcuts(const std::string&) override {}
   void SetEyeDropperActive(bool) override {}
@@ -281,7 +281,7 @@ void BindingsDelegate::OnLoadCompleted() {
     frontend_->InjectHooks();
   }
 }
-void BindingsDelegate::OpenInNewTab(const std::string& url) {
+void BindingsDelegate::OpenInNewTab(const std::string& url, const std::optional<std::string>&) {
   if (frontend_) {
     frontend_->OpenInNewTab(url);
   }

@@ -82,6 +82,8 @@ class DriftSidePanelUI : public SidePanelUI {
   content::WebContents* GetWebContentsForTest(SidePanelEntryId) override { return nullptr; }
   void DisableAnimationsForTesting() override {}
   void SetNoDelaysForTesting(bool) override {}
+  void OverrideContentsWidth(int) override {}
+  void ResetContentsWidthOverride() override {}
 
  private:
   // An extension's entry, for the window's active tab, to Drift; anything else is Chrome's own.

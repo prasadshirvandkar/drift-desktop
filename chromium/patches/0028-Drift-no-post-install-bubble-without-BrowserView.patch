@@ -1,18 +1,18 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From e13c583d429c594f472bf9cd9dd320b9e08f27be Mon Sep 17 00:00:00 2001
 From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
 Date: Mon, 23 Nov 2026 20:47:50 -0800
 Subject: [PATCH] Drift: no post-install bubble without BrowserView
 
 Drift's Browsers have no BrowserView or ExtensionsContainerViews, so TriggerPostInstallDialog falls back to ShowBrowserModal with no buttons or close button, leaving a modal sheet stuck on the window.
 ---
- .../extension_install_ui_desktop.cc           | 29 ++-----------------
- 1 file changed, 3 insertions(+), 26 deletions(-)
+ .../extension_install_ui_desktop.cc           | 35 ++-----------------
+ 1 file changed, 3 insertions(+), 32 deletions(-)
 
 diff --git a/chrome/browser/ui/extensions/extension_install_ui_desktop.cc b/chrome/browser/ui/extensions/extension_install_ui_desktop.cc
-index ec7bb0a0c8..5ee479e2d7 100644
+index 8214047a40..eee2a16899 100644
 --- a/chrome/browser/ui/extensions/extension_install_ui_desktop.cc
 +++ b/chrome/browser/ui/extensions/extension_install_ui_desktop.cc
-@@ -135,32 +135,9 @@ void ExtensionInstallUIDesktop::OnInstallSuccess(
+@@ -136,38 +136,9 @@ void ExtensionInstallUIDesktop::OnInstallSuccess(
    CHECK(browser_window);
  
    if (!extension->is_app()) {
@@ -20,10 +20,16 @@ index ec7bb0a0c8..5ee479e2d7 100644
 -    extensions::TriggerPostInstallDialog(
 -        profile(), extension, icon_to_use,
 -        base::BindOnce(
--            [](BrowserWindowInterface* bwi) {
--              return bwi->GetActiveTabInterface()->GetContents();
+-            [](base::WeakPtr<BrowserWindowInterface> bwi)
+-                -> content::WebContents* {
+-              if (!bwi) {
+-                return nullptr;
+-              }
+-              tabs::TabInterface* const active_tab =
+-                  bwi->GetActiveTabInterface();
+-              return active_tab ? active_tab->GetContents() : nullptr;
 -            },
--            browser_window),
+-            browser_window->GetWeakPtr()),
 -        base::BindOnce(
 -            [](const extensions::ExtensionId& extension_id,
 -               base::WeakPtr<content::WebContents> web_contents) {
@@ -48,6 +54,3 @@ index ec7bb0a0c8..5ee479e2d7 100644
      return;
    }
  
--- 
-2.56.1
-

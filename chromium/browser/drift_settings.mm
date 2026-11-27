@@ -231,7 +231,7 @@ void ApplySettings(Profile* profile) {
       message = IDS_CONTENT_CONTEXT_SEARCHLENSFORIMAGE;
       break;
     case DriftChromiumStringSearchWebForImage:
-      message = IDS_CONTENT_CONTEXT_SEARCHWEBFORIMAGE;
+      message = IDS_CONTENT_CONTEXT_SEARCHLENSFORIMAGE;  // Chromium 159 dropped its own string.
       break;
   }
   return message ? base::SysUTF16ToNSString(l10n_util::GetStringUTF16(message)) : nil;

@@ -31,7 +31,7 @@ window (`fillContentView`), the window that has to be kept from becoming key (`E
 Alloy style has no window but no `Browser` either, so no extensions: not an option.
 
 The second reason is versions. CEF trails Chrome: it skipped 157, and Drift is on 156 while
-Chrome stable is 158.0.8127.37. Security fixes reach Drift only when CEF cuts a branch, and then
+Chrome stable is 159.0.8154.34. Security fixes reach Drift only when CEF cuts a branch, and then
 through `scripts/build-cef.sh` and 28 patches against CEF.
 
 ## What CEF gives Drift, and what replaces it
@@ -97,7 +97,7 @@ CEF is three things for Drift: a C++ API over `//content` and `//chrome` (`CefBr
 ## Build
 
 `scripts/fetch-chromium.sh` checks out Chromium at the pinned Chrome stable tag
-(`CHROMIUM_VERSION`, 158.0.8127.37) into `~/chromium.noindex` with depot_tools, about 60 GB without
+(`CHROMIUM_VERSION`, 159.0.8154.34) into `~/chromium.noindex` with depot_tools, about 60 GB without
 history. `scripts/build-chromium.sh` links `//drift` (this repo's `chromium/` folder) into the
 checkout, applies `chromium/patches/`, and builds with:
 
@@ -121,7 +121,7 @@ Following Chrome: each stable update is a new tag, `fetch-chromium.sh` again, pa
 
 ## Phase 1 results (15 Nov 2026)
 
-Chromium 158.0.8127.37 builds with `scripts/build-chromium.sh` and Drift's start-up part
+Chromium 159.0.8154.34 builds with `scripts/build-chromium.sh` and Drift's start-up part
 (`chromium/browser/`, `chromium/patches/0001`). With `--no-startup-window --drift-test-page=<url>`
 it shows the page as the WebContents' own NSView in a plain window: DevTools lists it as a page
 that is no Chrome tab, it lays out at the window's size (1200×800 at 2×), scrolls and draws.
@@ -524,7 +524,7 @@ bundle, to look into with the bundle's Info.plist.
   passwords under DriftSafeStorage, patches/0025), left unverified at the owner's choice.
 - **The screen scenarios** (22 Nov 2026, the Mac idle): all seven pass. An extension's popup window
   opened over a full-screen Drift joins its Space (`browser/drift_windows.mm`); scenarios that take
-  over the screen now run Drift in front. The engine with it is engine-158.0.8127.37-drift2.
+  over the screen now run Drift in front. The engine with it is engine-159.0.8154.34-drift2.
 - **The suite without CEF** (22 Nov 2026, build/Drift.app from scripts/build.sh): 110 pass, 7 need
   the whole screen, 6 fail. command-bar-notice and extension-popup-space pass alone (they failed while
   test builds ran beside them); settings-close-shortcut and start-on-new-tab need Drift's window to be

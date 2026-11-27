@@ -1,4 +1,4 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From c32849d01657a4845d602297f8b0e63179aeae4a Mon Sep 17 00:00:00 2001
 From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
 Date: Sat, 21 Nov 2026 16:46:38 -0800
 Subject: [PATCH] Drift: extensions' side panel requests go to Drift's handler
@@ -11,10 +11,10 @@ Drift shows them in its own panel (CEF's extension-side-panels patch).
  2 files changed, 52 insertions(+)
 
 diff --git a/chrome/browser/ui/extensions/extension_side_panel_utils.cc b/chrome/browser/ui/extensions/extension_side_panel_utils.cc
-index 10ca06c607..42eb7fbc13 100644
+index c78f519b86..f5eb04794f 100644
 --- a/chrome/browser/ui/extensions/extension_side_panel_utils.cc
 +++ b/chrome/browser/ui/extensions/extension_side_panel_utils.cc
-@@ -54,11 +54,37 @@ bool IsKeyActiveInRegistry(SidePanelRegistry* registry,
+@@ -48,11 +48,37 @@ bool IsKeyActiveInRegistry(SidePanelRegistry* registry,
    return entry.has_value() && entry.value()->key() == key;
  }
  
@@ -52,7 +52,7 @@ index 10ca06c607..42eb7fbc13 100644
    if (!browser_window) {
      return;
    }
-@@ -88,6 +114,10 @@ void ToggleExtensionSidePanel(BrowserWindowInterface* browser_window,
+@@ -71,6 +97,10 @@ void ToggleExtensionSidePanel(BrowserWindowInterface* browser_window,
  void OpenGlobalExtensionSidePanel(BrowserWindowInterface& browser_window,
                                    content::WebContents* web_contents,
                                    const ExtensionId& extension_id) {
@@ -60,10 +60,10 @@ index 10ca06c607..42eb7fbc13 100644
 +                     DriftSidePanelRequest::kOpen)) {
 +    return;
 +  }
- #if BUILDFLAG(ENABLE_EXTENSIONS)
-   auto* organizer_controller =
-       organizer_panel::IsShowExtensionsSidePanelUiInOrganizerPanelEnabled()
-@@ -172,6 +202,10 @@ void OpenGlobalExtensionSidePanel(BrowserWindowInterface& browser_window,
+   SidePanelUI* side_panel_ui = SidePanelUI::From(&browser_window);
+   if (!side_panel_ui) {
+     return;
+@@ -144,6 +174,10 @@ void OpenGlobalExtensionSidePanel(BrowserWindowInterface& browser_window,
  void OpenContextualExtensionSidePanel(BrowserWindowInterface& browser_window,
                                        content::WebContents& web_contents,
                                        const ExtensionId& extension_id) {
@@ -71,10 +71,10 @@ index 10ca06c607..42eb7fbc13 100644
 +                     DriftSidePanelRequest::kOpen)) {
 +    return;
 +  }
- #if BUILDFLAG(ENABLE_EXTENSIONS)
-   auto* organizer_controller =
-       organizer_panel::IsShowExtensionsSidePanelUiInOrganizerPanelEnabled()
-@@ -210,6 +244,10 @@ void OpenContextualExtensionSidePanel(BrowserWindowInterface& browser_window,
+   SidePanelEntry::Key extension_key =
+       SidePanelEntry::Key(SidePanelEntry::Id::kExtension, extension_id);
+ 
+@@ -171,6 +205,10 @@ void OpenContextualExtensionSidePanel(BrowserWindowInterface& browser_window,
  // Declared in extension_side_panel_utils.h
  void CloseGlobalExtensionSidePanel(BrowserWindowInterface* browser_window,
                                     const ExtensionId& extension_id) {
@@ -85,7 +85,7 @@ index 10ca06c607..42eb7fbc13 100644
    if (!browser_window) {
      return;
    }
-@@ -258,6 +296,10 @@ void CloseGlobalExtensionSidePanel(BrowserWindowInterface* browser_window,
+@@ -208,6 +246,10 @@ void CloseGlobalExtensionSidePanel(BrowserWindowInterface* browser_window,
  void CloseContextualExtensionSidePanel(BrowserWindowInterface* browser_window,
                                         content::WebContents* web_contents,
                                         const ExtensionId& extension_id) {
