@@ -26,9 +26,10 @@ struct SiteControlCenterActions {
 }
 
 enum SiteControlCenterMetrics {
-    static let width: CGFloat = 236
-    static let inset: CGFloat = 10
-    static let tile = CGSize(width: 48, height: 32)
+    static let width: CGFloat = 260
+    static let inset: CGFloat = 12
+    /// Four extension tiles fill a row.
+    static let tile = CGSize(width: (width - 2 * inset - 3 * gap) / 4, height: 36)
     static let gap: CGFloat = 8
 }
 
@@ -122,13 +123,13 @@ final class SiteControlCenterView: NSView {
         // The raised action buttons: Share and Copy URL, half the row each (Drift has no Capture).
         let share = actions.share
         let half = (w - M.gap) / 2
-        for (i, (symbol, help, run)) in [("square.and.arrow.up", "Share", {}), ("link", "Copy URL", actions.copyURL)].enumerated() {
+        for (i, (symbol, help, run)) in [("square.and.arrow.up", "Share", {}), ("link", "Copy Link", actions.copyURL)].enumerated() {
             let b = SiteActionButton(symbol: symbol, help: help, colors: colors, action: run)
             if i == 0 { b.onClick = { [weak b] in if let b { share(b) } } }
             b.frame = NSRect(x: x + CGFloat(i) * (half + M.gap), y: y, width: half, height: M.tile.height)
             addSubview(b)
         }
-        y += M.tile.height + 11
+        y += M.tile.height + 16
         if let service = protectedMedia {
             // A WebKit page: no extensions run in it, so the card says why instead (Arc has none).
             let card = SiteProtectedMediaCard(service: service, width: w, colors: colors, learnMore: actions.learnAboutProtectedMedia)
@@ -153,16 +154,16 @@ final class SiteControlCenterView: NSView {
             add.setGlyph(SidebarSymbols.image("plus", size: 14, weight: .medium), tint: colors.text)
             tiles.append(add)
             for (i, t) in tiles.enumerated() {
-                t.frame = NSRect(x: CGFloat(i % 4) * (M.tile.width + M.gap), y: 27 + CGFloat(i / 4) * (M.tile.height + M.gap),
+                t.frame = NSRect(x: CGFloat(i % 4) * (M.tile.width + M.gap), y: 24 + CGFloat(i / 4) * (M.tile.height + M.gap),
                                  width: M.tile.width, height: M.tile.height)
                 ext.addSubview(t)
             }
             for case let t as SiteExtensionTile in tiles { ext.addSubview(t.badge) }
             let rows = (tiles.count + 3) / 4
-            let extH = 27 + CGFloat(rows) * M.tile.height + CGFloat(rows - 1) * M.gap
+            let extH = 24 + CGFloat(rows) * M.tile.height + CGFloat(rows - 1) * M.gap
             ext.frame = NSRect(x: x, y: y, width: w, height: extH)
             addSubview(ext)
-            y += extH + 15
+            y += extH + 16
         }
         // Settings: three switch rows.
         let settings = SiteSectionView(title: "Settings", hoverText: nil, colors: colors, onHeaderClick: {})
@@ -174,7 +175,7 @@ final class SiteControlCenterView: NSView {
             ("hammer.fill", "Developer Mode", developer ? "On" : "Off", developer, { store.settings.toggleDeveloperMode(url: url) }),
             ("shield.fill", "Block Ads & Trackers", store.settings.blockAdsAndTrackers ? "On" : "Off",
              store.settings.blockAdsAndTrackers, { store.settings.blockAdsAndTrackers.toggle() }),
-            ("gearshape.fill", "Automatic Picture-In-Picture", autoPiP ? "Allowed" : "Disabled",
+            ("pip.fill", "Picture in Picture", autoPiP ? "Allowed" : "Disabled",
              autoPiP, { store.settings.toggleAutoPictureInPicture(url: url) }),
         ]
         // The site's own appearance (SiteAppearance): a menu of its four choices.
@@ -191,28 +192,38 @@ final class SiteControlCenterView: NSView {
             let choose = actions.chooseSafariEngine
             rowsSpec.append(("safari", "Safari’s Engine", on ? "On" : "Off", on, { choose(!on) }))
         }
+        // One rounded card of rows, hairlines between them, as System Settings groups them.
+        let rowH: CGFloat = 40
+        let card = SiteFlippedView(frame: NSRect(x: 0, y: 24, width: w, height: CGFloat(rowsSpec.count) * rowH))
+        card.wantsLayer = true
+        card.layer?.backgroundColor = colors.tile.cgColor
+        card.layer?.cornerRadius = 12
+        card.layer?.cornerCurve = .continuous
+        card.layer?.masksToBounds = true
         for (i, r) in rowsSpec.enumerated() {
             let row = SiteSettingRow(symbol: r.0, title: r.1, subtitle: r.2, active: r.3, colors: colors, action: r.4)
-            row.frame = NSRect(x: 0, y: 27 + CGFloat(i) * 43, width: 208, height: 33)
-            settings.addSubview(row)
+            row.frame = NSRect(x: 0, y: CGFloat(i) * rowH, width: w, height: rowH)
+            card.addSubview(row)
+            if i > 0 {
+                let line = NSView(frame: NSRect(x: 44, y: CGFloat(i) * rowH, width: w - 44, height: 0.5))
+                line.wantsLayer = true
+                line.layer?.backgroundColor = colors.divider.cgColor
+                card.addSubview(line)
+            }
         }
-        let setH = 27 + rowsSpec.count * 33 + (rowsSpec.count - 1) * 10
-        settings.frame = NSRect(x: x, y: y, width: w, height: CGFloat(setH))
+        settings.addSubview(card)
+        let setH = 24 + card.frame.height
+        settings.frame = NSRect(x: x, y: y, width: w, height: setH)
         addSubview(settings)
-        y += CGFloat(setH) + 13
-        let divider = NSView(frame: NSRect(x: x, y: y, width: w, height: 1))
-        divider.wantsLayer = true
-        divider.layer?.backgroundColor = colors.divider.cgColor
-        addSubview(divider)
-        y += 1 + 12
+        y += setH + 14
         // Footer: the connection state, the More menu.
         let secure = SiteSecurityPill(secure: secure, colors: colors, action: actions.showCertificate)
         secure.frame.origin = NSPoint(x: x, y: y)
         addSubview(secure)
         let more = SiteMoreButton(colors: colors, actions: actions)
-        more.frame = NSRect(x: x + w - 32, y: y, width: 32, height: 32)
+        more.frame = NSRect(x: x + w - 30, y: y, width: 30, height: 30)
         addSubview(more)
-        y += 32 + M.inset
+        y += 30 + M.inset
         let size = NSSize(width: M.width, height: y)
         if frame.size != size {
             setFrameSize(size)
@@ -314,17 +325,17 @@ private final class SiteSectionView: SiteHoverView {
     init(title: String, hoverText: String?, colors: SiteControlCenterColors, onHeaderClick: @escaping () -> Void) {
         self.onHeaderClick = onHeaderClick
         manage = hoverText.map { t in
-            let l = NSTextField.sidebarLabel(size: 12, weight: .semibold)
+            let l = NSTextField.sidebarLabel(size: 12, weight: .medium)
             l.stringValue = t
-            l.textColor = colors.secondary
+            l.textColor = .controlAccentColor
             l.alignment = .right
             return l
         }
         super.init(frame: .zero)
-        let label = NSTextField.sidebarLabel(size: 14, weight: .bold)
+        let label = NSTextField.sidebarLabel(size: 12, weight: .semibold)
         label.stringValue = title
-        label.textColor = colors.header
-        label.frame = NSRect(x: -SidebarText.inset, y: 0, width: 200, height: 17)
+        label.textColor = colors.secondary
+        label.frame = NSRect(x: 4 - SidebarText.inset, y: 0, width: 200, height: 15)
         addSubview(label)
         if let manage {
             manage.isHidden = true
@@ -338,7 +349,7 @@ private final class SiteSectionView: SiteHoverView {
 
     override func layout() {
         super.layout()
-        manage?.frame = NSRect(x: bounds.width - 80 + SidebarText.inset, y: 1, width: 80, height: 15)
+        manage?.frame = NSRect(x: bounds.width - 84 + SidebarText.inset, y: 0, width: 80, height: 15)
     }
 
     override func mouseUp(with event: NSEvent) {
@@ -356,7 +367,7 @@ private class SiteTile: SiteHoverView {
         super.init(frame: .zero)
         onClick = action
         wantsLayer = true
-        layer?.cornerRadius = 7
+        layer?.cornerRadius = 10
         layer?.cornerCurve = .continuous
         glyph.imageScaling = .scaleProportionallyDown
         addSubview(glyph)
@@ -429,7 +440,7 @@ private final class SiteExtensionTile: SiteTile {
         guard shownIcon.map({ $0 !== icon }) ?? true else { return }
         shownIcon = .some(icon)
         if let icon {
-            setGlyph(icon, tint: nil, size: 16)
+            setGlyph(icon, tint: nil, size: 18)
         } else {
             setGlyph(SidebarSymbols.image("puzzlepiece.extension.fill", size: 13), tint: colors.secondary)
         }
@@ -458,7 +469,17 @@ private final class SiteExtensionTile: SiteTile {
 
     override func setFrameOrigin(_ newOrigin: NSPoint) {
         super.setFrameOrigin(newOrigin)
-        badge.frame = NSRect(x: newOrigin.x + 37, y: newOrigin.y + 21, width: 14, height: 14)
+        placeBadge()
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        placeBadge()
+    }
+
+    /// Off the tile's bottom-right corner, half out.
+    private func placeBadge() {
+        badge.frame = NSRect(x: frame.maxX - 11, y: frame.maxY - 11, width: 14, height: 14)
     }
 
     override func refresh() {
@@ -467,40 +488,26 @@ private final class SiteExtensionTile: SiteTile {
     }
 }
 
-/// Arc draws these raised: a top-lit gradient, a light top edge and a dark outline.
+/// A flat, tinted button with its symbol and name, like Control Center's.
 private final class SiteActionButton: SiteHoverView {
     private let colors: SiteControlCenterColors
-    private let fill = CAGradientLayer()
-    private let highlight = CAGradientLayer()
-    private let highlightMask = CAShapeLayer()
-    private let outline = CAShapeLayer()
     private let glyph = NSImageView()
+    private let label = NSTextField.sidebarLabel(size: 12, weight: .medium)
 
     init(symbol: String, help: String, colors: SiteControlCenterColors, action: @escaping () -> Void) {
         self.colors = colors
         super.init(frame: .zero)
         onClick = action
         wantsLayer = true
-        fill.cornerRadius = 7
-        fill.cornerCurve = .continuous
-        fill.masksToBounds = true
-        layer?.addSublayer(fill)
-        highlight.colors = [colors.actionHighlight.cgColor, colors.actionHighlight.withAlphaComponent(0).cgColor]
-        highlight.locations = [0, 1]
-        highlightMask.fillColor = nil
-        highlightMask.strokeColor = NSColor.black.cgColor
-        highlightMask.lineWidth = 1
-        highlight.mask = highlightMask
-        layer?.addSublayer(highlight)
-        outline.fillColor = nil
-        outline.strokeColor = colors.actionOutline.cgColor
-        outline.lineWidth = 0.5
-        layer?.addSublayer(outline)
-        glyph.image = SidebarSymbols.image(symbol, size: 15)
+        layer?.cornerRadius = 10
+        layer?.cornerCurve = .continuous
+        glyph.image = SidebarSymbols.image(symbol, size: 13, weight: .medium)
         glyph.contentTintColor = colors.text
         glyph.imageScaling = .scaleNone
         addSubview(glyph)
-        _ = ArcTooltipAnchorView.attach(to: self, help: help)
+        label.stringValue = help
+        label.textColor = colors.text
+        addSubview(label)
         setAccessibilityElement(true)
         setAccessibilityLabel(help)
         setAccessibilityRole(.button)
@@ -509,58 +516,59 @@ private final class SiteActionButton: SiteHoverView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    override func refresh() {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        fill.colors = colors.actionFill(hovered: hovered).map(\.cgColor)
-        CATransaction.commit()
-    }
+    override func refresh() { layer?.backgroundColor = (hovered ? colors.tileHover : colors.tile).cgColor }
 
     override func layout() {
         super.layout()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        fill.frame = bounds
-        // Flipped: the fill and highlight run from the top (y 0) down.
-        fill.startPoint = CGPoint(x: 0.5, y: 0)
-        fill.endPoint = CGPoint(x: 0.5, y: 1)
-        highlight.frame = bounds
-        highlight.startPoint = CGPoint(x: 0.5, y: 0)
-        highlight.endPoint = CGPoint(x: 0.5, y: 0.5)
-        highlightMask.path = CGPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), cornerWidth: 6.5, cornerHeight: 6.5, transform: nil)
-        outline.path = CGPath(roundedRect: bounds, cornerWidth: 7, cornerHeight: 7, transform: nil)
-        CATransaction.commit()
-        glyph.frame = bounds
+        let gw: CGFloat = 16, tw = ceil(label.attributedStringValue.size().width)
+        let x = (bounds.width - gw - 6 - tw) / 2
+        glyph.frame = NSRect(x: x, y: 0, width: gw, height: bounds.height)
+        label.frame = NSRect(x: x + gw + 6 - SidebarText.inset, y: (bounds.height - 15) / 2, width: tw + 2 * SidebarText.inset, height: 15)
     }
 }
 
+/// Lays its subviews out from the top, as the popover does.
+private final class SiteFlippedView: NSView {
+    override var isFlipped: Bool { true }
+}
+
+/// A row of the Settings card: a tinted rounded-square icon (the accent colour when on), the name,
+/// and its state on the right.
 private final class SiteSettingRow: SiteHoverView {
+    private let colors: SiteControlCenterColors
+
     init(symbol: String, title: String, subtitle: String, active: Bool, colors: SiteControlCenterColors, action: @escaping () -> Void) {
+        self.colors = colors
         super.init(frame: .zero)
         onClick = action
         wantsLayer = true
-        let circle = NSView(frame: NSRect(x: 0, y: 0.5, width: 32, height: 32))
-        circle.wantsLayer = true
-        circle.layer?.cornerRadius = 16
-        circle.layer?.backgroundColor = (active ? colors.accent : colors.inactive).cgColor
-        let glyph = NSImageView(frame: circle.bounds)
-        glyph.image = SidebarSymbols.image(symbol, size: 13, weight: .semibold)
-        glyph.contentTintColor = active ? colors.glyphOnAccent : colors.glyphOnInactive
+        let icon = NSView(frame: NSRect(x: 10, y: 7, width: 26, height: 26))
+        icon.wantsLayer = true
+        icon.layer?.cornerRadius = 7
+        icon.layer?.cornerCurve = .continuous
+        icon.layer?.backgroundColor = (active ? NSColor.controlAccentColor : colors.tileHover).cgColor
+        let glyph = NSImageView(frame: icon.bounds)
+        glyph.image = SidebarSymbols.image(symbol, size: 12, weight: .semibold)
+        glyph.contentTintColor = active ? .white : colors.text
         glyph.imageScaling = .scaleNone
-        circle.addSubview(glyph)
-        addSubview(circle)
-        // VStack(spacing: 0) of 17 + 16, 8 pt after the circle and 8 pt before the Spacer.
-        let t = NSTextField.sidebarLabel(size: 14, weight: .semibold)
-        t.stringValue = title
-        t.textColor = colors.text
-        t.frame = NSRect(x: 40 - SidebarText.inset, y: 0, width: 160 + 2 * SidebarText.inset, height: 17)
-        addSubview(t)
-        let s = NSTextField.sidebarLabel(size: 13)
+        icon.addSubview(glyph)
+        addSubview(icon)
+        let s = NSTextField.sidebarLabel(size: 12)
         s.stringValue = subtitle
         s.textColor = colors.secondary
-        s.frame = NSRect(x: 40 - SidebarText.inset, y: 17, width: 160 + 2 * SidebarText.inset, height: 16)
+        s.alignment = .right
+        let sw = ceil(s.attributedStringValue.size().width)
+        s.frame = NSRect(x: 0, y: 12, width: 0, height: 16)
+        s.identifier = NSUserInterfaceItemIdentifier("value")
+        s.frame.size.width = sw + 2 * SidebarText.inset
         addSubview(s)
-        // One button for VoiceOver, which an NSView isn't unless it says so.
+        let t = NSTextField.sidebarLabel(size: 13, weight: .medium)
+        t.stringValue = title
+        t.textColor = colors.text
+        t.lineBreakMode = .byTruncatingTail
+        t.frame = NSRect(x: 44 - SidebarText.inset, y: 11.5, width: 0, height: 17)
+        t.identifier = NSUserInterfaceItemIdentifier("title")
+        addSubview(t)
         setAccessibilityElement(true)
         setAccessibilityLabel("\(title), \(subtitle)")
         setAccessibilityRole(.button)
@@ -568,7 +576,15 @@ private final class SiteSettingRow: SiteHoverView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    override func refresh() { alphaValue = hovered ? 0.85 : 1 }
+    override func layout() {
+        super.layout()
+        guard let v = subviews.first(where: { $0.identifier?.rawValue == "value" }),
+              let t = subviews.first(where: { $0.identifier?.rawValue == "title" }) else { return }
+        v.frame.origin.x = bounds.width - 12 - v.frame.width + SidebarText.inset
+        t.frame.size.width = v.frame.minX - 8 - t.frame.minX
+    }
+
+    override func refresh() { layer?.backgroundColor = hovered ? colors.tile.cgColor : NSColor.clear.cgColor }
 }
 
 /// A WebKit page's place for the extensions: which engine plays it, and what that means here
@@ -662,21 +678,21 @@ private final class SiteSecurityPill: SiteHoverView {
         super.init(frame: .zero)
         if let action { onClick = action }
         wantsLayer = true
-        layer?.cornerRadius = 8
+        layer?.cornerRadius = 15
         layer?.cornerCurve = .continuous
         layer?.backgroundColor = colors.footerFill.cgColor
         let lock = NSImageView()
-        lock.image = SidebarSymbols.image(secure ? "lock.fill" : "lock.open.fill", size: 12, weight: .semibold)
-        lock.contentTintColor = colors.text
+        lock.image = SidebarSymbols.image(secure ? "lock.fill" : "lock.open.fill", size: 11, weight: .semibold)
+        lock.contentTintColor = secure ? .systemGreen : .systemOrange
         lock.imageScaling = .scaleNone
-        let label = NSTextField.sidebarLabel(size: 14, weight: .semibold)
+        let label = NSTextField.sidebarLabel(size: 12, weight: .medium)
         label.stringValue = secure ? "Secure" : "Not Secure"
         label.textColor = colors.text
         let lw = lock.image?.size.width ?? 10
         let tw = ceil(label.attributedStringValue.size().width)
-        setFrameSize(NSSize(width: 10 + lw + 6 + tw + 10, height: 32))
-        lock.frame = NSRect(x: 10, y: 0, width: lw, height: 32)
-        label.frame = NSRect(x: 10 + lw + 6 - SidebarText.inset, y: (32 - 17) / 2, width: tw + 2 * SidebarText.inset, height: 17)
+        setFrameSize(NSSize(width: 12 + lw + 6 + tw + 12, height: 30))
+        lock.frame = NSRect(x: 12, y: 0, width: lw, height: 30)
+        label.frame = NSRect(x: 12 + lw + 6 - SidebarText.inset, y: (30 - 15) / 2, width: tw + 2 * SidebarText.inset, height: 15)
         addSubview(lock)
         addSubview(label)
         _ = ArcTooltipAnchorView.attach(to: self, help: secure ? "Your connection to this site is secure" : "Your connection to this site is not secure")
@@ -700,9 +716,9 @@ private final class SiteMoreButton: SiteHoverView {
         self.colors = colors
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.cornerRadius = 16
-        let glyph = NSImageView(frame: NSRect(x: 0, y: 0, width: 32, height: 32))
-        glyph.image = SidebarSymbols.image("ellipsis", size: 13, weight: .bold)
+        layer?.cornerRadius = 15
+        let glyph = NSImageView(frame: NSRect(x: 0, y: 0, width: 30, height: 30))
+        glyph.image = SidebarSymbols.image("ellipsis", size: 12, weight: .semibold)
         glyph.contentTintColor = colors.text
         glyph.imageScaling = .scaleNone
         addSubview(glyph)
@@ -749,7 +765,7 @@ final class BlockMenuItem: NSMenuItem {
 @MainActor
 final class SiteControlCenterPopover: NSObject {
     private static let arrowHeight: CGFloat = 8
-    private static let cornerRadius: CGFloat = 12
+    private static let cornerRadius: CGFloat = 16
 
     private var panel: SiteControlCenterWindow?
     private var container: SiteControlCenterContainer?
