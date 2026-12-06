@@ -1,0 +1,15 @@
+# With Settings ▸ Tabs "Liquid Glass sidebar" on, the sidebar's address field turns to Liquid
+# Glass too; off, it keeps the flat fill.
+budget rss=600 stalls50=8
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
+wait 2
+drift://debug?urlFieldGlass=read
+expect-log url field glass: false$
+drift://debug?liquidGlassSidebar=1
+wait 1
+drift://debug?urlFieldGlass=read
+expect-log url field glass: true$
+drift://debug?liquidGlassSidebar=0
+wait 1
+drift://debug?urlFieldGlass=read
+expect-log url field glass: false$

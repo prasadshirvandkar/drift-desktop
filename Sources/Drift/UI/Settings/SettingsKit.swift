@@ -25,6 +25,10 @@ struct SettingsCard<Content: View>: View {
             .frame(maxWidth: .infinity)
             .background(RoundedRectangle(cornerRadius: SettingsMetrics.cardCorner, style: .continuous)
                 .fill(scheme == .dark ? Color.white.opacity(0.07) : Color.white.opacity(0.6)))
+            // In light mode the fill is white on a white window: without the hairline the card
+            // vanished (Profiles' cards looked like bare rows beside other panes' cards).
+            .overlay(RoundedRectangle(cornerRadius: SettingsMetrics.cardCorner, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.1), lineWidth: 1))
     }
 }
 

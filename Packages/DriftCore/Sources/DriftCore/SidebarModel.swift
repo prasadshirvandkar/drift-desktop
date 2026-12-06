@@ -632,6 +632,9 @@ public struct AppSettings: Codable, Equatable {
     /// The address bar in Liquid Glass (macOS 26 and later), tinted the same way; off keeps the
     /// standard panel.
     public var addressBarGlass: Bool = false
+    /// Whether the address bar shows Liquid Glass: its own setting, or the Liquid Glass sidebar,
+    /// which takes the address bar with it.
+    public var addressBarShowsGlass: Bool { addressBarGlass || liquidGlassSidebar }
     /// Drift's own: with the sidebar hidden, a narrow strip of the space's tab icons stays at the
     /// window's left edge (TabIconRailView) instead of nothing. Off hides the sidebar completely.
     public var sidebarIconRail: Bool = false

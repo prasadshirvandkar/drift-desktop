@@ -229,12 +229,14 @@ private final class LibraryRailView: NSView {
         wash.frame = NSRect(x: 0, y: 0, width: w, height: h)
         hairline.frame = NSRect(x: w, y: 0, width: 1, height: h)
         CATransaction.commit()
-        // Spacer(minLength: title area), the buttons 20 apart, Spacer, the back arrow 8 pt in.
-        let group = CGFloat(buttons.count) * 80 + CGFloat(max(0, buttons.count - 1)) * 20
+        // Spacer(minLength: title area), the buttons 6 apart, Spacer, the back arrow 8 pt in.
+        // (Arc's 80 pt buttons 20 apart left tall gaps between five short labels.)
+        let bh: CGFloat = 64, gap: CGFloat = 6
+        let group = CGFloat(buttons.count) * bh + CGFloat(max(0, buttons.count - 1)) * gap
         let free = max(0, h - group - 40)
         let top = max(DriftMetrics.titleAreaHeight, free / 2)
         for (i, b) in buttons.enumerated() {
-            b.frame = NSRect(x: (w - 97) / 2, y: top + CGFloat(i) * 100, width: 97, height: 80)
+            b.frame = NSRect(x: (w - 97) / 2, y: top + CGFloat(i) * (bh + gap), width: 97, height: bh)
         }
         back?.frame = NSRect(x: 8, y: h - 8 - 32, width: 32, height: 32)
     }
@@ -297,9 +299,9 @@ private final class LibraryRailButton: NSView {
 
     override func layout() {
         super.layout()
-        // The glyph in a 20 pt band 21 pt down, the label 9 pt under it.
-        glyph.frame = NSRect(x: 0, y: 21, width: bounds.width, height: 20)
-        label.frame = NSRect(x: 0, y: 50, width: bounds.width, height: 15)
+        // The glyph in a 20 pt band 13 pt down, the label 8 pt under it.
+        glyph.frame = NSRect(x: 0, y: 13, width: bounds.width, height: 20)
+        label.frame = NSRect(x: 0, y: 41, width: bounds.width, height: 15)
     }
 
     override func updateTrackingAreas() {

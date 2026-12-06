@@ -42,7 +42,9 @@ struct SyncSection: View {
                     .disabled(!sync.iCloudAvailable)
             }) {
                 // macOS doesn't tell apps which Apple Account is signed in; System Settings shows it.
-                Button("iCloud Settings…") { NSWorkspace.shared.open(Self.appleAccountSettings) }
+                // A link under the text, not a second button beside the switch.
+                Button("Open iCloud Settings") { NSWorkspace.shared.open(Self.appleAccountSettings) }
+                    .buttonStyle(.link).font(.system(size: 11))
             }
             if case .folder(let path)? = sync.location {
                 SettingsCardDivider()
@@ -57,11 +59,10 @@ struct SyncSection: View {
                 }
             } else if sync.location == nil {
                 SettingsCardDivider()
-                SettingsCardRow {
-                    Text("Or pick a folder in iCloud Drive, Dropbox, or OneDrive. Every Mac that can see that folder shares this sidebar.").font(.system(size: 13))
-                } trailing: {
-                    Button("Use a Folder…") { chooseFolder() }
-                }
+                // A titled row like the others (the sentence sat in title text).
+                SettingsPlainRow("Sync with a folder",
+                                 detail: "A folder in iCloud Drive, Dropbox or OneDrive. Every Mac that can see it shares this sidebar.",
+                                 trailing: { Button("Use a Folder…") { chooseFolder() } })
             }
             if sync.location != nil {
                 SettingsCardDivider()

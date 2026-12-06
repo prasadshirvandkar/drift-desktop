@@ -28,7 +28,7 @@ struct Suggestion: Identifiable, Equatable {
     let url: String?
     let faviconKey: String?
     let symbol: String?
-    let trailing: String?
+    var trailing: String?
     var score: Double
     var spaceID: UUID? = nil
     /// Matched only as scattered letters ("pota" in "grænselandsPOrTAl"): listed after the

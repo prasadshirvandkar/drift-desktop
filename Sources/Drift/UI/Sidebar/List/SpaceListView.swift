@@ -379,7 +379,10 @@ final class SpaceListView: NSView, NSDraggingSource {
         let todayKids = store.item(space.todayContainerID)?.children ?? []
         let tidy: DividerTidy = blank ? .none : store.tidyingSpaces.contains(spaceID) ? .running
             : TidyTabsService.shared.offers(spaceID, store: store) ? .offered : .none
-        out.append(Row(key: .divider, content: .divider(hasToday: !todayKids.isEmpty && !blank, tidy: tidy)))
+        // The line separates pinned tabs from Today's: with nothing pinned it separated the Pinned
+        // header from nothing (a gap and a rule under an empty section). Tidy still shows on it.
+        let line = !todayKids.isEmpty && !blank && (!pinnedKids.isEmpty || tidy != .none)
+        out.append(Row(key: .divider, content: .divider(hasToday: line, tidy: tidy)))
         let atTop = store.settings.newTabButtonAtTop
         if atTop && showsNewTab { out.append(Row(key: .newTab, content: .newTab(active: placeholder))) }
         for item in store.children(of: space.todayContainerID) {

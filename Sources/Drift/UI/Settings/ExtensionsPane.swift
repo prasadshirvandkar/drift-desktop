@@ -14,11 +14,21 @@ struct ExtensionsPane: View {
             SettingsHeader("Installed extensions")
             SettingsCard {
                 if extensions.entries.isEmpty {
-                    SettingsCardRow {
-                        Text("No extensions installed. Add one from the Chrome Web Store, or an unpacked extension folder (the kind Chrome’s “Load unpacked” takes).")
-                            .font(.system(size: 13)).foregroundStyle(.secondary)
+                    // An empty state with a picture and a way in, not a line of grey text.
+                    VStack(spacing: 6) {
+                        Image(systemName: "puzzlepiece.extension")
+                            .font(.system(size: 22, weight: .regular)).foregroundStyle(.secondary)
+                        Text("No extensions yet").font(.system(size: 13, weight: .semibold))
+                        Text("Add one from the Chrome Web Store, or load an unpacked extension folder.")
+                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
-                    } trailing: { EmptyView() }
+                        Button("Open Chrome Web Store") { actions.openURL("https://chromewebstore.google.com") }
+                            .buttonStyle(.link).font(.system(size: 11))
+                            .disabled(!store.settings.chromeEngine)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 18)
                 }
                 ForEach(Array(extensions.entries.enumerated()), id: \.element.id) { i, e in
                     if i > 0 { SettingsCardDivider() }
@@ -38,11 +48,12 @@ struct ExtensionsPane: View {
                     }
                 }
             }
-            HStack {
+            // Together under the card (they sat at its opposite corners).
+            HStack(spacing: 8) {
                 Button("Add Unpacked Extension…") { addExtension() }
-                Spacer()
-                Button("Open Chrome’s Extension Manager") { actions.openURL("chrome://extensions") }
+                Button("Manage in Chrome…") { actions.openURL("chrome://extensions") }
                     .disabled(!store.settings.chromeEngine)
+                Spacer()
             }
             .padding(.top, 7.5)
             if let error { SettingsFootnote(error).foregroundStyle(.red) }

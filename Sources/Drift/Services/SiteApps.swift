@@ -22,6 +22,8 @@ enum SiteApps {
         let field = NSTextField(string: SiteAppName.suggested(title: title, host: host))
         field.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
         alert.accessoryView = field
+        // Preview the app's icon rather than Drift's own.
+        alert.icon = appIcon(icon, fullBleed: false, letter: field.stringValue)
         alert.addButton(withTitle: "Install")
         alert.addButton(withTitle: "Cancel")
         alert.window.initialFirstResponder = field

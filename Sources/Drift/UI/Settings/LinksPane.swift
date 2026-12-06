@@ -13,11 +13,19 @@ struct LinksPane: View {
             SettingsFeatureCard {
                 // Off as in Arc, whose "Open Link in New Tab" keeps the page in front (#276).
                 SettingsToggleRow("Switch to links opened in new tabs",
-                                  detail: "“Open Link in New Tab” brings the new tab to the front. Off, the page you’re reading stays in front, as in Arc. ⌘-click opens a link behind the page and ⇧⌘-click switches to it either way.",
+                                  detail: "“Open Link in New Tab” shows the new tab. Off, the page you’re reading stays in front. ⇧⌘-click always switches.",
                                   isOn: $store.settings.openLinksInForeground)
-                SettingsCardDivider()
-                SettingsPlainRow("Air Traffic Control", detail: routesDetail) {
-                    Button("Edit Routes…") { showsAirTrafficControl = true }
+            }
+            // Its own section: it's about links from other apps, not new tabs. The count goes
+            // beside the button instead of trailing the description.
+            SettingsHeader("Links from other apps").padding(.top, 20)
+            SettingsFeatureCard {
+                SettingsPlainRow("Air Traffic Control",
+                                 detail: "Send links from other apps to the space you choose, by what their address contains.") {
+                    HStack(spacing: 8) {
+                        if let count = routesCount { Text(count).font(.system(size: 12)).foregroundStyle(.secondary) }
+                        Button("Edit Routes…") { showsAirTrafficControl = true }
+                    }
                 }
             }
         }
@@ -26,12 +34,11 @@ struct LinksPane: View {
         }
     }
 
-    private var routesDetail: String {
-        let lead = "Send links from other apps to the space you choose, by what their address contains."
+    private var routesCount: String? {
         switch store.settings.linkRoutes.count {
-        case 0: return lead
-        case 1: return lead + " 1 route set."
-        case let n: return lead + " \(n) routes set."
+        case 0: return nil
+        case 1: return "1 route"
+        case let n: return "\(n) routes"
         }
     }
 }

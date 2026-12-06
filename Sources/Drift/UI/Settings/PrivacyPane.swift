@@ -19,24 +19,24 @@ struct PrivacyPane: View {
             SettingsHeader("Content blocking")
             SettingsFeatureCard {
                 SettingsToggleRow("Block ads and trackers",
-                                  detail: "Requests to known ad and tracker domains are cancelled, unless the domain belongs to the site you’re on, and the empty spaces ads leave are hidden. Uses EasyList, EasyPrivacy and Peter Lowe’s list, downloaded and updated weekly.",
+                                  detail: "Stops requests to known ad and tracker domains and hides the gaps ads leave. Uses EasyList, EasyPrivacy and Peter Lowe’s list, updated weekly.",
                                   isOn: $store.settings.blockAdsAndTrackers)
                 SettingsCardDivider()
                 // Arc: Settings ▸ General "Block Cookie Banners", off by default.
                 SettingsToggleRow("Block cookie banners",
-                                  detail: "Cookie banners from the common consent tools are hidden. Pages load again with the change.",
+                                  detail: "Hides banners from common consent tools. Pages reload when you change this.",
                                   isOn: $store.settings.blockCookieBanners)
                 SettingsCardDivider()
                 // Not in Arc: Drift's Chromium (fingerprinting-protection.patch).
                 SettingsToggleRow("Fingerprinting protection",
-                                  detail: "Sites that tell browsers apart by reading back drawings, 3D graphics or sound get faint noise in what they read, different for each site and each time Drift opens. Sites also see 8 processor cores.",
+                                  detail: "Adds faint noise to what sites read back from drawings, 3D graphics and sound, and reports the same processor count on every Mac, so sites can’t tell browsers apart.",
                                   isOn: $store.settings.fingerprintingProtection)
             }
 
             SettingsHeader("Connections").padding(.top, 20)
             SettingsFeatureCard {
                 SettingsToggleRow("Always use secure connections",
-                                  detail: "Pages load over HTTPS. Before opening a site that doesn’t support it, Drift warns you first.",
+                                  detail: "Pages load over HTTPS. Drift warns you before opening a site that doesn’t support it.",
                                   isOn: $store.settings.httpsOnly)
                 SettingsCardDivider()
                 SecureDNSRows(error: $dnsError, footnote: dnsFootnote)
@@ -72,9 +72,10 @@ private struct SecureDNSRows: View {
     @State private var customText = ""
 
     var body: some View {
+        // The menu on the right like every other row's control (it sat under the text).
         SettingsPlainRow("Secure DNS",
-                           detail: "Before a page loads, the site’s address is looked up over an encrypted connection, so the network you’re on can’t see or change it." + (footnote.map { " " + $0 } ?? ""),
-                           trailing: { EmptyView() }) {
+                           detail: "Looks up sites’ addresses over an encrypted connection, so your network can’t see or change them." + (footnote.map { " " + $0 } ?? ""),
+                           trailing: {
             Picker("Secure DNS", selection: choice) {
                 Text("Automatic").tag(SecureDNSChoice.automatic)
                 Text("Off").tag(SecureDNSChoice.off)
@@ -88,7 +89,7 @@ private struct SecureDNSRows: View {
             .disabled(dns.prefs == nil || dns.isManaged)
             .onAppear { dns.refresh() }
             .onChange(of: liveCustom, initial: true) { if let liveCustom { customText = liveCustom } }
-        }
+        })
         if showsCustom {
             SettingsCardDivider()
             SettingsCardRow {

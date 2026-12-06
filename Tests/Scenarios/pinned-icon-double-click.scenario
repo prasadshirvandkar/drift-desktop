@@ -18,10 +18,10 @@ drift://debug?cdp=Runtime.evaluate&params={"expression":"'at=' + location.search
 expect-log "value":"at=\?n=away"
 # The only tab row is the pinned tab's; its favicon is 18 pt in from the row's leading edge.
 drift://debug?snapshot=TabRowView&out=/dev/null
-expect-log snapshot: TabRowView at 8,234 size 312x40
+expect-log snapshot: TabRowView at 8,181 size 312x40
 
 # A double-click on the favicon goes back once and leaves the name alone.
-drift://debug?clickAt=26,254&clicks=2
+drift://debug?clickAt=26,201&clicks=2
 expect-log pinned icon: back to pinned URL
 expect-log pinned icon: a double-click's second press stays home
 wait 1.5
@@ -30,6 +30,6 @@ drift://debug?cdp=Runtime.evaluate&params={"expression":"'double=' + location.se
 expect-log "value":"double=\?n=home"
 
 # On its pinned page the favicon is the row's again: a double-click renames the tab.
-drift://debug?clickAt=26,254&clicks=2
+drift://debug?clickAt=26,201&clicks=2
 expect-log sidebar double-click: rename
 drift://debug?checkStore=1

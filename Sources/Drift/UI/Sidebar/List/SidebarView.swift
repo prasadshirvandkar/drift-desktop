@@ -442,6 +442,7 @@ final class SidebarTopBarView: NSView {
                       tabID: tab?.id,
                       // An empty split pane has no address: the bar's "Search or Enter URL…" fills it.
                       editInPlace: store.settings.editAddressInPlace && tab?.isEmptyTab != true)
+            pill.glass = store.settings.liquidGlassSidebar
             let tabID = tab?.id
             pill.onNotice = { [weak self] in
                 guard let self, let tabID, popups > 0 else { return }
@@ -682,8 +683,32 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
              pinned: pinned, protectedMedia: protectedMedia, notice: notice, tabID: tabID, editInPlace: editInPlace)
     }
 
+    /// Settings ▸ Tabs ▸ "Liquid Glass sidebar": the field turns to glass with the sidebar.
+    var glass = false { didSet { if glass != oldValue { refreshFill() } } }
+    private var glassView: NSView?
+    /// Whether the glass is showing (the scenarios read it).
+    var showsGlass: Bool { glassView.map { !$0.isHidden } ?? false }
+
     private func refreshFill() {
-        layer?.backgroundColor = (hovering || field != nil ? colors.pillHoverFill : colors.pillFill).cgColor
+        let fill = hovering || field != nil ? colors.pillHoverFill : colors.pillFill
+        if glass, #available(macOS 26.0, *) {
+            let g: NSGlassEffectView
+            if let v = glassView as? NSGlassEffectView { g = v } else {
+                g = NSGlassEffectView(frame: bounds)
+                g.style = .regular
+                g.autoresizingMask = [.width, .height]
+                addSubview(g, positioned: .below, relativeTo: subviews.first)
+                glassView = g
+            }
+            g.cornerRadius = layer?.cornerRadius ?? 10
+            // The hover and editing fill still reads, as a tint on the glass.
+            g.tintColor = hovering || field != nil ? fill : nil
+            g.isHidden = false
+            layer?.backgroundColor = NSColor.clear.cgColor
+        } else {
+            glassView?.isHidden = true
+            layer?.backgroundColor = fill.cgColor
+        }
     }
 
     /// Whether the pins go in this field (else in the grid over the favorites), for its width.

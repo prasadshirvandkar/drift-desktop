@@ -27,11 +27,19 @@ final class SystemIntegration {
         refresh()
         // The default browser and login items can change in System Settings while Drift runs.
         NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.refresh() }
+            Task { @MainActor in self?.refresh(activated: true) }
         }
     }
 
-    func refresh() {
+    /// How many times refresh has run other than for Drift coming to the front, for a
+    /// scenario's check that typing never runs it (systemIntegrationRefreshes).
+    private(set) var refreshes = 0
+
+    /// Asks LaunchServices for the web-link handler, reads the Dock's preferences and the login
+    /// item: milliseconds, so only when they may have changed (Drift coming to the front, or
+    /// after changing one), never while validating menus, which runs on every ⌘ keystroke.
+    func refresh(activated: Bool = false) {
+        if !activated { refreshes += 1 }
         let handler = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!)
         let isDrift = handler.flatMap { Bundle(url: $0)?.bundleIdentifier } == Bundle.main.bundleIdentifier
         if isDefaultBrowser != isDrift { isDefaultBrowser = isDrift }

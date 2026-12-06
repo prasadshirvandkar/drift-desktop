@@ -1095,6 +1095,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             }
             // Scenario hooks (scripts/scenario.sh): what a journey needs without a pointer.
             if dict["checkStore"] != nil { logSidebarProblems(); return }
+            // systemIntegrationRefreshes=reset|read: how often the default-browser, Dock and
+            // login-item check ran since the reset (keyboard-stress: typing never runs it).
+            if let v = dict["systemIntegrationRefreshes"] {
+                if v == "reset" { systemIntegrationRefreshBase = SystemIntegration.shared.refreshes; return }
+                DriftLog.note("system integration refreshes: \(SystemIntegration.shared.refreshes - systemIntegrationRefreshBase)")
+                return
+            }
+            // liquidGlassSidebar=1|0 turns the setting on or off; urlFieldGlass logs whether the
+            // sidebar's address field shows Liquid Glass (liquid-glass-address-field).
+            if let v = dict["liquidGlassSidebar"] { store.settings.liquidGlassSidebar = v == "1"; return }
+            if dict["urlFieldGlass"] != nil {
+                func find(_ v: NSView) -> SidebarURLPill? {
+                    if let p = v as? SidebarURLPill, !p.isHidden { return p }
+                    for s in v.subviews { if let p = find(s) { return p } }
+                    return nil
+                }
+                let pill = main.window?.contentView.flatMap(find)
+                DriftLog.note("url field glass: \(pill?.showsGlass ?? false)")
+                return
+            }
             // openLink: a link in the open tab opened in a new background tab (⌘-click, Open Link
             // in New Tab). todayTree: the focused space's Today, groups with their tabs' hosts.
             if let mode = dict["autoGroupTabs"].flatMap(TabAutoGroup.Mode.init(rawValue:)) { store.settings.autoGroupTabs = mode; return }
@@ -1943,7 +1963,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             item.title = store.selectedTabID.map { store.isPinned($0) ? "Unpin Tab" : "Pin Tab" } ?? "Pin/Unpin Tab"
             return !main.isBlank  // a Blank Window has no pinned section (Arc)
         case "setDefaultBrowser":
-            SystemIntegration.shared.refresh()
+            // What Drift last read (it reads again each time it comes to the front): validating
+            // runs for every ⌘ keystroke, and reading LaunchServices and the Dock there lagged
+            // each shortcut by tens of milliseconds.
             return !SystemIntegration.shared.isDefaultBrowser
         case "pictureInPicture":
             let browser = keyLittleWindow.map { $0.browser } ?? main.currentBrowser
@@ -2006,6 +2028,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// window is one of ours (sidebar focused, no page), fall back to the
     /// physical-key matching in `Shortcut` for ⌘/⌃ shortcuts the menus missed.
     private var keyFallbackMonitor: Any?
+    /// SystemIntegration.refreshes at the last systemIntegrationRefreshes=reset.
+    private var systemIntegrationRefreshBase = 0
     /// ⌥← / ⌥→ from a mouse whose driver types them (Logi Options+, issue #233).
     private var sideButtonKeyMonitor: Any?
     private func installKeyFallbackMonitor() {

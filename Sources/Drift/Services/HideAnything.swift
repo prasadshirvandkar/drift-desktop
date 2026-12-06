@@ -26,7 +26,7 @@ enum HideAnything {
         active.insert(id)
         let saved = b.isIncognito ? [] : selectors(for: host)
         let json = (try? String(data: JSONSerialization.data(withJSONObject: saved), encoding: .utf8)) ?? "[]"
-        b.evaluate(inIsolatedWorld: PageScript.world, params: params("(\(picker))(\(json))", awaits: true)) { [weak b] result, _ in
+        b.evaluate(inIsolatedWorld: PageScript.world, params: params("(\(picker))(\(json), \"\(accentCSS)\")", awaits: true)) { [weak b] result, _ in
             MainActor.assumeIsolated {
                 active.remove(id)
                 guard let b, !b.isIncognito, let value = value(result) as? [String: Any] else { return }
@@ -83,8 +83,14 @@ enum HideAnything {
     }
     """#
 
+    /// The user's macOS accent colour as CSS, for the picker's outline, icon and Done button.
+    static var accentCSS: String {
+        let c = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue
+        return String(format: "#%02x%02x%02x", Int(c.redComponent * 255), Int(c.greenComponent * 255), Int(c.blueComponent * 255))
+    }
+
     private static let picker = #"""
-    (saved) => new Promise(resolve => {
+    (saved, accent) => new Promise(resolve => {
       const H = window.__driftHide; if (H) { H.finish(); }
       const hidden = saved.slice(), undo = [];
       let added = 0, target = null, done = false;
@@ -105,12 +111,12 @@ enum HideAnything {
       };
       const host = document.createElement('div');
       host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none;all:initial;';
-      host.style.position = 'fixed'; host.style.inset = '0'; host.style.zIndex = '2147483647'; host.style.pointerEvents = 'none';
+      host.style.position = 'fixed'; host.style.inset = '0'; host.style.zIndex = '2147483647'; host.style.pointerEvents = 'none'; host.style.setProperty('--a', accent);
       const root = host.attachShadow({ mode: 'closed' });
       root.innerHTML = `<style>
         :host { color-scheme: light dark; }
-        .box { position: fixed; border-radius: 10px; border: 2px solid #0a84ff; background: rgba(10,132,255,.12);
-          box-shadow: 0 0 0 4px rgba(10,132,255,.15); pointer-events: none; opacity: 0;
+        .box { position: fixed; border-radius: 10px; border: 2px solid var(--a); background: color-mix(in srgb, var(--a) 12%, transparent);
+          box-shadow: 0 0 0 4px color-mix(in srgb, var(--a) 15%, transparent); pointer-events: none; opacity: 0;
           transition: top .12s ease, left .12s ease, width .12s ease, height .12s ease, opacity .12s ease, transform .26s ease; }
         .pill { position: fixed; top: 14px; left: 50%; transform: translate(-50%, -8px); opacity: 0;
           display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 999px;
@@ -122,12 +128,13 @@ enum HideAnything {
         .n { min-width: 18px; padding: 2px 8px; border-radius: 999px; background: rgba(0,0,0,.07); color: #6e6e73; text-align: center; font-variant-numeric: tabular-nums; }
         button { all: unset; cursor: default; padding: 4px 10px; border-radius: 999px; }
         button:hover { background: rgba(0,0,0,.07); }
-        .done { background: #1d1d1f; color: #fff; } .done:hover { background: #000; }
+        .done { background: var(--a); color: #fff; } .done:hover { background: color-mix(in srgb, var(--a) 85%, #000); }
+        .pill svg { color: var(--a); }
         .reset[hidden] { display: none; }
         @media (prefers-color-scheme: dark) {
           .pill { background: rgba(44,44,46,.96); color: #f5f5f7; box-shadow: 0 6px 24px rgba(0,0,0,.5), 0 0 0 .5px rgba(255,255,255,.12); }
           .n, button:hover { background: rgba(255,255,255,.1); color: #c7c7cc; }
-          .done { background: #f5f5f7; color: #1d1d1f; } .done:hover { background: #fff; }
+          .done:hover { background: color-mix(in srgb, var(--a) 85%, #fff); }
         }
       </style>
       <div class="box"></div>

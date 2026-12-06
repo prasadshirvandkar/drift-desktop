@@ -7,6 +7,9 @@ import SwiftUI
 /// so a keystroke costs the search and a few labels, not a SwiftUI pass over the bar.
 @MainActor
 final class CommandBarView: NSView {
+    /// Whether a row under the pointer may take the selection (only once the pointer moves).
+    private var hover = HoverGate()
+    private var shownOpen = false
     static let rowHeight: CGFloat = 46
     static let fieldHeight: CGFloat = 64
     static func height(forRows n: Int) -> CGFloat { fieldHeight + (n == 0 ? 0 : CGFloat(n) * rowHeight + CGFloat(n - 1) * 4 + 18) }
@@ -206,7 +209,7 @@ final class CommandBarView: NSView {
         // standard panel, the material under the tint.
         // Glass reads as glass with little colour in it: the page shows through and the edges
         // catch the light. A heavy tint made a murky slab.
-        glassOn = settings.addressBarGlass && card == nil && setGlass(tint: ground.withAlphaComponent(0.06 + 0.22 * amount))
+        glassOn = settings.addressBarShowsGlass && card == nil && setGlass(tint: ground.withAlphaComponent(0.06 + 0.22 * amount))
         if glassOn {
             tint.layer?.backgroundColor = NSColor.clear.cgColor
             material.isHidden = true
@@ -232,6 +235,11 @@ final class CommandBarView: NSView {
             divider.layer?.backgroundColor = LittlePalette.cardDivider.cgColor
             closeTile.layer?.backgroundColor = LittlePalette.cardClose.cgColor
             closeTile.contentTintColor = LittlePalette.cardCloseGlyph
+        }
+        // The bar opening with the pointer resting over it selects nothing (HoverGate).
+        if c.isOpen != shownOpen {
+            shownOpen = c.isOpen
+            if c.isOpen { hover.reset(at: NSEvent.mouseLocation) }
         }
         let scope = c.scope
         if c.isOpen, (scope == nil) != (shownScope == nil) {
@@ -297,7 +305,10 @@ final class CommandBarView: NSView {
         while rows.count < items.count {
             let r = CommandBarRowView()
             r.onHover = { [weak self, weak r] in
-                guard let self, let r, let i = self.rows.firstIndex(where: { $0 === r }) else { return }
+                // Only a moving pointer picks a row (HoverGate): rows appearing under a resting
+                // one as you type left the selection on the last row.
+                guard let self, let r, self.hover.accept(NSEvent.mouseLocation),
+                      let i = self.rows.firstIndex(where: { $0 === r }) else { return }
                 if self.controller.selectedIndex != i { self.controller.selectedIndex = i }
             }
             r.onClick = { [weak self, weak r] in
@@ -310,7 +321,10 @@ final class CommandBarView: NSView {
         for (i, r) in rows.enumerated() {
             guard i < items.count else { r.isHidden = true; continue }
             r.isHidden = false
-            let s = items[i]
+            var s = items[i]
+            // The field already says "Search GitHub  Tab": its row doesn't say Tab again.
+            if case .site(let site)? = offered, s.id == "site:\(site.host)" { s.trailing = nil }
+            r.typed = c.query.trimmingCharacters(in: .whitespaces)
             r.show(s, icon: s.faviconKey.flatMap { favicons.image(forKey: $0) }, selected: i == c.selectedIndex,
                    // On glass the selected row lets a little of it through.
                    highlight: glassOn ? highlight.withAlphaComponent(0.82) : highlight,
@@ -575,8 +589,13 @@ final class CommandBarRowView: NSView {
 
     override var isFlipped: Bool { true }
 
+    /// What's typed in the field, for a search row's emphasis.
+    var typed = ""
+    private var shownTyped = ""
+
     func show(_ s: Suggestion, icon image: NSImage?, selected: Bool, highlight: NSColor, otherSpace: String?, dark: Bool) {
-        if let o = shown, o.0 == s, o.1 === image, o.2 == selected, o.3 == highlight, o.4 == otherSpace, o.5 == dark { return }
+        if let o = shown, o.0 == s, o.1 === image, o.2 == selected, o.3 == highlight, o.4 == otherSpace, o.5 == dark, shownTyped == typed { return }
+        shownTyped = typed
         shown = (s, image, selected, highlight, otherSpace, dark)
         layer?.backgroundColor = (selected ? highlight : .clear).cgColor
         // Selection changes all foregrounds too, including when reusable rows keep their content.
@@ -609,7 +628,17 @@ final class CommandBarRowView: NSView {
             icon.imageScaling = .scaleNone
             icon.contentTintColor = selected ? .white : ink
         }
-        let t = NSMutableAttributedString(string: s.title, attributes: [.font: NSFont.systemFont(ofSize: 14, weight: .medium), .foregroundColor: ink])
+        // A search row reads as what you typed plus what it adds: the typed part regular, the rest
+        // medium (rows of searches otherwise all looked the same).
+        let t: NSMutableAttributedString
+        if case .search = s.kind, s.trailing == nil, !typed.isEmpty, s.title.count > typed.count,
+           s.title.lowercased().hasPrefix(typed.lowercased()) {
+            let cut = s.title.index(s.title.startIndex, offsetBy: typed.count)
+            t = NSMutableAttributedString(string: String(s.title[..<cut]), attributes: [.font: NSFont.systemFont(ofSize: 14), .foregroundColor: ink])
+            t.append(NSAttributedString(string: String(s.title[cut...]), attributes: [.font: NSFont.systemFont(ofSize: 14, weight: .semibold), .foregroundColor: ink]))
+        } else {
+            t = NSMutableAttributedString(string: s.title, attributes: [.font: NSFont.systemFont(ofSize: 14, weight: .medium), .foregroundColor: ink])
+        }
         t.append(NSAttributedString(string: Self.detail(s), attributes: [.font: NSFont.systemFont(ofSize: 14), .foregroundColor: secondaryInk]))
         label.attributedStringValue = t
         let isTab = s.tabID != nil

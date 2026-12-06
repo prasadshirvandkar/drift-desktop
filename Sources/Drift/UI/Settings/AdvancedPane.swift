@@ -21,17 +21,16 @@ struct AdvancedPane: View {
 
             SettingsHeader("Search").padding(.top, 20)
             SettingsFeatureCard {
+                // The menu on the right like the other rows' controls; managing them is a link.
                 SettingsPlainRow("Search engine",
-                                   detail: "What you type in the command bar that isn’t an address is searched for here.",
-                                   trailing: { EmptyView() }) {
-                    HStack(spacing: 8) {
-                        SearchEnginePicker(store: store)
-                        Button("Manage Search Engines…") { actions.openURL(SearchEngines.settingsPage) }
-                    }
+                                   detail: "Where the command bar searches what isn’t an address.",
+                                   trailing: { SearchEnginePicker(store: store) }) {
+                    Button("Manage Search Engines…") { actions.openURL(SearchEngines.settingsPage) }
+                        .buttonStyle(.link).font(.system(size: 11))
                 }
                 SettingsCardDivider()
                 SettingsToggleRow("Search suggestions",
-                                  detail: "As you type, the command bar lists what your search engine suggests. What you type is sent to it.",
+                                  detail: "The command bar lists your search engine’s suggestions as you type, so what you type is sent to it.",
                                   isOn: $store.settings.searchSuggestions)
                 SettingsCardDivider()
                 // GitHub #307, not in Arc: ⌘T finds tabs in the window's space only.

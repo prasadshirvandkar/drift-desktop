@@ -960,7 +960,8 @@ final class FavoritesDropStrip: FavoritesDropTarget {
 /// under a row of tiles. No hover state; a tab dragged over it makes the line solid, lightens the
 /// fill and dims the rest to half.
 final class FavoritesEmptyCard: FavoritesDropTarget {
-    static let fillHeight: CGFloat = 93.5
+    /// One row (Arc's three-line card, 93.5 pt, took a fifth of an empty sidebar).
+    static let fillHeight: CGFloat = 40
     /// Where the header is placed from, like the tiles' bottom.
     static let height: CGFloat = fillHeight + 4
     var onDismiss: () -> Void = {}
@@ -968,7 +969,7 @@ final class FavoritesEmptyCard: FavoritesDropTarget {
     private let border = CAShapeLayer()
     private let content = FlippedView()
     private let badge = NSImageView()
-    private let title = NSTextField.sidebarLabel(size: 13, weight: .semibold)
+    private let title = NSTextField.sidebarLabel(size: 12, weight: .semibold)
     private let subtitle = NSTextField(wrappingLabelWithString: "")
     private let close = FavoritesEmptyCardClose()
 
@@ -986,10 +987,14 @@ final class FavoritesEmptyCard: FavoritesDropTarget {
         badge.imageScaling = .scaleNone
         badge.wantsLayer = true
         badge.shadow = NSShadow()
-        title.stringValue = "Drag to add Favorites"
-        title.alignment = .center
+        title.stringValue = "Drag tabs here to add Favorites"
+        title.alignment = .left
+        title.lineBreakMode = .byTruncatingTail
         subtitle.font = .systemFont(ofSize: 11)
         subtitle.maximumNumberOfLines = 2
+        // The one row has no room for the line on what they are: it's the tooltip.
+        subtitle.isHidden = true
+        toolTip = "Favorites keep your most used sites and apps close"
         close.onPress = { [weak self] in self?.onDismiss() }
         for v in [badge, title, subtitle, close] { content.addSubview(v) }
         addSubview(content)
@@ -1043,14 +1048,13 @@ final class FavoritesEmptyCard: FavoritesDropTarget {
         // on the fill's outer point instead, 1 pt in from Arc's.
         border.path = CGPath(roundedRect: card.insetBy(dx: 0.5, dy: 0.5), cornerWidth: 11.5, cornerHeight: 11.5, transform: nil)
         content.frame = card
-        // Arc's centres and frames, from the fill's top-left: badge centre 19.75 pt down, title 33.5–49.5,
-        // subtitle 53–83 (two 15 pt lines, 150 pt wide), × centred 15 pt in from the top-right corner.
+        // One row: the badge 12 pt in, the title after it, the × at the end, all centred.
+        let h = Self.fillHeight
         let b = badge.image?.size ?? NSSize(width: 16, height: 16)
-        badge.frame = NSRect(x: ((w - b.width) / 2).rounded(.down), y: (19.75 - b.height / 2).rounded(), width: b.width, height: b.height)
-        title.frame = NSRect(x: 10, y: 33.5, width: max(0, w - 20), height: 16)
-        let sw = min(150, max(0, w - 20))
-        subtitle.frame = NSRect(x: ((w - sw) / 2).rounded(), y: 53, width: sw, height: 30)
-        close.frame = NSRect(x: w - 15 - 7, y: 15 - 7, width: 14, height: 14)
+        badge.frame = NSRect(x: 12, y: ((h - b.height) / 2).rounded(), width: b.width, height: b.height)
+        let tx = badge.frame.maxX + 8
+        title.frame = NSRect(x: tx - SidebarText.inset, y: ((h - 16) / 2).rounded(), width: max(0, w - tx - 30 + SidebarText.inset), height: 16)
+        close.frame = NSRect(x: w - 12 - 14, y: ((h - 14) / 2).rounded(), width: 14, height: 14)
     }
 }
 

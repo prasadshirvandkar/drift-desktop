@@ -1840,6 +1840,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// docked sidebar it slides in and out like the swipe into it (LibrarySwipe).
     func toggleLibrary() {
         let opening = librarySettleSpring.map { $0.target < 1 } ?? (sidebarUI.libraryPage == nil)
+        // An empty Downloads isn't the page to open on (it was the default): Spaces always has
+        // something. Downloads picked by hand, or with something in it, stays.
+        if opening, sidebarUI.lastLibraryPage == .downloads, !libraryDownloadsPicked,
+           DownloadHistory.shared.library(query: "").isEmpty {
+            sidebarUI.lastLibraryPage = .spaces
+        }
         if librarySwipeFrom == nil, !shell.floatingSidebar, shell.sidebarVisible, !libraryShowedSidebar {
             slideLibrary(to: opening ? 1 : 0)
         } else if opening {
@@ -1850,7 +1856,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     }
 
     /// The Library takes over the sidebar, which widens for its page rail (LibraryView).
+    /// Downloads was picked on the rail this run: the Library may reopen on it even empty.
+    private var libraryDownloadsPicked = false
+
     func showLibrary(_ page: LibraryPage) {
+        if sidebarUI.libraryPage != nil, page == .downloads { libraryDownloadsPicked = true }
         sidebarUI.lastLibraryPage = page
         let opening = sidebarUI.libraryPage == nil
         let resize = !opening && sidebarUI.libraryPage.map(libraryWidth) != libraryWidth(page)

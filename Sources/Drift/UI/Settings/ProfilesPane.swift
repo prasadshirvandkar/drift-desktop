@@ -24,17 +24,18 @@ struct ProfilesPane: View {
                     }
                 }
             }
-            HStack {
+            // The buttons together under the card (they sat at its opposite corners).
+            HStack(spacing: 8) {
                 Button("Create Profile…") { actions.newProfile() }
-                Spacer()
                 // Spaces an Arc import left on Default, back on their Arc profiles (#131).
                 if ArcProfileRebuilder.isAvailable {
                     Button("Rebuild from Arc…") { actions.rebuildArcProfiles() }
                         .help("Put spaces imported from Arc back on the profiles they use in Arc, with their sign-ins and extensions.")
                 }
+                Spacer()
             }
             .padding(.top, 7.5)
-            SettingsFootnote("Profiles help keep your data separate across Spaces, like logins, cookies and site data. You can use any Profile across one or more Spaces: choose Spaces ▸ Change Profile, or Set Profile on a Space's menu. Spaces on the same Profile share their logins. Only Profiles not assigned to any Spaces can be deleted.")
+            SettingsFootnote("Each Profile keeps its own logins, cookies and site data, and any Spaces can share one (a Space’s menu ▸ Set Profile). A Profile no Space uses can be deleted.")
             // Arc's per-profile Download location (DownloadLocationView: the folder, Ask
             // Where to Save, Other…), GitHub #190.
             SettingsHeader("Downloads").padding(.top, 20)
@@ -45,7 +46,7 @@ struct ProfilesPane: View {
                     downloadRow(name: p.name, profileID: p.id)
                 }
             }
-            SettingsFootnote("Where each Profile saves downloaded files. Choose Ask Where to Save Each File to pick a place every time.")
+            SettingsFootnote("Where each Profile saves downloads, or Ask Where to Save Each File.")
             // Chromium's per-profile website languages (#209); Arc leaves them to arc://settings/languages.
             SettingsHeader("Languages").padding(.top, 20)
             SettingsCard {
@@ -56,7 +57,7 @@ struct ProfilesPane: View {
                 }
             }
             .id(nav.shown)  // read again each time Settings comes up: Chromium's page may have changed them
-            SettingsFootnote("The languages websites show their pages in for each Profile, most wanted first. Change opens Chromium’s language settings for that Profile. Drift itself stays in English.")
+            SettingsFootnote("The languages sites use for each Profile, most wanted first. Drift itself stays in English.")
             // Arc's Profiles ▸ "Your Data and Settings": Chromium's pages for the profile.
             SettingsHeader("Your Data and Settings").padding(.top, 20)
             SettingsCard {

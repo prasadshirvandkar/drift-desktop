@@ -508,6 +508,8 @@ private final class SiteActionButton: SiteHoverView {
         label.stringValue = help
         label.textColor = colors.text
         addSubview(label)
+        // The label names it; the tooltip says what it acts on (the redesign had dropped it).
+        _ = ArcTooltipAnchorView.attach(to: self, help: help == "Share" ? "Share this page" : "Copy this page’s link")
         setAccessibilityElement(true)
         setAccessibilityLabel(help)
         setAccessibilityRole(.button)
@@ -593,14 +595,15 @@ private final class SiteSettingRow: SiteHoverView {
 private final class SiteProtectedMediaCard: NSView {
     init(service: String, width: CGFloat, colors: SiteControlCenterColors, learnMore: @escaping () -> Void) {
         super.init(frame: NSRect(x: 0, y: 0, width: width, height: 10))
-        let header = NSTextField.sidebarLabel(size: 14, weight: .bold)
+        // Titled like the popover's other sections (Extensions, Settings).
+        let header = NSTextField.sidebarLabel(size: 12, weight: .semibold)
         header.stringValue = "Protected Media"
-        header.textColor = colors.header
-        header.frame = NSRect(x: -SidebarText.inset, y: 0, width: width + SidebarText.inset, height: 17)
+        header.textColor = colors.secondary
+        header.frame = NSRect(x: 4 - SidebarText.inset, y: 0, width: width + SidebarText.inset, height: 15)
         addSubview(header)
         var y: CGFloat = 25
         let body = NSTextField(wrappingLabelWithString: "\(service) plays with Safari’s engine, which has the DRM it needs. Here, that means:")
-        body.font = .systemFont(ofSize: 13)
+        body.font = .systemFont(ofSize: 12)
         body.textColor = colors.text
         body.isSelectable = false
         body.preferredMaxLayoutWidth = width
@@ -617,7 +620,7 @@ private final class SiteProtectedMediaCard: NSView {
             addSubview(glyph)
             // Wraps rather than truncates: the popover is narrow (236 pt) and the facts must read whole.
             let label = NSTextField(wrappingLabelWithString: text)
-            label.font = .systemFont(ofSize: 13)
+            label.font = .systemFont(ofSize: 12)
             label.textColor = colors.text
             label.isSelectable = false
             let textW = width - 26

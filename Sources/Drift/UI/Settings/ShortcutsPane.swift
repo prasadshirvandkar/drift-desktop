@@ -24,7 +24,7 @@ struct ShortcutsPane: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 SettingsSearchField(text: $query)
-                    .frame(height: 26)
+                    .frame(height: 28)
                 Menu {
                     Toggle("Customized Shortcuts", isOn: $customizedOnly)
                     Toggle("Conflicting Shortcuts", isOn: $conflictingOnly)
@@ -56,6 +56,11 @@ struct ShortcutsPane: View {
     }
 
     // MARK: List
+
+    /// Menu titles keep their "…" (it means "opens more UI"); in this list it's just noise.
+    static func plainName(_ a: KeyAction) -> String {
+        a.name.hasSuffix("…") ? String(a.name.dropLast()) : a.name
+    }
 
     private var visible: [(title: String, actions: [KeyAction])] {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
@@ -89,6 +94,8 @@ struct ShortcutsPane: View {
                     }
                 }
             }
+            // Room under the last row so its divider and edge aren't clipped by the card's corner.
+            .padding(.bottom, 6)
         }
         .frame(width: Self.listWidth)
         .frame(maxHeight: .infinity)
@@ -101,7 +108,7 @@ struct ShortcutsPane: View {
         let selected = a.id == selectedID
         return Button { selectedID = a.id } label: {
             HStack(spacing: 8) {
-                Text(a.name).font(.system(size: 13)).foregroundStyle(selected ? Color.white : Color.primary)
+                Text(Self.plainName(a)).font(.system(size: 13)).foregroundStyle(selected ? Color.white : Color.primary)
                 Spacer(minLength: 8)
                 Text(a.shortcuts.map(\.display).joined(separator: "  "))
                     .font(.system(size: 13)).foregroundStyle(selected ? Color.white : Color.secondary)
@@ -120,7 +127,7 @@ struct ShortcutsPane: View {
         if let a = selectedID.flatMap({ bindings.action($0) }) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .top) {
-                    Text(a.name).font(.system(size: 22, weight: .bold))
+                    Text(Self.plainName(a)).font(.system(size: 22, weight: .bold))
                     Spacer()
                     Menu {
                         Button("Reset to Default") { bindings.resetShortcuts(for: a.id) }.disabled(!bindings.isOverridden(a.id))
@@ -131,7 +138,7 @@ struct ShortcutsPane: View {
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                 }
                 Text(ShortcutDescriptions.text(for: a))
-                    .font(.system(size: 15)).foregroundStyle(.secondary)
+                    .font(.system(size: 13)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 ShortcutRecorder(action: a)
                 let c = conflicts(of: a)
@@ -148,7 +155,7 @@ struct ShortcutsPane: View {
                 Text("Perform common actions in Drift faster and from anywhere.")
                 Text("Select an action to customize its keyboard shortcut.")
             }
-            .font(.system(size: 15)).foregroundStyle(.secondary)
+            .font(.system(size: 13)).foregroundStyle(.secondary)
             .padding(.top, 14)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
@@ -211,7 +218,9 @@ struct SettingsSearchField: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSSearchField {
         let f = NSSearchField()
-        f.placeholderString = "Search"
+        f.placeholderString = "Search Shortcuts"
+        f.bezelStyle = .roundedBezel
+        f.focusRingType = .exterior
         f.delegate = context.coordinator
         f.controlSize = .regular
         f.font = .systemFont(ofSize: 13)

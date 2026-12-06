@@ -2828,6 +2828,9 @@ final class AppBadgeView: NSView {
     func set(_ text: String, colors: SidebarColors) {
         label.stringValue = text
         setAccessibilityLabel("\(text) unread")
+        // Resolved per appearance here (a cgColor taken once at init stays light-mode red in dark mode).
+        layer?.backgroundColor = (colors.isDark ? NSColor(srgbRed: 1, green: 0.27, blue: 0.23, alpha: 1)
+                                                : NSColor(srgbRed: 1, green: 0.23, blue: 0.19, alpha: 1)).cgColor
         let w = max(16, ceil(label.intrinsicContentSize.width) + 10)
         setFrameSize(NSSize(width: w, height: 16))
         layer?.cornerRadius = 8
