@@ -1,0 +1,14 @@
+name: DriftProfile
+options: { bundleIdPrefix: com.prasadshirvandkar }
+targets:
+  DriftProfile:
+    type: application
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources: [App]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: ${DRIFT_BUNDLE_ID}
+      DEVELOPMENT_TEAM: ${DRIFT_TEAM}
+      CODE_SIGN_STYLE: Automatic
+      CODE_SIGN_ENTITLEMENTS: App/App.entitlements
+      GENERATE_INFOPLIST_FILE: YES

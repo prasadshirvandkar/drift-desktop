@@ -200,6 +200,11 @@ Touch ID passkeys work in a build for your own Mac without Developer ID or Apple
    DRIFT_BUNDLE_ID=com.example.drift
    ```
 
+`scripts/renew-signing-profile.sh` does steps 2 and 3's profile line for you, and renews it when it
+expires: it builds `tools/signing-profile` (xcodegen) with your team and bundle ID from
+`.signing.env`, and points `DRIFT_PROVISIONING_PROFILE` at the profile Xcode issues (the team's
+wildcard one does too).
+
 The build keeps Drift's data folder, so it opens your spaces and tabs. Quit and install it by
 its new ID (`osascript -e 'tell application id "com.example.drift" to quit'`). A development
 profile names the Macs it runs on: it runs only on this one.
