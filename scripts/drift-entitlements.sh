@@ -17,6 +17,8 @@ drift_app_entitlements() {
     security cms -D -i "$DRIFT_PROVISIONING_PROFILE" -o "$PROFILE"
     APP_ID="$($PB -c "Print :Entitlements:com.apple.application-identifier" "$PROFILE")"
     BUNDLE_ID="$($PB -c "Print :CFBundleIdentifier" "$APP/Contents/Info.plist")"
+    # A wildcard profile (TEAM.*, what Xcode makes for a team) covers any bundle ID of the team.
+    [ "${APP_ID#*.}" = "*" ] && APP_ID="${APP_ID%%.*}.$BUNDLE_ID"
     [ "${APP_ID#*.}" = "$BUNDLE_ID" ] || { echo "Provisioning profile is for $APP_ID, not $BUNDLE_ID" >&2; exit 1; }
     cp "$DRIFT_PROVISIONING_PROFILE" "$APP/Contents/embedded.provisionprofile"
     APP_ENTITLEMENTS="$STAGE/Drift.entitlements"
