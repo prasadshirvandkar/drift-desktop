@@ -652,7 +652,7 @@ final class ShellView: NSView {
     }
 
     private var sidePanelSlide: SidePanelSlide?
-    private var sidePanelLink: CADisplayLink?
+    private var sidePanelLink: FrameLink?
 
     /// The side panel's width as it would show open at `width` now.
     func sidePanelFullWidth(_ width: CGFloat) -> CGFloat {
@@ -676,7 +676,7 @@ final class ShellView: NSView {
         sidePanelHandle.isHidden = true
         onSlideLive?(true)
         if sidePanelLink == nil {
-            let link = displayLink(target: self, selector: #selector(stepSidePanelSlide(_:)))
+            let link = fastDisplayLink(target: self, selector: #selector(stepSidePanelSlide(_:)))
             link.add(to: .main, forMode: .common)
             sidePanelLink = link
         }
@@ -706,7 +706,7 @@ final class ShellView: NSView {
         return sidePanelShownWidth(in: contentContainer.bounds)
     }
 
-    @objc private func stepSidePanelSlide(_ link: CADisplayLink) {
+    @objc private func stepSidePanelSlide(_ link: FrameLink) {
         guard let s = sidePanelSlide else { return }
         let t = link.targetTimestamp - s.start
         guard t < PageChatMotion.panelDuration else {
@@ -1119,7 +1119,7 @@ final class ShellView: NSView {
                                         visible: visible, floating: floating, fullscreen: fullscreen)
             guard duration > 0, window != nil else { return finishSidebarSlide() }
             if sidebarSlideLink == nil {
-                let link = displayLink(target: self, selector: #selector(stepSidebarSlide))
+                let link = fastDisplayLink(target: self, selector: #selector(stepSidebarSlide))
                 link.add(to: .main, forMode: .common)
                 sidebarSlideLink = link
             }
@@ -1158,7 +1158,7 @@ final class ShellView: NSView {
                                     visible: visible, floating: floating, fullscreen: fullscreen)
         guard duration > 0, window != nil else { return finishSidebarSlide() }
         if sidebarSlideLink == nil {
-            let link = displayLink(target: self, selector: #selector(stepSidebarSlide))
+            let link = fastDisplayLink(target: self, selector: #selector(stepSidebarSlide))
             link.add(to: .main, forMode: .common)
             sidebarSlideLink = link
         }
@@ -1176,10 +1176,18 @@ final class ShellView: NSView {
     }
 
     private var sidebarSlide: SidebarSlide?
-    private var sidebarSlideLink: CADisplayLink?
+    private var sidebarSlideLink: FrameLink?
 
-    @objc private func stepSidebarSlide(_ link: CADisplayLink) {
+    /// Frames drawn in the running slide and when the first was, for the scenarios' frame-rate readout.
+    private var slideFrames = 0
+    private var slideFirstFrame: CFTimeInterval = 0
+
+    @objc private func stepSidebarSlide(_ link: FrameLink) {
         guard let s = sidebarSlide else { return finishSidebarSlide() }
+        if Self.readsSlides {
+            if slideFrames == 0 { slideFirstFrame = link.timestamp }
+            slideFrames += 1
+        }
         let t = link.targetTimestamp - s.start
         guard t < s.duration else { return finishSidebarSlide() }
         let p = SidebarMotion.progress(at: t, duration: s.duration)
@@ -1191,6 +1199,12 @@ final class ShellView: NSView {
     }
 
     private func finishSidebarSlide() {
+        if Self.readsSlides, slideFrames > 1, let link = sidebarSlideLink {
+            let fps = Double(slideFrames - 1) / max(link.timestamp - slideFirstFrame, 0.001)
+            let screen = window?.screen?.maximumFramesPerSecond ?? 0
+            DriftLog.note("sidebar slide: \(Int(fps.rounded())) fps on a \(screen) Hz display, at display rate: \(fps >= Double(screen) * 0.85)")
+        }
+        slideFrames = 0
         sidebarSlideLink?.invalidate()
         sidebarSlideLink = nil
         guard let s = sidebarSlide else { return }

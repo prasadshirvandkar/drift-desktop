@@ -1,0 +1,19 @@
+# Drift draws at the display's own rate: on a ProMotion or 100+ Hz screen, the sidebar's slide
+# (a CADisplayLink) and a page's requestAnimationFrame keep up with it, not a 60 Hz clock.
+# On a 60 Hz-only Mac this checks 60.
+budget rss=900 stalls50=20
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
+drift://debug?windowSize=1280x800
+drift://debug?windowScreen=fastest
+expect-log window screen: \d+ Hz
+drift://open?url=${PAGE}?n=fps
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 2
+drift://action/toggleSidebar
+wait 1.5
+drift://action/toggleSidebar
+wait 1.5
+expect-log sidebar slide: \d+ fps on a \d+ Hz display, at display rate: true
+reject-log at display rate: false
+drift://debug?cdp=Runtime.evaluate&params={"expression":"new Promise(r=>{let n=0,t0=0;function f(t){if(!t0)t0=t;n++;if(t-t0<1000)requestAnimationFrame(f);else r('page fps='+Math.round(n*1000/(t-t0)))}requestAnimationFrame(f)})","awaitPromise":true}
+expect-log "value":"page fps=\d+"

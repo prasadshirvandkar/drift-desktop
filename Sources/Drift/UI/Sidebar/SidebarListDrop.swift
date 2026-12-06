@@ -33,32 +33,33 @@ struct SidebarListDrop: Equatable {
 /// Scrolls a space's list while a drag hovers near its top or bottom edge, so
 /// with a long pinned list everything past the fold (Today included) stays in reach.
 @MainActor
-final class DragAutoscroller {
+final class DragAutoscroller: NSObject {
     /// Edge band, and the speed at the very edge in points per second.
     static let band: CGFloat = 48
     static let maxSpeed: CGFloat = 900
 
     weak var anchor: NSView?
-    private var timer: Timer?
+    /// Ticks with the display (100 or 120 Hz on ProMotion and fast screens), not a 60 Hz timer.
+    private var link: FrameLink?
     private var lastTick: CFTimeInterval = 0
 
     /// Starts or stops scrolling for where the pointer is now.
     func update() {
         guard speed() != 0 else { stop(); return }
-        guard timer == nil else { return }
+        guard link == nil, let anchor else { return }
         lastTick = CACurrentMediaTime()
-        let t = Timer(timeInterval: 1 / 60, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.tick() }
-        }
+        let l = anchor.fastDisplayLink(target: self, selector: #selector(step))
         // A drag keeps the run loop in event-tracking mode.
-        RunLoop.main.add(t, forMode: .common)
-        timer = t
+        l.add(to: .main, forMode: .common)
+        link = l
     }
 
     func stop() {
-        timer?.invalidate()
-        timer = nil
+        link?.invalidate()
+        link = nil
     }
+
+    @objc private func step(_ link: FrameLink) { tick() }
 
     private func speed() -> CGFloat {
         guard NSEvent.pressedMouseButtons != 0, let sv = anchor?.enclosingScrollView, let window = sv.window else { return 0 }

@@ -44,7 +44,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// Where the Library was sliding when the swipe caught it (LibrarySwipe.reveal's `toward`).
     private var librarySwipeToward: CGFloat?
     private var librarySettleSpring: (start: CFTimeInterval, from: CGFloat, velocity: CGFloat, target: CGFloat)?
-    private var librarySettleLink: CADisplayLink?
+    private var librarySettleLink: FrameLink?
     /// Shows the lists' overlay knob again once a swipe's scroller flash has faded.
     private var swipeKnobReveal: DispatchWorkItem?
     private var enteredFullscreenForContent = false
@@ -2190,13 +2190,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         }
         librarySettleSpring = (start: CACurrentMediaTime(), from: r, velocity: velocity, target: target)
         if librarySettleLink == nil {
-            let link = shell.displayLink(target: self, selector: #selector(stepLibrarySettle))
+            let link = shell.fastDisplayLink(target: self, selector: #selector(stepLibrarySettle))
             link.add(to: .main, forMode: .common)
             librarySettleLink = link
         }
     }
 
-    @objc private func stepLibrarySettle(_ link: CADisplayLink) {
+    @objc private func stepLibrarySettle(_ link: FrameLink) {
         guard let s = librarySettleSpring else { return stopLibrarySettle() }
         let t = CGFloat(link.targetTimestamp - s.start)
         if LibrarySwipe.isSettled(from: s.from, velocity: s.velocity, to: s.target, at: t, width: sidebarUI.libraryRevealWidth) {

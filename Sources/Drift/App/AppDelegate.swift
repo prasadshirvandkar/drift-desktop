@@ -1315,6 +1315,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 }
                 return
             }
+            // windowScreen=fastest: the window moves to the screen with the highest refresh rate
+            // (high-refresh-rate measures animations there).
+            if dict["windowScreen"] == "fastest", let w = main.window,
+               let screen = NSScreen.screens.max(by: { $0.maximumFramesPerSecond < $1.maximumFramesPerSecond }) {
+                let v = screen.visibleFrame
+                w.setFrameOrigin(NSPoint(x: v.minX + 40, y: v.maxY - w.frame.height - 40))
+                DriftLog.note("window screen: \(screen.maximumFramesPerSecond) Hz")
+                return
+            }
             if let size = dict["windowSize"]?.split(separator: "x").compactMap({ Double($0) }), size.count == 2, let w = main.window {
                 w.setFrame(NSRect(x: w.frame.minX, y: w.frame.maxY - size[1], width: size[0], height: size[1]), display: true)
                 return

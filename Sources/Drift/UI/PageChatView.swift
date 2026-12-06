@@ -798,7 +798,7 @@ final class PageChatBubble: NSView {
     private var reveal = PageChatReveal()
     /// Whether this answer was seen arriving: one that was already done shows whole at once.
     private var animatesReveal = false
-    private var revealLink: CADisplayLink?
+    private var revealLink: FrameLink?
     private var lastTick: CFTimeInterval = 0
     private var shownText: String?
     private var shownFade = 0
@@ -1107,7 +1107,7 @@ final class PageChatBubble: NSView {
     private func startRevealing() {
         guard revealLink == nil, window != nil else { return }
         lastTick = 0
-        let link = displayLink(target: self, selector: #selector(stepReveal(_:)))
+        let link = fastDisplayLink(target: self, selector: #selector(stepReveal(_:)))
         link.add(to: .main, forMode: .common)
         revealLink = link
     }
@@ -1117,7 +1117,7 @@ final class PageChatBubble: NSView {
         revealLink = nil
     }
 
-    @objc private func stepReveal(_ link: CADisplayLink) {
+    @objc private func stepReveal(_ link: FrameLink) {
         let now = link.targetTimestamp
         let dt = lastTick == 0 ? 1 / 60.0 : min(0.05, now - lastTick)
         lastTick = now
