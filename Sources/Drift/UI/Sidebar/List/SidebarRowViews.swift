@@ -1446,7 +1446,6 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
         accessory?.removeFromSuperview()
         accessory = nil
         guard let m = model, let list else { return }
-        let id = m.id
         let hover = isHovered && !m.editing
         if hover && !m.expanded {
             let l = NSTextField.sidebarLabel(size: 11, weight: .medium)

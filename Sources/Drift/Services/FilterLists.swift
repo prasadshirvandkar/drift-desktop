@@ -4,7 +4,7 @@ import DriftCore
 
 /// Settings ▸ Privacy ▸ "Block ads and trackers", fed by the lists ad blockers use: EasyList,
 /// EasyPrivacy and Peter Lowe's. Their licences don't let Drift ship them, so they're downloaded
-/// on first use into Application Support/Drift/filters and refreshed weekly. Their whole-domain
+/// on first use into the data folder's filters folder and refreshed weekly. Their whole-domain
 /// rules join the bundled list in the engine's blocker; their element hiding rules hide the boxes
 /// a blocked ad leaves empty, applied as each page loads. Until a download lands (or offline), the
 /// bundled list blocks on its own and nothing is hidden.
@@ -17,9 +17,11 @@ final class FilterLists {
         ("easyprivacy", "https://easylist.to/easylist/easyprivacy.txt"),
         ("peterlowe", "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=nohtml&showintro=0&mimetype=plaintext"),
     ]
-    static let refreshAfter: TimeInterval = 7 * 24 * 3600
+    nonisolated static let refreshAfter: TimeInterval = 7 * 24 * 3600
 
     private(set) var list = FilterList()
+    /// `FilterList.css(list.genericHide)`, made once per install rather than for every page.
+    private var genericCSS = ""
     private var loading = false
     private var dir: URL { AppPaths.supportDir.appendingPathComponent("filters", isDirectory: true) }
 
@@ -70,8 +72,10 @@ final class FilterLists {
         let merged = dir.appendingPathComponent("merged-domains.txt")
         try? domains.sorted().joined(separator: "\n").write(to: merged, atomically: true, encoding: .utf8)
         let hide = list.genericHide.count
+        let generic = FilterList.css(list.genericHide)
         await MainActor.run {
             FilterLists.shared.list = list
+            FilterLists.shared.genericCSS = generic
             DriftCEFRuntime.loadBlockedDomains(fromFile: merged.path) { n in
                 DriftLog.note("ad blocking: \(n) domains, \(hide) hiding rules from the downloaded filter lists")
             }
@@ -81,15 +85,8 @@ final class FilterLists {
     /// A page loaded: hide what the lists say is an ad box on its site. Top frame only.
     func apply(_ browser: DriftBrowser, url: String, enabled: Bool) {
         guard enabled, let u = URL(string: url), ["http", "https"].contains(u.scheme ?? ""), let host = u.host else { return }
-        let selectors = list.hidingSelectors(forHost: host)
-        guard !selectors.isEmpty else { return }
-        // Grouped so one rule the page's CSS engine rejects only drops its own group.
-        var css = ""
-        var i = 0
-        while i < selectors.count {
-            css += selectors[i..<min(i + 40, selectors.count)].joined(separator: ",\n") + "{display:none!important}\n"
-            i += 40
-        }
+        let css = list.hidingCSS(forHost: host, genericCSS: genericCSS)
+        guard !css.isEmpty else { return }
         guard let json = try? JSONSerialization.data(withJSONObject: [css]), let arg = String(data: json, encoding: .utf8) else { return }
         let js = "(c => { let s = document.getElementById('__drift-adhide'); if (!s) { s = document.createElement('style'); s.id = '__drift-adhide'; (document.head || document.documentElement).appendChild(s); } s.textContent = c; })(\(arg)[0])"
         let p: [String: Any] = ["expression": js, "returnByValue": true]

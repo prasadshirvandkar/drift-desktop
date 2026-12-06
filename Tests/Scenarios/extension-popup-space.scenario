@@ -1,7 +1,9 @@
 # An extension's separate window keeps its identity and resize API. Over a windowed Drift it stays
 # the ordinary window Chrome made: only over a full-screen Drift does it become a full-screen
 # auxiliary (extension-popup-fullscreen), which can't fill the screen itself
-# (extension-popup-own-fullscreen).
+# (extension-popup-own-fullscreen). It checks the window is on the active Space, which only holds
+# when Drift's windows are on the Space in front, so like those it needs the screen.
+requires screen
 budget rss=700 stalls50=5
 drift://debug?installExtension=${FIXTURES}/TabsCreateExtension
 relaunch

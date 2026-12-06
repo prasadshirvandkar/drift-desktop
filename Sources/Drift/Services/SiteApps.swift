@@ -19,7 +19,7 @@ enum SiteApps {
         let alert = NSAlert()
         alert.messageText = "Install Site as App"
         alert.informativeText = "It opens \(host) in its own window and appears in Launchpad, Spotlight and the Dock. It goes in Applications ▸ Drift Apps."
-        let field = NSTextField(string: defaultName(title: title, host: host))
+        let field = NSTextField(string: SiteAppName.suggested(title: title, host: host))
         field.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
         alert.accessoryView = field
         alert.addButton(withTitle: "Install")
@@ -27,7 +27,7 @@ enum SiteApps {
         alert.window.initialFirstResponder = field
         let finish: (NSApplication.ModalResponse) -> Void = { response in
             guard response == .alertFirstButtonReturn else { return }
-            let name = sanitize(field.stringValue.isEmpty ? host : field.stringValue)
+            let name = SiteAppName.fileName(field.stringValue, host: host)
             touchIcon(browser) { touch in
                 let art = appIcon(touch ?? icon, fullBleed: touch != nil, letter: name)
                 do {
@@ -41,21 +41,6 @@ enum SiteApps {
             }
         }
         if let window { alert.beginSheetModal(for: window, completionHandler: finish) } else { finish(alert.runModal()) }
-    }
-
-    static func defaultName(title: String, host: String) -> String {
-        let t = AppBadge.read(title).title
-        // "Inbox - Gmail" → "Gmail": the site's name is usually the last part.
-        let parts = t.components(separatedBy: CharacterSet(charactersIn: "-–—|·")).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        if let last = parts.last, parts.count > 1, last.count <= 30 { return last }
-        if !t.isEmpty, t.count <= 30 { return t }
-        let h = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
-        return (h.split(separator: ".").first.map(String.init) ?? h).capitalized
-    }
-
-    static func sanitize(_ s: String) -> String {
-        let cleaned = s.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-").trimmingCharacters(in: .whitespacesAndNewlines)
-        return String(cleaned.prefix(60))
     }
 
     /// Writes the launcher; replaces an app of the same name.

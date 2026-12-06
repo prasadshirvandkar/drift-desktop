@@ -67,7 +67,7 @@ final class TidyTitlesService {
         if #available(macOS 26.0, *) {
             do {
                 let session = LanguageModelSession(instructions: TidyTitles.instructions)
-                let r = try await session.respond(to: prompt, generating: TidyTitleAnswer.self, options: GenerationOptions(sampling: .greedy))
+                let r = try await session.respond(to: prompt, generating: TidyTitleAnswer.self, options: GenerationOptions(samplingMode: .greedy))
                 return r.content.title
             } catch {
                 DriftLog.note("Tidy Tab Titles: the model failed: \(error)")

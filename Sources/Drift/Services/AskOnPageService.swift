@@ -24,7 +24,7 @@ enum AskOnPageService {
             let prompt = AskOnPage.prompt(question: question, title: title, url: url, excerpt: excerpt, history: history)
             do {
                 let session = LanguageModelSession(instructions: AskOnPage.instructions)
-                let stream = session.streamResponse(to: prompt, generating: PageAnswer.self, options: GenerationOptions(sampling: .greedy))
+                let stream = session.streamResponse(to: prompt, generating: PageAnswer.self, options: GenerationOptions(samplingMode: .greedy))
                 var last: AskOnPage.Answer?
                 for try await snapshot in stream {
                     if Task.isCancelled { return nil }

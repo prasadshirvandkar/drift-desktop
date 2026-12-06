@@ -1,7 +1,7 @@
 import Foundation
 
 /// A pinned tab's unread count, as a web app puts it in its title ("(3) Inbox", "Inbox (12) – Mail",
-/// "Slack | 4 new", "[2] Chat"): shown as a badge on its icon, as a Dock app shows one, and taken
+/// "[2] Chat"): shown as a badge on its icon, as a Dock app shows one, and taken
 /// out of the title it shows.
 public enum AppBadge {
     public struct Read: Equatable, Sendable {

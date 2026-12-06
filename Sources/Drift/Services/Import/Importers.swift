@@ -173,7 +173,7 @@ enum ArcImporter {
                 return ImportedItem(customTitle: custom, pageTitle: tab["savedTitle"] as? String ?? "", url: u, createdAt: created,
                                     faviconPath: faviconFile(forItemID: id))
             }
-            if let list = dataDict["list"] as? [String: Any] {
+            if dataDict["list"] is [String: Any] {
                 return ImportedItem(customTitle: custom, pageTitle: custom ?? "Folder", url: nil, isFolder: true,
                                     children: childIDs.compactMap(convert), createdAt: created)
             }

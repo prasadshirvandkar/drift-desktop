@@ -102,4 +102,30 @@ public struct FilterList: Sendable, Equatable {
         }
         return out
     }
+
+    /// Selectors as a stylesheet that hides them, in groups of 40 so one selector the page's CSS
+    /// engine rejects only drops its own group.
+    public static func css(_ selectors: [String]) -> String {
+        var out = ""
+        var i = 0
+        while i < selectors.count {
+            out += selectors[i..<min(i + 40, selectors.count)].joined(separator: ",\n") + "{display:none!important}\n"
+            i += 40
+        }
+        return out
+    }
+
+    /// The hiding stylesheet for a page on `host`, as `css(hidingSelectors(forHost:))` gives it,
+    /// with `genericCSS` (`css(genericHide)`, made once) used as is wherever the generic rules
+    /// apply unchanged: the usual case, and thousands of rules not rebuilt for every page.
+    public func hidingCSS(forHost host: String, genericCSS: String) -> String {
+        let h = host.lowercased()
+        var chain: [String] = []
+        var parts = h.split(separator: ".")
+        while parts.count >= 2 { chain.append(parts.joined(separator: ".")); parts.removeFirst() }
+        let own = Self.css(chain.flatMap { siteHide[$0] ?? [] })
+        if chain.contains(where: noGenericHide.contains) { return own }
+        if chain.contains(where: { siteUnhide[$0] != nil }) { return Self.css(hidingSelectors(forHost: host)) }
+        return own + genericCSS
+    }
 }

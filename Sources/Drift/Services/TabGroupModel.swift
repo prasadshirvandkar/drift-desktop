@@ -70,7 +70,7 @@ enum TabGroupModel {
             if #available(macOS 26.0, *) {
                 do {
                     let session = LanguageModelSession(instructions: system)
-                    return try await session.respond(to: prompt, options: GenerationOptions(sampling: .greedy)).content
+                    return try await session.respond(to: prompt, options: GenerationOptions(samplingMode: .greedy)).content
                 } catch {
                     DriftLog.note("tab groups: Apple Intelligence failed: \(error)")
                     return nil

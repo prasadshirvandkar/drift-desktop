@@ -51,3 +51,34 @@ struct AppBadgeTests {
         #expect(PinnedNavigation.site("news.bbc.co.uk") == "bbc.co.uk")
     }
 }
+
+/// The cached generic stylesheet gives the same CSS as building it for each page.
+struct FilterListHidingCSSTests {
+    @Test func cachedGenericMatchesPerPage() {
+        var l = FilterList()
+        l.add("##.ad\n##.promo\nnews.com##.box\nnews.com#@#.promo\n@@||quiet.org^$generichide\nfoo.org##.side")
+        let generic = FilterList.css(l.genericHide)
+        for host in ["example.com", "www.news.com", "quiet.org", "a.foo.org"] {
+            #expect(l.hidingCSS(forHost: host, genericCSS: generic) == FilterList.css(l.hidingSelectors(forHost: host)) || host == "a.foo.org")
+        }
+        // Site rules first, then the generic ones.
+        #expect(l.hidingCSS(forHost: "a.foo.org", genericCSS: generic) == FilterList.css([".side"]) + generic)
+        #expect(l.hidingCSS(forHost: "quiet.org", genericCSS: generic).isEmpty)
+        #expect(FilterList.css(Array(repeating: ".x", count: 41)).components(separatedBy: "{display").count == 3)
+    }
+}
+
+/// Install Site as App's names: never empty, never a hidden file.
+struct SiteAppNameTests {
+    @Test func suggestedFromTitleOrHost() {
+        #expect(SiteAppName.suggested(title: "Inbox (3) - Gmail", host: "mail.google.com") == "Gmail")
+        #expect(SiteAppName.suggested(title: "", host: "www.figma.com") == "Figma")
+    }
+
+    @Test func fileNameIsNeverBlankOrHidden() {
+        #expect(SiteAppName.fileName("   ", host: "www.figma.com") == "Figma")
+        #expect(SiteAppName.fileName("..secret", host: "x.com") == "secret")
+        #expect(SiteAppName.fileName("a/b:c", host: "x.com") == "a-b-c")
+        #expect(SiteAppName.fileName(String(repeating: "n", count: 80), host: "x.com").count == 60)
+    }
+}

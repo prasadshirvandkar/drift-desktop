@@ -153,7 +153,7 @@ final class TidyTabsService {
             do {
                 let session = LanguageModelSession(instructions: TidyTabs.instructions)
                 let answer = try await session.respond(to: prompt, generating: TidyAnswer.self,
-                                                       options: GenerationOptions(sampling: .greedy))
+                                                       options: GenerationOptions(samplingMode: .greedy))
                 return answer.content.groups.map { TidyTabs.Proposal(name: $0.name, tabs: $0.tabs) }
             } catch {
                 DriftLog.note("Tidy Tabs: the model failed: \(error)")
