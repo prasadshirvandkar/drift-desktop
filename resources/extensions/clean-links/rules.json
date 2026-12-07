@@ -83,5 +83,192 @@
     "sub_frame"
    ]
   }
+ },
+ {
+  "id": 2,
+  "priority": 2,
+  "action": {
+   "type": "redirect",
+   "redirect": {
+    "regexSubstitution": "chrome-extension://mbjjjanekgkkekkhhldhccbiepjaapbe/unwrap.html#\\0"
+   }
+  },
+  "condition": {
+   "regexFilter": "^https?://(www\\.)?google\\.[a-z.]+/url\\?.*[?&](q|url)=https?(:|%3[Aa]).*",
+   "resourceTypes": [
+    "main_frame",
+    "sub_frame"
+   ]
+  }
+ },
+ {
+  "id": 3,
+  "priority": 2,
+  "action": {
+   "type": "redirect",
+   "redirect": {
+    "regexSubstitution": "chrome-extension://mbjjjanekgkkekkhhldhccbiepjaapbe/unwrap.html#\\0"
+   }
+  },
+  "condition": {
+   "regexFilter": "^https?://(l|lm)\\.facebook\\.com/l\\.php\\?.*[?&]u=https?(:|%3[Aa]).*",
+   "resourceTypes": [
+    "main_frame",
+    "sub_frame"
+   ]
+  }
+ },
+ {
+  "id": 4,
+  "priority": 2,
+  "action": {
+   "type": "redirect",
+   "redirect": {
+    "regexSubstitution": "chrome-extension://mbjjjanekgkkekkhhldhccbiepjaapbe/unwrap.html#\\0"
+   }
+  },
+  "condition": {
+   "regexFilter": "^https?://l\\.messenger\\.com/l\\.php\\?.*[?&]u=https?(:|%3[Aa]).*",
+   "resourceTypes": [
+    "main_frame",
+    "sub_frame"
+   ]
+  }
+ },
+ {
+  "id": 5,
+  "priority": 2,
+  "action": {
+   "type": "redirect",
+   "redirect": {
+    "regexSubstitution": "chrome-extension://mbjjjanekgkkekkhhldhccbiepjaapbe/unwrap.html#\\0"
+   }
+  },
+  "condition": {
+   "regexFilter": "^https?://l\\.instagram\\.com/\\?.*[?&]u=https?(:|%3[Aa]).*",
+   "resourceTypes": [
+    "main_frame",
+    "sub_frame"
+   ]
+  }
+ },
+ {
+  "id": 6,
+  "priority": 2,
+  "action": {
+   "type": "redirect",
+   "redirect": {
+    "regexSubstitution": "chrome-extension://mbjjjanekgkkekkhhldhccbiepjaapbe/unwrap.html#\\0"
+   }
+  },
+  "condition": {
+   "regexFilter": "^https?://(www\\.)?youtube\\.com/redirect\\?.*[?&]q=https?(:|%3[Aa]).*",
+   "resourceTypes": [
+    "main_frame",
+    "sub_frame"
+   ]
+  }
+ },
+ {
+  "id": 7,
+  "priority": 2,
+  "action": {
+   "type": "redirect",
+   "redirect": {
+    "regexSubstitution": "chrome-extension://mbjjjanekgkkekkhhldhccbiepjaapbe/unwrap.html#\\0"
+   }
+  },
+  "condition": {
+   "regexFilter": "^https?://out\\.reddit\\.com/.*[?&]url=https?(:|%3[Aa]).*",
+   "resourceTypes": [
+    "main_frame",
+    "sub_frame"
+   ]
+  }
+ },
+ {
+  "id": 8,
+  "priority": 2,
+  "action": {
+   "type": "redirect",
+   "redirect": {
+    "regexSubstitution": "chrome-extension://mbjjjanekgkkekkhhldhccbiepjaapbe/unwrap.html#\\0"
+   }
+  },
+  "condition": {
+   "regexFilter": "^https?://steamcommunity\\.com/linkfilter/\\?.*[?&](u|url)=https?(:|%3[Aa]).*",
+   "resourceTypes": [
+    "main_frame",
+    "sub_frame"
+   ]
+  }
+ },
+ {
+  "id": 9,
+  "priority": 2,
+  "action": {
+   "type": "redirect",
+   "redirect": {
+    "regexSubstitution": "chrome-extension://mbjjjanekgkkekkhhldhccbiepjaapbe/unwrap.html#\\0"
+   }
+  },
+  "condition": {
+   "regexFilter": "^https?://(m\\.)?vk\\.com/away\\.php\\?.*[?&]to=https?(:|%3[Aa]).*",
+   "resourceTypes": [
+    "main_frame",
+    "sub_frame"
+   ]
+  }
+ },
+ {
+  "id": 10,
+  "priority": 2,
+  "action": {
+   "type": "redirect",
+   "redirect": {
+    "regexSubstitution": "chrome-extension://mbjjjanekgkkekkhhldhccbiepjaapbe/unwrap.html#\\0"
+   }
+  },
+  "condition": {
+   "regexFilter": "^https?://(html\\.)?duckduckgo\\.com/l/\\?.*[?&]uddg=https?(:|%3[Aa]).*",
+   "resourceTypes": [
+    "main_frame",
+    "sub_frame"
+   ]
+  }
+ },
+ {
+  "id": 11,
+  "priority": 2,
+  "action": {
+   "type": "redirect",
+   "redirect": {
+    "regexSubstitution": "chrome-extension://mbjjjanekgkkekkhhldhccbiepjaapbe/unwrap.html#\\0"
+   }
+  },
+  "condition": {
+   "regexFilter": "^https?://(www\\.)?linkedin\\.com/safety/go\\?.*[?&]url=https?(:|%3[Aa]).*",
+   "resourceTypes": [
+    "main_frame",
+    "sub_frame"
+   ]
+  }
+ },
+ {
+  "id": 12,
+  "priority": 2,
+  "action": {
+   "type": "redirect",
+   "redirect": {
+    "regexSubstitution": "chrome-extension://mbjjjanekgkkekkhhldhccbiepjaapbe/unwrap.html#\\0"
+   }
+  },
+  "condition": {
+   "regexFilter": "^https?://slack-redir\\.net/link\\?.*[?&]url=https?(:|%3[Aa]).*",
+   "resourceTypes": [
+    "main_frame",
+    "sub_frame"
+   ]
+  }
  }
 ]

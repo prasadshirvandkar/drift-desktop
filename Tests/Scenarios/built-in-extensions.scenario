@@ -16,6 +16,11 @@ drift://open?url=${PAGE}?n=plain%26keep=2
 wait 3
 expect-log "GET /page.html\?n=plain&keep=2 HTTP
 reject-log fault:
+# A link through a redirect page (google.com/url and the like) goes straight to its target: the
+# redirect page is never asked for (no network here), Clean Links' own page opens the real address.
+drift://open?url=https://www.google.com/url?sa=t%26q=${PAGE}?n=unwrapped
+wait 3
+expect-log "GET /page.html\?n=unwrapped HTTP
 # Each has its own switch in Settings ▸ Extensions: off, it isn't loaded from the next launch.
 drift://debug?builtInExtension=ublock-origin-lite:off
 expect-log built-in extension ublock-origin-lite turned off
