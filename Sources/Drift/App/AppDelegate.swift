@@ -1137,6 +1137,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 return
             }
             if let js = dict["pageJS"] { main.currentBrowser?.executeJavaScript(js); return }
+            // builtInExtension=<folder>:on|off: the switch in Settings ▸ Extensions (BundledExtensions).
+            if let arg = dict["builtInExtension"], let colon = arg.lastIndex(of: ":") {
+                ExtensionStore().setBuiltIn(String(arg[..<colon]), on: arg[arg.index(after: colon)...] == "on")
+                return
+            }
             if let path = dict["installExtension"] {
                 do { try ExtensionStore.shared.add(folder: URL(fileURLWithPath: path, isDirectory: true)) } catch {
                     DriftLog.note("scenario: extension not installed: \(error.localizedDescription)")

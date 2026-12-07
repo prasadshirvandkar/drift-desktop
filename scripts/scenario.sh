@@ -25,7 +25,7 @@
 #     (stalls count from the first command; start-up has its own launchstall budget)
 #   helpers baseline | helpers settle [slack]
 #   relaunch                    drift://debug?relaunch=1, then follow the new process
-#   expect-log <regex>          a line Drift logged (drift.log or stdout)
+#   expect-log <regex>          a line Drift logged (drift.log or stdout), or a request server.log saw
 #   reject-log <regex>          no such line logged so far
 #   snapshot <View[,n]> <name>  the nth visible view of that class drawn to PNG and compared with
 #                               Tests/Snapshots/<name>.png (DRIFT_SNAPSHOT_RECORD=1 records it), or
@@ -266,12 +266,14 @@ for i in "${!app_env[@]}"; do app_env[$i]="$(expand "${app_env[$i]}")"; done
 
 # Light, whatever the Mac shows (it may switch with the time of day), so snapshots are drawn as their
 # references were; `env DRIFT_APPEARANCE=dark` for a scenario whose reference is dark.
+# Drift's built-in extensions stay out (DRIFT_BUILTIN_EXTENSIONS=off): installing uBlock Origin Lite into
+# each fresh profile costs every scenario's start-up; built-in-extensions.scenario turns them on.
 # A test copy stays behind other apps (DRIFT_TEST_BACKGROUND), except in a scenario that takes over the
 # screen: full screen and Chrome's "active window" need Drift in front, wherever other apps are.
 background=1
 grep -q '^requires screen' "$FILE" && background=0
 DRIFT_DATA_DIR="$DATA" DRIFT_COMMAND_FILE="$CMD" DRIFT_HITCH_LOG="$HITCH" DRIFT_TEST_BACKGROUND=$background DRIFT_WEBKIT_HOSTS=localhost \
-  DRIFT_APPEARANCE=light \
+  DRIFT_APPEARANCE=light DRIFT_BUILTIN_EXTENSIONS=off \
   DRIFT_ARC_DIR="$FIXTURES/Arc" DRIFT_FLAGS="${DRIFT_FLAGS:-}" \
   "${app_env[@]}" "$APP/Contents/MacOS/Drift" ${app_args[@]+"${app_args[@]}"} >"$OUT/stdout.log" 2>&1 &
 PID=$!
@@ -353,11 +355,11 @@ while IFS= read -r raw || [ -n "$raw" ]; do
       sleep 2 ;;
     expect-log)
       shift; re="$*"; found=""
-      for _ in $(seq 1 150); do grep -Eq "$re" "$DATA"/drift*.log "$OUT/stdout.log" 2>/dev/null && { found=1; break; }; sleep 0.2; done
+      for _ in $(seq 1 150); do grep -Eq "$re" "$DATA"/drift*.log "$OUT/stdout.log" "$OUT/server.log" 2>/dev/null && { found=1; break; }; sleep 0.2; done
       [ -n "$found" ] || problem "no log line matching: $re" ;;
     reject-log)
       shift; re="$*"
-      ! grep -Eq "$re" "$DATA"/drift*.log "$OUT/stdout.log" 2>/dev/null || problem "a log line matching: $re" ;;
+      ! grep -Eq "$re" "$DATA"/drift*.log "$OUT/stdout.log" "$OUT/server.log" 2>/dev/null || problem "a log line matching: $re" ;;
     snapshot)
       shot="$OUT/snapshots/$3.png"; ref="$ROOT/Tests/Snapshots/$3.png"
       # A name shot twice (before and after a relaunch) must not find the first file and stop waiting.

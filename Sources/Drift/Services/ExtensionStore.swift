@@ -67,7 +67,25 @@ final class ExtensionStore {
         }
         let names = ((try? fm.contentsOfDirectory(atPath: directory.path)) ?? []).sorted()
             .filter { fm.fileExists(atPath: directory.appendingPathComponent($0).appendingPathComponent("manifest.json").path) }
-        return (names.map { directory.appendingPathComponent($0, isDirectory: true).path }, loadProfiles().commandLineValue(forFolders: names))
+        var paths = names.map { directory.appendingPathComponent($0, isDirectory: true).path }
+        var folders = names
+        // Drift's built-in extensions (BundledExtensions), in every profile, after the user's own.
+        // DRIFT_BUILTIN_EXTENSIONS=off leaves them all out (scripts/scenario.sh, for every scenario but their own).
+        if ProcessInfo.processInfo.environment["DRIFT_BUILTIN_EXTENSIONS"] != "off",
+           let bundledDir = Bundle.main.resourceURL?.appendingPathComponent("extensions", isDirectory: true) {
+            let bundled = ((try? fm.contentsOfDirectory(atPath: bundledDir.path)) ?? [])
+                .filter { fm.fileExists(atPath: bundledDir.appendingPathComponent($0).appendingPathComponent("manifest.json").path) }
+            var installed = Set(names)
+            for profile in profiles {
+                let dir = AppPaths.chromiumCache.appendingPathComponent(profile).appendingPathComponent("Extensions")
+                installed.formUnion((try? fm.contentsOfDirectory(atPath: dir.path)) ?? [])
+            }
+            for name in BundledExtensions.toLoad(bundled: bundled, installedIDs: installed, off: builtInOff()) {
+                paths.append(bundledDir.appendingPathComponent(name, isDirectory: true).path)
+                folders.append("bundled:" + name)
+            }
+        }
+        return (paths, loadProfiles().commandLineValue(forFolders: folders))
     }
 
     nonisolated static func isInstalled(id: String) -> Bool {
@@ -306,6 +324,23 @@ final class ExtensionStore {
     private(set) var entries: [Entry] = []
     /// Set once the folder changed in this session; a restart loads the change.
     private(set) var needsRestart = false
+
+    // MARK: Built-in extensions (BundledExtensions)
+
+    nonisolated private static var builtInFile: URL { AppPaths.file("built-in-extensions.json") }
+    /// The built-in extensions turned off in Settings ▸ Extensions; read at start-up.
+    nonisolated static func builtInOff() -> Set<String> {
+        BundledExtensions.off(fromJSON: try? Data(contentsOf: builtInFile))
+    }
+    /// What Settings shows: the choice as saved, which applies from the next launch.
+    private(set) var builtInTurnedOff: Set<String> = ExtensionStore.builtInOff()
+
+    func setBuiltIn(_ folder: String, on: Bool) {
+        if on { builtInTurnedOff.remove(folder) } else { builtInTurnedOff.insert(folder) }
+        try? BundledExtensions.json(off: builtInTurnedOff).write(to: Self.builtInFile, options: .atomic)
+        DriftLog.note("built-in extension \(folder) turned \(on ? "on" : "off") (from the next launch)")
+        needsRestart = true
+    }
 
     init() {
         reload()

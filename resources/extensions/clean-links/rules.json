@@ -1,0 +1,87 @@
+[
+ {
+  "id": 1,
+  "priority": 1,
+  "action": {
+   "type": "redirect",
+   "redirect": {
+    "transform": {
+     "queryTransform": {
+      "removeParams": [
+       "utm_source",
+       "utm_medium",
+       "utm_campaign",
+       "utm_term",
+       "utm_content",
+       "utm_id",
+       "utm_name",
+       "utm_cid",
+       "utm_reader",
+       "utm_viz_id",
+       "utm_pubreferrer",
+       "utm_swu",
+       "utm_brand",
+       "utm_social",
+       "utm_social-type",
+       "fbclid",
+       "gclid",
+       "gclsrc",
+       "dclid",
+       "gbraid",
+       "wbraid",
+       "msclkid",
+       "yclid",
+       "twclid",
+       "ttclid",
+       "li_fat_id",
+       "mc_cid",
+       "mc_eid",
+       "igshid",
+       "igsh",
+       "_hsenc",
+       "_hsmi",
+       "__hssc",
+       "__hstc",
+       "__hsfp",
+       "hsctatracking",
+       "mkt_tok",
+       "oly_anon_id",
+       "oly_enc_id",
+       "vero_id",
+       "vero_conv",
+       "_gl",
+       "s_cid",
+       "wickedid",
+       "rb_clickid",
+       "sc_campaign",
+       "sc_channel",
+       "sc_content",
+       "sc_medium",
+       "sc_outcome",
+       "sc_geo",
+       "sc_country",
+       "cmpid",
+       "_openstat",
+       "epik",
+       "pk_campaign",
+       "pk_kwd",
+       "piwik_campaign",
+       "piwik_kwd",
+       "mtm_campaign",
+       "mtm_source",
+       "mtm_medium",
+       "ref_src",
+       "ref_url"
+      ]
+     }
+    }
+   }
+  },
+  "condition": {
+   "resourceTypes": [
+    "main_frame",
+    "sub_frame"
+   ]
+  }
+ }
+]

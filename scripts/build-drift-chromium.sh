@@ -74,6 +74,8 @@ for dir in web brand blocklist browsers licenses fonts; do
   [ -d "resources/$dir" ] && cp -R "resources/$dir" "$APP/Contents/Resources/$dir"
 done
 [ -f resources/AppIcon.icns ] && cp resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+# uBlock Origin Lite, SponsorBlock, Return YouTube Dislike, Clean Links (BundledExtensions).
+"$(dirname "$0")/bundled-extensions.sh" "$APP"
 
 FW="$APP/Contents/Frameworks/Drift Framework.framework"
 HELPERS="$FW/Versions/Current/Helpers"

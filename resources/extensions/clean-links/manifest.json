@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Clean Links",
+  "version": "1.0",
+  "description": "Removes tracking parameters (utm_*, fbclid, gclid and others) from links before they load. Built into Drift.",
+  "permissions": [
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "trackers",
+        "enabled": true,
+        "path": "rules.json"
+      }
+    ]
+  }
+}

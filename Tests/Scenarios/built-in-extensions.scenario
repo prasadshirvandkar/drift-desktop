@@ -1,0 +1,26 @@
+# Drift's built-in extensions (BundledExtensions): uBlock Origin Lite, SponsorBlock, Return YouTube
+# Dislike and Clean Links load in every profile with no setup. Clean Links drops tracking parameters
+# before the request leaves (the local server never sees utm_source or fbclid) and leaves an address
+# without them byte for byte. The budget is the ordinary one: the four must not cost memory or stalls.
+env DRIFT_BUILTIN_EXTENSIONS=on
+# A fresh profile installs uBlock Origin Lite on this first launch (~0.5 s once); later launches
+# index its default lists in ~0.2 s, before the window is active.
+budget rss=600 stalls50=10 launchstall=2000
+expect-log built-in extensions: clean-links, return-youtube-dislike, sponsorblock, ublock-origin-lite$
+drift://open?url=${PAGE}?n=tracked%26utm_source=news%26fbclid=abc%26keep=1
+wait 3
+expect-log "GET /page.html\?n=tracked&keep=1 HTTP
+reject-log utm_source=news
+reject-log fbclid=abc
+drift://open?url=${PAGE}?n=plain%26keep=2
+wait 3
+expect-log "GET /page.html\?n=plain&keep=2 HTTP
+reject-log fault:
+# Each has its own switch in Settings ▸ Extensions: off, it isn't loaded from the next launch.
+drift://debug?builtInExtension=ublock-origin-lite:off
+expect-log built-in extension ublock-origin-lite turned off
+relaunch
+expect-log built-in extensions: clean-links, return-youtube-dislike, sponsorblock$
+drift://debug?builtInExtension=ublock-origin-lite:on
+relaunch
+reject-log fault:

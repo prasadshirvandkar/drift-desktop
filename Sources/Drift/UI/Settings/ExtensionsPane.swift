@@ -11,6 +11,25 @@ struct ExtensionsPane: View {
 
     var body: some View {
         SettingsCardPane {
+            // Drift's own four (BundledExtensions), each with its switch.
+            SettingsHeader("Built-in extensions")
+            SettingsCard {
+                ForEach(Array(BundledExtensions.all.enumerated()), id: \.element.id) { i, info in
+                    if i > 0 { SettingsCardDivider() }
+                    SettingsToggleRow(info.name, detail: info.detail,
+                                      isOn: Binding(get: { !extensions.builtInTurnedOff.contains(info.folder) },
+                                                    set: { extensions.setBuiltIn(info.folder, on: $0) }),
+                                      enabled: store.settings.chromeEngine)
+                }
+            }
+            if extensions.needsRestart {
+                HStack(spacing: 8) {
+                    Text("Restart Drift to apply the change.").font(.system(size: 11)).foregroundStyle(.secondary)
+                    Button("Restart Now") { (NSApp.delegate as? AppDelegate)?.relaunch() }
+                    Spacer()
+                }
+                .padding(.top, 7.5)
+            }
             SettingsHeader("Installed extensions")
             SettingsCard {
                 if extensions.entries.isEmpty {

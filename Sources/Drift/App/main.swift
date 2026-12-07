@@ -44,6 +44,8 @@ MainActor.assumeIsolated {
     let extensions = ExtensionStore.loadList(profileIsFree: profileIsFree)
     DriftCEFRuntime.setExtensionPaths(extensions.paths, profiles: extensions.profiles)
     if let p = extensions.profiles { DriftLog.note("extension profiles: \(p)") }
+    let builtIn = extensions.paths.filter { $0.contains("/Contents/Resources/extensions/") }.map { ($0 as NSString).lastPathComponent }
+    DriftLog.note("built-in extensions: \(builtIn.isEmpty ? "none" : builtIn.joined(separator: ", "))")
 
     // Chromium's language follows macOS as in Chrome and Arc: it picks the voice for speech
     // without a lang (#167), Chromium's own pages and dialogs, and pages' default date format.

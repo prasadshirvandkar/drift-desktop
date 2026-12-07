@@ -1,0 +1,12 @@
+Extensions built into Drift
+===========================
+
+Drift ships these extensions unmodified, as separate programs that run inside its Chromium engine.
+Each is free software under the GNU General Public License, version 3; its full source is at the
+address given. scripts/bundled-extensions.sh records the exact release Drift ships.
+
+uBlock Origin Lite      GPL-3.0   https://github.com/uBlockOrigin/uBOL-home
+SponsorBlock            GPL-3.0   https://github.com/ajayyy/SponsorBlock
+Return YouTube Dislike  GPL-3.0   https://github.com/Anarios/return-youtube-dislike
+
+Clean Links (resources/extensions/clean-links) is Drift's own.
