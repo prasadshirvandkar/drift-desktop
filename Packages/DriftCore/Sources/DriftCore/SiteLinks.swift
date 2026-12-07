@@ -11,6 +11,13 @@ import Foundation
 public enum SiteLinks {
     public static let source = "drift-app"
 
+    /// Drift's home: every link the app opens to it is one of these, so a move is one change here.
+    public static let repository = "https://github.com/prasadshirvandkar/drift-desktop"
+    public static let releaseNotes = repository + "/releases"
+    public static let issues = repository + "/issues"
+    public static let privacy = repository + "/blob/main/docs/privacy.md"
+    public static let protectedMedia = repository + "/blob/main/docs/protected-media.md"
+
     /// The button a link was opened from: the `utm_campaign` value.
     public enum Origin: String, CaseIterable, Sendable {
         /// What's new on the "Drift updated!" card.

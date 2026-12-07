@@ -65,20 +65,42 @@ enum Diagnostics {
         let name = "Drift Diagnostics \(stamp)"
         guard let destination = chosen ?? askWhere(name + ".zip") else { return }
 
+        // What needs the store is read here; reading logs and crash reports, writing and zipping
+        // happen off the main thread (a big chromium.log took Drift's window with it for seconds).
+        let summaryText = summary(store: store)
+        let sites = store.settings.perfHidesSiteNames ? SiteNames(hosts: knownSites(store).union(perfSites)) : nil
+        let home = NSHomeDirectory()
+        DriftLog.flush()
+        Task.detached(priority: .userInitiated) {
+            let (ok, crashCount) = writeZip(name: name, summary: summaryText, pages: pages, gpu: gpu, perf: perf,
+                                            sites: sites, home: home, to: destination)
+            await MainActor.run {
+                guard ok else {
+                    let alert = AppDialog(title: "Drift couldn’t save the diagnostics", message: "Try another folder.")
+                    alert.runModal()
+                    return
+                }
+                DriftLog.note("diagnostics exported (\(crashCount) crash reports)")
+                if chosen == nil { NSWorkspace.shared.activateFileViewerSelecting([destination]) }
+            }
+        }
+    }
+
+    /// Writes the diagnostics folder and zips it to `destination`; true when the zip is there.
+    nonisolated private static func writeZip(name: String, summary: String, pages: String, gpu: String,
+                                             perf: [(name: String, text: String)], sites: SiteNames?, home: String,
+                                             to destination: URL) -> (Bool, Int) {
         let fm = FileManager.default
         let staging = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let folder = staging.appendingPathComponent(name, isDirectory: true)
         try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
-        let home = NSHomeDirectory()
-        var sites = store.settings.perfHidesSiteNames ? SiteNames(hosts: knownSites(store).union(perfSites)) : nil
+        var sites = sites
         func write(_ text: String, _ file: String) {
             var out = DiagnosticsRedaction.redact(text, home: home)
             if sites != nil { out = sites!.apply(out) }
             try? Data(out.utf8).write(to: folder.appendingPathComponent(file))
         }
-
-        DriftLog.flush()
-        write(summary(store: store), "summary.txt")
+        write(summary, "summary.txt")
         write(pages, "pages.txt")
         write(gpu, "gpu.json")
         if perf.contains(where: { $0.name.hasPrefix("perf/") }) { try? fm.createDirectory(at: folder.appendingPathComponent("perf"), withIntermediateDirectories: true) }
@@ -97,25 +119,21 @@ enum Diagnostics {
             try? fm.createDirectory(at: folder.appendingPathComponent("crashes"), withIntermediateDirectories: true)
             for c in crashes { if let data = try? Data(contentsOf: c) { write(String(decoding: data, as: UTF8.self), "crashes/" + c.lastPathComponent) } }
         }
-
         try? fm.removeItem(at: destination)
         let ditto = Process()
         ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
         ditto.arguments = ["-c", "-k", "--keepParent", folder.path, destination.path]
+        // terminationStatus of a process that never ran raises (NSInvalidArgumentException).
+        var zipped = false
         do {
             try ditto.run()
             ditto.waitUntilExit()
+            zipped = ditto.terminationStatus == 0
         } catch {
             DriftLog.note("diagnostics export failed: \(error.localizedDescription)")
         }
         try? fm.removeItem(at: staging)
-        guard ditto.terminationStatus == 0, fm.fileExists(atPath: destination.path) else {
-            let alert = AppDialog(title: "Drift couldn’t save the diagnostics", message: "Try another folder.")
-            alert.runModal()
-            return
-        }
-        DriftLog.note("diagnostics exported (\(crashes.count) crash reports)")
-        if chosen == nil { NSWorkspace.shared.activateFileViewerSelecting([destination]) }
+        return (zipped && fm.fileExists(atPath: destination.path), crashes.count)
     }
 
     /// Every site the zip can name: the log's, the sidebar's, the history's and the archive's

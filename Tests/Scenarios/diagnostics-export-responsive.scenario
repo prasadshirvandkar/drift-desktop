@@ -1,0 +1,10 @@
+# Export Diagnostics with a long session's chromium.log (60 MB): reading, redacting and zipping run
+# off the main thread, so the window keeps responding while the zip is made.
+budget maxstall=250 stalls50=10
+drift://open?url=${PAGE}?n=diag
+wait 2
+drift://debug?padChromiumLog=60
+expect-log chromium.log padded by 60 MB
+drift://debug?exportDiagnostics=${OUT}/diagnostics.zip
+expect-log diagnostics exported
+reject-log fault:

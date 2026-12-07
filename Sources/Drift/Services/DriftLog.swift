@@ -31,15 +31,17 @@ enum DriftLog {
         if fd >= 0 {
             let high = fcntl(fd, F_DUPFD_CLOEXEC, 10)
             close(fd)
-            if high >= 0 { handle = FileHandle(fileDescriptor: high, closeOnDealloc: true) }
+            // Through the queue: a line noted before this (from any thread) is being written there.
+            if high >= 0 { queue.sync { handle = FileHandle(fileDescriptor: high, closeOnDealloc: true) } }
         }
         let info = Bundle.main.infoDictionary
         note("Drift \(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?")) starts, pid \(getpid())\(owner ? "" : ", another Drift owns the data folder")")
     }
 
     /// Faults this session (the tests read it; persistence reports from its own queue).
-    nonisolated(unsafe) private(set) static var faultCount = 0
+    nonisolated(unsafe) private static var faults = 0
     private static let faultLock = NSLock()
+    static var faultCount: Int { faultLock.withLock { faults } }
 
     /// Something Drift assumes never happens just did: a state the code cannot be in, a write
     /// that failed. Logged as "fault: …" rather than failing silently, so a report shows it
@@ -47,7 +49,7 @@ enum DriftLog {
     /// build stops there instead.
     static func fault(_ message: String, file: StaticString = #fileID, line: UInt = #line) {
         faultLock.lock()
-        faultCount += 1
+        faults += 1
         faultLock.unlock()
         note("fault: \(message) (\(file):\(line))")
         #if DEBUG

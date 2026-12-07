@@ -1,5 +1,4 @@
 name: DriftProfile
-options: { bundleIdPrefix: com.prasadshirvandkar }
 targets:
   DriftProfile:
     type: application

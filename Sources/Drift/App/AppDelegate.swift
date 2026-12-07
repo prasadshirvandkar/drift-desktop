@@ -1139,7 +1139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if let js = dict["pageJS"] { main.currentBrowser?.executeJavaScript(js); return }
             // builtInExtension=<folder>:on|off: the switch in Settings ▸ Extensions (BundledExtensions).
             if let arg = dict["builtInExtension"], let colon = arg.lastIndex(of: ":") {
-                ExtensionStore().setBuiltIn(String(arg[..<colon]), on: arg[arg.index(after: colon)...] == "on")
+                ExtensionStore.shared.setBuiltIn(String(arg[..<colon]), on: arg[arg.index(after: colon)...] == "on")
                 return
             }
             if let path = dict["installExtension"] {
@@ -1736,6 +1736,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if dict["sidePanel"] == "close" { main.sidePanel.hide(); return }
             // An expression's value in the side panel's page, to drift.log (a relaunched Drift's stdout isn't kept).
             if let js = dict["sidePanelJS"] { main.sidePanel.debugEvaluate(js); return }
+            // padChromiumLog=<MB>: chromium.log grows by that much, as a long session's does.
+            // Written off the main thread, so the scenario's stall budget measures the export alone.
+            if let mb = dict["padChromiumLog"].flatMap(Int.init) {
+                DispatchQueue.global(qos: .utility).async {
+                    guard let h = try? FileHandle(forWritingTo: AppPaths.log) else { return }
+                    h.seekToEndOfFile()
+                    let line = Data("[1206/120000.000:VERBOSE1:padding.cc(1)] filler line for a large log\n".utf8)
+                    var chunk = Data(capacity: 1 << 20)
+                    while chunk.count + line.count <= 1 << 20 { chunk.append(line) }
+                    for _ in 0..<(mb * 1_000_000 / chunk.count) { h.write(chunk) }
+                    try? h.close()
+                    DriftLog.note("chromium.log padded by \(mb) MB")
+                }
+                return
+            }
             if let path = dict["exportDiagnostics"] {
                 Diagnostics.export(windows: mainWindows, store: store, to: URL(fileURLWithPath: path))
                 return
@@ -2598,8 +2613,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         help.addItem(withTitle: "Chromium \(DriftCEFRuntime.chromiumVersion()) · CEF \(DriftCEFRuntime.cefVersion())", action: nil, keyEquivalent: "")
         help.addItem(.separator())
         help.addItem(item("essentialShortcuts"))
-        for (title, url) in [("Drift Help", "https://github.com/prasadshirvandkar/drift-desktop"), ("Release Notes", "https://github.com/prasadshirvandkar/drift-desktop"),
-                             ("Report an Issue…", "https://github.com/prasadshirvandkar/drift-desktop/issues")] {
+        for (title, url) in [("Drift Help", SiteLinks.repository), ("Release Notes", SiteLinks.releaseNotes),
+                             ("Report an Issue…", SiteLinks.issues)] {
             let link = NSMenuItem(title: title, action: #selector(openHelpLink(_:)), keyEquivalent: "")
             link.target = self
             link.representedObject = SiteLinks.tagged(url, from: .helpMenu)

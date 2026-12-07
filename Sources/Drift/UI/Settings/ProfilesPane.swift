@@ -163,8 +163,18 @@ struct ProfilesPane: View {
             return BrowserLanguages.codes(json)
         }
         let folder = path.map { URL(fileURLWithPath: $0) } ?? AppPaths.chromiumCache.appendingPathComponent("Default")
-        return (try? Data(contentsOf: folder.appendingPathComponent("Preferences")))
-            .flatMap(BrowserLanguages.codes(preferencesFile:)) ?? []
+        return Self.savedLanguages(in: folder.appendingPathComponent("Preferences"))
+    }
+
+    /// A Preferences file is hundreds of kB of JSON and the pane's body runs on every change: it is
+    /// read again only when the file has changed (its modification date), not on each redraw.
+    private static var savedLanguagesCache: [String: (modified: Date, codes: [String])] = [:]
+    private static func savedLanguages(in file: URL) -> [String] {
+        let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+        if let hit = savedLanguagesCache[file.path], hit.modified == modified { return hit.codes }
+        let codes = (try? Data(contentsOf: file)).flatMap(BrowserLanguages.codes(preferencesFile:)) ?? []
+        savedLanguagesCache[file.path] = (modified, codes)
+        return codes
     }
 
     private func rename(_ profile: BrowserProfile) {

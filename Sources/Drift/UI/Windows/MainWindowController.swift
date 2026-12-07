@@ -2652,13 +2652,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     }
 
     /// The help centre's page on why Spotify, Netflix and the others play in Safari's engine.
-    static let protectedMediaHelp = SiteLinks.tagged("https://github.com/prasadshirvandkar/drift-desktop", from: .protectedMedia)
+    static let protectedMediaHelp = SiteLinks.tagged(SiteLinks.protectedMedia, from: .protectedMedia)
 
     func debugSiteControlsShown() -> Bool { siteControlCenter.isShown
     }
 
     /// Drift's privacy page, where the command bar's search-suggestions banner says "Learn more".
-    static let privacyPage = SiteLinks.tagged("https://github.com/prasadshirvandkar/drift-desktop", from: .commandBarNotice)
+    static let privacyPage = SiteLinks.tagged(SiteLinks.privacy, from: .commandBarNotice)
 
     /// Scenario hook (#314): the command bar's (i) ("badge") or a banner button ("settings", "dismiss",
     /// "learnMore") pressed as a click would, then the bar as it stands:
