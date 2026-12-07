@@ -157,6 +157,16 @@ enum PolicyTests {
         expect(dropped, "work whose handle was let go still runs")
         expect(!cancelled, "cancelled work doesn't run")
         _ = handle
+
+        // While AppKit holds the main thread in another mode (a full-screen transition, a drag, a
+        // live resize, an open menu), Drift's scheduled work still runs.
+        _ = NSApplication.shared   // AppKit makes event tracking one of the common modes, as in Drift
+        var duringTracking = false
+        let tracked = clock.after(0.05) { duringTracking = true }
+        let end = Date().addingTimeInterval(2)
+        while !duringTracking, Date() < end { RunLoop.main.run(mode: .eventTracking, before: Date().addingTimeInterval(0.02)) }
+        expect(duringTracking, "scheduled work runs while the run loop is in the event-tracking mode")
+        _ = tracked
     }
 
     private static func featureFlags() {

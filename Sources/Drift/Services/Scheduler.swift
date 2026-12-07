@@ -45,9 +45,15 @@ final class LiveScheduler: Scheduler {
         // A fire already queued on the main actor when the work is cancelled does not run. The
         // handle is weak so it isn't kept alive by its own timer, and a handle nobody kept still
         // runs: only cancel() stops the work (a dropped `after` used to never fire).
-        timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: repeats) { [weak handle] _ in
+        let t = Timer(timeInterval: interval, repeats: repeats) { [weak handle] _ in
             Task { @MainActor in if handle?.isCancelled != true { work() } }
         }
+        // In every run loop mode, not only the default one: while AppKit runs a full-screen
+        // transition, a live resize, a drag or an open menu the main thread is in another mode, and
+        // Drift's scheduled work (saves, polls, debounces) stood still until it ended; a full-screen
+        // exit that never finished (its window on another display) left it stopped for good.
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
         return handle
     }
 }
