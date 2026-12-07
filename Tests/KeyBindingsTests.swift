@@ -25,6 +25,10 @@ enum KeyBindingsTests {
                                         charactersIgnoringModifiers: "p", isARepeat: false, keyCode: 35)!
         expect(registry.action(for: pipEvent)?.id == "pictureInPicture",
                "⌃⌘P resolves to Picture in Picture")
+        expect(registry.action("installSiteApp")?.shortcuts.first?.display == "⇧⌘A",
+               "Install Site as App defaults to ⇧⌘A")
+        let sameKey = registry.actions.filter { $0.shortcuts.contains(Shortcut("a", [.command, .shift])) }
+        expect(sameKey.count == 1, "⇧⌘A belongs to one command only")
         let builtIn = registry.actions.count
         let github = KeyAction(id: "newGitHubLiveFolder", name: "New GitHub Live Folder", section: .file, shortcuts: [], triggers: ["github"])
         let jira = KeyAction(id: "liveFolderPlugin:drift.jira", name: "New Jira Live Folder", section: .file, shortcuts: [], triggers: ["jira"])
