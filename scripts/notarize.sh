@@ -18,13 +18,15 @@ else
   exit 1
 fi
 # The stapler fetches the ticket from Apple's CloudKit, and from GitHub's runners that
-# connection often drops (NSURLErrorDomain -1005, exit 68) after notarization succeeded.
+# connection often drops (NSURLErrorDomain -1005, exit 68) after notarization succeeded. Right
+# after acceptance the ticket can also be missing there for minutes ("Record not found", error
+# 65; a team's first submission waited over 2.5 min), so the retries span ~10 minutes.
 staple() {
   local attempt
-  for attempt in 1 2 3 4 5; do
+  for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
     xcrun stapler staple "$1" && return 0
     echo "Stapling $(basename "$1") failed (attempt $attempt), retrying…" >&2
-    sleep $((attempt * 10))
+    sleep $((attempt < 6 ? attempt * 15 : 60))
   done
   return 1
 }
