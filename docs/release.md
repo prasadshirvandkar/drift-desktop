@@ -125,6 +125,11 @@ scripts/release.sh
 app, runs `package.sh` (zip, DMG with an Applications link, checksums), then notarizes and
 staples the DMG and checks it with `spctl`. Without `DRIFT_SIGN_IDENTITY` it produces an ad-hoc build and skips notarization.
 
+With the release settings in `.signing.env` (`DRIFT_RELEASE_SIGN_IDENTITY`,
+`DRIFT_RELEASE_PROVISIONING_PROFILE` for the Developer ID profile, `NOTARY_KEYCHAIN_PROFILE`),
+`scripts/release-local.sh 1.0.1` does the same in one command after checking every setting first,
+and `scripts/release-local.sh 1.0.1 --publish` also uploads the DMG as GitHub release `v1.0.1`.
+
 Drift is built on and for Apple silicon: `build.sh` stops on an Intel Mac, and if any
 executable in the bundle lacks arm64 code.
 
