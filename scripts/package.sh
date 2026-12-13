@@ -25,7 +25,7 @@ ditto -c -k --keepParent "$APP" "$ZIP"
 VENV="build/dmgbuild-venv"
 if [ ! -x "$VENV/bin/dmgbuild" ]; then
   python3 -m venv "$VENV"
-  "$VENV/bin/pip" install --quiet --disable-pip-version-check dmgbuild==1.6.7
+  "$VENV/bin/pip" install --quiet --disable-pip-version-check "dmgbuild>=1.6.5,<1.7"
 fi
 "$VENV/bin/dmgbuild" -s resources/dmg/settings.py -D app="$APP" "Drift" "$DMG"
 if [ "$IDENTITY" != "-" ]; then
