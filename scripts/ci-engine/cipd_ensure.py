@@ -45,16 +45,21 @@ for path, dep in scope["deps"].items():
     if not isinstance(dep, dict) or dep.get("dep_type") != "cipd":
         continue
     rel = expand(path[len("src/"):] if path.startswith("src/") else path)
-    if rel.startswith(("tools/luci-go", "tools/resultdb")):  # test infrastructure, not the build
+    # Test infrastructure, updaters, Intel builds and runtime downloads: not what the engine builds from.
+    if (rel.startswith(("tools/", "chrome/test/", "third_party/updater/", "third_party/enterprise_companion/",
+                        "third_party/apache-mac", "third_party/screen-ai/"))
+            or "amd64" in rel or "x64" in rel):
         continue
     if os.path.isdir(os.path.join(src, rel)) and os.listdir(os.path.join(src, rel)):
         continue
     picked = []
     for pkg in dep["packages"]:
         conds = [c for c in (dep.get("condition"), pkg.get("condition")) if c]
-        # A host tool: its condition names the host, or its package is per platform.
-        host_tool = any("host_" in c for c in conds) or "{platform}" in pkg["package"] or "{arch}" in pkg["package"]
-        if not host_tool or not all(holds(c) for c in conds):
+        # A host tool (its condition names the host, or its package is per platform), or a
+        # Mac checkout's own (its condition names checkout_mac).
+        wanted = (any("host_" in c or "checkout_mac" in c for c in conds)
+                  or "{platform}" in pkg["package"] or "{arch}" in pkg["package"])
+        if not wanted or not all(holds(c) for c in conds):
             continue
         name = expand(pkg["package"])
         for token in ("${{platform}}", "${platform}"):
