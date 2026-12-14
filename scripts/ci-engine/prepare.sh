@@ -34,7 +34,6 @@ echo "::endgroup::"
 echo "::group::Toolchains"
 python3 tools/clang/scripts/update.py
 python3 tools/rust/update_rust.py
-LLVM="$PWD/third_party/llvm-build/Release+Asserts/bin"
 # Node: the path Chromium's build runs it from (third_party/node/node.py).
 mkdir -p third_party/node/mac_arm64/node-darwin-arm64/bin
 ln -sfn "$(command -v node)" third_party/node/mac_arm64/node-darwin-arm64/bin/node
@@ -46,8 +45,8 @@ rm -rf third_party/devtools-frontend/src/node_modules/esbuild
 mkdir -p third_party/devtools-frontend/src/node_modules
 cp -R "$CR/esbuild-node/node_modules/esbuild" third_party/devtools-frontend/src/node_modules/esbuild
 mkdir -p out/Drift
-CC="$LLVM/clang" CXX="$LLVM/clang++" AR="$LLVM/llvm-ar" \
-  python3 tools/gn/bootstrap/bootstrap.py -o out/Drift/gn --skip-generate-buildfiles
+# Xcode's clang for gn itself: Chromium's finds the macOS SDK only inside Chromium's own build.
+CC=clang CXX=clang++ AR=ar python3 tools/gn/bootstrap/bootstrap.py -o out/Drift/gn --skip-generate-buildfiles
 echo "::endgroup::"
 
 { cat "$ROOT/chromium/args.gn"; echo 'target_cpu = "arm64"'; } > out/Drift/args.gn
