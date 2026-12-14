@@ -34,6 +34,9 @@ echo "::endgroup::"
 echo "::group::Toolchains"
 python3 tools/clang/scripts/update.py
 python3 tools/rust/update_rust.py
+# Chromium's own Python (.gn's script_executable), a CIPD package the tarball leaves out.
+mkdir -p third_party/cpython3/host/bin
+ln -sfn "$(command -v python3)" third_party/cpython3/host/bin/python3
 # Node: the path Chromium's build runs it from (third_party/node/node.py).
 mkdir -p third_party/node/mac_arm64/node-darwin-arm64/bin
 ln -sfn "$(command -v node)" third_party/node/mac_arm64/node-darwin-arm64/bin/node
