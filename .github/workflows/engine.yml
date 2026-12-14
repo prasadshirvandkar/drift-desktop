@@ -1,0 +1,121 @@
+# Builds Drift's engine (Chromium with chromium/patches and chromium/args.gn) on free GitHub
+# runners: a chain of hops (engine-hop.yml), each building until GitHub's 6-hour job limit and
+# handing its build folder to the next. Takes 2-4 days. When the engine is built it is published as
+# the pre-release named below; then scripts/fetch-engine.sh is pointed at it (ENGINE_RELEASE and
+# its SHA-256) and Drift is rebuilt.
+name: Engine
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Engine release tag (bump the -driftN suffix)
+        required: true
+        type: string
+
+concurrency:
+  group: engine
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  hop1:
+    uses: ./.github/workflows/engine-hop.yml
+    with:
+      hop: 1
+  hop2:
+    needs: hop1
+    if: ${{ !cancelled() && needs.hop1.result == 'success' && needs.hop1.outputs.finished != 'true' }}
+    uses: ./.github/workflows/engine-hop.yml
+    with:
+      hop: 2
+      previous: 1
+  hop3:
+    needs: hop2
+    if: ${{ !cancelled() && needs.hop2.result == 'success' && needs.hop2.outputs.finished != 'true' }}
+    uses: ./.github/workflows/engine-hop.yml
+    with:
+      hop: 3
+      previous: 2
+  hop4:
+    needs: hop3
+    if: ${{ !cancelled() && needs.hop3.result == 'success' && needs.hop3.outputs.finished != 'true' }}
+    uses: ./.github/workflows/engine-hop.yml
+    with:
+      hop: 4
+      previous: 3
+  hop5:
+    needs: hop4
+    if: ${{ !cancelled() && needs.hop4.result == 'success' && needs.hop4.outputs.finished != 'true' }}
+    uses: ./.github/workflows/engine-hop.yml
+    with:
+      hop: 5
+      previous: 4
+  hop6:
+    needs: hop5
+    if: ${{ !cancelled() && needs.hop5.result == 'success' && needs.hop5.outputs.finished != 'true' }}
+    uses: ./.github/workflows/engine-hop.yml
+    with:
+      hop: 6
+      previous: 5
+  hop7:
+    needs: hop6
+    if: ${{ !cancelled() && needs.hop6.result == 'success' && needs.hop6.outputs.finished != 'true' }}
+    uses: ./.github/workflows/engine-hop.yml
+    with:
+      hop: 7
+      previous: 6
+  hop8:
+    needs: hop7
+    if: ${{ !cancelled() && needs.hop7.result == 'success' && needs.hop7.outputs.finished != 'true' }}
+    uses: ./.github/workflows/engine-hop.yml
+    with:
+      hop: 8
+      previous: 7
+  hop9:
+    needs: hop8
+    if: ${{ !cancelled() && needs.hop8.result == 'success' && needs.hop8.outputs.finished != 'true' }}
+    uses: ./.github/workflows/engine-hop.yml
+    with:
+      hop: 9
+      previous: 8
+  hop10:
+    needs: hop9
+    if: ${{ !cancelled() && needs.hop9.result == 'success' && needs.hop9.outputs.finished != 'true' }}
+    uses: ./.github/workflows/engine-hop.yml
+    with:
+      hop: 10
+      previous: 9
+  hop11:
+    needs: hop10
+    if: ${{ !cancelled() && needs.hop10.result == 'success' && needs.hop10.outputs.finished != 'true' }}
+    uses: ./.github/workflows/engine-hop.yml
+    with:
+      hop: 11
+      previous: 10
+  hop12:
+    needs: hop11
+    if: ${{ !cancelled() && needs.hop11.result == 'success' && needs.hop11.outputs.finished != 'true' }}
+    uses: ./.github/workflows/engine-hop.yml
+    with:
+      hop: 12
+      previous: 11
+  publish:
+    needs: [hop1, hop2, hop3, hop4, hop5, hop6, hop7, hop8, hop9, hop10, hop11, hop12]
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: engine
+          path: engine
+      - name: Publish the engine release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          shasum -a 256 engine/drift-engine-arm64.tar.gz | tee engine/SHA256
+          gh release create "$RELEASE" engine/drift-engine-arm64.tar.gz --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --latest=false --title "Drift engine ($RELEASE)" \
+            --notes "Chromium with Drift's patches (chromium/patches) and arguments (chromium/args.gn), for Apple silicon, built by .github/workflows/engine.yml. Downloaded by scripts/fetch-engine.sh; not a Drift release. SHA-256: $(cut -d' ' -f1 engine/SHA256)"

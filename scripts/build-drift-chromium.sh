@@ -124,6 +124,18 @@ for exe in chrome_crashpad_handler app_mode_loader web_app_shortcut_copier; do
   [ -f "$HELPERS/$exe" ] && sign "$HELPERS/$exe"
 done
 for h in "$HELPERS"/*.app; do sign "$h" "$ROOT/resources/DriftHelper.entitlements"; done
+# Widevine's Verified Media Path (Netflix, Disney+ and other DRM streaming): castLabs EVS signs the
+# framework's binary into Resources/<name>.sig, which the engine (enable_cdm_host_verification)
+# hands Widevine. The hash skips Apple's code signature, so this goes before the framework's seal.
+# Runs when an EVS account is set up on this Mac (python3 -m castlabs_evs.account signup);
+# DRIFT_VMP=0 skips it, DRIFT_VMP=1 makes a missing account an error.
+if [ "${DRIFT_VMP:-auto}" != 0 ] && python3 -c "import castlabs_evs" 2>/dev/null && [ -f "$HOME/.config/evs/config.json" ]; then
+  FWV="$(cd "$FW/Versions/Current" && pwd -P)"
+  python3 -m castlabs_evs.vmp -n sign "$FWV/Drift Framework" "$FWV/Resources/Drift Framework.sig"
+elif [ "${DRIFT_VMP:-auto}" = 1 ]; then
+  echo "DRIFT_VMP=1 but no castLabs EVS account (python3 -m castlabs_evs.account signup)" >&2
+  exit 1
+fi
 sign "$FW"
 source "$ROOT/scripts/drift-entitlements.sh"
 drift_app_entitlements "$APP" "$STAGE"

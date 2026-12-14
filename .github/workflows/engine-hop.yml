@@ -1,0 +1,82 @@
+# One hop of the engine build (engine.yml): unpack the previous hop's state (or prepare it from
+# Chromium's tarball), build until the job's time runs out, then pack the state for the next hop,
+# or on the last step upload the finished engine.
+name: Engine build hop
+on:
+  workflow_call:
+    inputs:
+      hop:
+        type: number
+        required: true
+      previous:
+        description: The previous hop's number (GitHub's expressions have no arithmetic)
+        type: number
+        default: 0
+    outputs:
+      finished:
+        value: ${{ jobs.hop.outputs.finished }}
+
+jobs:
+  hop:
+    runs-on: macos-26
+    timeout-minutes: 360
+    outputs:
+      finished: ${{ steps.build.outputs.finished }}
+    env:
+      CR: /Users/runner/cr
+    steps:
+      - name: Note the start
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v5
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf ~/Library/Android /usr/local/share/dotnet ~/.dotnet ~/hostedtoolcache /opt/hostedtoolcache || true
+          ls -d /Applications/Xcode*.app
+          keep="$(readlink -f "$(xcode-select -p)/../..")"
+          for x in /Applications/Xcode*.app; do [ "$(readlink -f "$x")" = "$keep" ] || sudo rm -rf "$x"; done
+          xcrun simctl runtime delete all 2>/dev/null || true
+          sudo mdutil -a -i off || true
+          df -h /
+      - name: Tools
+        run: brew install ninja zstd esbuild node coreutils || true
+      - name: Prepare (Chromium's tarball, patches, toolchains)
+        if: inputs.hop == 1
+        run: scripts/ci-engine/prepare.sh
+      - name: Download the previous hop
+        if: inputs.hop > 1
+        uses: actions/download-artifact@v4
+        with:
+          name: engine-state-${{ inputs.previous }}
+          path: ${{ runner.temp }}/state
+      - name: Unpack
+        if: inputs.hop > 1
+        run: scripts/ci-engine/pack.sh "$RUNNER_TEMP/state" unpack
+      - name: Build
+        id: build
+        run: scripts/ci-engine/build.sh
+      - name: Pack for the next hop
+        if: steps.build.outputs.finished != 'true'
+        run: scripts/ci-engine/pack.sh "$RUNNER_TEMP/state" pack
+      - name: Upload state
+        if: steps.build.outputs.finished != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-state-${{ inputs.hop }}
+          path: ${{ runner.temp }}/state
+          compression-level: 0
+          retention-days: 2
+      - name: Package the engine
+        if: steps.build.outputs.finished == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/engine"
+          tar -C "$CR/src/out/Drift" -czf "$RUNNER_TEMP/engine/drift-engine-arm64.tar.gz" Drift.app
+          shasum -a 256 "$RUNNER_TEMP/engine/drift-engine-arm64.tar.gz"
+      - name: Upload the engine
+        if: steps.build.outputs.finished == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine
+          path: ${{ runner.temp }}/engine
+          compression-level: 0
+          retention-days: 7

@@ -1,0 +1,21 @@
+# Drift engine's GN arguments, shared by scripts/build-chromium.sh (a local checkout) and
+# scripts/ci-engine/ (GitHub Actions, from Chromium's source tarball). Both append target_cpu.
+is_official_build = true
+is_debug = false
+proprietary_codecs = true
+ffmpeg_branding = "Chrome"
+enable_nacl = false
+symbol_level = 1
+chrome_pgo_phase = 0
+# No strip or dSYM steps: the link of libEGL.dylib failed in them (Xcode 27); a test build needs neither.
+enable_stripping = false
+enable_dsyms = false
+# Chromium's own builds apply testing/variations/fieldtrial_testing_config.json, Chrome's experiments
+# under test, at every launch (Chrome's branded builds never do): Drift runs Chromium's defaults.
+disable_fieldtrial_testing_config = true
+# Widevine (DRM video): Chromium leaves it off; the component updater downloads Google's module.
+enable_widevine = true
+# The framework's VMP signature (castLabs EVS, scripts/build-drift-chromium.sh) goes to Widevine,
+# which Netflix, Disney+ and others require. Google's own signing step in the build is skipped.
+enable_cdm_host_verification = true
+ignore_missing_widevine_signing_cert = true

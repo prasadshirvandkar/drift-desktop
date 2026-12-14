@@ -30,22 +30,7 @@ fi
 
 OUT="out/Drift"
 mkdir -p "$OUT"
-cat > "$OUT/args.gn" <<ARGS
-is_official_build = true
-is_debug = false
-proprietary_codecs = true
-ffmpeg_branding = "Chrome"
-enable_nacl = false
-symbol_level = 1
-chrome_pgo_phase = 0
-# No strip or dSYM steps: the link of libEGL.dylib failed in them (Xcode 27); a test build needs neither.
-enable_stripping = false
-enable_dsyms = false
-# Chromium's own builds apply testing/variations/fieldtrial_testing_config.json, Chrome's experiments
-# under test, at every launch (Chrome's branded builds never do): Drift runs Chromium's defaults.
-disable_fieldtrial_testing_config = true
-target_cpu = "arm64"
-ARGS
+{ cat "$ROOT/chromium/args.gn"; echo 'target_cpu = "arm64"'; } > "$OUT/args.gn"
 gn gen "$OUT"
 if [ -z "${TARGET:-}" ]; then
   TARGET=$([ -f "$ROOT/chromium/BUILD.gn" ] && echo "//drift" || echo "chrome")
