@@ -51,6 +51,8 @@ npm install --prefix "$CR/esbuild-node" --no-save --package-lock=false --no-bin-
 rm -rf third_party/devtools-frontend/src/node_modules/esbuild
 mkdir -p third_party/devtools-frontend/src/node_modules
 cp -R "$CR/esbuild-node/node_modules/esbuild" third_party/devtools-frontend/src/node_modules/esbuild
+# npm's esbuild without its optional per-platform package has no native binary: Homebrew's, same version.
+cp -f "$(command -v esbuild)" third_party/devtools-frontend/src/node_modules/esbuild/bin/esbuild
 mkdir -p out/Drift
 # Xcode's clang for gn itself: Chromium's finds the macOS SDK only inside Chromium's own build.
 CC=clang CXX=clang++ AR=ar python3 tools/gn/bootstrap/bootstrap.py -o out/Drift/gn --skip-generate-buildfiles
