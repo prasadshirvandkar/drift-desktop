@@ -4,7 +4,6 @@ is_official_build = true
 is_debug = false
 proprietary_codecs = true
 ffmpeg_branding = "Chrome"
-enable_nacl = false
 symbol_level = 1
 chrome_pgo_phase = 0
 # No strip or dSYM steps: the link of libEGL.dylib failed in them (Xcode 27); a test build needs neither.
@@ -19,3 +18,6 @@ enable_widevine = true
 # which Netflix, Disney+ and others require. Google's own signing step in the build is skipped.
 enable_cdm_host_verification = true
 ignore_missing_widevine_signing_cert = true
+# V8's metagen step needs libclang's Python bindings, which Chromium's source tarball leaves out;
+# it only generates layout data V8 has a checked-in fallback for (ungoogled-chromium does the same).
+v8_use_metagen = false
