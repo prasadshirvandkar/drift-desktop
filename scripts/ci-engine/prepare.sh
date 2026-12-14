@@ -34,9 +34,13 @@ echo "::endgroup::"
 echo "::group::Toolchains"
 python3 tools/clang/scripts/update.py
 python3 tools/rust/update_rust.py
-# Chromium's own Python (.gn's script_executable), a CIPD package the tarball leaves out.
-mkdir -p third_party/cpython3/host/bin
-ln -sfn "$(command -v python3)" third_party/cpython3/host/bin/python3
+# The host tools gclient would fetch from CIPD (Python, ninja, tsgo...), as DEPS pins them.
+curl --fail --location --retry 3 --silent --show-error -o "$CR/cipd" \
+  "https://chrome-infra-packages.appspot.com/client?platform=mac-arm64&version=latest"
+chmod +x "$CR/cipd"
+python3 "$ROOT/scripts/ci-engine/cipd_ensure.py" . > "$CR/ensure.txt"
+cat "$CR/ensure.txt"
+"$CR/cipd" ensure -root . -ensure-file "$CR/ensure.txt"
 # Node: the path Chromium's build runs it from (third_party/node/node.py).
 mkdir -p third_party/node/mac_arm64/node-darwin-arm64/bin
 ln -sfn "$(command -v node)" third_party/node/mac_arm64/node-darwin-arm64/bin/node
