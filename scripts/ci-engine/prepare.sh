@@ -33,6 +33,7 @@ echo "::endgroup::"
 
 echo "::group::Toolchains"
 python3 tools/clang/scripts/update.py
+python3 tools/clang/scripts/update.py --package=objdump   # llvm-otool/llvm-nm for the linker driver
 python3 tools/rust/update_rust.py
 # The host tools gclient would fetch from CIPD (Python, ninja, tsgo...), as DEPS pins them.
 curl --fail --location --retry 3 --silent --show-error -o "$CR/cipd" \
