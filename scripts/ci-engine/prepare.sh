@@ -42,8 +42,14 @@ python3 "$ROOT/scripts/ci-engine/cipd_ensure.py" . > "$CR/ensure.txt"
 cat "$CR/ensure.txt"
 "$CR/cipd" ensure -root . -ensure-file "$CR/ensure.txt"
 # Node: the path Chromium's build runs it from (third_party/node/node.py).
-mkdir -p third_party/node/mac_arm64/node-darwin-arm64/bin
-ln -sfn "$(command -v node)" third_party/node/mac_arm64/node-darwin-arm64/bin/node
+# The exact version Chromium pins (its build checks), from nodejs.org.
+NODE_VERSION="$(sed -n 's/^NODE_VERSION="\(.*\)"$/\1/p' third_party/node/update_node_binaries)"
+rm -rf third_party/node/mac_arm64/node-darwin-arm64
+mkdir -p third_party/node/mac_arm64/node-darwin-arm64
+curl --fail --location --retry 3 --silent --show-error \
+  "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-darwin-arm64.tar.gz" |
+  tar -xzf - -C third_party/node/mac_arm64/node-darwin-arm64 --strip-components 1
+third_party/node/mac_arm64/node-darwin-arm64/bin/node --version
 # DevTools bundles with esbuild, which the tarball leaves out (a CIPD package).
 ESB_VERSION="$(esbuild --version)"
 npm install --prefix "$CR/esbuild-node" --no-save --package-lock=false --no-bin-links --ignore-scripts \
