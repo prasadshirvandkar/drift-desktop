@@ -54,6 +54,26 @@ cp -R "$CR/esbuild-node/node_modules/esbuild" third_party/devtools-frontend/src/
 mkdir -p out/Drift
 # Xcode's clang for gn itself: Chromium's finds the macOS SDK only inside Chromium's own build.
 CC=clang CXX=clang++ AR=ar python3 tools/gn/bootstrap/bootstrap.py -o out/Drift/gn --skip-generate-buildfiles
+# Widevine's in-build signing (enable_cdm_host_verification) runs Google's own
+# signature_generator.py, which isn't public. Without Google's certificate it would sign nothing
+# anyway (ignore_missing_widevine_signing_cert): this writes the empty placeholder, which
+# scripts/build-drift-chromium.sh replaces with castLabs' VMP signature.
+SIGGEN=third_party/widevine/scripts/signature_generator.py
+if [ ! -f "$SIGGEN" ]; then
+  mkdir -p "$(dirname "$SIGGEN")"
+  cat > "$SIGGEN" <<'PY'
+#!/usr/bin/env python3
+"""Drift's stand-in for Google's Widevine signature_generator.py: an empty placeholder signature."""
+import argparse
+p = argparse.ArgumentParser()
+p.add_argument("--input_file")
+p.add_argument("--output_file", required=True)
+p.add_argument("--flags")
+p.add_argument("--ignore_missing_cert", action="store_true")
+a, _ = p.parse_known_args()
+open(a.output_file, "wb").close()
+PY
+fi
 echo "::endgroup::"
 
 { cat "$ROOT/chromium/args.gn"; echo 'target_cpu = "arm64"'; } > out/Drift/args.gn
