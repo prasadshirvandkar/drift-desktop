@@ -25,7 +25,7 @@ index 82d52651f2..afe1f7634b 100644
  #include "base/feature_list.h"
  #include "base/functional/bind.h"
 @@ -265,6 +267,93 @@ bool ChromeTranslateClient::IsReadingModeOpen() const {
-   return false;
+ #endif
  }
  
 +namespace {
