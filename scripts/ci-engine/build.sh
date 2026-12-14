@@ -9,6 +9,8 @@ START="${JOB_START:-$(date +%s)}"
 BUDGET=$(( 360*60 - 75*60 - ( $(date +%s) - START ) ))
 [ "$BUDGET" -gt 600 ] || { echo "finished=false" >> "$GITHUB_OUTPUT"; exit 0; }
 cd "$CR/src"
+# DevTools' esbuild package has no native binary of its own (scripts/ci-engine/prepare.sh).
+export ESBUILD_BINARY_PATH="$(command -v esbuild)"
 echo "Building for up to $((BUDGET / 60)) min"
 timeout -k 5m -s TERM "${BUDGET}s" ninja -C out/Drift chrome
 rc=$?
