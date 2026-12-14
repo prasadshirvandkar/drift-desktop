@@ -87,6 +87,9 @@ fi
 echo "::endgroup::"
 
 { cat "$ROOT/chromium/args.gn"; echo 'target_cpu = "arm64"'; } > out/Drift/args.gn
+# Dawn generates sources with Go from a CIPD package we skip; use Homebrew's.
+GO_DIR=third_party/dawn/tools/golang/mac-arm64/bin
+if [ ! -x "$GO_DIR/go" ]; then mkdir -p "$GO_DIR"; ln -sf "$(command -v go)" "$GO_DIR/go"; fi
 out/Drift/gn gen out/Drift
 echo "Prepared Chromium $VERSION in $CR/src"
 df -h "$CR"

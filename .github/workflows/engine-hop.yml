@@ -39,7 +39,7 @@ jobs:
           sudo mdutil -a -i off || true
           df -h /
       - name: Tools
-        run: brew install ninja zstd esbuild node coreutils || true
+        run: brew install ninja zstd esbuild node coreutils go || true
       - name: Prepare (Chromium's tarball, patches, toolchains)
         if: inputs.hop == 1
         run: scripts/ci-engine/prepare.sh
