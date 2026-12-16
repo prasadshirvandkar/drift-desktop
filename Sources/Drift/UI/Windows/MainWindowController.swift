@@ -1085,15 +1085,24 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     func browserManager(download: DriftDownloadInfo) {
         let name = (download.fullPath as NSString).lastPathComponent.isEmpty ? download.suggestedName : (download.fullPath as NSString).lastPathComponent
-        if windowDownloads.insert(download.identifier).inserted {
-            ChromeDownloadAnimation.suppress()
+        if windowDownloads.insert(download.identifier).inserted { ChromeDownloadAnimation.suppress() }
+        // With "Ask Where to Save Each File" a download flies to the sidebar, and is listed, only once the save
+        // panel has given it a place, never on Cancel: Chromium reports it before the panel opens, and a cancelled
+        // one never gets a file name. Chrome's own list doesn't show a download without one either.
+        let source = browsers.downloadSourceTab
+        let profilePath = source.flatMap { store.isIncognito(item: $0) ? nil : store.profilePath(item: $0) }
+        let asks = DownloadDestinations.location(profileID: DownloadDestinations.profileID(profilePath: profilePath)).askWhereToSave
+        let placed = !download.fullPath.isEmpty || !asks
+        if placed, flownDownloads.insert(download.identifier).inserted {
             showDownloadInSidebar(download, name: name)
         }
         // Progress and failures show in the downloads list, as in Arc (it has no download toast).
-        DownloadHistory.shared.report(id: download.identifier, name: name, path: download.fullPath, received: download.receivedBytes,
-                                      total: download.totalBytes, percent: download.percent, complete: download.state == .complete,
-                                      cancelled: download.state == .cancelled, failed: download.state == .interrupted,
-                                      paused: download.paused)
+        if placed {
+            DownloadHistory.shared.report(id: download.identifier, name: name, path: download.fullPath, received: download.receivedBytes,
+                                          total: download.totalBytes, percent: download.percent, complete: download.state == .complete,
+                                          cancelled: download.state == .cancelled, failed: download.state == .interrupted,
+                                          paused: download.paused)
+        }
         updateRecentDownload(download)
         if download.state == .complete, !download.fullPath.isEmpty, finishedDownloads.insert(download.identifier).inserted {
             DownloadHistory.shared.add(path: download.fullPath, profile: browsers.downloadSourceTab.map(store.profileDirectoryName(item:)) ?? profileDirectoryName)
@@ -1176,6 +1185,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     private var finishedDownloads: Set<UInt32> = []
     /// Downloads this window's pages started (its flight and stall checks).
     private var windowDownloads: Set<UInt32> = []
+    /// Downloads already thrown at the sidebar (once each, after the save panel answered).
+    private var flownDownloads: Set<UInt32> = []
 
     /// Keeps the Library button's file current: its path once known, its Quick Look
     /// thumbnail once the download is complete (Arc showed a text file's page).
