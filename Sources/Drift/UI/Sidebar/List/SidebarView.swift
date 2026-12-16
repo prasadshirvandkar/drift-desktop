@@ -370,7 +370,6 @@ final class SidebarTopBarView: NSView {
         fullscreen = ui.windowFullscreen
         // Arc 1.171: the header always carries the sidebar toggle; the toolbar has one only while the
         // sidebar is hidden (PaneToolbarView), so a floating sidebar shows both.
-        let help = store.window(ui.windowID).sidebarVisible ? "Hide Sidebar (⌘S)" : "Show Sidebar (⌘S)"
         // Below 212 pt Arc's header goes narrow (#287): where it carries ← → ↻ (toolbar hidden, or
         // a Developer Mode page) the toggle goes and ← → ••• take its place, Reload and Toggle
         // Sidebar under the •••; with only the toggle, the toggle shrinks to 28 pt.
@@ -381,10 +380,8 @@ final class SidebarTopBarView: NSView {
             p.onClose = nil
             p.dismiss()
         }
-        let toggle = narrowWidth
-            ? button("toggleS", symbol: "sidebar.left", help: help, size: 28, height: 28, iconSize: 15.5, active: active) { [weak self] in self?.actions.toggleSidebar() }
-            : button("toggle", symbol: "sidebar.left", help: help, size: 32, height: 32, iconSize: 15.5, active: active) { [weak self] in self?.actions.toggleSidebar() }
-        var shown = narrow ? [] : [toggle]
+        // Drift drops the header's sidebar toggle; ⌘S and the toolbar's (while hidden) still work.
+        var shown: [SidebarGlyphButton] = []
         if narrow {
             shown.append(button("nback", symbol: "arrow.left", help: "Go Back (⌘[)", size: 28, height: 28, iconSize: 15, active: active, enabled: ui.canGoBack) { [weak self] in self?.actions.goBack() })
             shown.append(button("nforward", symbol: "arrow.right", help: "Go Forward (⌘])", size: 28, height: 28, iconSize: 15, active: active, enabled: ui.canGoForward) { [weak self] in self?.actions.goForward() })
@@ -404,7 +401,7 @@ final class SidebarTopBarView: NSView {
             buttons[k] = nil
         }
         rowButtons = shown
-        toggleShown = !narrow
+        toggleShown = false
         if devNav, !narrow, chevron == nil {
             let c = DevMenuChevron(actions: actions)
             addSubview(c)

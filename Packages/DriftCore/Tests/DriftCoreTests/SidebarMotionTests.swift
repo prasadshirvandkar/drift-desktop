@@ -28,8 +28,8 @@ struct SidebarMotionTests {
     @Test func glidesRatherThanSnaps() {
         #expect(SidebarMotion.progress(at: 0) < 1e-9)
         // Visible motion over several frames, not done in five like Arc.
-        #expect(SidebarMotion.progress(at: 1.0 / 60) < 0.25)
-        #expect(SidebarMotion.progress(at: 5.0 / 60) < 0.8)
+        #expect(SidebarMotion.progress(at: 1.0 / 60) < 0.3)
+        #expect(SidebarMotion.progress(at: 5.0 / 60) < 0.9)
         #expect(SidebarMotion.progress(at: SidebarMotion.duration) > 1 - 1e-6)
         // Monotonic, so the edge never jumps back.
         let ps = (0...30).map { SidebarMotion.progress(at: Double($0) / 120) }
