@@ -1,4 +1,5 @@
 import AppKit
+import DriftCore
 
 /// The whole left column in AppKit, laid out like Arc: traffic lights + sidebar toggle with the
 /// nav buttons at the right of the top row, the space pager (favorites, header, tab list), the
@@ -592,6 +593,8 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
     private var hovering = false { didSet { if hovering != oldValue { refreshFill() } } }
     private var colors = SidebarColors()
     private var hasTab = false
+    /// Arc's red crossed-out lock before an http address off this Mac (#1737). A click on it does nothing, as in Arc.
+    private let lock = NSImageView()
     private var url = ""
     private var tabID: UUID?
     /// Settings ▸ Tabs "Edit the address in the sidebar" (#344): a click edits in place.
@@ -615,6 +618,12 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
         layer?.cornerCurve = .continuous
         label.lineBreakMode = .byTruncatingMiddle
         addSubview(label)
+        lock.isHidden = true
+        lock.image = SidebarSymbols.image(InsecureAddress.symbol, size: CGFloat(InsecureAddress.pointSize), weight: .semibold)
+        let red = InsecureAddress.red
+        lock.contentTintColor = NSColor(srgbRed: red.r, green: red.g, blue: red.b, alpha: 1)
+        lock.setAccessibilityLabel("Not Secure")
+        addSubview(lock)
         noticeLine.isHidden = true
         tip.followsCursor = true
         tip.autoresizingMask = [.width, .height]
@@ -655,6 +664,8 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
         self.colors = colors
         self.hasTab = hasTab
         tip.text = url
+        let insecure = hasTab && InsecureAddress.isInsecure(url: url)
+        if lock.isHidden == insecure { lock.isHidden = !insecure; needsLayout = true }
         let ink = hasTab ? colors.textPrimary : colors.textTertiary
         let dim = hasTab ? colors.textTertiary : colors.textTertiary
         let s = NSMutableAttributedString(string: primary, attributes: [
@@ -777,10 +788,14 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
             right -= 28
             v.frame = NSRect(x: right, y: (h - 28) / 2, width: 28, height: 28)
         }
-        let x: CGFloat = 12
+        let x: CGFloat = lock.isHidden ? 12 : CGFloat(InsecureAddress.textLeading)
         let lh = label.intrinsicContentSize.height
         let labelY = noticeLine.isHidden ? (h - lh) / 2 : 6 + (18 - lh) / 2
         label.frame = NSRect(x: x - SidebarText.inset, y: labelY, width: max(0, right - x) + 2 * SidebarText.inset, height: lh)
+        // The lock's middle 17.5 pt in, on the address's line (#1737).
+        let ls = lock.image?.size ?? .zero
+        lock.frame = backingAlignedRect(NSRect(x: 17.5 - ls.width / 2, y: label.frame.midY - ls.height / 2, width: ls.width, height: ls.height),
+                                        options: .alignAllEdgesNearest)
         tip.frame = NSRect(x: 0, y: 0, width: right, height: h)
         field?.frame = label.frame
         if !noticeLine.isHidden {
@@ -798,7 +813,8 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
     override func mouseExited(with event: NSEvent) { hovering = false }
     override func mouseDown(with event: NSEvent) {}
     override func mouseUp(with event: NSEvent) {
-        guard bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
+        let p = convert(event.locationInWindow, from: nil)
+        guard bounds.contains(p), lock.isHidden || field != nil || p.x >= CGFloat(InsecureAddress.textLeading) - SidebarText.inset else { return }
         click()
     }
 
