@@ -521,4 +521,9 @@ DRIFT_ENGINE_EXPORT
 @property (class, readonly) NSInteger backgroundActivations;
 @end
 
+/// Calls AppKit's original addChildWindow:ordered: (`original`) inside an Objective-C @try; answers what it threw,
+/// or nil (crash-child-window-attach-exception: on macOS 27 a sheet's remote view could throw as AppKit reordered
+/// the parent's group, and Drift quit). Implemented in ChildWindowAttach.m, in Drift's own binary.
+NSString *_Nullable DriftCallAttachChildWindow(IMP original, NSWindow *parent, NSWindow *_Nullable child, NSInteger place);
+
 NS_ASSUME_NONNULL_END

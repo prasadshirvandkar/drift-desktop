@@ -53,6 +53,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         .flatMap { ["light": NSAppearance.Name.aqua, "dark": .darkAqua][$0] }
         .flatMap { NSAppearance(named: $0) }
 
+    /// Before any window attaches a child (crash-child-window-attach-exception).
+    func applicationWillFinishLaunching(_ notification: Notification) { ChildWindowAttachGuard.install() }
+
     func applicationDidFinishLaunching(_ notification: Notification) { bootstrapIfNeeded() }
 
     func bootstrapIfNeeded() {
