@@ -14,7 +14,8 @@ enum TabSwitcherMetrics {
     static let paddingH: CGFloat = 16.5
     static let paddingV: CGFloat = 16
     static let cornerRadius: CGFloat = 26
-    static let cardCornerRadius: CGFloat = 8
+    /// Concentric with the panel: its radius less the padding, so the highlight runs parallel to the edge.
+    static let cardCornerRadius: CGFloat = cornerRadius - paddingV
     static let thumbnailCornerRadius: CGFloat = 6.5
     static let favicon: CGFloat = 16
     /// Room around the panel for its shadow (the window is this much larger on each side).
