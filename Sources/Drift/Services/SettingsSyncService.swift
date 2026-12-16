@@ -306,6 +306,8 @@ final class SettingsSyncService {
         var document: SidebarDocument
         var settings: AppSettings
         var keybindings: Data
+        /// The original settings file, before decoding filled in defaults for keys an older Drift never wrote (#1723).
+        var settingsData: Data? = nil
     }
 
     private enum Look {
@@ -417,12 +419,14 @@ final class SettingsSyncService {
             // A manifest naming a file that is not whole yet: a provider is still delivering it.
             return .downloading
         }
-        return .bundle(manifest, Bundle(document: document, settings: appSettings, keybindings: files[SettingsSync.keybindingsName] ?? Data("{}".utf8)))
+        return .bundle(manifest, Bundle(document: document, settings: appSettings, keybindings: files[SettingsSync.keybindingsName] ?? Data("{}".utf8), settingsData: settings))
     }
 
     private func apply(_ manifest: SyncManifest, _ bundle: Bundle, remember: Bool = true) {
         store.replace(document: bundle.document)
-        store.settings = store.settings.applyingSynced(bundle.settings)
+        // An older Mac's bundle omits settings it doesn't know: those stay as they are here (#1723).
+        let remote = SettingsMerge.keepingOmitted(local: store.settings, remote: bundle.settings, remoteData: bundle.settingsData)
+        store.settings = store.settings.applyingSynced(remote)
         try? bundle.keybindings.write(to: AppPaths.file(SettingsSync.keybindingsName), options: .atomic)
         keybindingsChanged()
         guard remember else { return }
