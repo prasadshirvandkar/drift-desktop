@@ -23,7 +23,7 @@ enum AppLinkPrompt {
         if kind == .page { return false }
         let page = browser.isIncognito ? "(incognito)" : DriftLog.host(browser.currentURL)
         let scheme = url.prefix { $0 != ":" }.lowercased() + ":"
-        guard kind != .refused, userGesture, let target = URL(string: url) else {
+        guard kind != .refused, userGesture, let target = SerializedURL.parse(url) else {
             DriftLog.note("page \(page) can't open \(scheme) \(kind == .refused ? "(refused)" : "(no click)")")
             return true
         }
