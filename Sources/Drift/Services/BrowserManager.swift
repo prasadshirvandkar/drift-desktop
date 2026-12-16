@@ -402,9 +402,12 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         if focus, let f = visibleTabID, let rt = runtimes[f] { rt.browser.setFocused(true) }
         for id in shown where !wasVisible.contains(id) {
             if let rt = runtimes[id] {
-                // A loading page gets its thumbnail once it has loaded: a capture now would be of
-                // a half-painted page, in the busiest second of its load (#136).
-                if !rt.browser.isLoading { scheduleSnapshot(id) }
+                // A loading or uncommitted page (an initial download, a 204) isn't captured: a capture of an uncommitted
+                // page never answers and keeps macOS from sleeping the display (#136, #1554).
+                if PageCaptureReadiness.automaticProblem(isCreated: rt.browser.isCreated, isClosed: rt.browser.isClosed,
+                                                         isLoading: rt.browser.isLoading, hasCommittedLoad: rt.browser.hasCommittedLoad) == nil {
+                    scheduleSnapshot(id)
+                }
                 log(id, "shown: \(site(rt.browser.currentURL, id, rt.browser))\(rt.browser.isLoading ? ", loading" : "")\(rt.browser.isCreated ? "" : ", page not created yet")")
                 // A loading page is probed once it has loaded (didChangeLoading), or says it never did.
                 scheduleProbe(id, rt, after: rt.browser.isLoading ? 12 : 3)
@@ -516,7 +519,12 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
     /// second after every tab switch and page load. Without one it copies the frame
     /// already on screen, and the crop and downscale happen here instead.
     func captureSnapshot(_ id: UUID, completion: (() -> Void)? = nil) {
-        guard let rt = runtimes[id], visibleTabIDs.contains(id) else { completion?(); return }
+        guard let rt = runtimes[id], visibleTabIDs.contains(id),
+              PageCaptureReadiness.automaticProblem(isCreated: rt.browser.isCreated, isClosed: rt.browser.isClosed,
+                                                    isLoading: rt.browser.isLoading, hasCommittedLoad: rt.browser.hasCommittedLoad) == nil else {
+            completion?()
+            return
+        }
         rt.browser.sendDevToolsMethod("Page.captureScreenshot", params: #"{"format":"jpeg","quality":80,"optimizeForSpeed":true}"#) { [weak self, weak rt] shot, _ in
             DispatchQueue.global(qos: .utility).async {
                 let image = shot.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
@@ -1383,8 +1391,9 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
         }
         if !loading { runtimes[id]?.progress = 0 }
         if !loading { scheduleHistorySave(id) }
-        // Two seconds on, the page (a video player especially) has settled before it is captured.
-        if !loading { scheduleSnapshot(id, after: 2) }
+        // Two seconds on, the page (a video player especially) has settled before it is captured; an uncommitted
+        // load (a download, a 204) isn't (#1554).
+        if !loading, browser.hasCommittedLoad { scheduleSnapshot(id, after: 2) }
         if !loading, let rt = runtimes[id], rt.probeWork != nil { scheduleProbe(id, rt, after: 3) }
         if !loading, id == visibleTabID { Perf.phase("firstPageLoaded") }
         delegate?.browserManagerDidUpdate(id)
