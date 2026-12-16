@@ -507,6 +507,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case .confirmQuit: if !confirmQuit() { return .terminateCancel }
         case .none: break
         }
+        // Before Chromium's NSApplicationWillTerminateNotification, whose AppKit observer would ask a finished drag's
+        // file promise for a file name it no longer has (crash-quit-file-promise).
+        DragPasteboardPromises.dropBeforeQuit()
         // Little Windows are not in the sidebar; keep their pages in the Library.
         for w in littleWindows { w.archivePage() }
         for w in mainWindows { w.saveFrameNow() }
