@@ -418,6 +418,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         (scrollView.verticalScroller as? SidebarScroller)?.isDarkTheme = b.palette.isDark
         colors = SidebarColors(b.palette)
         let oldFrames = Dictionary(rows.map { ($0.key, $0.frame) }, uniquingKeysWith: { a, _ in a })
+        let previousRows = rows
         rows = b.rows
         pinnedCount = b.pinnedCount
         highlightPinned = b.highlightPinned
@@ -449,9 +450,26 @@ final class SpaceListView: NSView, NSDraggingSource {
             view.setColors(colors)
             configure(view, row.content)
         }
+        // Arc hides the contents of a closing folder before the rows below it move: they go at once instead of
+        // fading out over the slide.
+        let newKeys = Set(rows.map(\.key))
+        var closingChildren = Set<RowKey>()
+        var closingDepth: Int?
+        for row in previousRows {
+            if let d = closingDepth, row.depth > d {
+                if !newKeys.contains(row.key) { closingChildren.insert(row.key) }
+                continue
+            }
+            closingDepth = nil
+            if let id = row.itemID, newKeys.contains(row.key), !store.isExpanded(id) { closingDepth = row.depth }
+        }
         var gone: [SidebarRowView] = []
         for (k, v) in views where !keep.contains(k) {
             views[k] = nil
+            if closingChildren.contains(k) {
+                retire(v)
+                continue
+            }
             gone.append(v)
         }
         let moved = rows.contains { row in oldFrames[row.key].map { $0 != row.frame } ?? false }
