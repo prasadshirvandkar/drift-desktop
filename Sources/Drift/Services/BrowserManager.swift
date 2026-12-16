@@ -1,4 +1,5 @@
 import AppKit
+import DriftCore
 import DriftCEF
 
 /// One live Chromium browser for a tab. Tabs that have not been opened since
@@ -366,6 +367,19 @@ final class BrowserManager: NSObject, @preconcurrency DriftBrowserDelegate {
             }
             v.frame = v.superview?.bounds ?? container.bounds
             v.isHidden = false
+            // Switching tabs: the page comes up softly instead of cutting in (not on the first show,
+            // in split view, or with Reduce Motion).
+            if !wasVisible.contains(id), !wasVisible.isEmpty, tabIDs.count == 1,
+               !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                v.alphaValue = 0.55
+                NSAnimationContext.runAnimationGroup { ctx in
+                    ctx.duration = Motion.quick
+                    ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    v.animator().alphaValue = 1
+                }
+            } else {
+                v.alphaValue = 1
+            }
             shown.append(id)
         }
         for (id, other) in runtimes where !newSet.contains(id) {
