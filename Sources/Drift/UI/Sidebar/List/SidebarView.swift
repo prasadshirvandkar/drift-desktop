@@ -331,6 +331,23 @@ final class SidebarTopBarView: NSView {
         needsLayout = true
     }
 
+    private var reloadTracker = RefreshButton.Tracker()
+    private var reloadRecheck: DispatchWorkItem?
+
+    /// Updates the header again when ↻ is due to turn into ✕ (RefreshButton.stopDelay, #1733).
+    private func recheckReload(after delay: TimeInterval?) {
+        reloadRecheck?.cancel()
+        reloadRecheck = nil
+        guard let delay else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.reloadRecheck = nil
+            self.sync()
+        }
+        reloadRecheck = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
     private func sync() {
         syncQueued = false
         withObservationTracking { apply() } onChange: { [weak self] in
@@ -367,7 +384,10 @@ final class SidebarTopBarView: NSView {
         let tab = store.selectedTab(window: ui.windowID)
         devNav = !compact && (tab?.tab.map { store.settings.isDeveloperMode(url: $0.url) } ?? false)
         let active = ui.appActive
-        let reloadSymbol = ui.isLoading ? "xmark" : "arrow.clockwise"
+        // Arc keeps ↻ for the first half second of a load (#1733).
+        let refresh = reloadTracker.update(key: tab?.id.uuidString ?? "", isLoading: ui.isLoading, now: Date())
+        let reloadSymbol = refresh.glyph.symbol
+        recheckReload(after: refresh.recheck)
         fullscreen = ui.windowFullscreen
         // Arc 1.171: the header always carries the sidebar toggle; the toolbar has one only while the
         // sidebar is hidden (PaneToolbarView), so a floating sidebar shows both.

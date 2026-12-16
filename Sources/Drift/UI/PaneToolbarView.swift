@@ -1,4 +1,5 @@
 import AppKit
+import DriftCore
 import SwiftUI
 
 /// Arc's toolbar above the page, in AppKit: nav buttons, the contextual address (host + page
@@ -32,6 +33,8 @@ final class PaneToolbarView: NSView {
         var canGoBack = false
         var canGoForward = false
         var isLoading = false
+        /// What ↻ shows while the page loads (RefreshButton, #1733): ✕ only half a second into a load.
+        var refreshGlyph = RefreshButton.Glyph.reload
         var url = ""
         var host = ""
         var path = ""
@@ -147,13 +150,32 @@ final class PaneToolbarView: NSView {
 
     private func sync() {
         syncQueued = false
-        let m = withObservationTracking { build() } onChange: { [weak self] in
+        var m = withObservationTracking { build() } onChange: { [weak self] in
             Task { @MainActor in self?.scheduleSync() }
         }
+        let refresh = refreshTracker.update(key: m.tabID?.uuidString ?? "", isLoading: m.isLoading, now: Date())
+        m.refreshGlyph = refresh.glyph
+        recheckRefresh(after: refresh.recheck)
         guard m != model else { return }
         let old = model
         model = m
         apply(old: old)
+    }
+
+    private var refreshTracker = RefreshButton.Tracker()
+    private var refreshRecheck: DispatchWorkItem?
+
+    /// Builds the bar again when ↻ is due to turn into ✕ (RefreshButton.stopDelay, #1733).
+    private func recheckRefresh(after delay: TimeInterval?) {
+        refreshRecheck?.cancel()
+        refreshRecheck = nil
+        guard let delay else { return }
+        let work = DispatchWorkItem { [weak self] in
+            self?.refreshRecheck = nil
+            self?.sync()
+        }
+        refreshRecheck = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
     private func build() -> Model {
@@ -324,7 +346,7 @@ final class PaneToolbarView: NSView {
             case .forward(let enabled):
                 return glyph("forward", "arrow.right", help: wide ? "" : "Go Forward (⌘])", enabled: enabled, width: 37, iconSize: 15) { if !wide { $0.navigate("goForward") } }
             case .reload(let loading, let enabled):
-                return glyph("reload", loading ? "xmark" : "arrow.clockwise", help: enabled ? "Refresh (⌘R)" : "", enabled: enabled, width: 37,
+                return glyph("reload", loading ? m.refreshGlyph.symbol : "arrow.clockwise", help: enabled ? "Refresh (⌘R)" : "", enabled: enabled, width: 37,
                              iconSize: 15, animated: enabled) { if !wide { $0.navigate("reload") } }
             case .copyURL:
                 return glyph("copy", "link", help: "Copy URL (⇧⌘C)", width: 28) { $0.actions.performAction("copyURL") }
