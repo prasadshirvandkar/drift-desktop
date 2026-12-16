@@ -42,6 +42,8 @@ public enum DownloadList {
         public var paused = false
         /// When Chromium last reported on it.
         public var updated: Date
+        /// When it last received bytes (Chromium reports a stalled one again and again, unchanged).
+        public var moved: Date
 
         public init(id: UInt32, name: String, path: String, started: Date, received: Int64, total: Int64, percent: Int, updated: Date) {
             self.id = id
@@ -52,6 +54,7 @@ public enum DownloadList {
             self.total = total
             self.percent = percent
             self.updated = updated
+            moved = updated
         }
 
         /// Still in progress, paused or not.
@@ -60,6 +63,16 @@ public enum DownloadList {
             failed ? .failed : cancelled ? .cancelled : paused ? .paused
                 : .downloading(received: received, total: total, bytesPerSecond: bytesPerSecond)
         }
+    }
+
+    /// How long a running download can go without receiving a byte before the bin stops waiting for it.
+    public static let stuckAfter: TimeInterval = 30
+
+    /// Whether the bin over the Library button stays for these downloads: one still running (#272). A paused
+    /// one stays until it resumes or is cancelled; a running one that hasn't received a byte for `stuckAfter`
+    /// doesn't hold it, as one that never got a file name held it for good (#491).
+    public static func holdsBin(_ live: [Live], now: Date) -> Bool {
+        live.contains { $0.running && ($0.paused || now.timeIntervalSince($0.moved) < stuckAfter) }
     }
 
     /// How far the downloads still in progress have got together, 0…1, for the ring on the Library

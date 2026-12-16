@@ -1633,6 +1633,10 @@ final class LibraryButtonView: NSView {
     override var isFlipped: Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
 
+    /// The bin reveals its file when clicked. Until the download has one, the part hanging over the
+    /// sidebar's next button leaves that button its clicks (#491, ported from Cra 873735b6a).
+    private var binHasFile: Bool { !bin.isHidden && ui.recentDownload?.path.isEmpty == false }
+
     private func observe() {
         let (download, active) = withObservationTracking { (ui.recentDownload, ui.appActive) } onChange: { [weak self] in
             Task { @MainActor in self?.observe() }
@@ -1683,7 +1687,7 @@ final class LibraryButtonView: NSView {
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let p = convert(point, from: superview)
-        if !bin.isHidden, bin.frame.contains(p) { return self }
+        if binHasFile, bin.frame.contains(p) { return self }
         return bounds.contains(p) ? self : nil
     }
 
@@ -1697,7 +1701,7 @@ final class LibraryButtonView: NSView {
     override func mouseDown(with event: NSEvent) {}
     override func mouseUp(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
-        if !bin.isHidden, bin.frame.contains(p), let path = ui.recentDownload?.path {
+        if binHasFile, bin.frame.contains(p), let path = ui.recentDownload?.path {
             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
         } else if bounds.contains(p) {
             actions.toggleLibrary()

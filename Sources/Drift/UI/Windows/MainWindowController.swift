@@ -1175,7 +1175,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     private func putAwayBin(_ id: UInt32, after delay: TimeInterval) {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self, self.sidebarUI.recentDownload?.id == id else { return }
-            if DownloadHistory.shared.hasRunningDownloads { self.putAwayBin(id, after: 5); return }
+            if DownloadHistory.shared.holdsBin { self.putAwayBin(id, after: 5); return }
             if let ended = DownloadHistory.shared.lastEnded, Date().timeIntervalSince(ended) < 30 {
                 self.putAwayBin(id, after: 30 - Date().timeIntervalSince(ended))
                 return
