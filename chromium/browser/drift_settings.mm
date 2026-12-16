@@ -36,7 +36,13 @@ PrefChangeRegistrar* g_dns_registrar = nullptr;
 bool g_ready = false;
 
 void ApplyToProfile(Profile* profile) {
-  profile->GetPrefs()->SetBoolean(prefs::kHttpsOnlyModeEnabled, g_https_only);
+  // "Always use secure connections" is Chrome's HTTPS-First in Balanced Mode ("Warn you for
+  // insecure public sites"), not its strict mode (Cra #625): an address on the user's own network
+  // (192.168…, 10…, Tailscale's 100.64.0.0/10, a .local or single-label name) can't get a public
+  // certificate, so it loads over HTTP without the full-page warning. Public sites still upgrade
+  // and warn. Both prefs are written, so Chrome's own heuristics never turn a mode on by themselves.
+  profile->GetPrefs()->SetBoolean(prefs::kHttpsOnlyModeEnabled, false);
+  profile->GetPrefs()->SetBoolean(prefs::kHttpsFirstBalancedMode, g_https_only);
   // Read for each page as it's made, and live in open ones (patches/0011); the off-the-record
   // profile reads its original's.
   profile->GetPrefs()->SetBoolean("drift.fingerprinting_protection", g_fingerprinting);

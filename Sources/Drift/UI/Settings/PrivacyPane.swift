@@ -36,7 +36,7 @@ struct PrivacyPane: View {
             SettingsHeader("Connections").padding(.top, 20)
             SettingsFeatureCard {
                 SettingsToggleRow("Always use secure connections",
-                                  detail: "Pages load over HTTPS. Drift warns you before opening a site that doesn’t support it.",
+                                  detail: "Pages load over HTTPS. Drift warns you before opening a public site that doesn’t support it. Addresses on your own network, such as 192.168… or a .local name, load as they are.",
                                   isOn: $store.settings.httpsOnly)
                 SettingsCardDivider()
                 SecureDNSRows(error: $dnsError, footnote: dnsFootnote)

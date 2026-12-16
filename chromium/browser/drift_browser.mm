@@ -7,7 +7,10 @@
 #include <array>
 #include <memory>
 
+#include "base/auto_reset.h"
+#include "base/functional/bind.h"
 #include "base/logging.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/files/file_path.h"
 #include "base/strings/sys_string_conversions.h"
 #include "chrome/browser/ui/autofill/autofill_client_provider.h"
@@ -589,12 +592,31 @@ class PageHelpers : public find_in_page::FindResultObserver,
   scoped_refptr<MediaStreamCaptureIndicator> capture_;
 };
 
+// The requests a Drift prompt is answering, while its Accept or Deny runs.
+const permissions::PermissionPrompt::Delegate* g_answering_prompt = nullptr;
+
 // Chrome's permission requests on Drift's sheet: the request goes to the delegate's
 // -browser:requestsPermissionForOrigin:kinds:completion:, and its answer to Chrome. Destroyed when
 // Chrome drops the request (the page navigated or closed), which withdraws Drift's sheet.
 class DriftPrompt : public permissions::PermissionPrompt {
  public:
   DriftPrompt(content::WebContents* contents, Delegate* delegate) : delegate_(delegate->GetWeakPtr()) {
+    if (g_answering_prompt == delegate) {
+      // A page's <usermedia> or <geolocation> element while macOS hasn't given Drift that access:
+      // answering runs Chrome's next step for it, which shows the same, already answered requests
+      // again (its "allow in System Settings" step). Answering them a second time ran a spent
+      // callback (Cra #111, its 0.1.45 crash reports). Drift asks nothing more: the requests finish
+      // on the next turn, as Chrome's step does when it closes.
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(
+                         [](base::WeakPtr<Delegate> requests) {
+                           if (requests) {
+                             requests->FinalizeCurrentRequests();
+                           }
+                         },
+                         delegate_));
+      return;
+    }
     NSUInteger kinds = 0;
     for (const auto& request : delegate->Requests()) {
       switch (request->request_type()) {
@@ -622,6 +644,7 @@ class DriftPrompt : public permissions::PermissionPrompt {
             if (!weak) {
               return;
             }
+            base::AutoReset<const Delegate*> answering(&g_answering_prompt, weak.get());
             PromptOptions options = std::monostate();
             allowed ? weak->Accept(options) : weak->Deny(options);
           }];
@@ -684,6 +707,10 @@ class DevToolsChannel : public content::DevToolsAgentHostClient {
 }  // namespace drift
 
 namespace {
+// While drift::CloseAllPages runs (after Chrome's message loop has stopped): pages are deleted at
+// once, not on a next turn that won't come before the profiles go.
+bool g_closing_all_pages = false;
+
 // Every DriftBrowser with a page, for drift::CloseAllPages.
 NSHashTable<DriftBrowser*>* LivePages() {
   static NSHashTable<DriftBrowser*>* pages = [NSHashTable weakObjectsHashTable];
@@ -747,6 +774,7 @@ long drift::LivePageCount() {
 }
 
 void drift::CloseAllPages() {
+  base::AutoReset<bool> now(&g_closing_all_pages, true);
   for (DriftBrowser* b in LivePages().allObjects) {
     [b close];
   }
@@ -1025,6 +1053,11 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
   page.frame = _containerView.bounds;
   page.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
   [_containerView addSubview:page];
+  // A page made hidden (a background tab from a ⌘-click or a page's window.open) gets a hidden view
+  // from Chrome (WebContentsViewMac::CreateView), which Chrome's own view host unhides when it
+  // attaches the page. Drift's pages never attach there, so Drift unhides it: the page is shown and
+  // hidden with its container. Left hidden, such a tab stayed black when shown (Cra 0.1.44).
+  page.hidden = NO;
   if (_containerView.window) {
     UpdatePageOcclusion();
   }
@@ -1417,7 +1450,18 @@ void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable);
   _dialogHost.reset();
   if (_contents) {
     [_contents->GetNativeView().GetNativeNSView() removeFromSuperview];
+    std::unique_ptr<content::WebContents> closing = _contents.TakeForStrip();
     _contents.reset();
+    // Deleted on the next turn, as CEF's close was: close can come from inside the page's own
+    // callbacks (a page that answers from its navigation, and its owner closes it), and Chrome
+    // stops when a page is deleted while it tells its observers something (~WebContentsImpl, Cra's
+    // 0.1.44 crash reports). Nothing of Drift's is its delegate by then.
+    if (closing) {
+      closing->SetDelegate(nullptr);
+      if (!g_closing_all_pages) {
+        base::SequencedTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE, std::move(closing));
+      }
+    }
   }
 }
 

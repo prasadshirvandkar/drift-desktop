@@ -297,7 +297,17 @@ static BOOL DriftTestBackground() {
       // No local IP to announce over mDNS: pages get none (webrtc.ip_handling_policy). No "Gemini
       // in Chrome" component extension: Drift has no use for it, and its service worker kept an
       // extension process (~15 MB) running in every profile.
-      {"disable-features", "WebRtcHideLocalIpsWithMdns,ApiGlicPrivate"},
+      // DestroyProfileOnBrowserClose: Chrome unloads a profile once its last Browser closes, but
+      // Drift's spares, agent pages and Web Store install pages live outside every Browser, and
+      // went with it (~WebContentsOfBrowserContext from ProfileDestroyer::Timeout in Cra's crash
+      // reports): Drift's profiles stay loaded until it quits.
+      // AutofillAiWalletPrivatePasses (Google Wallet passes, which need a Google account Drift
+      // doesn't sign in to) made every new page ask LocalAuthentication, synchronously on the main
+      // thread, whether Touch ID re-auth is available before its first navigation.
+      // ScalableFrameEviction: hidden tabs keep their last frame (~15 MB of GPU memory each) for an
+      // instant switch back; Chromium keeps 5 and doubles that when memory is plentiful. Drift keeps 5.
+      {"disable-features", "WebRtcHideLocalIpsWithMdns,ApiGlicPrivate,DestroyProfileOnBrowserClose,"
+                           "AutofillAiWalletPrivatePasses,ScalableFrameEviction"},
       // In-place tab discarding (#153); Picture in Picture's origin strip hidden from the start,
       // as Drift's own top bar shows the host (#246); the webRequest proxy from the start, so an
       // extension with webRequest never strands a navigation in flight.

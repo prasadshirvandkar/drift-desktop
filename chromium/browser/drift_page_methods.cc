@@ -19,6 +19,7 @@
 #include "components/sessions/content/content_serialized_navigation_builder.h"
 #include "components/sessions/core/serialized_navigation_entry.h"
 #include "components/sessions/core/session_constants.h"
+#include "content/public/browser/drift_live_connection.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/render_frame_host.h"
@@ -148,6 +149,8 @@ bool FreezingAvailable(content::WebContents* contents) {
 // "getFreezingState": whether the page has Drift's vote, is frozen, and why the policy won't.
 void GetFreezingState(content::WebContents* contents, base::DictValue* result) {
   result->Set("vote", !!contents->GetUserData(kFreezingVoteKey));
+  // A WebSocket or WebTransport connection keeps the page from freezing (patches/0035).
+  result->Set("liveConnection", content::DriftPageHasOpenedLiveConnection(contents));
   if (!FreezingAvailable(contents)) {
     return;
   }
