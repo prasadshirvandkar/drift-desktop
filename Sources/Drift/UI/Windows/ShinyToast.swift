@@ -399,7 +399,7 @@ final class ShinyToast {
         fade.toValue = 0
         let group = CAAnimationGroup()
         group.animations = [shrink, fade]
-        group.duration = 0.08
+        group.duration = Motion.fade
         pill.add(group, forKey: "fade")
         setOpacity(0)
         CATransaction.commit()

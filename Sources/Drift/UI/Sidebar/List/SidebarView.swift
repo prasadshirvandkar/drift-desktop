@@ -124,16 +124,16 @@ final class SidebarView: NSView {
                 host.frame = bounds.offsetBy(dx: -24, dy: 0)
             }
             NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.05
+                ctx.duration = Motion.standard
                 ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 host.animator().alphaValue = 1
                 host.animator().frame = bounds
                 tabs.animator().alphaValue = 0
             }
             // Faded out isn't gone: the favorites' tracking areas would still show their tooltips and
-            // preview cards through the Library. Hidden once the 0.05 s fade is over (a timer, as an
+            // preview cards through the Library. Hidden once the fade is over (a timer, as an
             // animation's completion can wait while the window is off screen).
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + Motion.standard + 0.01) { [weak self] in
                 guard let self, self.shownLibrary != nil, self.ui.libraryReveal == nil else { return }
                 self.tabs.isHidden = true
                 DriftLog.note("library covers the tab list")
@@ -142,7 +142,7 @@ final class SidebarView: NSView {
             libraryHost = nil
             tabs.isHidden = false
             NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.1
+                ctx.duration = Motion.standard
                 ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 host.animator().alphaValue = 0
                 host.animator().frame = bounds.offsetBy(dx: -LibraryMetrics.rail, dy: 0)
@@ -1623,7 +1623,7 @@ final class LibraryButtonView: NSView {
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = 0
         fade.toValue = 1
-        fade.duration = 0.05
+        fade.duration = Motion.quick
         bin.layer?.add(y, forKey: "drop")
         bin.layer?.add(fade, forKey: "fade")
     }

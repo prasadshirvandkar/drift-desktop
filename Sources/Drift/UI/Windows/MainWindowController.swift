@@ -1864,10 +1864,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         sidebarUI.lastLibraryPage = page
         let opening = sidebarUI.libraryPage == nil
         let resize = !opening && sidebarUI.libraryPage.map(libraryWidth) != libraryWidth(page)
-        withAnimation(.easeOut(duration: 0.05)) { sidebarUI.libraryPage = page }
+        withAnimation(.easeOut(duration: Motion.standard)) { sidebarUI.libraryPage = page }
         if resize {
             shell.sidebarWidth = libraryWidth(page)
-            shell.animateSidebar(visible: true, floating: false, fullscreen: shell.contentFullscreen, width: shell.sidebarWidth, duration: 0.1)
+            shell.animateSidebar(visible: true, floating: false, fullscreen: shell.contentFullscreen, width: shell.sidebarWidth, duration: Motion.standard)
         }
         guard opening else { return }
         sidebarUI.downloadsListOpen = false
@@ -1899,7 +1899,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     func closeLibrary() {
         guard sidebarUI.libraryPage != nil else { return }
-        withAnimation(.easeOut(duration: 0.1)) { sidebarUI.libraryPage = nil }
+        withAnimation(.easeOut(duration: Motion.standard)) { sidebarUI.libraryPage = nil }
         shell.sidebarResizable = true
         let width = CGFloat(store.prefs.sidebarWidth)
         shell.sidebarWidth = width
@@ -1907,7 +1907,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             libraryShowedSidebar = false
             sidebarVisible = false
         } else {
-            shell.animateSidebar(visible: shell.sidebarVisible, floating: false, fullscreen: shell.contentFullscreen, width: width, duration: 0.1)
+            shell.animateSidebar(visible: shell.sidebarVisible, floating: false, fullscreen: shell.contentFullscreen, width: width, duration: Motion.standard)
         }
         currentBrowser?.setFocused(true)
     }

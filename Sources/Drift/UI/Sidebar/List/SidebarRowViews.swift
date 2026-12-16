@@ -114,7 +114,7 @@ extension NSImageView {
         fade.toValue = fadeIn ? 1 : 0
         let group = CAAnimationGroup()
         group.animations = [scale, fade]
-        group.duration = 0.09
+        group.duration = Motion.fade
         group.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         return group
     }

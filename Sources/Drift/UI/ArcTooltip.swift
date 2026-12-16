@@ -169,7 +169,7 @@ final class ArcTooltipController {
         shownFor = nil
         lastHiddenAt = Date()
         NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.06
+            ctx.duration = Motion.quick
             p.animator().alphaValue = 0
         }, completionHandler: {
             p.parent?.removeChildWindow(p)
