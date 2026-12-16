@@ -316,7 +316,7 @@ final class WebKitBrowser: DriftBrowser, WKNavigationDelegate, WKUIDelegate, WKD
         guard let web = webView else { pendingURL = url; return }
         failedURL = nil
         pendingURL = url
-        guard let u = URL(string: url) ?? URL(string: url.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed) ?? "") else { return }
+        guard let u = SerializedURL.parse(url) else { return }
         web.load(URLRequest(url: u))
     }
 
@@ -752,7 +752,7 @@ final class WebKitBrowser: DriftBrowser, WKNavigationDelegate, WKUIDelegate, WKD
         })()
         """
         webView?.evaluateJavaScript(js, in: nil, in: Self.world) { [weak self] r in
-            guard let s = (try? r.get()) as? String, let url = URL(string: s), ["http", "https", "data"].contains(url.scheme ?? "") else { return }
+            guard let s = (try? r.get()) as? String, let url = SerializedURL.parse(s), ["http", "https", "data"].contains(url.scheme ?? "") else { return }
             Self.iconSession.dataTask(with: url) { data, _, _ in
                 guard let data, let image = NSImage(data: data), image.size.width > 0 else { return }
                 DispatchQueue.main.async {

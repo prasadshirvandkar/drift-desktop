@@ -141,7 +141,7 @@ enum SidebarMenus {
         }
         add(menu, action: "duplicateTab", "Duplicate") { _ = store.duplicateTab(id) }
         add(menu, action: "copyURL", "Copy Link") { copy(CleanURL.withoutTrackers(tab.url)) }
-        if let url = URL(string: CleanURL.withoutTrackers(tab.url)), url.scheme?.hasPrefix("http") == true {
+        if let url = SerializedURL.parse(CleanURL.withoutTrackers(tab.url)), url.scheme?.hasPrefix("http") == true {
             SharePicker.addMenu(to: menu, url: url)
         }
         add(menu, action: "muteTab", tab.muted ? "Unmute" : "Mute") {
