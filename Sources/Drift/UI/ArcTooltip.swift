@@ -55,7 +55,7 @@ final class ArcTooltipController {
         let mouse = NSEvent.mouseLocation
         hovered.removeAll { a in
             guard let v = a.view, v.hostWindow != nil else { return true }
-            return !v.screenFrame.contains(mouse)
+            return !Self.pointerArea(of: v).contains(mouse)
         }
         guard let target = hovered.compactMap(\.view).min(by: { $0.screenFrame.width * $0.screenFrame.height < $1.screenFrame.width * $1.screenFrame.height }),
               !target.text.isEmpty else {
@@ -82,7 +82,7 @@ final class ArcTooltipController {
                 // Checked again as the wait ends, as Arc does: the pointer left the control without an exit, another
                 // app's window came over it (a capture tool's), or Drift lost the focus.
                 let mouse = NSEvent.mouseLocation
-                guard TooltipGate.mayShow(pointerOnControl: view.screenFrame.contains(mouse),
+                guard TooltipGate.mayShow(pointerOnControl: Self.pointerArea(of: view).contains(mouse),
                                           ownWindowFrontmost: Self.driftWindowFrontmost(at: mouse),
                                           activeWhenWaitBegan: activeWhenWaitBegan, activeNow: NSApp.isActive) else {
                     self.pendingFor = nil
@@ -98,6 +98,15 @@ final class ArcTooltipController {
     static func driftWindowFrontmost(at mouse: NSPoint) -> Bool {
         let number = NSWindow.windowNumber(at: mouse, belowWindowWithWindowNumber: 0)
         return number <= 0 || NSApp.window(withWindowNumber: number) != nil
+    }
+
+    /// Where the pointer is on `view`: its frame on screen, for an AppKit control only the part of
+    /// it that can be on screen. A tracking area covers a visible rect that its superviews don't cut
+    /// (`NSView.shownRect`): another space's tab beside the sidebar, under the page, had its name
+    /// come up by a pointer resting on the page (#527).
+    private static func pointerArea(of view: any ArcTooltipTarget) -> NSRect {
+        guard let v = view as? NSView, let w = v.window else { return view.screenFrame }
+        return view.screenFrame.intersection(w.convertToScreen(v.convert(v.shownRect, to: nil)))
     }
 
     func mouseExited(_ view: any ArcTooltipTarget) {
