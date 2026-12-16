@@ -2858,12 +2858,17 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         tabSwitcherPanel.setFrame(NSRect(x: (wf.midX - size.width / 2).rounded(.down), y: (wf.midY - size.height / 2).rounded(.down),
                                          width: size.width, height: size.height), display: true)
         if tabSwitcherPanel.parent !== window { window.addChildWindow(tabSwitcherPanel, ordered: .above) }
+        let wasShown = tabSwitcherPanel.isVisible && tabSwitcherPanel.alphaValue >= 1
         tabSwitcherPanel.orderFront(nil)
+        if !wasShown { tabSwitcherPanel.fadeIn(duration: Motion.quick) }
     }
 
     private func hideTabSwitcherPanel() {
-        if tabSwitcherPanel.parent != nil { window?.removeChildWindow(tabSwitcherPanel) }
-        tabSwitcherPanel.orderOut(nil)
+        let panel = tabSwitcherPanel
+        panel.fadeOut { [weak self] in
+            if panel.parent != nil { self?.window?.removeChildWindow(panel) }
+            panel.orderOut(nil)
+        }
     }
 
     // MARK: Command bar
@@ -2906,6 +2911,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         if !HitchMonitor.background { NSApp.activate(ignoringOtherApps: true) }
         // Key immediately (typing never waits); the bar fades in as it comes.
         let wasShown = commandPanel.isVisible
+        commandPanel.cancelFade()
         commandPanel.makeKeyAndOrderFront(nil)
         if !wasShown { animateCommandPanelIn() }
         observeCommandBar()
@@ -2979,10 +2985,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     private func hideCommandPanel() {
         sidebarUI.newTabPlaceholderActive = false
-        if commandPanel.parent != nil { window?.removeChildWindow(commandPanel) }
         let panel = commandPanel!
-        // Let CommandBarView's fade-out (0.08 s) play before the panel goes away.
-        panel.orderOut(nil)
+        // Typing goes back to the page at once; the bar fades out over it.
+        panel.fadeOut { [weak self] in
+            if panel.parent != nil { self?.window?.removeChildWindow(panel) }
+            panel.orderOut(nil)
+        }
         window?.makeKeyAndOrderFront(nil)
         currentBrowser?.setFocused(true)
     }
@@ -3152,6 +3160,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         shell.findVisible = true
         shell.layoutContentChildren()
         if let window, let find = findPanel {
+            find.cancelFade()
             if find.parent !== window { window.addChildWindow(find, ordered: .above) }
             find.makeKeyAndOrderFront(nil)
         }
@@ -3166,8 +3175,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         shell.layoutContentChildren()
         if let find = findPanel, let window {
             // Typing goes back to the page, unless focus already moved elsewhere.
-            window.removeChildWindow(find)
-            find.orderOut(nil)
+            find.fadeOut { [weak window] in
+                window?.removeChildWindow(find)
+                find.orderOut(nil)
+            }
         }
         currentBrowser?.setFocused(true)
     }
@@ -3468,6 +3479,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         if HitchMonitor.background || Date().timeIntervalSince(commandBarOpenedAt) < 0.6 {
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.commandBar.isOpen else { return }
+                self.commandPanel.cancelFade()
                 self.commandPanel.makeKeyAndOrderFront(nil)
             }
             return
