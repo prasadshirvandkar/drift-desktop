@@ -697,6 +697,8 @@ final class FloatingSidebarController {
         let finish = { [weak self] in
             guard let self, self.transitionGeneration == generation, !self.isShown else { return }
             for l in [self.slider.layer, self.shadowView.layer] { l?.removeAnimation(forKey: Self.slideKey) }
+            // A folder's preview hanging from it goes with it, not back with the next reveal (#1527).
+            FolderPreviewController.shared.hostGoesAway(self.panel)
             self.detachPanels()
             self.reattach(floating: false)
         }

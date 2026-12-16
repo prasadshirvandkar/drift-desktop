@@ -1,4 +1,5 @@
 import AppKit
+import DriftCore
 
 /// Arc's folder preview (Arc 1.171: Previews.FolderPreviewState / FolderPreviewItem /
 /// FolderPreviewAction, Arc.FolderPreviewView, setting `folderPreviewEnabled`). Resting the
@@ -116,10 +117,19 @@ final class FolderPreviewController {
         extended = true
     }
 
+    /// The window the preview hangs from is going away (the floating sidebar hiding, #1527): the preview goes with it
+    /// for good, instead of hiding with it and coming back on the next reveal.
+    func hostGoesAway(_ host: NSWindow?) {
+        guard let host, panel?.parent === host else { return }
+        close(restoreFocus: false)
+    }
+
     func close(restoreFocus: Bool = true) {
         showWork?.cancel()
         closeWork?.cancel()
-        guard let panel, isOpen else { folderID = nil; return }
+        // Off screen with the floating sidebar but still hanging from it, it would come back with the next reveal (#1527).
+        guard let panel, FolderPreviewPresence.hasPanelToTakeAway(open: isOpen, visible: panel.isVisible, attached: panel.parent != nil)
+        else { folderID = nil; return }
         let wasKey = panel.isKeyWindow
         folderID = nil
         extended = false
@@ -319,6 +329,13 @@ final class FolderPreviewPanel: NSPanel {
     }
 
     func dismiss() {
+        // Off screen (its sidebar hid with it) there is nothing to fade, and a fade would leave it hanging from the
+        // sidebar's panel until it ended (#1527).
+        if FolderPreviewPresence.goesAtOnce(visible: isVisible) {
+            parent?.removeChildWindow(self)
+            orderOut(nil)
+            return
+        }
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = FolderPreviewMetrics.fadeOut
             animator().alphaValue = 0
