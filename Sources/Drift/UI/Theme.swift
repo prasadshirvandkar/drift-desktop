@@ -219,11 +219,14 @@ struct NoiseOverlay: View {
     let amount: Double
     let isDark: Bool
     var body: some View {
+        // Too faint to change a pixel, a blend layer still costs a pass every frame (#1068).
+        if ThemeOverlay.isVisible(opacity: amount * (isDark ? 0.1 : 0.09)) {
         Image(nsImage: NoiseTexture.image)
             .resizable(resizingMode: .tile)
             .opacity(amount * (isDark ? 0.1 : 0.09))
             .blendMode(isDark ? .screen : .multiply)
             .allowsHitTesting(false)
+        }
     }
 }
 
@@ -313,6 +316,8 @@ final class ThemeNoiseView: NSView {
 
     func apply(_ palette: SpacePalette) {
         alphaValue = palette.noise * (palette.isDark ? 0.1 : 0.09)
+        // Too faint to change a pixel, a blend layer still costs a pass every frame (#1068).
+        isHidden = !ThemeOverlay.isVisible(opacity: Double(alphaValue))
         wantsLayer = true
         layer?.compositingFilter = palette.isDark ? "screenBlendMode" : "multiplyBlendMode"
     }
