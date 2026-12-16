@@ -5,9 +5,14 @@ import Foundation
 /// travel after frames 1–4 when hiding, 25–35 %, 66–72 %, 86–92 %, 96–99 % when showing, done in about
 /// 5 frames. Arc 1.170 recorded with ffmpeg (66/87/96/99 %) had dropped the first frames.
 public enum SidebarMotion {
-    public static let duration: TimeInterval = 0.085
-    /// The cubic Bézier's control points (CAMediaTimingFunction), fitted to those frames.
-    public static let curve: (Double, Double, Double, Double) = (0.3, 0.7, 0.5, 1)
+    /// Arc's 5-frame timing felt abrupt; Drift takes ~15 frames with a gentle start and a long,
+    /// soft settle, so the eye can follow the sidebar in and out.
+    public static let duration: TimeInterval = 0.26
+    /// The cubic Bézier's control points (CAMediaTimingFunction): a smooth ease-out.
+    public static let curve: (Double, Double, Double, Double) = (0.25, 0.75, 0.3, 1)
+    /// The Arc 1.172.1 fit described above, kept for comparison.
+    public static let arcDuration: TimeInterval = 0.085
+    public static let arcCurve: (Double, Double, Double, Double) = (0.3, 0.7, 0.5, 1)
 
     /// The share of the travel done `t` seconds in.
     public static func progress(at t: TimeInterval, curve c: (Double, Double, Double, Double) = curve, duration: TimeInterval = duration) -> Double {

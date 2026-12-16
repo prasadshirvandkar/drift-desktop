@@ -12,7 +12,7 @@ struct SidebarMotionTests {
         arc.map { run in
             (1...10).map { Double($0) / 600 }.map { phase in
                 run.enumerated().map { k, v in
-                    let p = SidebarMotion.progress(at: phase + Double(k) / 60, curve: curve)
+                    let p = SidebarMotion.progress(at: phase + Double(k) / 60, curve: curve, duration: SidebarMotion.arcDuration)
                     return (p - v) * (p - v)
                 }.reduce(0, +)
             }.min()!
@@ -20,14 +20,19 @@ struct SidebarMotionTests {
     }
 
     @Test func followsArcsFrames() {
-        #expect(Self.error(SidebarMotion.curve) < 0.006)
+        #expect(Self.error(SidebarMotion.arcCurve) < 0.006)
         // The Arc 1.170 fit runs well ahead of Arc 1.172.1 in the first frames.
         #expect(Self.error((0.15, 0.7, 0.3, 1)) > 0.02)
     }
 
-    @Test func endsInFiveFrames() {
+    @Test func glidesRatherThanSnaps() {
         #expect(SidebarMotion.progress(at: 0) < 1e-9)
-        #expect(SidebarMotion.progress(at: 5.0 / 60) > 0.97)
-        #expect(SidebarMotion.progress(at: 1) > 1 - 1e-9)
+        // Visible motion over several frames, not done in five like Arc.
+        #expect(SidebarMotion.progress(at: 1.0 / 60) < 0.25)
+        #expect(SidebarMotion.progress(at: 5.0 / 60) < 0.8)
+        #expect(SidebarMotion.progress(at: SidebarMotion.duration) > 1 - 1e-6)
+        // Monotonic, so the edge never jumps back.
+        let ps = (0...30).map { SidebarMotion.progress(at: Double($0) / 120) }
+        #expect(zip(ps, ps.dropFirst()).allSatisfy { $0 <= $1 + 1e-12 })
     }
 }
