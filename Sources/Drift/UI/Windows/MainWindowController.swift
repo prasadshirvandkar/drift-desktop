@@ -1919,6 +1919,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         if libraryShowedSidebar {
             libraryShowedSidebar = false
             sidebarVisible = false
+            // ⇧⌘L and Esc move no pointer: one resting in the edge strip brought the sidebar straight back out (#635).
+            floatingSidebar?.waitForPointerToMove()
         } else {
             shell.animateSidebar(visible: shell.sidebarVisible, floating: false, fullscreen: shell.contentFullscreen, width: width, duration: Motion.standard)
         }

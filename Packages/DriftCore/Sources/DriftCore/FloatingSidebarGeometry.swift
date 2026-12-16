@@ -82,6 +82,17 @@ public enum FloatingSidebarGeometry {
 
 /// The wait before a hidden sidebar comes out: the pointer has to stay in the reveal strip for
 /// `FloatingSidebarGeometry.revealDwell`; leaving it starts the wait over (GitHub #293).
+/// The sidebar went away under a pointer that didn't move (⇧⌘L / Esc out of a Library a hidden sidebar
+/// opened, GitHub #635): the edge strip waits for the pointer to move from where it was, as Arc's does.
+public enum FloatingSidebarStillPointer {
+    /// Less than a point either way is the same place (the window server rounds what it reports).
+    public static let slop: CGFloat = 1
+
+    public static func moved(from start: CGPoint, to p: CGPoint) -> Bool {
+        abs(p.x - start.x) >= slop || abs(p.y - start.y) >= slop
+    }
+}
+
 public struct FloatingSidebarRevealDwell {
     public private(set) var since: TimeInterval?
 
