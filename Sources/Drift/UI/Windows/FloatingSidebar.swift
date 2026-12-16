@@ -120,22 +120,55 @@ final class FloatingSidebarController {
     /// sidebar is hidden (so the edge can bring it out) or out (so leaving it sends it away).
     /// With the sidebar in place, as most of the time, the 30 Hz timer was 30 wake-ups a second
     /// for nothing. The window calls this when the sidebar is shown or hidden.
+    ///
+    /// Mouse events (a local monitor, with Drift's own drags, and a global one for the pointer over other
+    /// apps' windows) bring the moves; the timer looks 30 times a second only while the pointer waits at the
+    /// edge, where a resting pointer sends nothing, and otherwise 4 times a second as a backstop for a window
+    /// that moves under a still pointer. A steady 30 Hz timer was ~30 wake-ups a second with the sidebar hidden
+    /// (#1068, ported from Cra c8b3fd78f).
     func refreshPolling(active: Bool? = nil) {
         // Before install() nothing watches the app's activation, so nothing samples either.
         guard !activation.isEmpty else { return }
-        setPolling((active ?? NSApp.isActive) && (isShown || sidebarHidden()))
+        let on = (active ?? NSApp.isActive) && (isShown || sidebarHidden())
+        setPolling(on, every: waitingAtEdge ? Self.edgePoll : Self.backstopPoll)
+        setPointerMonitoring(on)
     }
 
-    private func setPolling(_ on: Bool) {
-        guard on != (poll != nil) else { return }
+    /// The timer's beat while the pointer waits at the edge, and otherwise, where events bring the moves.
+    static let edgePoll: TimeInterval = 1.0 / 30
+    static let backstopPoll: TimeInterval = 1.0 / 4
+
+    /// Whether the pointer was last seen waiting at the edge (in the strip, or thrown past it).
+    private var waitingAtEdge = false { didSet { if waitingAtEdge != oldValue { refreshPolling() } } }
+    private var monitors: [Any] = []
+
+    private func setPointerMonitoring(_ on: Bool) {
+        guard on != !monitors.isEmpty else { return }
+        guard on else {
+            monitors.forEach(NSEvent.removeMonitor)
+            monitors.removeAll()
+            return
+        }
+        let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
+        if let m = NSEvent.addLocalMonitorForEvents(matching: moves, handler: { [weak self] event in
+            MainActor.assumeIsolated { self?.pointerMoved() }
+            return event
+        }) { monitors.append(m) }
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: moves, handler: { [weak self] _ in
+            MainActor.assumeIsolated { self?.pointerMoved() }
+        }) { monitors.append(m) }
+    }
+
+    private func setPolling(_ on: Bool, every interval: TimeInterval) {
+        guard on != (poll != nil) || (on && poll?.timeInterval != interval) else { return }
         poll?.invalidate()
         poll = nil
         guard on else { return }
         // Fired on the main run loop, so no hop to the main actor: one wake-up per tick, not two.
-        poll = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+        poll = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.pointerMoved() }
         }
-        poll?.tolerance = 0.01
+        poll?.tolerance = min(0.01, interval / 4)
     }
 
     /// Whether the pointer is being sampled (the tests check it follows the app's activation).
@@ -200,6 +233,7 @@ final class FloatingSidebarController {
 
     /// The pointer is at the edge (in the strip, or thrown past it) or not, and its wait is over or not.
     private func wait(atEdge: Bool, over: Bool) {
+        waitingAtEdge = atEdge && !isShown
         guard !isShown else { return }
         if atEdge, !shell.sidebarDetached { stage() }
         if !atEdge, staged { unstage() }
