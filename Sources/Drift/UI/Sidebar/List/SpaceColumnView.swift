@@ -938,7 +938,7 @@ final class FavoritesDropStrip: FavoritesDropTarget {
         guard let p = palette else { return }
         let colors = SidebarColors(p)
         border.strokeColor = colors.textTertiary.withAlphaComponent(targeted ? 0.6 : 0).cgColor
-        layer?.backgroundColor = (targeted ? colors.hoverFill : .clear).cgColor
+        layer?.setFill((targeted ? colors.hoverFill : .clear))
         label.textColor = colors.textSecondary
         label.isHidden = !targeted
     }

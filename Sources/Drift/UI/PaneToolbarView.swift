@@ -714,7 +714,7 @@ final class ToolbarGlyphButton: NSView {
     }
 
     private func refreshFill() {
-        layer?.backgroundColor = (hovering && enabled ? hover : restFill).cgColor
+        layer?.setFill(hovering && enabled ? hover : restFill)
     }
 
     override var mouseDownCanMoveWindow: Bool { false }
@@ -961,7 +961,7 @@ final class ToolbarURLButton: NSView, NSTextFieldDelegate {
     func controlTextDidEndEditing(_ obj: Notification) { endEditing(commit: false) }
 
     private func refreshFill() {
-        layer?.backgroundColor = (!split && region != .none ? hover : .clear).cgColor
+        layer?.setFill(!split && region != .none ? hover : .clear)
         copyFill.layer?.backgroundColor = (split && region == .copy ? copyHover : .clear).cgColor
         addressFill.layer?.backgroundColor = (split && region == .address ? hover : .clear).cgColor
     }

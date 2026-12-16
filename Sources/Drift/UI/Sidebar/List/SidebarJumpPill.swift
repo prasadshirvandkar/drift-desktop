@@ -135,7 +135,7 @@ final class SidebarJumpPill: NSView {
     }
 
     private func refreshFill() {
-        body.layer?.backgroundColor = (hovering ? Self.fillHover : Self.fill).cgColor
+        body.layer?.setFill((hovering ? Self.fillHover : Self.fill))
         for v in icons.dropFirst() {
             v.layer?.borderColor = (hovering ? Self.fillHover : Self.fill).cgColor
         }

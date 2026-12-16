@@ -1629,7 +1629,7 @@ final class LibraryButtonView: NSView {
     }
 
     private func refresh() {
-        glyph.layer?.backgroundColor = (hovering ? colors.hoverFill : .clear).cgColor
+        glyph.layer?.setFill((hovering ? colors.hoverFill : .clear))
     }
 
     override func layout() {

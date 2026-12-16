@@ -294,7 +294,7 @@ private final class LibraryRailButton: NSView {
             glyph.contentTintColor = ink.withAlphaComponent(0.6)
         }
         label.textColor = ink.withAlphaComponent(selected ? 0.82 : 0.6)
-        layer?.backgroundColor = ink.withAlphaComponent(selected ? 0.07 : (hovering ? 0.04 : 0)).cgColor
+        layer?.setFill(ink.withAlphaComponent(selected ? 0.07 : (hovering ? 0.04 : 0)))
     }
 
     override func layout() {
@@ -1026,7 +1026,7 @@ private final class LibraryItemCell: NSView, NSDraggingSource {
     }
 
     private func refreshHover() {
-        card.layer?.backgroundColor = (hovering ? colors.hoverFill : .clear).cgColor
+        card.layer?.setFill((hovering ? colors.hoverFill : .clear))
     }
 
     override func layout() {

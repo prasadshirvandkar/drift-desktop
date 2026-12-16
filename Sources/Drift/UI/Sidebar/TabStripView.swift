@@ -804,7 +804,7 @@ private final class StripIconButton: NSView {
     }
 
     private func refresh() {
-        layer?.backgroundColor = (selected ? stripInk(dark, 0.14) : hovered ? stripInk(dark, 0.08) : .clear).cgColor
+        layer?.setFill((selected ? stripInk(dark, 0.14) : hovered ? stripInk(dark, 0.08) : .clear))
     }
 
     override func layout() {
@@ -869,7 +869,7 @@ private final class StripGroupChip: NSView {
     }
 
     private func refresh() {
-        layer?.backgroundColor = (hovered ? stripInk(dark, 0.08) : .clear).cgColor
+        layer?.setFill((hovered ? stripInk(dark, 0.08) : .clear))
     }
 
     override func layout() {
@@ -924,7 +924,7 @@ private final class StripGlyphButton: NSView {
 
     private func refresh() {
         imageView.contentTintColor = stripInk(dark, 0.7)
-        layer?.backgroundColor = (hovered ? stripInk(dark, 0.1) : .clear).cgColor
+        layer?.setFill((hovered ? stripInk(dark, 0.1) : .clear))
     }
 
     override func layout() {

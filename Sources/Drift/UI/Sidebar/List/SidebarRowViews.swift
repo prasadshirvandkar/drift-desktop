@@ -314,7 +314,7 @@ final class SidebarGlyphButton: NSView {
         glyph.contentTintColor = self.tint ?? tint
         plusMark?.strokeColor = (self.tint ?? tint).cgColor
         mark?.strokeColor = (self.tint ?? tint).cgColor
-        layer?.backgroundColor = ((hovering || highlighted) && enabled ? colors.hoverFill : .clear).cgColor
+        layer?.setFill((hovering || highlighted) && enabled ? colors.hoverFill : .clear)
     }
 
     override func layout() {
@@ -591,7 +591,7 @@ class SidebarRowView: NSView {
     func refreshBackground() {
         var fill = baseFill()
         if decor.combine != nil { fill = .clear } else if decor.badge != nil, fill == .clear { fill = colors.selectedFill }
-        fillLayer.backgroundColor = fill.cgColor
+        fillLayer.setFill(fill)
     }
 
     /// Arc's bounce when a close button keeps the item (TabCellView, `deselect`): the row jumps to
