@@ -35,7 +35,7 @@ final class PageHistoryStore {
         var unchanged = latest[id]
         unchanged?.savedAt = history.savedAt
         if unchanged == history {
-            if now { file(id).flush() }
+            if now, let kept = latest[id] { file(id).saveNow(kept) }
             return
         }
         latest[id] = history
