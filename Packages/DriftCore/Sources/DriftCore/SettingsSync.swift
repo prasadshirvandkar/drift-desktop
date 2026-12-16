@@ -132,3 +132,14 @@ public extension AppSettings {
         return s
     }
 }
+
+extension SettingsSync {
+    /// Whether a look writes what changed here since this Mac's last write (#1707). A look the folder watcher or
+    /// iCloud's metadata query asked for, which found this Mac's own bundle there, saw this Mac's own write (or iCloud
+    /// uploading it): writing again from it fed the watcher back, so a page that keeps changing its title rewrote the
+    /// whole bundle every 2 s and iCloud never finished uploading. What changed here goes up from the 30-second look.
+    /// A look that found another Mac's bundle writes, so a merge that kept a change made here goes up with it.
+    public static func writesLocalChanges(afterFolderChange: Bool, folderHoldsOwnBundle: Bool) -> Bool {
+        !(afterFolderChange && folderHoldsOwnBundle)
+    }
+}

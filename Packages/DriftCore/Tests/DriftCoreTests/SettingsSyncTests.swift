@@ -115,3 +115,14 @@ struct SettingsSyncTests {
         #expect(summary.device == "Studio" && summary.spaces == 1 && summary.tabs == 1)
     }
 }
+
+struct SettingsSyncOwnWriteTests {
+    /// A look after a folder change that finds this Mac's own bundle saw this Mac's own write: it doesn't write again,
+    /// or a page that keeps changing its title rewrites the bundle every 2 s (#1707). Every other look writes as before.
+    @Test func aLookAtThisMacsOwnWriteWritesNothing() {
+        #expect(!SettingsSync.writesLocalChanges(afterFolderChange: true, folderHoldsOwnBundle: true))
+        #expect(SettingsSync.writesLocalChanges(afterFolderChange: true, folderHoldsOwnBundle: false))
+        #expect(SettingsSync.writesLocalChanges(afterFolderChange: false, folderHoldsOwnBundle: true))
+        #expect(SettingsSync.writesLocalChanges(afterFolderChange: false, folderHoldsOwnBundle: false))
+    }
+}

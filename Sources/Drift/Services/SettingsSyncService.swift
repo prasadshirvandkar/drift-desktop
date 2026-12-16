@@ -240,15 +240,18 @@ final class SettingsSyncService {
 
     /// One look: a newer bundle from another Mac is applied, then what changed here is written.
     /// While iCloud still downloads a bundle, nothing is written over it.
-    func poll() {
+    /// `afterFolderChange`: the folder watcher or iCloud's metadata query asked for it (#1707).
+    func poll(afterFolderChange: Bool = false) {
         guard let folder, pendingChoice == nil else { return }
         var gone = false
+        var ownBundle = false
         switch look(at: folder) {
         case .downloading:
             awaitingDownload = true
             return
         case .bundle(let manifest, let bundle):
             awaitingDownload = false
+            ownBundle = manifest.deviceID == deviceID
             if !hasSynced {
                 // The bundle sync was turned on against has arrived: now the user picks.
                 if manifest.deviceID != deviceID {
@@ -264,7 +267,10 @@ final class SettingsSyncService {
             gone = true
             awaitingDownload = false
         }
-        if gone || localHashes() != state.lastWritten?.files { writeBundle() }
+        if gone { return writeBundle() }
+        // A look at this Mac's own write writes nothing more: what changed here goes up at the next look (#1707).
+        guard SettingsSync.writesLocalChanges(afterFolderChange: afterFolderChange, folderHoldsOwnBundle: ownBundle) else { return }
+        if localHashes() != state.lastWritten?.files { writeBundle() }
     }
 
     // MARK: Export and import (the same bundle, in a folder the user picks)
@@ -464,7 +470,7 @@ final class SettingsSyncService {
     /// A provider writes a bundle file by file; one look after the last of them.
     private func lookSoon() {
         watcherDebounce?.cancel()
-        watcherDebounce = clock.after(1) { [weak self] in self?.poll() }
+        watcherDebounce = clock.after(1) { [weak self] in self?.poll(afterFolderChange: true) }
     }
 
     private func stopWatching() {
