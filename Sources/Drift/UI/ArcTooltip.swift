@@ -10,7 +10,8 @@ import SwiftUI
 final class ArcTooltipController {
     static let shared = ArcTooltipController()
 
-    static let idleDelay: TimeInterval = 1.6
+    /// How long the pointer rests before a tip shows (Arc 1.6 s felt sluggish; macOS is about 1 s).
+    static let idleDelay: TimeInterval = 0.9
     /// Moving onto another control this soon after a tip closed shows its tip right away.
     static let warmWindow: TimeInterval = 0.5
 
