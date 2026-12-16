@@ -3691,14 +3691,23 @@ final class DriftWindow: NSWindow {
             return
         }
         if !hide { for b in buttons where b.isHidden { b.alphaValue = 0; b.isHidden = false } }
-        // Same timing as the sidebar's slide (ShellView.animateSidebar).
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.085
-            for b in buttons { b.animator().alphaValue = hide ? 0 : 1 }
-        } completionHandler: { [weak self] in
+        // Hiding fades out at once, in the first part of the sidebar's slide. Showing waits until
+        // the sidebar has nearly arrived, so the lights never float over the page ahead of it.
+        let slide = SidebarMotion.duration
+        let delay = hide ? 0 : slide * 0.6
+        let fade = hide ? slide * 0.5 : slide * 0.5
+        let run = { [weak self] in
             guard let self, self.appliedTrafficLightsHidden == hide else { return }
-            for b in buttons { b.isHidden = hide; b.alphaValue = 1 }
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = fade
+                ctx.timingFunction = CAMediaTimingFunction(name: hide ? .easeIn : .easeOut)
+                for b in buttons { b.animator().alphaValue = hide ? 0 : 1 }
+            } completionHandler: { [weak self] in
+                guard let self, self.appliedTrafficLightsHidden == hide else { return }
+                for b in buttons { b.isHidden = hide; b.alphaValue = 1 }
+            }
         }
+        if delay > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: run) } else { run() }
     }
 
     override func layoutIfNeeded() {
