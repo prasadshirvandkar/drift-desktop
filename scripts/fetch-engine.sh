@@ -12,11 +12,11 @@ cd "$(dirname "$0")/.."
 
 ENGINE_VERSION="${ENGINE_VERSION:-159.0.8154.34}"
 # Bump the suffix (drift2, …) when the engine changes but Chromium's version does not.
-ENGINE_RELEASE="${ENGINE_RELEASE:-engine-${ENGINE_VERSION}-drift8}"
+ENGINE_RELEASE="${ENGINE_RELEASE:-engine-${ENGINE_VERSION}-drift9}"
 # Apple silicon only.
 ARCH=arm64
 # scripts/publish-engine.sh fills these in.
-ENGINE_SHA256_arm64="2410c9b9590cc6f2c747c5262fa9f67e0f170379f83310467677b2f19e952c6b"
+ENGINE_SHA256_arm64="b2f9e5ea9505a6859abc1ec4dc1f6517a579e41b18ec59fac9107def5bfc759c"
 ASSET="drift-engine-${ARCH}.tar.gz"
 ENGINE_ASSET_BASE="${ENGINE_ASSET_BASE:-https://github.com/prasadshirvandkar/drift-desktop/releases/download}"
 URL="${ENGINE_URL:-${ENGINE_ASSET_BASE}/${ENGINE_RELEASE}/${ASSET}}"
