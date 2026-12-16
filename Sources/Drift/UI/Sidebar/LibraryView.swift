@@ -1,4 +1,5 @@
 import AppKit
+import DriftCore
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -328,6 +329,15 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         case folder([String])
         /// A favorite or pinned tab; `detail` is what shows under its title.
         case bookmark(LibraryBookmarks.Bookmark, detail: String)
+
+        /// The row as ListRefresh names it: a header by its text, a download by its id. Other rows rebuild the list.
+        var refreshKey: String? {
+            switch self {
+            case .header(let label): return "h:" + label
+            case .download(let e): return "d:" + e.id
+            default: return nil
+            }
+        }
     }
 
     private let store: SidebarStore
@@ -491,12 +501,23 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
             empty.show(symbol: "archivebox", title: store.archive.isEmpty ? "Nothing here yet!" : "No matches",
                        detail: store.archive.isEmpty ? "Tabs you close end up here." : nil)
         }
+        let inPlace = ListRefresh.inPlace(old: rows.map(\.refreshKey), new: out.map(\.refreshKey))
         rows = out
         needsLayout = true
         empty.isHidden = !out.isEmpty
         scroll.isHidden = out.isEmpty
-        table.reloadData()
+        // A running download's progress keeps its rows: they show the new numbers in place, so the hovered row keeps its
+        // view and its tip (#1172, ported from Cra ba5aa97e9). A rebuild took every row out of the window.
+        if inPlace { refreshVisibleRows() } else { table.reloadData() }
         refresh()
+    }
+
+    private func refreshVisibleRows() {
+        let visible = table.rows(in: table.visibleRect)
+        for i in visible.location..<(visible.location + visible.length) where rows.indices.contains(i) {
+            guard case .download(let e) = rows[i], let v = table.view(atColumn: 0, row: i, makeIfNecessary: false) as? LibraryItemCell else { continue }
+            v.showDownload(e, colors: colors)
+        }
     }
 
     private func refresh() {
