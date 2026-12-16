@@ -1,0 +1,124 @@
+From 0d6fcb4760d46dc436893f8af6a2aab7f33fc514 Mon Sep 17 00:00:00 2001
+From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
+Date: Tue, 15 Dec 2026 19:57:58 -0800
+Subject: [PATCH 35/35] Drift: a page holding a WebSocket or WebTransport
+ connection is never frozen
+
+From Cra's page-live-connections.patch. Freezing a page fails its open
+WebSockets (DOMWebSocket enters the frozen state), so a chat or mail tab
+Drift froze in the background lost its connection. Chromium's freezer now
+leaves a page alone when a frame or dedicated worker of it ever opened a
+WebSocket or WebTransport connection (Blink's sticky back/forward cache
+features, which the browser has whether or not that cache is on).
+---
+ .../performance_manager/freezing/freezer.cc   |  7 ++++++
+ .../browser/web_contents/web_contents_impl.cc | 18 +++++++++++++++
+ content/public/browser/BUILD.gn               |  1 +
+ .../public/browser/drift_live_connection.h    | 22 +++++++++++++++++++
+ 4 files changed, 48 insertions(+)
+ create mode 100644 content/public/browser/drift_live_connection.h
+
+diff --git a/components/performance_manager/freezing/freezer.cc b/components/performance_manager/freezing/freezer.cc
+index 14d785b..75c8634 100644
+--- a/components/performance_manager/freezing/freezer.cc
++++ b/components/performance_manager/freezing/freezer.cc
+@@ -8,6 +8,7 @@
+ #include "base/memory/weak_ptr.h"
+ #include "base/task/task_traits.h"
+ #include "components/performance_manager/public/graph/page_node.h"
++#include "content/public/browser/drift_live_connection.h"
+ #include "content/public/browser/visibility.h"
+ #include "content/public/browser/web_contents.h"
+ 
+@@ -24,6 +25,12 @@ void Freezer::MaybeFreezePageNode(const PageNode* page_node) {
+     return;
+   }
+ 
++  // Drift: nor one holding a WebSocket or WebTransport connection, which the
++  // freeze would close (content::DriftPageHasOpenedLiveConnection).
++  if (content::DriftPageHasOpenedLiveConnection(contents.get())) {
++    return;
++  }
++
+   contents->SetPageFrozen(true);
+ }
+ 
+diff --git a/content/browser/web_contents/web_contents_impl.cc b/content/browser/web_contents/web_contents_impl.cc
+index 377574f..2b1d8cf 100644
+--- a/content/browser/web_contents/web_contents_impl.cc
++++ b/content/browser/web_contents/web_contents_impl.cc
+@@ -112,6 +112,7 @@
+ #include "content/browser/renderer_host/navigation_request.h"
+ #include "content/browser/renderer_host/page_impl.h"
+ #include "content/browser/renderer_host/render_frame_host_impl.h"
++#include "content/public/browser/drift_live_connection.h"
+ #include "content/browser/renderer_host/render_frame_host_manager.h"
+ #include "content/browser/renderer_host/render_frame_proxy_host.h"
+ #include "content/browser/renderer_host/render_process_host_impl.h"
+@@ -4466,6 +4467,23 @@ void WebContentsImpl::Stop() {
+   observers_.NotifyObservers(&WebContentsObserver::NavigationStopped);
+ }
+ 
++bool DriftPageHasOpenedLiveConnection(WebContents* contents) {
++  using Feature = blink::scheduler::WebSchedulerTrackedFeature;
++  bool found = false;
++  static_cast<WebContentsImpl*>(contents)
++      ->GetPrimaryMainFrame()
++      ->ForEachRenderFrameHostImpl([&found](RenderFrameHostImpl* rfh) {
++        const auto features = rfh->GetBackForwardCacheDisablingFeatures();
++        if (features.Has(Feature::kWebSocket) ||
++            features.Has(Feature::kWebSocketSticky) ||
++            features.Has(Feature::kWebTransport) ||
++            features.Has(Feature::kWebTransportSticky)) {
++          found = true;
++        }
++      });
++  return found;
++}
++
+ void WebContentsImpl::SetPageFrozen(bool frozen) {
+   TRACE_EVENT1("content", "WebContentsImpl::SetPageFrozen", "frozen", frozen);
+ 
+diff --git a/content/public/browser/BUILD.gn b/content/public/browser/BUILD.gn
+index 0851075..9fea957 100644
+--- a/content/public/browser/BUILD.gn
++++ b/content/public/browser/BUILD.gn
+@@ -126,6 +126,7 @@ source_set("browser_sources") {
+     "context_menu_params.h",
+     "cookie_access_details.cc",
+     "cookie_access_details.h",
++    "drift_live_connection.h",
+     "cookie_store_factory.h",
+     "cors_origin_pattern_setter.cc",
+     "cors_origin_pattern_setter.h",
+diff --git a/content/public/browser/drift_live_connection.h b/content/public/browser/drift_live_connection.h
+new file mode 100644
+index 0000000..9f727c5
+--- /dev/null
++++ b/content/public/browser/drift_live_connection.h
+@@ -0,0 +1,22 @@
++// Drift: a page's live connections, for Drift's tab freezing.
++
++#ifndef CONTENT_PUBLIC_BROWSER_DRIFT_LIVE_CONNECTION_H_
++#define CONTENT_PUBLIC_BROWSER_DRIFT_LIVE_CONNECTION_H_
++
++#include "content/common/content_export.h"
++
++namespace content {
++
++class WebContents;
++
++// Whether a frame of the page, or a dedicated worker of one, has opened a
++// WebSocket or WebTransport connection (Blink's sticky back/forward cache
++// features, reported whether or not the cache is on). Freezing a page fails its
++// open WebSockets (DOMWebSocket::ContextLifecycleStateChanged), so a chat or
++// mail page frozen in the background would lose its connection; Drift's freezing
++// leaves such a page running.
++CONTENT_EXPORT bool DriftPageHasOpenedLiveConnection(WebContents* contents);
++
++}  // namespace content
++
++#endif  // CONTENT_PUBLIC_BROWSER_DRIFT_LIVE_CONNECTION_H_
+-- 
+2.56.1
+

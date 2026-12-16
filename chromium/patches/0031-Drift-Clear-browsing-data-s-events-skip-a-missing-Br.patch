@@ -1,0 +1,35 @@
+From cc12f1916eb2b51f8902c45366f3092fd3ea47bf Mon Sep 17 00:00:00 2001
+From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
+Date: Tue, 15 Dec 2026 19:57:58 -0800
+Subject: [PATCH 31/35] Drift: Clear browsing data's events skip a missing
+ BrowserView
+
+From Cra's cra-browser-element-checks.patch. Drift's Browsers have no
+BrowserView (DriftBrowserWindow), so Settings' CHECK that one is a tracked
+element failed on Cancel or Delete data in Clear browsing data. The event
+only feeds Chrome's in-product help, which Drift doesn't show.
+---
+ .../webui/settings/settings_clear_browsing_data_handler.cc | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/chrome/browser/ui/webui/settings/settings_clear_browsing_data_handler.cc b/chrome/browser/ui/webui/settings/settings_clear_browsing_data_handler.cc
+index 3bb0056..8dada94 100644
+--- a/chrome/browser/ui/webui/settings/settings_clear_browsing_data_handler.cc
++++ b/chrome/browser/ui/webui/settings/settings_clear_browsing_data_handler.cc
+@@ -88,7 +88,12 @@ void NotifyBrowserViewCustomEvent(tabs::TabInterface* tab,
+   ui::TrackedElement* const browser_element =
+       ui::ElementTracker::GetElementTracker()->GetUniqueElement(
+           kBrowserViewElementId, context);
+-  CHECK(browser_element);
++  // Drift: a page in Drift's window belongs to a Browser whose own window is never seen, so its BrowserView
++  // isn't a tracked element while that window is out of sight. These events only feed Chrome's
++  // in-product help, which Drift doesn't show: skip them rather than crash (Cancel in Clear browsing data).
++  if (!browser_element) {
++    return;
++  }
+   ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(browser_element,
+                                                                 event_type);
+ }
+-- 
+2.56.1
+

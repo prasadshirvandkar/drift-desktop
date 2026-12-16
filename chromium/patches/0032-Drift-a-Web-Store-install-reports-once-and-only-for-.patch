@@ -1,0 +1,81 @@
+From 04b1c07a6f712b57117fe57127f3580599170065 Mon Sep 17 00:00:00 2001
+From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
+Date: Tue, 15 Dec 2026 19:57:58 -0800
+Subject: [PATCH 32/35] Drift: a Web Store install reports once, and only for
+ the store's own copy
+
+From Cra's webstore-installer-own-install.patch. WebstoreInstaller took
+any install of the extension's ID for its own, so a --load-extension copy
+loading or reloading during the store install reported success early, and
+the download step still queued then reported a failure on top
+(CHECK(failure_callback_)).
+---
+ extensions/browser/webstore_installer.cc | 24 ++++++++++++++++++++++++
+ 1 file changed, 24 insertions(+)
+
+diff --git a/extensions/browser/webstore_installer.cc b/extensions/browser/webstore_installer.cc
+index fd67930..e526046 100644
+--- a/extensions/browser/webstore_installer.cc
++++ b/extensions/browser/webstore_installer.cc
+@@ -56,6 +56,7 @@
+ #include "extensions/common/extension_urls.h"
+ #include "extensions/common/manifest_constants.h"
+ #include "extensions/common/manifest_handlers/shared_module_info.h"
++#include "extensions/common/mojom/manifest.mojom-shared.h"
+ #include "extensions/common/switches.h"
+ #include "extensions/strings/grit/extensions_strings.h"
+ #include "net/base/url_util.h"
+@@ -305,6 +306,14 @@ void WebstoreInstaller::OnExtensionInstalled(
+     bool is_update) {
+   CHECK(ExtensionsBrowserClient::Get()->IsSameContext(browser_context_,
+                                                       browser_context));
++  // Drift: only the store's own install (INTERNAL) is this installer's. A copy of
++  // the same extension loaded from a folder (--load-extension, or that copy
++  // reloading) is not: taking it for one reported success while the download
++  // was still under way, and the download's next step reported a failure on
++  // top (CHECK(failure_callback_), a crash Cra users reported).
++  if (extension->location() != mojom::ManifestLocation::kInternal) {
++    return;
++  }
+   if (pending_modules_.empty()) {
+     return;
+   }
+@@ -510,6 +519,12 @@ void WebstoreInstaller::StartDownload(const ExtensionId& extension_id,
+                                       const base::FilePath& file) {
+   DCHECK_CURRENTLY_ON(BrowserThread::UI);
+ 
++  // Drift: the install already ended (ReportSuccess or ReportFailure ran while
++  // the download path was being made): nothing left to download.
++  if (!success_callback_ && !failure_callback_) {
++    return;
++  }
++
+   if (file.empty()) {
+     ReportFailure(kDownloadDirectoryError, FAILURE_REASON_OTHER);
+     return;
+@@ -672,6 +687,11 @@ void WebstoreInstaller::StartCrxInstaller(const DownloadItem& download) {
+ 
+ void WebstoreInstaller::ReportFailure(const std::string& error,
+                                       FailureReason reason) {
++  // Drift: an install reports once; a late second report does nothing (it used
++  // to fail this CHECK and Release() a second time).
++  if (!success_callback_ && !failure_callback_) {
++    return;
++  }
+   CHECK(failure_callback_);
+   std::move(failure_callback_).Run(id_, error, reason);
+   success_callback_ = base::NullCallback();
+@@ -685,6 +705,10 @@ void WebstoreInstaller::ReportFailure(const std::string& error,
+ }
+ 
+ void WebstoreInstaller::ReportSuccess() {
++  // Drift: an install reports once (see ReportFailure).
++  if (!success_callback_ && !failure_callback_) {
++    return;
++  }
+   CHECK(success_callback_);
+   std::move(success_callback_).Run(id_);
+   failure_callback_ = base::NullCallback();
+-- 
+2.56.1
+

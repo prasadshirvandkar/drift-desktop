@@ -1,0 +1,66 @@
+From 0e406dc379e8994043ca1a54b596496e8ea34a76 Mon Sep 17 00:00:00 2001
+From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
+Date: Tue, 15 Dec 2026 19:57:58 -0800
+Subject: [PATCH 30/35] Drift: a file stream deleted with its file open takes
+ the guard off first
+
+From Cra's cra-file-stream-unguard-on-delete.patch. On a Mac,
+FileStream::Context guards its descriptor and only CloseFileImpl() takes
+the guard off. At quit the thread pool deletes the close task a released
+stream posted without running it, base::File then closed a descriptor
+still guarded, and macOS killed the app with EXC_GUARD.
+---
+ net/base/file_stream_context_posix.cc | 23 ++++++++++++++++++++++-
+ 1 file changed, 22 insertions(+), 1 deletion(-)
+
+diff --git a/net/base/file_stream_context_posix.cc b/net/base/file_stream_context_posix.cc
+index 4776672..64f28d7 100644
+--- a/net/base/file_stream_context_posix.cc
++++ b/net/base/file_stream_context_posix.cc
+@@ -7,6 +7,7 @@
+ #include <errno.h>
+ 
+ #include <optional>
++#include <tuple>
+ #include <utility>
+ 
+ #include "base/check.h"
+@@ -15,6 +16,7 @@
+ #include "base/functional/callback.h"
+ #include "base/functional/callback_helpers.h"
+ #include "base/location.h"
++#include "base/logging.h"
+ #include "base/numerics/safe_conversions.h"
+ #include "base/posix/eintr_wrapper.h"
+ #include "base/task/task_runner.h"
+@@ -46,7 +48,26 @@ FileStream::Context::Context(base::File file,
+ #endif
+ }
+ 
+-FileStream::Context::~Context() = default;
++FileStream::Context::~Context() {
++#if BUILDFLAG(IS_MAC)
++  // Drift (crash-quit-file-guard): CloseFileImpl() takes the guard off before it
++  // closes the file, but a Context can be deleted with its file still open: the
++  // close task CloseAndDelete() posts owns the Context, and a task the thread
++  // pool won't run any more (Sequence::Clear() at shutdown, or a post refused
++  // after it) is deleted without running. base::File then closed a descriptor
++  // this Context still guarded, and macOS killed Drift with EXC_GUARD at quit.
++  if (file_.IsValid()) {
++    guardid_t guardid = reinterpret_cast<guardid_t>(this);
++    if (change_fdguard_np(file_.GetPlatformFile(), &guardid,
++                          GUARD_CLOSE | GUARD_DUP, /*nguard=*/nullptr,
++                          /*nguardflags=*/0, /*fdflagsp=*/nullptr) != 0) {
++      // Still guarded by someone: closing it would be killed, so leave it.
++      PLOG(ERROR) << "FileStream: can't unguard its file";
++      std::ignore = file_.TakePlatformFile();
++    }
++  }
++#endif
++}
+ 
+ int FileStream::Context::Read(IOBuffer* in_buf,
+                               int buf_len,
+-- 
+2.56.1
+

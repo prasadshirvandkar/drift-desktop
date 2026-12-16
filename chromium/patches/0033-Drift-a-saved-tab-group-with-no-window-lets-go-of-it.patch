@@ -1,0 +1,38 @@
+From 20a5d77a79165e4cea8bc76f11ad3022ff78507b Mon Sep 17 00:00:00 2001
+From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
+Date: Tue, 15 Dec 2026 19:57:58 -0800
+Subject: [PATCH 33/35] Drift: a saved tab group with no window lets go of it
+
+From Cra's tab-group-sync-closed-window.patch. Connecting a restored tab
+group whose window is gone CHECKed in GetTabStripModelForLocalGroup; with
+no window there is no local group to connect.
+---
+ .../tab_group_sync_delegate_desktop.cc               | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_delegate_desktop.cc b/chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_delegate_desktop.cc
+index 01f90c8..33184bd 100644
+--- a/chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_delegate_desktop.cc
++++ b/chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_delegate_desktop.cc
+@@ -227,6 +227,18 @@ void TabGroupSyncDelegateDesktop::ConnectLocalTabGroup(
+     return;
+   }
+ 
++  // Drift: session restore asks to connect a restored window's groups before
++  // the service has loaded, and the service connects them once it has. Drift's
++  // windows aren't Chrome's, so by then no window may hold the group, and
++  // GetTabStripModelForLocalGroup CHECKed (Cra's crash reports, from the same
++  // engine layout). With no window there is no
++  // local group to connect: the saved group lets go of it, as when a group's
++  // window closes (SavedTabGroupModelListener).
++  if (!SavedTabGroupUtils::GetBrowserWithTabGroupId(group_id)) {
++    service_->RemoveLocalTabGroupMapping(group_id, ClosingSource::kUnknown);
++    return;
++  }
++
+   // Before tracking, the local group needs to close tabs if there are more tabs
+   // than in the saved group. This is needed because ConnectToLocalTabGroup()
+   // expects that there exists a corresponding saved tab for each local tab.
+-- 
+2.56.1
+

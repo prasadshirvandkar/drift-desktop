@@ -1,0 +1,42 @@
+From 96dd4e047e4d60f829f10fd898d987dbcab0a27e Mon Sep 17 00:00:00 2001
+From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
+Date: Tue, 15 Dec 2026 19:57:58 -0800
+Subject: [PATCH 34/35] Drift: FedCM's sign-in dialog hangs from the page when
+ no Widget owns its window
+
+Adapted from Cra's cra-fedcm-dialog.patch. FedCM's active-mode dialog was
+parented to the Widget of the page's top-level window; Drift's windows
+(and its Browsers' DriftBrowserWindow) have none, so it read through a
+null pointer. It hangs from the page's own view instead, as Drift's other
+web-modal dialogs do.
+---
+ .../webid/fedcm_account_selection_view_desktop.cc      | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/chrome/browser/ui/views/webid/fedcm_account_selection_view_desktop.cc b/chrome/browser/ui/views/webid/fedcm_account_selection_view_desktop.cc
+index 9f2b210..ed52482 100644
+--- a/chrome/browser/ui/views/webid/fedcm_account_selection_view_desktop.cc
++++ b/chrome/browser/ui/views/webid/fedcm_account_selection_view_desktop.cc
+@@ -1310,10 +1310,18 @@ std::unique_ptr<views::Widget> FedCmAccountSelectionView::CreateDialogWidget() {
+         web_contents()->GetTopLevelNativeWindow();
+     views::Widget* top_level_widget =
+         views::Widget::GetWidgetForNativeWindow(top_level_native_window);
++    // Drift: its pages sit in Drift's own windows, which no Widget owns, and
++    // so does its Browsers' window (DriftBrowserWindow). Parenting to the null
++    // Widget crashed (Cra's crash reports, cra-fedcm-dialog.patch). The dialog
++    // hangs from the page's own view instead, as Drift's other web-modal
++    // dialogs do (drift_modal_dialogs.mm).
++    gfx::NativeView parent = top_level_widget
++                                 ? top_level_widget->GetNativeView()
++                                 : web_contents()->GetNativeView();
+     dialog_widget = base::WrapUnique(views::DialogDelegate::CreateDialogWidget(
+         widget_delegate_.get()->AsDialogDelegate(),
+         /*context=*/gfx::NativeWindow(),
+-        /*parent=*/top_level_widget->GetNativeView()));
++        /*parent=*/parent));
+   }
+ 
+   extensions::SecurityDialogTracker::GetInstance()->AddSecurityDialog(
+-- 
+2.56.1
+

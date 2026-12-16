@@ -1,0 +1,94 @@
+From 554942bc1ba0fddfad024016dec7e7fad39ed094 Mon Sep 17 00:00:00 2001
+From: Prasad Shirvandkar <prasadshirvandkar@gmail.com>
+Date: Tue, 15 Dec 2026 19:57:57 -0800
+Subject: [PATCH 29/35] Drift: a dialog's DevTools close event no longer reads
+ a removed frame
+
+From Cra's cra-dialog-closed-frame-gone.patch. When a JavaScript dialog
+closed, WebContentsImpl::OnDialogClosed told the page's DevTools sessions
+by reading the frame that asked, which can be gone by then (an iframe its
+page removed while the alert was up): a null pointer. Drift turns on
+DevTools' Page domain for its document-start scripts, so no DevTools
+window is needed for it. The frame's DevTools token is kept from when the
+dialog opened.
+---
+ .../browser/web_contents/web_contents_impl.cc | 28 ++++++++++++-------
+ .../browser/web_contents/web_contents_impl.h  |  1 +
+ 2 files changed, 19 insertions(+), 10 deletions(-)
+
+diff --git a/content/browser/web_contents/web_contents_impl.cc b/content/browser/web_contents/web_contents_impl.cc
+index 861b89b..377574f 100644
+--- a/content/browser/web_contents/web_contents_impl.cc
++++ b/content/browser/web_contents/web_contents_impl.cc
+@@ -9801,7 +9801,8 @@ void WebContentsImpl::RunJavaScriptDialog(
+   auto callback = base::BindOnce(
+       &WebContentsImpl::OnDialogClosed, weak_factory_.GetWeakPtr(),
+       render_frame_host->GetProcess()->GetDeprecatedID(),
+-      render_frame_host->GetRoutingID(), std::move(response_callback),
++      render_frame_host->GetRoutingID(),
++      render_frame_host->devtools_frame_token(), std::move(response_callback),
+       std::move(*blocker));
+ 
+   std::vector<protocol::PageHandler*> page_handlers =
+@@ -9938,7 +9939,8 @@ void WebContentsImpl::RunBeforeUnloadConfirm(
+   auto callback = base::BindOnce(
+       &WebContentsImpl::OnDialogClosed, weak_factory_.GetWeakPtr(),
+       render_frame_host->GetProcess()->GetDeprecatedID(),
+-      render_frame_host->GetRoutingID(), std::move(response_callback),
++      render_frame_host->GetRoutingID(),
++      render_frame_host->devtools_frame_token(), std::move(response_callback),
+       std::move(*blocker));
+ 
+   std::vector<protocol::PageHandler*> page_handlers =
+@@ -11891,13 +11893,15 @@ int WebContentsImpl::GetNextDownloadId() {
+   return ++next_image_download_id;
+ }
+ 
+-void WebContentsImpl::OnDialogClosed(int render_process_id,
+-                                     int render_frame_id,
+-                                     JavaScriptDialogCallback response_callback,
+-                                     base::ScopedClosureRunner fullscreen_block,
+-                                     bool dialog_was_suppressed,
+-                                     bool success,
+-                                     const std::u16string& user_input) {
++void WebContentsImpl::OnDialogClosed(
++    int render_process_id,
++    int render_frame_id,
++    const base::UnguessableToken& devtools_frame_token,
++    JavaScriptDialogCallback response_callback,
++    base::ScopedClosureRunner fullscreen_block,
++    bool dialog_was_suppressed,
++    bool success,
++    const std::u16string& user_input) {
+   RenderFrameHostImpl* rfh =
+       RenderFrameHostImpl::FromID(render_process_id, render_frame_id);
+   // The user confirms and closes a dialog even after the page has navigated
+@@ -11929,8 +11933,12 @@ void WebContentsImpl::OnDialogClosed(int render_process_id,
+ 
+   std::vector<protocol::PageHandler*> page_handlers =
+       protocol::PageHandler::EnabledForWebContents(this);
++  // Drift: the frame that asked can be gone by now (an iframe its parent removed
++  // while the dialog was up), so DevTools gets the token kept when the dialog
++  // opened instead of reading it from `rfh`, which is null then
++  // (crash-dialog-closed-frame-gone).
+   for (auto* handler : page_handlers) {
+-    handler->DidCloseJavaScriptDialog(rfh->devtools_frame_token(), success,
++    handler->DidCloseJavaScriptDialog(devtools_frame_token, success,
+                                       user_input);
+   }
+ 
+diff --git a/content/browser/web_contents/web_contents_impl.h b/content/browser/web_contents/web_contents_impl.h
+index 31c5a06..23a47e3 100644
+--- a/content/browser/web_contents/web_contents_impl.h
++++ b/content/browser/web_contents/web_contents_impl.h
+@@ -2045,6 +2045,7 @@ class CONTENT_EXPORT WebContentsImpl
+   // possible for the RenderFrameHost to be deleted by the time this is called.
+   void OnDialogClosed(int render_process_id,
+                       int render_frame_id,
++                      const base::UnguessableToken& devtools_frame_token,
+                       JavaScriptDialogCallback response_callback,
+                       base::ScopedClosureRunner fullscreen_block,
+                       bool dialog_was_suppressed,
+-- 
+2.56.1
+
