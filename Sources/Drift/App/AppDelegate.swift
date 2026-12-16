@@ -54,7 +54,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         .flatMap { NSAppearance(named: $0) }
 
     /// Before any window attaches a child (crash-child-window-attach-exception).
-    func applicationWillFinishLaunching(_ notification: Notification) { ChildWindowAttachGuard.install() }
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        ChildWindowAttachGuard.install()
+        FloatingSidebarController.panelGoesAway = { FolderPreviewController.shared.hostGoesAway($0) }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) { bootstrapIfNeeded() }
 

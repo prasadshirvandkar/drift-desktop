@@ -41,6 +41,9 @@ final class FloatingSidebarController {
     /// Where the pointer rested when the sidebar went away without it moving (#635): the strip brings
     /// nothing out until the pointer moves from there (FloatingSidebarStillPointer).
     private(set) var stillPointer: CGPoint?
+    /// The panel is leaving the screen: a folder's preview hanging from it goes too (#1527). The app sets it,
+    /// so the floating-sidebar harness builds without the folder preview.
+    static var panelGoesAway: (NSWindow?) -> Void = { _ in }
     /// The pointer's way out past the window's left edge, and its wait there (#350).
     private var offEdge = FloatingSidebarOffEdge()
     /// The clock the wait runs on; the tests stand one in.
@@ -720,7 +723,7 @@ final class FloatingSidebarController {
             guard let self, self.transitionGeneration == generation, !self.isShown else { return }
             for l in [self.slider.layer, self.shadowView.layer] { l?.removeAnimation(forKey: Self.slideKey) }
             // A folder's preview hanging from it goes with it, not back with the next reveal (#1527).
-            FolderPreviewController.shared.hostGoesAway(self.panel)
+            Self.panelGoesAway(self.panel)
             self.detachPanels()
             self.reattach(floating: false)
         }
