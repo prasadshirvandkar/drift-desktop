@@ -1,4 +1,5 @@
 import AppKit
+import DriftCore
 import SwiftUI
 
 /// Arc's hover tips for small controls (ArcTooltip, PresentationBehavior.onMouseIdle).
@@ -74,12 +75,29 @@ final class ArcTooltipController {
         // On mouse idle: every move restarts the wait.
         pendingFor = view
         timer?.invalidate()
+        let activeWhenWaitBegan = NSApp.isActive
         timer = Timer.scheduledTimer(withTimeInterval: view.idleDelay, repeats: false) { [weak self, weak view] _ in
             Task { @MainActor in
                 guard let self, let view, self.pendingFor === view, !self.paused else { return }
+                // Checked again as the wait ends, as Arc does: the pointer left the control without an exit, another
+                // app's window came over it (a capture tool's), or Drift lost the focus.
+                let mouse = NSEvent.mouseLocation
+                guard TooltipGate.mayShow(pointerOnControl: view.screenFrame.contains(mouse),
+                                          ownWindowFrontmost: Self.driftWindowFrontmost(at: mouse),
+                                          activeWhenWaitBegan: activeWhenWaitBegan, activeNow: NSApp.isActive) else {
+                    self.pendingFor = nil
+                    return
+                }
                 self.show(for: view)
             }
         }
+    }
+
+    /// Whether the frontmost window under a screen point is one of Drift's, not another app's. With none found there
+    /// is nothing over Drift's.
+    static func driftWindowFrontmost(at mouse: NSPoint) -> Bool {
+        let number = NSWindow.windowNumber(at: mouse, belowWindowWithWindowNumber: 0)
+        return number <= 0 || NSApp.window(withWindowNumber: number) != nil
     }
 
     func mouseExited(_ view: any ArcTooltipTarget) {
