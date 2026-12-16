@@ -44,8 +44,9 @@ public enum SidebarMoreMenu {
     public static let rowHeight: Double = 40
     /// Padding around the rows; also the highlight's inset from the panel's sides.
     public static let inset: Double = 8
-    public static let cornerRadius: Double = 12
     public static let highlightRadius: Double = 8
+    /// Concentric with the highlight: its radius plus the inset, so the corners run parallel.
+    public static let cornerRadius: Double = highlightRadius + inset
     public static let arrowHeight: Double = 6
     public static let arrowWidth: Double = 12
     /// The arrow's tip sits this far under the button's bottom edge.

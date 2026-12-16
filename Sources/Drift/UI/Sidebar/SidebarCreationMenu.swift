@@ -294,7 +294,7 @@ final class SidebarCreationMenuView: NSView {
 
     /// The card and its tail, in this view's flipped coordinates.
     private var shape: NSBezierPath {
-        let path = NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: bounds.width, height: cardHeight), xRadius: 12, yRadius: 12)
+        let path = NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: bounds.width, height: cardHeight), xRadius: 15, yRadius: 15) // concentric: row radius 7 + inset 8
         let arrow = NSBezierPath()
         arrow.move(to: NSPoint(x: arrowX - 6, y: cardHeight - 1))
         arrow.line(to: NSPoint(x: arrowX, y: cardHeight + 6))
