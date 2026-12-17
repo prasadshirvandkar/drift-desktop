@@ -699,6 +699,15 @@ final class ToolbarGlyphButton: NSView {
         self.hover = hover
         if shown == nil || shown!.0 != symbol || shown!.1 !== image || shown!.2 != iconSize || shown!.3 != tint || shown!.4 != enabled {
             let was = shown?.0
+            // Back/forward turning on or off as a page loads eases between full and dimmed ink.
+            if let prev = shown, prev.4 != enabled, prev.0 == symbol, prev.1 === image, window != nil, !Motion.reduced {
+                imageView.wantsLayer = true
+                let t = CATransition()
+                t.type = .fade
+                t.duration = Motion.quick
+                t.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                imageView.layer?.add(t, forKey: "enabled")
+            }
             shown = (symbol, image, iconSize, tint, enabled)
             if let symbol {
                 imageView.imageScaling = .scaleNone
