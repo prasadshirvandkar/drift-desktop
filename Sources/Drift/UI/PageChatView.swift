@@ -1,4 +1,5 @@
 import AppKit
+import DriftCore
 
 /// The page a question was asked about, as its chip showed it.
 struct PageChatAttachment {
@@ -370,7 +371,20 @@ final class PageChatView: NSView, NSTextViewDelegate {
             .withSymbolConfiguration(.init(pointSize: busy ? 10 : 13, weight: .bold))
         sendButton.toolTip = busy ? "Stop" : "Send"
         let on = busy || hasText
-        sendButton.layer?.backgroundColor = (on ? NSColor.controlAccentColor : NSColor(white: dark ? 1 : 0, alpha: 0.12)).cgColor
+        // The fill eases between idle and ready, so typing the first character doesn't snap it to accent.
+        let fill = (on ? NSColor.controlAccentColor : NSColor(white: dark ? 1 : 0, alpha: 0.12)).cgColor
+        if let layer = sendButton.layer, layer.backgroundColor != fill {
+            let d = window == nil ? 0 : Motion.duration(Motion.fade)
+            if d > 0 {
+                let a = CABasicAnimation(keyPath: "backgroundColor")
+                a.fromValue = layer.presentation()?.backgroundColor ?? layer.backgroundColor
+                a.toValue = fill
+                a.duration = d
+                a.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                layer.add(a, forKey: "fill")
+            }
+            layer.backgroundColor = fill
+        }
         sendButton.isEnabled = on
         placeholder.isHidden = !field.string.isEmpty
         for b in chips { b.isEnabled = !busy && !shownCompact }
