@@ -1041,7 +1041,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
     /// offset on the title's layer that settles to zero, so a relayout mid-way can't fight it.
     private func slideSubtitle(appearing: Bool, titleFrom old: CGPoint?, leavingText: String) {
         layoutSubtreeIfNeeded()
-        let duration = 0.16
+        let duration = Motion.fade
         guard window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
               let layer = titleLabel.layer, let old else { return }
         let move = CABasicAnimation(keyPath: "position")
@@ -2514,7 +2514,7 @@ final class TidyButton: NSView {
             let settle = CABasicAnimation(keyPath: "transform.rotation.z")
             settle.fromValue = now
             settle.toValue = 0
-            settle.duration = 0.25
+            settle.duration = Motion.duration(Motion.gentle)
             settle.timingFunction = CAMediaTimingFunction(name: .easeOut)
             broom.add(settle, forKey: "settle")
         }
