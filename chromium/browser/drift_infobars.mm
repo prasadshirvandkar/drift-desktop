@@ -9,6 +9,8 @@
 
 #include <algorithm>
 #include <utility>
+
+#import <QuartzCore/QuartzCore.h>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
@@ -132,19 +134,59 @@ class Bars : public PageInfoBars, public infobars::InfoBarManager::Observer {
   }
 
   void Rebuild() {
+    std::vector<infobars::InfoBar*> shown = Shown();
+    // A bar that goes fades out where it was, over the page (Drift's Motion.quick); one that
+    // comes fades in with a 6 pt slide down (Motion.fade). Bars already up stay still. The ghost
+    // of a gone bar is its own view, so a rebuild during a fade leaves nothing half-done.
+    BOOL animate = !NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion && container_.window != nil;
+    for (const auto& [bar, view] : drawn_) {
+      if (std::find(shown.begin(), shown.end(), bar) != shown.end() || !animate) {
+        continue;
+      }
+      NSView* ghost = view;
+      NSRect frame = [container_ convertRect:ghost.frame fromView:column_];
+      [ghost removeFromSuperview];
+      ghost.frame = frame;
+      ghost.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
+      [container_ addSubview:ghost positioned:NSWindowAbove relativeTo:nil];
+      [NSAnimationContext
+          runAnimationGroup:^(NSAnimationContext* ctx) {
+            ctx.duration = 0.12;
+            ctx.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseIn];
+            ghost.animator.alphaValue = 0;
+          }
+          completionHandler:^{
+            [ghost removeFromSuperview];
+          }];
+    }
     for (NSView* v in [column_.subviews copy]) {
       [v removeFromSuperview];
     }
-    std::vector<infobars::InfoBar*> shown = Shown();
+    std::vector<std::pair<infobars::InfoBar*, NSView*>> previous = std::move(drawn_);
+    drawn_.clear();
     CGFloat width = container_.bounds.size.width;
     CGFloat height = kBarHeight * shown.size();
     Place(height);
     CGFloat y = height;
     for (infobars::InfoBar* bar : shown) {
       y -= kBarHeight;
+      bool isNew = std::none_of(previous.begin(), previous.end(), [&](const auto& p) { return p.first == bar; });
       NSView* view = MakeBar(bar, width);
-      view.frame = NSMakeRect(0, y, width, kBarHeight);
+      NSRect frame = NSMakeRect(0, y, width, kBarHeight);
       [column_ addSubview:view];
+      drawn_.emplace_back(bar, view);
+      if (isNew && animate) {
+        view.alphaValue = 0;
+        view.frame = NSOffsetRect(frame, 0, 6);
+        [NSAnimationContext runAnimationGroup:^(NSAnimationContext* ctx) {
+          ctx.duration = 0.16;
+          ctx.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+          view.animator.alphaValue = 1;
+          view.animator.frame = frame;
+        }];
+      } else {
+        view.frame = frame;
+      }
     }
   }
 
@@ -257,6 +299,8 @@ class Bars : public PageInfoBars, public infobars::InfoBarManager::Observer {
   NSView* __strong container_;
   NSView* __strong page_;
   DriftInfoBarsView* __strong column_;
+  // The bars on screen, each with its view, so a rebuild knows which came and which went.
+  std::vector<std::pair<infobars::InfoBar*, NSView*>> drawn_;
   raw_ptr<infobars::ContentInfoBarManager> manager_ = nullptr;
 };
 
