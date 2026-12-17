@@ -60,6 +60,7 @@ final class DownloadsTrayView: NSView {
             rows.append(r)
             addSubview(r)
         }
+        if rows.count > entries.count, shownOpen { crossFadeFromSnapshot() }
         while rows.count > entries.count { rows.removeLast().removeFromSuperview() }
         for (r, e) in zip(rows, entries) { r.show(e) }
         refreshAges()
@@ -74,6 +75,39 @@ final class DownloadsTrayView: NSView {
             ticker = nil
         }
         needsLayout = true
+    }
+
+    /// A row leaving the open list (Hide, Move to Trash): rows are reused by position, so the
+    /// list as it was is laid over the new one and fades away, and the removed row dissolves.
+    private func crossFadeFromSnapshot() {
+        let scale = window?.backingScaleFactor ?? 2
+        // Rendered from the layer tree: the thumbnails are layer contents, not drawn.
+        guard window != nil, !Motion.reduced, let layer, bounds.width > 0, bounds.height > 0,
+              let ctx = CGContext(data: nil, width: Int(bounds.width * scale), height: Int(bounds.height * scale), bitsPerComponent: 8,
+                                  bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+        ctx.scaleBy(x: scale, y: scale)
+        layer.render(in: ctx)
+        guard let image = ctx.makeImage() else { return }
+        let shot = CALayer()
+        shot.frame = layer.bounds
+        shot.contents = image
+        shot.contentsScale = scale
+        shot.contentsGravity = .resize
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.addSublayer(shot)
+        shot.opacity = 0
+        CATransaction.commit()
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 1
+        fade.toValue = 0
+        fade.duration = Motion.fade
+        fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { shot.removeFromSuperlayer() }
+        shot.add(fade, forKey: "out")
+        CATransaction.commit()
     }
 
     private func refreshAges() {

@@ -173,6 +173,16 @@ final class SpacePagerView: NSView {
         pendingVelocity = 0
         place(index: index, offset: x)
         ownSettle = ui.beginSpaceSettle()
+        // Reduce Motion: no slide across; the new Space cross-fades in place.
+        if Motion.reduced {
+            wantsLayer = true
+            let t = CATransition()
+            t.type = .fade
+            t.duration = Motion.fade
+            layer?.add(t, forKey: "spaceFade")
+            finishSpring()
+            return
+        }
         // The display link only ticks while the window shows on a screen: a covered one lands at once.
         guard let window, window.occlusionState.contains(.visible) else { finishSpring(); return }
         if link == nil {
