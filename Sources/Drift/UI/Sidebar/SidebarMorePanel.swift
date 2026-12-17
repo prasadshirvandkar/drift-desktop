@@ -50,7 +50,13 @@ final class SidebarMorePanel: NSPanel {
     func show(under button: NSRect, in parent: NSWindow) {
         anchor = button
         let tipY = button.minY - SidebarMoreMenu.arrowGap
-        setFrameOrigin(NSPoint(x: (button.midX - frame.width / 2).rounded(), y: tipY - frame.height))
+        var x = (button.midX - frame.width / 2).rounded()
+        // Kept on the screen, its arrow moved along to still point at the button.
+        if let vf = parent.screen?.visibleFrame { x = min(max(x, vf.minX + 4), vf.maxX - frame.width - 4) }
+        let tip = button.midX - x
+        (contentView as? SidebarMoreMenuView)?.arrowX = abs(tip - frame.width / 2) < 0.5 ? nil
+            : min(max(tip, SidebarMoreMenu.cornerRadius + 10), frame.width - SidebarMoreMenu.cornerRadius - 10)
+        setFrameOrigin(NSPoint(x: x, y: tipY - frame.height))
         parent.addChildWindow(self, ordered: .above)
         orderFront(nil)
         // Eases in and out (Motion.fade / Motion.quick) instead of cutting; at once under Reduce Motion.
@@ -100,6 +106,9 @@ private final class SidebarMoreMenuView: NSView {
     private let items: [SidebarMorePanel.Item]
     private let fill: NSColor
     private let highlight: NSColor
+    /// Where the arrow's tip sits (from the left); the centre unless the panel was pushed along
+    /// to stay on screen.
+    var arrowX: CGFloat? { didSet { needsDisplay = true } }
     private var hovered: Int? { didSet { if hovered != oldValue { needsDisplay = true } } }
 
     private static let titleFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
@@ -145,7 +154,7 @@ private final class SidebarMoreMenuView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let m = SidebarMoreMenu.self
-        let w = bounds.width, mid = w / 2
+        let w = bounds.width, mid = arrowX ?? w / 2
         let body = NSBezierPath(roundedRect: NSRect(x: 0, y: m.arrowHeight, width: w, height: bounds.height - m.arrowHeight),
                                 xRadius: m.cornerRadius, yRadius: m.cornerRadius)
         let arrow = NSBezierPath()
