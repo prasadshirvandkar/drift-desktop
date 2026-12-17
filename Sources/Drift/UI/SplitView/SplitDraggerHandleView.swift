@@ -85,10 +85,10 @@ final class SplitDraggerHandleView: NSView {
     private func refreshPill() {
         let visible = dragging
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = Style.fade
+            ctx.duration = Motion.duration(Style.fade)
             pill.animator().alphaValue = visible ? 1 : 0
         }
-        pill.layer?.backgroundColor = (dragging ? Style.pillHighlightColor : Style.pillColor).cgColor
+        pill.layer?.setFill(dragging ? Style.pillHighlightColor : Style.pillColor)
     }
 
     override func mouseDown(with event: NSEvent) {

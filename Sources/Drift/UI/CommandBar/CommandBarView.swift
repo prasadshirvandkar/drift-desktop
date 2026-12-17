@@ -35,6 +35,12 @@ final class CommandBarView: NSView {
     private let keycapLabel = NSTextField.sidebarLabel(size: 13, weight: .semibold)
     private let divider = NSView()
     private var rows: [CommandBarRowView] = []
+    /// One highlight under the rows that glides to the selected one, rather than each row
+    /// switching its own fill.
+    private let selection = NSView()
+    private var selectedRow: Int?
+    private var placedRow: Int?
+    private var placedTarget = NSRect.zero
     private var syncQueued = false
     private var attached = false
     /// The card ⌥⌘N opens (#337): the bar is the whole Little Window, with a ✕ at the field's end.
@@ -92,6 +98,11 @@ final class CommandBarView: NSView {
         keycapLabel.stringValue = "Tab"
         keycap.addSubview(keycapLabel)
         for v in [material, tint, leadingIcon, text.field, info, closeTile, pill, hint, keycap, divider, notice] as [NSView] { addSubview(v) }
+        selection.wantsLayer = true
+        selection.layer?.cornerRadius = CommandBarView.rowCorner
+        selection.layer?.cornerCurve = .continuous
+        selection.isHidden = true
+        addSubview(selection, positioned: .below, relativeTo: divider)
         layer?.addSublayer(border)
         border.zPosition = 10
         sync()
@@ -331,6 +342,8 @@ final class CommandBarView: NSView {
                    otherSpace: s.spaceID.flatMap { $0 != c.focusedSpaceID && s.tabID != nil ? c.spaceName($0) : nil },
                    dark: dark)
         }
+        selectedRow = items.indices.contains(c.selectedIndex) ? c.selectedIndex : nil
+        selection.layer?.setFill(glassOn ? highlight.withAlphaComponent(0.82) : highlight)
         needsLayout = true
     }
 
@@ -399,9 +412,31 @@ final class CommandBarView: NSView {
             r.frame = NSRect(x: 10, y: y, width: b.width - 20, height: Self.rowHeight)
             y += Self.rowHeight + 4
         }
+        placeSelection()
         // Arc: 60 pt at the bottom, edge to edge under the outline, in the last row's place.
         let nh = CGFloat(SearchSuggestionsNotice.bannerHeight)
         notice.frame = NSRect(x: 0, y: b.height - nh, width: b.width, height: nh)
+    }
+
+    private func placeSelection() {
+        guard let i = selectedRow, rows.indices.contains(i), !rows[i].isHidden else {
+            selection.isHidden = true
+            placedRow = nil
+            return
+        }
+        let target = rows[i].frame
+        // Same row, same place: leave a glide in flight alone.
+        if placedRow == i, !selection.isHidden, placedTarget == target { return }
+        placedTarget = target
+        let glide = !selection.isHidden && placedRow != nil && placedRow != i && window != nil
+        selection.isHidden = false
+        placedRow = i
+        guard glide, selection.frame != target else { selection.frame = target; return }
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = Motion.duration(Motion.quick)
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            selection.animator().frame = target
+        }
     }
 
     // MARK: Entering a scope (Arc's CommandBarContainer, 1.171)
@@ -597,7 +632,7 @@ final class CommandBarRowView: NSView {
         if let o = shown, o.0 == s, o.1 === image, o.2 == selected, o.3 == highlight, o.4 == otherSpace, o.5 == dark, shownTyped == typed { return }
         shownTyped = typed
         shown = (s, image, selected, highlight, otherSpace, dark)
-        layer?.backgroundColor = (selected ? highlight : .clear).cgColor
+        // The bar's shared highlight (CommandBarView.selection) draws the selected row's fill.
         // Selection changes all foregrounds too, including when reusable rows keep their content.
         // Arc 1.172.1 live (dark): titles (214,214,214), "Switch to Tab" and URLs (117,117,117), white when selected.
         let ink: NSColor = selected ? .white : (dark ? NSColor(white: 0.84, alpha: 1) : NSColor.black.withAlphaComponent(0.85))

@@ -417,7 +417,17 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         window.styleMask.insert(.resizable)
         window.minSize = LittleMetrics.minSize
         let screen = window.screen ?? placementScreen
-        window.setFrame(LittleCard.expanded(from: window.frame, to: openSize, in: screen.visibleFrame), display: true)
+        let expanded = LittleCard.expanded(from: window.frame, to: openSize, in: screen.visibleFrame)
+        if Motion.reduced {
+            window.setFrame(expanded, display: true)
+        } else {
+            // The card grows into the window rather than jumping (Motion.standard, ease-in-out).
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = Motion.standard
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                window.animator().setFrame(expanded, display: true)
+            }
+        }
         for w in pageWindows {
             w.ignoresMouseEvents = false
             w.contentView?.isHidden = false

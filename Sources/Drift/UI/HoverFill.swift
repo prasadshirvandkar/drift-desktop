@@ -59,3 +59,20 @@ extension NSView {
         }
     }
 }
+
+extension NSView {
+    /// Grows from `from` to full size about the centre as it appears (nothing under Reduce Motion).
+    func popIn(from scale: CGFloat = 0.96, duration: TimeInterval = Motion.fade) {
+        guard !Motion.reduced else { return }
+        wantsLayer = true
+        guard let layer else { return }
+        let b = layer.bounds
+        let dx = (0.5 - layer.anchorPoint.x) * b.width, dy = (0.5 - layer.anchorPoint.y) * b.height
+        let a = CABasicAnimation(keyPath: "transform")
+        a.fromValue = CATransform3DTranslate(CATransform3DScale(CATransform3DMakeTranslation(dx, dy, 0), scale, scale, 1), -dx, -dy, 0)
+        a.toValue = CATransform3DIdentity
+        a.duration = duration
+        a.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        layer.add(a, forKey: "popIn")
+    }
+}

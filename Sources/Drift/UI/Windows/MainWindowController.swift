@@ -2898,7 +2898,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         if tabSwitcherPanel.parent !== window { window.addChildWindow(tabSwitcherPanel, ordered: .above) }
         let wasShown = tabSwitcherPanel.isVisible && tabSwitcherPanel.alphaValue >= 1
         tabSwitcherPanel.orderFront(nil)
-        if !wasShown { tabSwitcherPanel.fadeIn(duration: Motion.quick) }
+        if !wasShown {
+            tabSwitcherPanel.fadeIn(duration: Motion.quick)
+            tabSwitcherPanel.contentView?.popIn()
+        }
     }
 
     private func hideTabSwitcherPanel() {

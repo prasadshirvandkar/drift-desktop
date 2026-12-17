@@ -106,7 +106,7 @@ final class LoadingIndicatorView: NSView {
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = opacity
         fade.toValue = 1
-        fade.duration = 0.15
+        fade.duration = Motion.fade
         track.add(fade, forKey: "fade")
         let g = generation
         DispatchQueue.main.asyncAfter(deadline: .now() + LoadingIndicator.expandDuration) { [weak self] in
@@ -142,7 +142,7 @@ final class LoadingIndicatorView: NSView {
             let fade = CABasicAnimation(keyPath: "opacity")
             fade.fromValue = 0
             fade.toValue = 1
-            fade.duration = 0.15
+            fade.duration = Motion.fade
             track.add(fade, forKey: "fade")
         }
     }
@@ -157,7 +157,7 @@ final class LoadingIndicatorView: NSView {
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = old == .waiting ? opacity : 1
         fade.toValue = 0
-        fade.duration = old == .waiting ? 0.2 : LoadingIndicator.finishDuration
+        fade.duration = old == .waiting ? Motion.standard : LoadingIndicator.finishDuration
         fade.timingFunction = CAMediaTimingFunction(name: .easeIn)
         track.add(fade, forKey: "fade")
         guard old == .loading else { return }

@@ -160,16 +160,28 @@ private final class TabSwitcherCardView: NSView {
 
     required init?(coder: NSCoder) { fatalError() }
 
+    private var shownSnapshot: NSImage?
+
     func show(_ item: TabSwitcher.Item, icon: NSImage?, flip: Bool, selected: Bool, highlight: NSColor, dark: Bool) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        layer?.backgroundColor = selected ? highlight.cgColor : nil
+        // The highlight cross-fades from card to card as the selection moves (Motion.quick).
+        layer?.setFill(selected ? highlight : .clear, animated: window != nil)
         lift.shadowOpacity = dark ? 0.4 : 0.15
         if let image = item.snapshot {
+            // A snapshot arriving while the panel is up dissolves in over the empty card.
+            if image !== shownSnapshot, shownSnapshot == nil, window != nil, !Motion.reduced {
+                let t = CATransition()
+                t.type = .fade
+                t.duration = Motion.fade
+                thumb.add(t, forKey: "snapshot")
+            }
+            shownSnapshot = image
             thumb.contents = image.layerContents(forContentsScale: window?.backingScaleFactor ?? 2)
             thumb.backgroundColor = nil
         } else {
             // A tab never seen since launch: Arc shows an empty #1C1C1C card.
+            shownSnapshot = nil
             thumb.contents = nil
             thumb.backgroundColor = (dark ? NSColor(white: 28 / 255, alpha: 1) : NSColor(white: 0.9, alpha: 1)).cgColor
         }
