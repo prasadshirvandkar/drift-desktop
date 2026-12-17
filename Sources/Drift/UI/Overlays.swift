@@ -1,4 +1,5 @@
 import AppKit
+import DriftCore
 import Observation
 
 /// Overlay state shown on top of the web content: link status, find bar.
@@ -41,6 +42,7 @@ final class StatusBubbleView: NSView {
         // SwiftUI's .thinMaterial is lighter than any AppKit material: the popover material at
         // about four fifths matches it over Drift's pages; the text stays on top at full strength.
         bubble.alphaValue = 0.81
+        alphaValue = 0
         addSubview(bubble)
         addSubview(label)
         observe()
@@ -54,10 +56,19 @@ final class StatusBubbleView: NSView {
         let text = withObservationTracking { overlay.status } onChange: { [weak self] in
             Task { @MainActor in self?.observe() }
         }
-        label.stringValue = text
-        bubble.isHidden = text.isEmpty
-        label.isHidden = text.isEmpty
-        needsLayout = true
+        // Fades rather than blinking; on the way out the last link stays until it is gone, and
+        // the pointer crossing link to link keeps the bubble up with no flicker.
+        if !text.isEmpty { label.stringValue = text; needsLayout = true }
+        let shown: CGFloat = text.isEmpty ? 0 : 1
+        if window == nil || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            alphaValue = shown
+            return
+        }
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = text.isEmpty ? Motion.quick : Motion.fade
+            ctx.timingFunction = CAMediaTimingFunction(name: text.isEmpty ? .easeIn : .easeOut)
+            animator().alphaValue = shown
+        }
     }
 
     override func layout() {
@@ -139,7 +150,8 @@ final class FindBarView: NSView, NSTextFieldDelegate {
         } onChange: { [weak self] in
             Task { @MainActor in self?.observe() }
         }
-        for v in subviews where v !== askCard { v.isHidden = !visible }
+        // Hidden, the panel fades out with its contents still drawn: only showing changes them.
+        if visible { for v in subviews where v !== askCard { v.isHidden = false } }
         field.placeholderString = canAsk ? "Find, or ask about this page" : "Find in page"
         // The glyph turns into sparkles when Return will ask.
         let asks = canAsk && AskOnPage.looksLikeQuestion(query)
@@ -149,7 +161,7 @@ final class FindBarView: NSView, NSTextFieldDelegate {
             glyph.contentTintColor = asks ? .controlAccentColor : .secondaryLabelColor
             glyph.toolTip = asks ? "Return asks about this page" : nil
         }
-        askCard.isHidden = !visible || ask == nil
+        if visible || ask == nil { askCard.isHidden = ask == nil }
         if let ask { askCard.update(ask) }
         reportSize()
         if field.stringValue != query { field.stringValue = query }
@@ -158,8 +170,8 @@ final class FindBarView: NSView, NSTextFieldDelegate {
         lastQuery = query
         if let matches, !query.isEmpty {
             count.stringValue = "\(matches == 0 ? 0 : active)/\(matches)"
-            count.isHidden = !visible
-        } else {
+            if visible { count.isHidden = false }
+        } else if visible {
             count.stringValue = ""
             count.isHidden = true
         }

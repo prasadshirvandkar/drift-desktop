@@ -1,4 +1,5 @@
 import AppKit
+import DriftCore
 import DriftCEF
 import QuickLookThumbnailing
 import SwiftUI
@@ -3193,7 +3194,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         shell.findVisible = true
         shell.layoutContentChildren()
         if let window, let find = findPanel {
-            find.cancelFade()
+            find.fadeIn(duration: Motion.quick)
             if find.parent !== window { window.addChildWindow(find, ordered: .above) }
             find.makeKeyAndOrderFront(nil)
         }
