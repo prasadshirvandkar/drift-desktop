@@ -2687,7 +2687,15 @@ final class GroupHeaderRowView: SidebarRowView {
         shownCollapsed = (m.id, m.collapsed)
         chevron.contentTintColor = style.headerText.withAlphaComponent(0.75)
 
-        countLabel.stringValue = "\(m.tabCount)"
+        let count = "\(m.tabCount)"
+        if countLabel.stringValue != count, !countLabel.stringValue.isEmpty, !countLabel.isHidden, window != nil, !Motion.reduced {
+            countLabel.wantsLayer = true
+            let t = CATransition()
+            t.type = .fade
+            t.duration = Motion.fade
+            countLabel.layer?.add(t, forKey: "count")
+        }
+        countLabel.stringValue = count
         countLabel.textColor = style.headerText.withAlphaComponent(0.85)
         updateTrailingVisibility()
 

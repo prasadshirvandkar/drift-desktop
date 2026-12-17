@@ -241,13 +241,13 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         moveToPill.isHidden = !blank || !menuOpen
         moveToPill.layer?.backgroundColor = (colors.isDark ? NSColor.white.withAlphaComponent(0.1) : colors.hoverFill).cgColor
         if blank {
-            layer?.backgroundColor = .clear
+            layer?.setFill(.clear)
             needsLayout = true
             return
         }
         // Arc's dark header fill is white 0.10, a little lighter than its rows' (1 Nov).
         let fill = colors.isDark ? NSColor.white.withAlphaComponent(0.1) : colors.hoverFill
-        layer?.backgroundColor = (lit ? fill : .clear).cgColor
+        layer?.setFill(lit ? fill : .clear)
         needsLayout = true
     }
 
