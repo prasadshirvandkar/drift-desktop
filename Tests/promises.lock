@@ -430,8 +430,8 @@
 #278   Packages/DriftCore/Tests/DriftCoreTests/AutoArchiveSettingTests.swift::whatLoadedIsWhatIsSaved  b1240dcafa83
 #278   Tests/Scenarios/long-auto-archive.scenario  b7df5580f706
 #278   Tests/StoreTests.swift::longAutoArchive  34bbe172ee08
-#279   Packages/DriftCore/Tests/DriftCoreTests/FileMenuTests.swift::arcSections  5192a6e631d9
-#279   Tests/Scenarios/arc-file-menu.scenario  c7fc6522c416
+#279   Packages/DriftCore/Tests/DriftCoreTests/FileMenuTests.swift::arcSections  0ae86dd0d36d
+#279   Tests/Scenarios/arc-file-menu.scenario  04afb26e6f78
 #286   Packages/DriftCore/Tests/DriftCoreTests/PermissionAskTests.swift::onlyTheTabInFrontAsks  1bd2fd5be4ed
 #286   Tests/BrowserManagerLifecycleTests.swift::permissionWaitsForItsTabCase  47983328a052
 #286   Tests/Scenarios/permission-waits-for-its-tab.scenario  6d1339afb3c0
@@ -542,7 +542,7 @@
 #344   Tests/Scenarios/sidebar-address-opens-command-bar.scenario  70fcf732cbaa
 #345   Packages/DriftCore/Tests/DriftCoreTests/PinnedIconClickTests.swift::doubleClickGoesBackWithoutRenaming  ec35f993bf4f
 #345   Packages/DriftCore/Tests/DriftCoreTests/PinnedIconClickTests.swift::otherClicksAreTheRows  17808ecde05a
-#345   Tests/Scenarios/pinned-icon-double-click.scenario  0fa407f1c956
+#345   Tests/Scenarios/pinned-icon-double-click.scenario  cf76bfd97ab8
 #346   Packages/DriftCore/Tests/DriftCoreTests/ScreenshotPickTests.swift::aPickOverThePageTakesTheMainWindow  a12a19a5d7b2
 #348   Packages/DriftCore/Tests/DriftCoreTests/ViewSourceTests.swift::pageOpensItsSource  1b9bc5a2f7c7
 #348   Tests/Scenarios/view-source-page-menu.scenario  eccb2f9e3b4f
@@ -594,3 +594,4 @@
 #370   Packages/DriftCore/Tests/DriftCoreTests/BackToReferrerTests.swift::swipingBackOnALinksTabClosesItLikeBack  bad6c6659cd5
 #370   Tests/BrowserManagerLifecycleTests.swift::pageViewTabCase  40701a11ff66
 #370   Tests/Scenarios/swipe-back.scenario  076db0cb3472
+#1668  Tests/Scenarios/split-stacked-resize.scenario  dec58f9ec544
