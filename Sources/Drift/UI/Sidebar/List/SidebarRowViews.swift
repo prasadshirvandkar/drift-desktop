@@ -839,6 +839,14 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         if overIcon, !canReset { overIcon = false; stopWatchingFlags(); needsLayout = true }
         refreshIcon()
         slash.color = (colors.isDark ? NSColor.white : .black).withAlphaComponent(0.3)
+        // A page's title arriving or changing dissolves rather than snapping (not on first show).
+        if titleLabel.stringValue != m.title, !titleLabel.stringValue.isEmpty, window != nil, !Motion.reduced {
+            titleLabel.wantsLayer = true
+            let t = CATransition()
+            t.type = .fade
+            t.duration = Motion.fade
+            titleLabel.layer?.add(t, forKey: "title")
+        }
         titleLabel.stringValue = m.title
         titleLabel.textColor = colors.textPrimary
         refreshSubtitle()

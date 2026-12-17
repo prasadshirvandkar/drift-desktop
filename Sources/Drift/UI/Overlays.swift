@@ -170,7 +170,16 @@ final class FindBarView: NSView, NSTextFieldDelegate {
         if visible, query != lastQuery { onFind(query, true) }
         lastQuery = query
         if let matches, !query.isEmpty {
-            count.stringValue = "\(matches == 0 ? 0 : active)/\(matches)"
+            let n = "\(matches == 0 ? 0 : active)/\(matches)"
+            // The match count ticks with a quick cross-fade as you step through matches.
+            if count.stringValue != n, !count.stringValue.isEmpty, !Motion.reduced {
+                count.wantsLayer = true
+                let t = CATransition()
+                t.type = .fade
+                t.duration = Motion.quick
+                count.layer?.add(t, forKey: "count")
+            }
+            count.stringValue = n
             if visible { count.isHidden = false }
         } else if visible {
             count.stringValue = ""
