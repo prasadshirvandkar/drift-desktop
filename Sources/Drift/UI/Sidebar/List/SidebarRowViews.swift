@@ -1296,6 +1296,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
     // MARK: Rename
 
     private func beginRename(_ text: String) {
+        crossFadeRename()
         let f = NSTextField(string: text)
         f.isBordered = false
         f.drawsBackground = false
@@ -1316,6 +1317,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
     }
 
     private func endRename() {
+        if renameField != nil { crossFadeRename() }
         guard let f = renameField else { return }
         renameField = nil
         f.delegate = nil
@@ -1437,7 +1439,7 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
         model = m
         let emblem = m.symbol.map { FolderEmblem(image: $0.image, coloring: .template) }
         glyph.show(expanded: m.expanded, peeked: m.peeked, emblem: emblem,
-                   tint: m.tint, fillColor: m.fill, backColor: m.back, animated: toggled && window != nil)
+                   tint: m.tint, fillColor: m.fill, backColor: m.back, animated: toggled && window != nil && !Motion.reduced)
         titleLabel.stringValue = m.title
         titleLabel.textColor = colors.textPrimary
         setAccessibilityLabel(m.title)
@@ -1502,6 +1504,7 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
     }
 
     private func beginRename(_ text: String) {
+        crossFadeRename()
         let f = NSTextField(string: text)
         f.isBordered = false
         f.drawsBackground = false
@@ -1521,6 +1524,7 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
     }
 
     private func endRename() {
+        if renameField != nil { crossFadeRename() }
         guard let f = renameField else { return }
         renameField = nil
         f.delegate = nil
@@ -1783,6 +1787,7 @@ final class SplitRowView: SidebarRowView, NSTextFieldDelegate, ArcTooltipTarget 
     // MARK: Rename (Arc: CustomInfo.isEditingTitle)
 
     private func beginRename(_ text: String) {
+        crossFadeRename()
         let f = NSTextField(string: text)
         f.isBordered = false
         f.drawsBackground = false
@@ -1801,6 +1806,7 @@ final class SplitRowView: SidebarRowView, NSTextFieldDelegate, ArcTooltipTarget 
     }
 
     private func endRename() {
+        if renameField != nil { crossFadeRename() }
         guard let f = renameField else { return }
         renameField = nil
         f.delegate = nil
@@ -2869,5 +2875,18 @@ final class AppBadgeView: NSView {
         super.layout()
         let h = label.intrinsicContentSize.height
         label.frame = NSRect(x: 0, y: (bounds.height - h) / 2, width: bounds.width, height: h)
+    }
+}
+
+extension NSView {
+    /// The title and its rename field trade places with a quick cross-fade rather than a cut
+    /// (nothing under Reduce Motion).
+    func crossFadeRename() {
+        guard window != nil, !Motion.reduced else { return }
+        wantsLayer = true
+        let t = CATransition()
+        t.type = .fade
+        t.duration = Motion.quick
+        layer?.add(t, forKey: "rename")
     }
 }
