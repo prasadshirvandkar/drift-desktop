@@ -411,6 +411,14 @@ final class SidebarFaviconView: NSImageView {
 
     func show(_ icon: NSImage?, flip: Bool, colors: SidebarColors) {
         if let s = shown, s.0 === icon, s.1 == flip, s.2 == colors.isDark { return }
+        // A page's favicon arriving (or changing) dissolves in over the globe or the old one;
+        // a row being set up for the first time just shows it.
+        if let s = shown, s.0 !== icon, icon != nil, window != nil, !Motion.reduced {
+            let t = CATransition()
+            t.type = .fade
+            t.duration = Motion.fade
+            layer?.add(t, forKey: "favicon")
+        }
         shown = (icon, flip, colors.isDark)
         let size = frame.width
         if let icon {
