@@ -3,7 +3,7 @@ name: CI
 # A change to docs alone runs nothing (and so doesn't cancel the run in progress).
 on:
   push:
-    branches: [drift-native]   # the default branch (there is no main)
+    branches: [main]
     paths-ignore: ['**.md', 'docs/**', 'LICENSE']
   pull_request:
     paths-ignore: ['**.md', 'docs/**', 'LICENSE']
