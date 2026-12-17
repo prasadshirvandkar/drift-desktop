@@ -502,6 +502,14 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
             return
         }
         let final = window.frame
+        if Motion.reduced {
+            // Reduce Motion: the window is at its frame from the first frame, nothing grows.
+            window.makeKeyAndOrderFront(nil)
+            rejoinPage()
+            NSApp.activate(ignoringOtherApps: true)
+            if hasPage || isPopupHost { focusPage() } else { openCommandBar() }
+            return
+        }
         let mouse = NSEvent.mouseLocation
         var start = NSRect(x: mouse.x - 24, y: mouse.y - 15, width: 48, height: 30)
         start.origin.x = min(max(final.minX, start.minX), final.maxX - start.width)
@@ -726,10 +734,20 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         var x = window.frame.minX + cx - size.width / 2
         x = min(x, window.frame.maxX - size.width - 4)
         let y = window.frame.maxY - LittleMetrics.barHeight - size.height + 4
-        panel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
+        panel.setFrame(onScreen(NSRect(x: x, y: y, width: size.width, height: size.height), of: window), display: true)
         window.addChildWindow(panel, ordered: .above)
         panel.orderFront(nil)
         tooltip = panel
+    }
+
+    /// `frame` moved (not resized) to lie on the window's screen: a window dragged partly off the
+    /// edge kept its tooltip and Spaces menu hanging off the display.
+    private func onScreen(_ frame: NSRect, of window: NSWindow) -> NSRect {
+        guard let vf = (window.screen ?? NSScreen.main)?.visibleFrame else { return frame }
+        var f = frame
+        f.origin.x = min(max(f.minX, vf.minX + 4), vf.maxX - f.width - 4)
+        f.origin.y = min(max(f.minY, vf.minY + 4), vf.maxY - f.height)
+        return f
     }
 
     private func hideTooltip() {
@@ -754,7 +772,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
                                               onPick: { [weak self] sid in self?.closePopup(); self?.promote(to: sid) },
                                               onClose: { [weak self] in self?.closePopup() })
         panel.delegate = self
-        panel.setFrame(LittleMoveMenu.frame(rows: store.orderedSpaces.count, in: window.frame), display: true)
+        panel.setFrame(onScreen(LittleMoveMenu.frame(rows: store.orderedSpaces.count, in: window.frame), of: window), display: true)
         window.addChildWindow(panel, ordered: .above)
         popup = panel
         state.popupOpen = true
