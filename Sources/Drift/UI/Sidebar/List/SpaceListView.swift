@@ -646,12 +646,14 @@ final class SpaceListView: NSView, NSDraggingSource {
         let freshSet = Set(fresh.map(ObjectIdentifier.init))
         for row in rows {
             guard let v = views[row.key], freshSet.contains(ObjectIdentifier(v)) else { continue }
-            // Rows opening inside a folder drop in from just above; others fade in place.
-            v.frame = placed(row).offsetBy(dx: 0, dy: row.depth > 0 ? -6 : 0)
+            // Rows opening inside a folder drop in from just above; a new tab eases down a
+            // little as it fades in. Under Reduce Motion they only fade.
+            let drop: CGFloat = Motion.reduced ? 0 : row.depth > 0 ? -6 : -4
+            v.frame = placed(row).offsetBy(dx: 0, dy: drop)
             v.alphaValue = 0
         }
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = SidebarListMetrics.duration
+            ctx.duration = Motion.reduced ? Motion.quick : SidebarListMetrics.duration
             ctx.timingFunction = SidebarListMetrics.timing
             ctx.allowsImplicitAnimation = true
             for row in rows {
@@ -659,7 +661,12 @@ final class SpaceListView: NSView, NSDraggingSource {
                 if v.frame != placed(row) { v.animator().frame = placed(row) }
                 if freshSet.contains(ObjectIdentifier(v)) { v.animator().alphaValue = 1 }
             }
-            for v in gone { v.animator().alphaValue = 0 }
+            // A closed tab fades while the rows below close up over it; it sinks a touch so it
+            // reads as leaving rather than blinking out.
+            for v in gone {
+                v.animator().alphaValue = 0
+                if !Motion.reduced { v.animator().frame = v.frame.insetBy(dx: 6, dy: 2) }
+            }
         } completionHandler: {
             gone.forEach { $0.removeFromSuperview() }
         }
@@ -1156,7 +1163,15 @@ final class SpaceListView: NSView, NSDraggingSource {
             store.selectTab(id, window: ui.windowID)
         }
         // Dia: Tabs ▸ "Haptic feedback when reordering tabs".
-        if drop.target != nil { Haptics.play(.drop) }
+        if drop.target != nil {
+            Haptics.play(.drop)
+            // The dropped row settles into its place: a slight grow back to full size once the
+            // list has laid it out.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let row = self.rows.first(where: { $0.itemID == id }) else { return }
+                self.views[row.key]?.popIn(from: 0.97, duration: Motion.standard)
+            }
+        }
         dropArea = nil
         ui.draggingID = nil
         return true

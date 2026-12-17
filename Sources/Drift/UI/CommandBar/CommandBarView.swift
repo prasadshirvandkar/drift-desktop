@@ -631,6 +631,13 @@ final class CommandBarRowView: NSView {
     func show(_ s: Suggestion, icon image: NSImage?, selected: Bool, highlight: NSColor, otherSpace: String?, dark: Bool) {
         if let o = shown, o.0 == s, o.1 === image, o.2 == selected, o.3 == highlight, o.4 == otherSpace, o.5 == dark, shownTyped == typed { return }
         shownTyped = typed
+        // Selection moving on or off this row cross-fades its inks along with the highlight's glide.
+        if let o = shown, o.0 == s, o.2 != selected, window != nil, !Motion.reduced {
+            let t = CATransition()
+            t.type = .fade
+            t.duration = Motion.quick
+            layer?.add(t, forKey: "ink")
+        }
         shown = (s, image, selected, highlight, otherSpace, dark)
         // The bar's shared highlight (CommandBarView.selection) draws the selected row's fill.
         // Selection changes all foregrounds too, including when reusable rows keep their content.
