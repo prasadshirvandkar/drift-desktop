@@ -120,21 +120,41 @@ final class SpacesManagerView: NSView {
     @objc private func newSpace() { actions.editSpace(nil) }
 
     private var dragging: (id: UUID, dx: CGFloat)?
-
-    private func drag(_ id: UUID, by dx: CGFloat) {
-        dragging = (id, dx)
-        if let c = cards[id] { document.addSubview(c, positioned: .above, relativeTo: nil) }
-        needsLayout = true
-        layoutSubtreeIfNeeded()
-    }
+    /// The slot the dragged card would land in; the others stand aside for it while it moves.
+    private var dragTarget: Int?
+    /// Set for one layout pass, so the other cards glide to their new slots while the dragged
+    /// one stays under the pointer.
+    private var glideOthers = false
 
     /// Where the dragged card's centre is, among the others, is its new place.
-    private func drop(_ id: UUID) {
-        guard let d = dragging, let from = order.firstIndex(of: id) else { return }
-        dragging = nil
+    private func target(for id: UUID, dx: CGFloat) -> Int? {
+        guard let from = order.firstIndex(of: id) else { return nil }
         let pitch = SpacesManagerMetrics.card + SpacesManagerMetrics.gap
-        let to = min(max(0, from + Int((d.dx / pitch).rounded())), order.count - 1)
-        if to != from, let target = store.spaceOrder.firstIndex(of: order[to]) { store.moveSpace(id, to: target) }
+        return min(max(0, from + Int((dx / pitch).rounded())), order.count - 1)
+    }
+
+    private func drag(_ id: UUID, by dx: CGFloat) {
+        if dragging == nil, let c = cards[id] { document.addSubview(c, positioned: .above, relativeTo: nil) }
+        dragging = (id, dx)
+        let to = target(for: id, dx: dx)
+        glideOthers = to != dragTarget && dragTarget != nil
+        dragTarget = to
+        needsLayout = true
+        layoutSubtreeIfNeeded()
+        glideOthers = false
+    }
+
+    private func drop(_ id: UUID) {
+        guard let d = dragging, let from = order.firstIndex(of: id), let to = target(for: id, dx: d.dx) else { return }
+        dragging = nil
+        dragTarget = nil
+        if to != from, let target = store.spaceOrder.firstIndex(of: order[to]) {
+            store.moveSpace(id, to: target)
+            // Take the new order now, so the dropped card settles into the slot the others
+            // opened for it instead of everyone going back and then jumping when the store reports.
+            order.remove(at: from)
+            order.insert(id, at: to)
+        }
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = Motion.duration(Motion.fade)
             ctx.allowsImplicitAnimation = true
@@ -149,12 +169,32 @@ final class SpacesManagerView: NSView {
         scroll.frame = bounds
         let h = bounds.height
         let cardH = max(0, h - 2 * M.inset)
-        var x = M.lead
-        for id in order {
-            let dx = dragging?.id == id ? dragging?.dx ?? 0 : 0
-            cards[id]?.frame = NSRect(x: x + dx, y: M.inset, width: M.card, height: cardH)
-            x += M.card + M.gap
+        let pitch = M.card + M.gap
+        // During a drag the others take the order the drop would give, and the dragged card
+        // rides the pointer from its own slot.
+        var shown = order
+        if let d = dragging, let to = dragTarget, let from = order.firstIndex(of: d.id) {
+            shown.remove(at: from)
+            shown.insert(d.id, at: to)
         }
+        for (i, id) in shown.enumerated() {
+            guard let c = cards[id] else { continue }
+            if let d = dragging, d.id == id, let from = order.firstIndex(of: id) {
+                c.frame = NSRect(x: M.lead + CGFloat(from) * pitch + d.dx, y: M.inset, width: M.card, height: cardH)
+                continue
+            }
+            let f = NSRect(x: M.lead + CGFloat(i) * pitch, y: M.inset, width: M.card, height: cardH)
+            if glideOthers, c.frame != f {
+                NSAnimationContext.runAnimationGroup { ctx in
+                    ctx.duration = Motion.duration(Motion.standard)
+                    ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    c.animator().frame = f
+                }
+            } else if dragging == nil || !glideOthers && c.layer?.animationKeys()?.isEmpty != false {
+                c.frame = f
+            }
+        }
+        var x = M.lead + CGFloat(order.count) * pitch
         x += M.plusGap - M.gap
         plus.frame = NSRect(x: x, y: (h - M.plus) / 2, width: M.plus, height: M.plus)
         document.frame = NSRect(x: 0, y: 0, width: x + M.plus + M.trail, height: h)
