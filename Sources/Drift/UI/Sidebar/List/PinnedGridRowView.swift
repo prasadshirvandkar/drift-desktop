@@ -41,6 +41,14 @@ final class PinnedGridRowView: SidebarRowView, ArcTooltipTarget {
             icon.contentsGravity = .resizeAspect
             tile.addSublayer(icon)
             layer?.addSublayer(tile)
+            // A tab pinned while the grid is on screen fades in rather than appearing in one frame.
+            if window != nil, !Motion.reduced {
+                let a = CABasicAnimation(keyPath: "opacity")
+                a.fromValue = 0
+                a.duration = Motion.fade
+                a.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                tile.add(a, forKey: "appear")
+            }
             tiles.append(tile)
             icons.append(icon)
         }
@@ -49,12 +57,23 @@ final class PinnedGridRowView: SidebarRowView, ArcTooltipTarget {
             icons.removeLast()
         }
         let scale = window?.backingScaleFactor ?? 2
+        // A favicon arriving or changing dissolves (Motion.fade, as the rows' do); none under Reduce
+        // Motion, and the flip never animates.
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(Motion.fade)
+        CATransaction.setDisableActions(Motion.reduced || window == nil)
+        defer { CATransaction.commit() }
         for (i, m) in models.enumerated() {
             let image = m.icon ?? NSImage(systemSymbolName: "globe", accessibilityDescription: nil)
             icons[i].contents = image
             icons[i].contentsScale = scale
             // A favicon drawn upside down in the flipped row is turned back, as the rows do.
-            icons[i].setAffineTransform(m.flipIcon ? CGAffineTransform(scaleX: 1, y: -1) : .identity)
+            let flip = m.flipIcon ? CGAffineTransform(scaleX: 1, y: -1) : .identity
+            if icons[i].affineTransform() != flip {
+                CATransaction.begin(); CATransaction.setDisableActions(true)
+                icons[i].setAffineTransform(flip)
+                CATransaction.commit()
+            }
         }
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
@@ -104,7 +123,7 @@ final class PinnedGridRowView: SidebarRowView, ArcTooltipTarget {
         let hover = dark ? NSColor.white.withAlphaComponent(0.10) : NSColor.black.withAlphaComponent(0.08)
         let open = dark ? NSColor.white.withAlphaComponent(0.16) : colors.selectedFill
         CATransaction.begin()
-        CATransaction.setAnimationDuration(0.12)
+        CATransaction.setAnimationDuration(Motion.duration(0.12))
         for (i, tile) in tiles.enumerated() where i < models.count {
             let m = models[i]
             let fill = m.highlighted || m.selected ? open : hoveredIndex == i ? hover : rest
