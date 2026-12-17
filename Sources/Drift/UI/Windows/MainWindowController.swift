@@ -3535,7 +3535,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         sidebarUI.windowFullscreen = true; shell.windowFullscreen = true
         (window as? DriftWindow)?.fullScreenChanged()
     }
-    func windowWillExitFullScreen(_ notification: Notification) { sidebarUI.windowFullscreen = false; shell.windowFullscreen = false }
+    func windowWillExitFullScreen(_ notification: Notification) {
+        sidebarUI.windowFullscreen = false; shell.windowFullscreen = false
+        // Lights the hidden sidebar keeps out go as the window leaves, not after it lands.
+        (window as? DriftWindow)?.fullScreenChanged()
+    }
     func windowDidEnterFullScreen(_ notification: Notification) {
         (window as? DriftWindow)?.fullScreenChanged()
         shell.needsLayout = true

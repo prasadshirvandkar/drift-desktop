@@ -44,7 +44,7 @@ final class ShellView: NSView {
     /// it, as the sidebar's slide moves it; the strip fades and rises with it, or drops in.
     func setTabStripHeight(_ height: CGFloat, animated: Bool) {
         guard height != tabStripHeight else { return }
-        guard animated, window != nil, sidebarSlide == nil, !contentFullscreen, !tabStripSliding else {
+        guard animated, !Motion.reduced, window?.inLiveResize == false, sidebarSlide == nil, !contentFullscreen, !tabStripSliding else {
             tabStripHeight = height
             return
         }
@@ -444,10 +444,9 @@ final class ShellView: NSView {
         parkingView.autoresizesSubviews = false
         contentContainer.addSubview(parkingView)
         devToolsHost.wantsLayer = true
-        devToolsHost.layer?.backgroundColor = NSColor.white.cgColor
         devToolsHost.isHidden = true
         devToolsDivider.wantsLayer = true
-        devToolsDivider.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.12).cgColor
+        syncDevToolsColors()
         devToolsDivider.isHidden = true
         devToolsHandle.isHidden = true
         devToolsHandle.onDrag = { [weak self] dx in
@@ -1105,7 +1104,24 @@ final class ShellView: NSView {
     static let reflowsDuringSlide = true
     var onSlideLive: ((Bool) -> Void)?
 
+    /// DevTools' backing and divider follow light and dark: a fixed white flashed behind dark-themed
+    /// DevTools while they load, and a black hairline vanished against them.
+    private func syncDevToolsColors() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            devToolsHost.layer?.backgroundColor = NSColor.textBackgroundColor.cgColor
+            devToolsDivider.layer?.backgroundColor = NSColor.separatorColor.cgColor
+        }
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        syncDevToolsColors()
+    }
+
     func animateSidebar(visible: Bool, floating: Bool, fullscreen: Bool, width: CGFloat, duration: TimeInterval = SidebarMotion.duration) {
+        // Reduce Motion, or a window being resized by hand: the sidebar and page are where they go at
+        // once (a slide racing the live resize drew the page a frame behind the window's edge).
+        let duration = Motion.reduced || window?.inLiveResize == true ? 0 : duration
         let target = frames(sidebarVisible: visible, floating: floating, fullscreen: fullscreen, width: width)
         if Self.reflowsDuringSlide {
             for c in paneCards { c.frozenWebBounds = nil }
