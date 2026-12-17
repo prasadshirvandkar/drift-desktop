@@ -394,6 +394,13 @@ private class SiteTile: SiteHoverView {
 
     override func refresh() { layer?.setFill(hovered ? colors.tileHover : colors.tile) }
 
+    /// Tiles give under the pointer while held, like the sidebar's buttons.
+    override func mouseDown(with event: NSEvent) { setPressed(true) }
+    override func mouseUp(with event: NSEvent) {
+        setPressed(false)
+        super.mouseUp(with: event)
+    }
+
     override func layout() {
         super.layout()
         if let s = glyphSize {
