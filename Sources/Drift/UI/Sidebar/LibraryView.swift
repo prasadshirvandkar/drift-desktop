@@ -352,7 +352,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
     private var gridWidth: CGFloat = 0
     private let searchBox = NSView()
     private let searchGlyph = NSImageView()
-    private let field = NSTextField()
+    private let field = LibrarySearchField()
     private let menuButton = NSView()
     private let menuGlyph = NSImageView()
     private let filterLabel = NSTextField.sidebarLabel(size: 14, weight: .medium)
@@ -381,6 +381,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         field.usesSingleLineMode = true
         field.cell?.isScrollable = true
         field.delegate = self
+        field.onFocus = { [weak self] in self?.searchFocused = true }
         searchBox.addSubview(field)
         menuButton.wantsLayer = true
         menuButton.layer?.cornerRadius = 12
@@ -522,7 +523,11 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
 
     private func refresh() {
         let ink: NSColor = colors.isDark ? .white : .black
-        searchBox.layer?.backgroundColor = ink.withAlphaComponent(0.08).cgColor
+        // Typing in it (Tab or a click) the box deepens and takes a hairline, so the keyboard's
+        // place reads without the system ring (the field has none).
+        searchBox.layer?.setFill(ink.withAlphaComponent(searchFocused ? 0.12 : 0.08))
+        searchBox.layer?.borderWidth = searchFocused ? 1 : 0
+        searchBox.layer?.borderColor = ink.withAlphaComponent(0.16).cgColor
         searchGlyph.contentTintColor = ink.withAlphaComponent(0.5)
         field.textColor = colors.textPrimary
         // Picked chips show on the button: Arc's dark pill.
@@ -617,6 +622,9 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
     }
 
     // MARK: Search
+
+    private var searchFocused = false { didSet { if searchFocused != oldValue { refresh() } } }
+    func controlTextDidEndEditing(_ obj: Notification) { searchFocused = false }
 
     func controlTextDidChange(_ obj: Notification) {
         query = field.stringValue
@@ -1161,5 +1169,15 @@ private final class LibraryEmptyView: NSView {
         y += 21 + 8
         let dh = detail.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: w, height: 200)).height ?? 17
         detail.frame = NSRect(x: 16, y: y, width: w, height: ceil(dh))
+    }
+}
+
+/// The Library's search field: tells its box when it takes the keyboard (before anything is typed).
+final class LibrarySearchField: NSTextField {
+    var onFocus: () -> Void = {}
+    override func becomeFirstResponder() -> Bool {
+        let took = super.becomeFirstResponder()
+        if took { onFocus() }
+        return took
     }
 }
