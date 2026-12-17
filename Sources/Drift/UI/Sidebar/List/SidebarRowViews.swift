@@ -2220,7 +2220,7 @@ final class DividerRowView: SidebarRowView {
 
     private func fadeOut(_ v: NSView) {
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.15
+            ctx.duration = Motion.duration(Motion.fade)
             v.animator().alphaValue = 0
         } completionHandler: { v.removeFromSuperview() }
     }

@@ -109,7 +109,7 @@ final class SpacesManagerView: NSView {
         let to = min(max(0, from + Int((d.dx / pitch).rounded())), order.count - 1)
         if to != from, let target = store.spaceOrder.firstIndex(of: order[to]) { store.moveSpace(id, to: target) }
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.15
+            ctx.duration = Motion.duration(Motion.fade)
             ctx.allowsImplicitAnimation = true
             needsLayout = true
             layoutSubtreeIfNeeded()

@@ -161,7 +161,8 @@ final class FindBarView: NSView, NSTextFieldDelegate {
             glyph.contentTintColor = asks ? .controlAccentColor : .secondaryLabelColor
             glyph.toolTip = asks ? "Return asks about this page" : nil
         }
-        if visible || ask == nil { askCard.isHidden = ask == nil }
+        // Closing the bar leaves the card to fade with the panel; closing only the card fades it.
+        if visible, !wasVisible { askCard.isHidden = ask == nil; askCard.alphaValue = 1 } else if visible { setAskShown(ask != nil) }
         if let ask { askCard.update(ask) }
         reportSize()
         if field.stringValue != query { field.stringValue = query }
@@ -179,6 +180,27 @@ final class FindBarView: NSView, NSTextFieldDelegate {
         wasVisible = visible
         lastFocusToken = token
         needsLayout = true
+    }
+
+    private func setAskShown(_ shown: Bool) {
+        let target: CGFloat = shown ? 1 : 0
+        guard shown == askCard.isHidden || askCard.alphaValue != target else { return }
+        if shown, askCard.isHidden { askCard.alphaValue = 0; askCard.isHidden = false }
+        guard window != nil, !Motion.reduced else { askCard.alphaValue = 1; askCard.isHidden = !shown; return }
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = shown ? Motion.fade : Motion.quick
+            ctx.timingFunction = CAMediaTimingFunction(name: shown ? .easeOut : .easeIn)
+            askCard.animator().alphaValue = target
+        } completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                // A newer state wins: only hide if the card is still meant to be gone.
+                guard let self, self.overlay.ask == nil else { return }
+                self.askCard.isHidden = true
+                self.askCard.alphaValue = 1
+                self.reportSize()
+                self.needsLayout = true
+            }
+        }
     }
 
     override func viewDidMoveToWindow() {

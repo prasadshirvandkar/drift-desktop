@@ -1113,8 +1113,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             DriftLog.note("Download finished from a \(URL(string: download.url)?.scheme ?? "unknown"): address")
         }
         if download.state == .inProgress, downloadWatchdog == nil {
-            downloadWatchdog = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.checkStalledDownloads() }
+            downloadWatchdog = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] t in
+                MainActor.assumeIsolated {
+                    guard let self else { t.invalidate(); return }
+                    self.checkStalledDownloads()
+                }
             }
         }
     }
@@ -2520,8 +2523,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         case .runAction:
             guard let browser, let anchor else { return }
             let inDefaultProfile = profileDirectoryName == "Default"
-            Task {
+            Task { [weak self] in
                 if await !ExtensionActions.shared.run(id, on: browser, anchor: anchor, inDefaultProfile: inDefaultProfile),
+                   let self, self.window?.isVisible == true,
                    let e = available.first(where: { $0.id == id }) {
                     self.perform(ExtensionLaunch.fallback(e), anchor: anchor)
                 }
@@ -3604,6 +3608,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     func windowWillClose(_ notification: Notification) {
         guard (notification.object as? NSWindow) === window else { return }
         tabSwitcher.cancel()
+        downloadWatchdog?.invalidate()
+        downloadWatchdog = nil
         app.mainWindowWillClose(self)
     }
 

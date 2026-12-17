@@ -83,7 +83,7 @@ final class SwipeArrowView: NSView {
     /// Shrinks and fades out, then leaves the page.
     func dismiss() {
         NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.22
+            ctx.duration = Motion.duration(Motion.standard)
             ctx.allowsImplicitAnimation = true
             disc.transform = CATransform3DMakeScale(0.4, 0.4, 1)
             disc.opacity = 0

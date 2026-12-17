@@ -805,7 +805,7 @@ final class ShellView: NSView {
         let n = CGFloat(max(1, paneCards.count))
         for c in paneCards { paneFactors[c.tabID] = 1 / n }
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.2
+            ctx.duration = Motion.duration(Motion.standard)
             ctx.timingFunction = SplitPaneLayout.Constants.transitionTiming
             ctx.allowsImplicitAnimation = true
             layoutContentChildren(animated: true)

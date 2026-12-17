@@ -96,7 +96,7 @@ final class SidebarJumpPill: NSView {
             self.layer?.add(move, forKey: "rise")
         } else if animated {
             NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.15
+                ctx.duration = Motion.duration(Motion.fade)
                 ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 animator().alphaValue = 0
             } completionHandler: { [weak self] in

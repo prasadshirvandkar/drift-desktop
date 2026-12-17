@@ -44,3 +44,10 @@ extension NSWindow {
         }
     }
 }
+
+extension Motion {
+    /// Whether the person asked macOS to reduce motion.
+    @MainActor static var reduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    /// `duration`, or no animation at all under Reduce Motion.
+    @MainActor static func duration(_ duration: TimeInterval) -> TimeInterval { reduced ? 0 : duration }
+}

@@ -43,7 +43,7 @@ final class SpaceColumnView: NSView {
     private func relayout(animated: Bool) {
         guard animated, window != nil else { needsLayout = true; return }
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.15
+            ctx.duration = Motion.duration(Motion.fade)
             ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
             ctx.allowsImplicitAnimation = true
             place(animated: true)
@@ -795,7 +795,7 @@ final class FavoritesGridView: NSView {
         let grid = grid(forWidth: w)
         // Arc 1.171 (60 fps capture, 4 Nov): the tiles slide over ~0.15 s, fast at first.
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.15
+            ctx.duration = Motion.duration(Motion.fade)
             ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
             placeTiles(grid, top: extensionGrid(forWidth: w).favoritesOffset, animated: true)
         }

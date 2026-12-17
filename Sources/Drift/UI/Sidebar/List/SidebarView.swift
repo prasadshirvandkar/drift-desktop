@@ -787,7 +787,7 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
             if animated {
                 v.alphaValue = 0
                 NSAnimationContext.runAnimationGroup { ctx in
-                    ctx.duration = 0.15
+                    ctx.duration = Motion.duration(Motion.fade)
                     v.animator().alphaValue = 1
                 }
             }
@@ -1126,7 +1126,7 @@ final class SpaceDockView: NSView {
     private func hoverChanged() {
         guard SpaceDock.isSqueezed(count: order.count, room: room), reorder == nil else { return refreshCells() }
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.2
+            ctx.duration = Motion.duration(Motion.standard)
             ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
             ctx.allowsImplicitAnimation = true
             refreshCells(animated: true)
@@ -1281,7 +1281,7 @@ final class SpaceDockView: NSView {
         if started { refreshCells() }
         if changed {
             NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.2
+                ctx.duration = Motion.duration(Motion.standard)
                 ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 placeCells(animated: true, dragX: clamped)
             }
@@ -1300,7 +1300,7 @@ final class SpaceDockView: NSView {
             if index(at: p) == r.from { store.focusSpace(r.id, window: ui.windowID) }
             hovered = index(at: p).map { order[$0] }
             NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.15
+                ctx.duration = Motion.duration(Motion.fade)
                 placeCells(animated: true)
             }
             refreshCells()
@@ -1309,7 +1309,7 @@ final class SpaceDockView: NSView {
         // `moveSpace` indexes the full space order; land next to the space now in that cell.
         let target = store.spaceOrder.firstIndex(of: order[r.to]) ?? r.to
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.15
+            ctx.duration = Motion.duration(Motion.fade)
             ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
             placeCells(animated: true, dragX: CGFloat(r.to - r.from) * pitch)
             cells[r.id]?.animator().frame.origin.x = (cellXs.first ?? 0) + CGFloat(r.to) * pitch

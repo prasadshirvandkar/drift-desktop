@@ -845,7 +845,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         let f = placed(row)
         let y = min(max(0, f.midY - visible.height / 2), max(0, document.frame.height - visible.height))
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : Motion.gentle
+            ctx.duration = Motion.duration(Motion.gentle)
             ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.3, 0, 0.2, 1)
             clip.animator().setBoundsOrigin(NSPoint(x: 0, y: y))
         } completionHandler: { [weak self] in
@@ -864,7 +864,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         guard state != hairlineState || !animated else { return }
         hairlineState = state
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = animated ? 0.25 : 0
+            ctx.duration = animated ? Motion.duration(Motion.standard) : 0
             ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             topHairline.animator().alphaValue = state.top ? 1 : 0
             bottomHairline.animator().alphaValue = state.bottom ? 1 : 0
@@ -881,7 +881,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         guard row.frame.minY < visible.minY || row.frame.maxY > visible.maxY else { return }
         let y = min(max(0, row.frame.midY - visible.height / 2), max(0, document.frame.height - visible.height))
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : Motion.standard
+            ctx.duration = Motion.duration(Motion.standard)
             ctx.timingFunction = SidebarListMetrics.timing
             clip.animator().setBoundsOrigin(NSPoint(x: 0, y: y))
         }

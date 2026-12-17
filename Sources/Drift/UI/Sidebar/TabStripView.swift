@@ -210,7 +210,7 @@ final class TabStripView: NSView {
 
         if animate {
             NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.2
+                ctx.duration = Motion.duration(Motion.standard)
                 ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.9, 0.3, 1)
                 ctx.allowsImplicitAnimation = true
                 layoutRow(animated: true)
