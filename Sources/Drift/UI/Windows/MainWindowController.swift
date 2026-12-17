@@ -351,6 +351,17 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     required init?(coder: NSCoder) { fatalError() }
 
+    /// The first show puts the whole chrome on screen at once: the shell lays out (sidebar,
+    /// toolbar, card) and draws into the themed background before the window is ordered in, so
+    /// nothing arrives a frame late and no unthemed frame flashes.
+    override func showWindow(_ sender: Any?) {
+        if let window, !window.isVisible {
+            window.contentView?.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+        }
+        super.showWindow(sender)
+    }
+
     // MARK: Wiring
 
     private func wireActions() {
