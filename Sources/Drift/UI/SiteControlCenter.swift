@@ -345,7 +345,7 @@ private final class SiteSectionView: SiteHoverView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    override func refresh() { manage?.isHidden = !hovered }
+    override func refresh() { if let manage { PageChatAnimation.setShown(manage, hovered, duration: Motion.duration(Motion.quick)) } }
 
     override func layout() {
         super.layout()
@@ -353,7 +353,7 @@ private final class SiteSectionView: SiteHoverView {
     }
 
     override func mouseUp(with event: NSEvent) {
-        guard let manage, !manage.isHidden, manage.frame.contains(convert(event.locationInWindow, from: nil)) else { return }
+        guard let manage, !manage.isHidden, manage.alphaValue > 0, manage.frame.contains(convert(event.locationInWindow, from: nil)) else { return }
         onHeaderClick()
     }
 }
@@ -491,7 +491,7 @@ private final class SiteExtensionTile: SiteTile {
 
     override func refresh() {
         super.refresh()
-        badge.isHidden = !(pinned || hovered || badge.hovered)
+        PageChatAnimation.setShown(badge, pinned || hovered || badge.hovered, duration: Motion.duration(Motion.quick))
     }
 }
 

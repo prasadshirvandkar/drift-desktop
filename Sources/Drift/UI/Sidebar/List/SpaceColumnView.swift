@@ -237,7 +237,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         more.isHidden = true
         done.isHidden = renameField == nil
         moveTo.textColor = colors.textTertiary
-        moveTo.isHidden = !blank || !(columnHovering || hovering || menuOpen)
+        PageChatAnimation.setShown(moveTo, !(!blank || !(columnHovering || hovering || menuOpen)), duration: Motion.duration(Motion.quick))
         moveToPill.isHidden = !blank || !menuOpen
         moveToPill.layer?.backgroundColor = (colors.isDark ? NSColor.white.withAlphaComponent(0.1) : colors.hoverFill).cgColor
         if blank {
@@ -272,7 +272,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         let glyphs = moveTo.frame.insetBy(dx: SidebarText.inset, dy: 0)
         moveToPill.frame = NSRect(x: glyphs.minX - 11, y: (h - 27.5) / 2, width: glyphs.width + 23.5, height: 27.5)
         let x: CGFloat = blank ? BlankHeader.titleX : 36
-        let end = blank ? (moveTo.isHidden ? w - 8.5 : moveTo.frame.minX - 6)
+        let end = blank ? ((moveTo.isHidden || moveTo.alphaValue == 0) ? w - 8.5 : moveTo.frame.minX - 6)
             : renameField != nil ? done.frame.minX - 6 : (more.isHidden ? w - 8.5 : w - 18.5 - 13 - 2)
         let th = title.intrinsicContentSize.height
         let tw = min(ceil(title.attributedStringValue.size().width), max(0, end - x))
@@ -301,7 +301,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         guard bounds.contains(p) else { return }
         // A Blank Window's one button is "Move to…"; Pinned's header does nothing on a click.
         if blank {
-            if !moveTo.isHidden, moveTo.frame.insetBy(dx: -6, dy: -6).contains(p) { showMenu(event) }
+            if !moveTo.isHidden, moveTo.alphaValue > 0, moveTo.frame.insetBy(dx: -6, dy: -6).contains(p) { showMenu(event) }
             return
         }
         if renameField != nil {

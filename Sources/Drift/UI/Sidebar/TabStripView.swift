@@ -558,7 +558,7 @@ private final class StripTabView: NSView {
         let band = self.band, s: CGFloat = 16
         imageView.frame = NSRect(x: iconOnly ? floor((bounds.width - s) / 2) : 11, y: band.midY - s / 2, width: s, height: s)
         close.frame = NSRect(x: bounds.width - 7 - close.size, y: band.midY - close.size / 2, width: close.size, height: close.size)
-        let right = close.isHidden ? bounds.width - 10 : close.frame.minX - 2
+        let right = (close.isHidden || close.alphaValue == 0) ? bounds.width - 10 : close.frame.minX - 2
         let x = imageView.frame.maxX + 8
         let lw = max(0, right - x)
         label.frame = NSRect(x: x, y: band.midY - 8, width: lw, height: 16)
@@ -622,7 +622,7 @@ private final class StripTabView: NSView {
         label.textColor = stripInk(onFill, isOpen ? 0.95 : 0.78)
         imageView.contentTintColor = stripInk(onFill, 0.8)
         close.dark = onFill
-        close.isHidden = iconOnly || !(hovered || isOpen)
+        PageChatAnimation.setShown(close, !(iconOnly || !(hovered || isOpen)), duration: Motion.duration(Motion.quick))
         refreshShape()
         needsLayout = true
     }
