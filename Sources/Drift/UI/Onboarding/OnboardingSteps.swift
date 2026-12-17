@@ -501,10 +501,11 @@ struct OutroStep: View {
     let model: ImportFlowModel
     let c: ImportColors
     @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         VStack(spacing: 22) {
             BrandMark(size: 76)
-                .scaleEffect(shown ? 1 : 0.8)
+                .scaleEffect(shown || reduceMotion ? 1 : 0.8)
                 .opacity(shown ? 1 : 0)
             Text("Welcome to your new\nhome on the internet")
                 .font(.system(size: 34, weight: .regular, design: .serif))
@@ -513,12 +514,13 @@ struct OutroStep: View {
                 .lineSpacing(3)
                 .foregroundStyle(c.title)
                 .opacity(shown ? 1 : 0)
-                .offset(y: shown ? 0 : 12)
+                .offset(y: shown || reduceMotion ? 0 : 12)
             PrimaryButton(title: "Start browsing", c: c, enabled: true, width: 260) { model.finish() }
                 .opacity(shown ? 1 : 0)
                 .padding(.top, 8)
         }
         .frame(width: ImportWindowController.size.width, height: ImportWindowController.size.height)
-        .onAppear { withAnimation(.spring(response: 0.6, dampingFraction: 0.7).delay(0.15)) { shown = true } }
+        // Under Reduce Motion the welcome only fades in; nothing grows or rises.
+        .onAppear { withAnimation(reduceMotion ? .easeOut(duration: Motion.fade) : .spring(response: 0.6, dampingFraction: 0.7).delay(0.15)) { shown = true } }
     }
 }
