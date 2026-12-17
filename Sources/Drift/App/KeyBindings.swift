@@ -59,6 +59,9 @@ struct KeyAction: Identifiable, Hashable {
 @MainActor
 @Observable
 final class KeyBindingRegistry {
+    /// Writes any debounced save now (quit, update relaunch).
+    func flush() { overridesFile.saveNow(overrides) }
+
     /// The app's one registry (AppDelegate.bindings), for the context menus' shortcut glyphs.
     static let shared = KeyBindingRegistry()
 

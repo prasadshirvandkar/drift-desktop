@@ -12,6 +12,9 @@ import Observation
 @MainActor
 @Observable
 final class SettingsSyncService {
+    /// Writes any debounced save now (quit, update relaunch).
+    func flush() { stateFile.saveNow(state) }
+
     /// Where the bundle lives.
     enum Location: Codable, Equatable {
         case iCloud

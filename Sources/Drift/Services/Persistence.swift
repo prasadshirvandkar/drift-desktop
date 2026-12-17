@@ -84,7 +84,8 @@ final class JSONStore<T: Codable> {
 
     func save(_ value: T, delay: TimeInterval = 0.4) {
         pending?.cancel()
-        let item = DispatchWorkItem { [weak self] in self?.write(value) }
+        // Strong: a store released before the debounce fires still writes.
+        let item = DispatchWorkItem { [self] in write(value) }
         pending = item
         persistenceQueue.asyncAfter(deadline: .now() + delay, execute: item)
     }

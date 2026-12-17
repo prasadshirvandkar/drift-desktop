@@ -31,6 +31,9 @@ final class DownloadHistory {
         entries = file.load(or: { [] })
     }
 
+    /// Writes any debounced save now (quit, update relaunch).
+    func flush() { file.saveNow(entries) }
+
     private(set) var live: [Live] = []
     /// When a download last stopped running (finished, failed or cancelled), for the bin.
     @ObservationIgnored private(set) var lastEnded: Date?

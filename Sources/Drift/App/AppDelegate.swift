@@ -520,6 +520,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         for w in littleWindows { w.archivePage() }
         for w in mainWindows { w.saveFrameNow() }
         store.saveAll()
+        flushStores()
         // Each page's back and forward list, scroll positions included, as it is now (PageHistory,
         // #273). A page that doesn't answer in time keeps what was saved after its last load.
         let group = DispatchGroup()
@@ -538,13 +539,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         return .terminateLater
     }
 
-    func applicationWillShutdown() { MCPServer.shared.stop(); store.saveAll() }
+    func applicationWillShutdown() { MCPServer.shared.stop(); store.saveAll(); flushStores() }
+
+    /// Debounced JSON saves outside the sidebar store, written before the process goes.
+    private func flushStores() {
+        DownloadHistory.shared.flush()
+        KeyBindingRegistry.shared.flush()
+        composition.sync.flush()
+    }
 
     /// Sparkle quits Drift to install an update and starts it again: no quit confirmation.
     func prepareForUpdateRelaunch() {
         isRelaunching = true
         for w in mainWindows { w.saveFrameNow() }
         store.saveAll()
+        flushStores()
     }
 
     /// Why an automatic update restart should wait (Arc: downloads in progress,
