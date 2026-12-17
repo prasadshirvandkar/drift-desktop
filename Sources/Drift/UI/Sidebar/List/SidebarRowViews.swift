@@ -1199,10 +1199,14 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         if sound {
             if soundButton.superview == nil { addSubview(soundButton) }
             soundButton.colors = colors
+            // Muting swaps the speaker with the symbol swap the toolbar's refresh/stop use.
             soundButton.setSymbol(m.muted ? "speaker.slash" : Self.soundSymbol, iconSize: 13, weight: .regular,
-                                  help: m.muted ? "Unmute Tab" : "Mute Tab")
+                                  help: m.muted ? "Unmute Tab" : "Mute Tab", animated: window != nil && !Motion.reduced)
         }
+        let soundAppears = sound && soundButton.isHidden && window != nil
         soundButton.isHidden = !sound
+        // A tab that starts playing grows its speaker in rather than it popping into place.
+        if soundAppears { soundButton.layoutSubtreeIfNeeded(); soundButton.popIn(from: 0.6) }
         if sound != showsSound { showsSound = sound; needsLayout = true }
         if let badge = m.badge, !isHovered {
             badgeView.set(badge, colors: colors)
@@ -2627,6 +2631,7 @@ final class GroupHeaderRowView: SidebarRowView {
     private let tabIcon = SidebarFaviconView(size: 16)
     private let titleLabel = NSTextField.sidebarLabel(size: 13, weight: .semibold)
     private let chevron = NSImageView()
+    private var shownCollapsed: (id: UUID, collapsed: Bool)?
     private let countLabel = NSTextField.sidebarLabel(size: 12, weight: .medium)
     private var buttons: [SidebarGlyphButton] = []
 
@@ -2666,7 +2671,14 @@ final class GroupHeaderRowView: SidebarRowView {
         }
         titleLabel.stringValue = m.title
         titleLabel.textColor = style.headerText
-        chevron.image = SidebarSymbols.image(m.collapsed ? "chevron.down" : "chevron.up", size: 9, weight: .semibold)
+        let chevronImage = SidebarSymbols.image(m.collapsed ? "chevron.down" : "chevron.up", size: 9, weight: .semibold)
+        // Folding or unfolding the group turns its chevron over with a symbol swap, not a cut.
+        if let was = shownCollapsed, was.id == m.id, was.collapsed != m.collapsed, window != nil, !Motion.reduced {
+            chevron.swapSymbol(chevronImage)
+        } else {
+            chevron.image = chevronImage
+        }
+        shownCollapsed = (m.id, m.collapsed)
         chevron.contentTintColor = style.headerText.withAlphaComponent(0.75)
 
         countLabel.stringValue = "\(m.tabCount)"
