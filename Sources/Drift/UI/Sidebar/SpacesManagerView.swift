@@ -78,16 +78,43 @@ final class SpacesManagerView: NSView {
         let ids = withObservationTracking { store.orderedSpaces.filter { !store.isIncognito(space: $0.id) }.map(\.id) } onChange: { [weak self] in
             Task { @MainActor in self?.sync() }
         }
-        for id in cards.keys where !ids.contains(id) { cards.removeValue(forKey: id)?.removeFromSuperview() }
+        // On screen, a deleted space's card fades while the rest close up, and a new one fades in
+        // at its place; under Reduce Motion they just go and come.
+        let animate = window != nil && !Motion.reduced && !cards.isEmpty && dragging == nil
+        var removed = false
+        for id in cards.keys where !ids.contains(id) {
+            guard let c = cards.removeValue(forKey: id) else { continue }
+            removed = true
+            guard animate else { c.removeFromSuperview(); continue }
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = Motion.quick
+                c.animator().alphaValue = 0
+            } completionHandler: { c.removeFromSuperview() }
+        }
+        var added: [NSView] = []
         for id in ids where cards[id] == nil {
             let c = SpaceManagerCard(spaceID: id, store: store, ui: ui, actions: actions, favicons: favicons)
             c.onMove = { [weak self] dx in self?.drag(id, by: dx) }
             c.onMoveEnd = { [weak self] in self?.drop(id) }
             cards[id] = c
             document.addSubview(c)
+            added.append(c)
         }
         order = ids
         needsLayout = true
+        guard animate else { return }
+        if !added.isEmpty {
+            // Placed first, so it appears where it belongs instead of sliding from the corner.
+            layoutSubtreeIfNeeded()
+            for c in added { c.alphaValue = 0 }
+        }
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = Motion.fade
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            ctx.allowsImplicitAnimation = removed
+            if removed { layoutSubtreeIfNeeded() }
+            for c in added { c.animator().alphaValue = 1 }
+        }
     }
 
     @objc private func newSpace() { actions.editSpace(nil) }
