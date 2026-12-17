@@ -1419,10 +1419,10 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
         if mark != self.mark {
             self.mark = mark
             needsLayout = true
-            if animated {
+            if animated, !Motion.reduced {
                 let fade = CATransition()
                 fade.type = .fade
-                fade.duration = 0.2
+                fade.duration = Motion.standard
                 layer?.add(fade, forKey: "mark")
             }
         }

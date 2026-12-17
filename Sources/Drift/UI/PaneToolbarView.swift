@@ -328,7 +328,7 @@ final class PaneToolbarView: NSView {
         if switched, m.kind == .normal, old.kind == .normal, window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             let t = CATransition()
             t.type = .fade
-            t.duration = 0.15
+            t.duration = Motion.fade
             urlButton.layer?.add(t, forKey: "addressFade")
         }
         layer?.backgroundColor = m.fill.cgColor
