@@ -134,6 +134,8 @@ final class ShinyToast {
     }
 
     var isShown: Bool { panel.parent != nil }
+    /// Bumped on every show and dismiss: a fade-out's end only removes the toast it faded.
+    private var generation = 0
 
     /// A toast that stays (onClose) keeps to the page's top right as the window resizes, sidebar
     /// toggles included; one that goes on its time isn't moved.
@@ -259,6 +261,7 @@ final class ShinyToast {
         let clickable = action != nil || persistent
         panel.ignoresMouseEvents = !clickable
         view.hitRect = !clickable ? .zero : NSRect(x: Self.margin, y: Self.margin, width: width, height: height)
+        generation += 1
         if !isShown {
             // Opening the tab's page holds the main thread for ~0.1 s, so the toast waits for the
             // next turn, invisible: started now, its first frame showed it most of the way in.
@@ -267,6 +270,8 @@ final class ShinyToast {
             DispatchQueue.main.async { [weak self] in self?.springIn() }
         } else {
             if panel.parent !== window { window.addChildWindow(panel, ordered: .above) }
+            // Shown again while fading out: the fade stops where it is and the bump takes over.
+            pill.removeAnimation(forKey: "fade")
             setOpacity(1)
             // Another message while it is up: Arc bumps it (1 → 1.044 → 1 in ~0.2 s) and restarts its time.
             DispatchQueue.main.async { [weak self] in self?.pulse() }
@@ -343,6 +348,15 @@ final class ShinyToast {
 
     private func springIn() {
         guard isShown else { return }
+        if Motion.reduced {
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = 0
+            fade.toValue = 1
+            fade.duration = Motion.fade
+            pill.add(fade, forKey: "appear")
+            setOpacity(1)
+            return
+        }
         let spring = CASpringAnimation(keyPath: "transform.scale")
         spring.fromValue = 0.4
         spring.toValue = 1
@@ -360,6 +374,7 @@ final class ShinyToast {
     }
 
     private func pulse() {
+        guard !Motion.reduced else { return }
         let bump = CAKeyframeAnimation(keyPath: "transform.scale")
         bump.values = [1, 1.044, 1]
         bump.keyTimes = [0, 0.2, 1]
@@ -382,11 +397,13 @@ final class ShinyToast {
         persistent = false
         onClose = nil
         guard isShown else { return }
+        generation += 1
+        let gen = generation
         panel.ignoresMouseEvents = true
         CATransaction.begin()
         CATransaction.setCompletionBlock { [weak self] in
             MainActor.assumeIsolated {
-                guard let self, self.hide == nil else { return }
+                guard let self, self.generation == gen else { return }
                 self.panel.parent?.removeChildWindow(self.panel)
                 self.panel.orderOut(nil)
             }

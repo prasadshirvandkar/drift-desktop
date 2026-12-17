@@ -88,7 +88,8 @@ final class DownloadsTrayView: NSView {
         for (i, r) in rows.enumerated() {
             guard let layer = r.layer else { continue }
             let fromBottom = Double(n - 1 - i)
-            let delay = open ? fromBottom * 0.025 : fromBottom * 0.015
+            let reduce = Motion.reduced
+            let delay = reduce ? 0 : open ? fromBottom * 0.025 : fromBottom * 0.015
             let fromOpacity = layer.presentation()?.opacity ?? layer.opacity
             let fromShift = (layer.presentation()?.value(forKeyPath: "sublayerTransform.translation.y") as? CGFloat) ?? (open ? 5 : 0)
             CATransaction.begin()
@@ -103,7 +104,7 @@ final class DownloadsTrayView: NSView {
             move.fromValue = fromShift
             move.toValue = open ? 0 : 5
             let group = CAAnimationGroup()
-            group.animations = [fade, move]
+            group.animations = reduce ? [fade] : [fade, move]
             group.duration = open ? 0.12 : 0.05
             group.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) + delay
             group.fillMode = .backwards
@@ -235,13 +236,17 @@ private final class DownloadsTrayRowView: NSView, NSDraggingSource {
 
     override var mouseDownCanMoveWindow: Bool { false }
 
-    override func mouseDown(with event: NSEvent) { downAt = event.locationInWindow }
+    override func mouseDown(with event: NSEvent) {
+        downAt = event.locationInWindow
+        if entry != nil { setPressed(true) }
+    }
 
     override func mouseDragged(with event: NSEvent) {
         guard let start = downAt, let entry else { return }
         let p = event.locationInWindow
         guard hypot(p.x - start.x, p.y - start.y) > 3 else { return }
         downAt = nil
+        setPressed(false)
         let item = NSDraggingItem(pasteboardWriter: URL(fileURLWithPath: entry.path) as NSURL)
         let image = DownloadHistory.shared.thumbnail(for: entry.path) ?? NSWorkspace.shared.icon(forFile: entry.path)
         item.setDraggingFrame(thumb.frame, contents: image)
@@ -250,6 +255,7 @@ private final class DownloadsTrayRowView: NSView, NSDraggingSource {
 
     override func mouseUp(with event: NSEvent) {
         defer { downAt = nil }
+        if downAt != nil { setPressed(false) }
         guard downAt != nil, let entry, bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
         NSWorkspace.shared.open(URL(fileURLWithPath: entry.path))
     }

@@ -35,6 +35,12 @@ final class ClosureButton: NSButton {
     required init?(coder: NSCoder) { fatalError() }
 
     @objc private func fire() { onPress() }
+
+    /// A plain glyph gives under the pointer while held (the push button has its own bezel).
+    override func highlight(_ flag: Bool) {
+        super.highlight(flag)
+        if !isBordered { setPressed(flag) }
+    }
 }
 
 /// SwiftUI's `.background(.regularMaterial, in: RoundedRectangle(cornerRadius:))` with the

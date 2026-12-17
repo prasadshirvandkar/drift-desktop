@@ -18,3 +18,31 @@ extension CALayer {
         backgroundColor = new
     }
 }
+
+extension NSView {
+    /// Pressed feedback: shrinks to 97% about the centre while held and springs back on release.
+    /// Under Reduce Motion it dims instead of moving.
+    func setPressed(_ pressed: Bool) {
+        wantsLayer = true
+        guard let layer else { return }
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            alphaValue = pressed ? 0.7 : 1
+            return
+        }
+        let b = layer.bounds
+        let dx = (0.5 - layer.anchorPoint.x) * b.width, dy = (0.5 - layer.anchorPoint.y) * b.height
+        let to = pressed
+            ? CATransform3DTranslate(CATransform3DScale(CATransform3DMakeTranslation(dx, dy, 0), 0.97, 0.97, 1), -dx, -dy, 0)
+            : CATransform3DIdentity
+        let a = CABasicAnimation(keyPath: "transform")
+        a.fromValue = layer.presentation()?.transform ?? layer.transform
+        a.toValue = to
+        a.duration = pressed ? Motion.quick : Motion.fade
+        a.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.transform = to
+        CATransaction.commit()
+        layer.add(a, forKey: "pressed")
+    }
+}
