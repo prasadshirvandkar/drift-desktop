@@ -411,8 +411,15 @@ final class PaneToolbarView: NSView {
         devTrailingDivider.layer?.backgroundColor = m.dividerColor.cgColor
         let used = Set((l as [NSView] + r).map(ObjectIdentifier.init))
         for (k, b) in buttons where !used.contains(ObjectIdentifier(b)) {
-            b.removeFromSuperview()
             buttons[k] = nil
+            // Out of the layout it keeps its spot and fades there while the rest close up; on
+            // another tab, or under Reduce Motion, it just goes.
+            guard window != nil, !Motion.reduced, m.tabID == old.tabID else { b.removeFromSuperview(); continue }
+            b.action = {}
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = Motion.quick
+                b.animator().alphaValue = 0
+            } completionHandler: { b.removeFromSuperview() }
         }
         devDivider.isHidden = !r.contains { $0 === devDivider }
         devTrailingDivider.isHidden = devDivider.isHidden || r.last === buttons["inspect"]
