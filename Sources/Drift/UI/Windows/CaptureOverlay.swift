@@ -758,7 +758,7 @@ final class CaptureBubble: NSView {
 
     func appear() {
         NSAnimationContext.runAnimationGroup { c in
-            c.duration = 0.16
+            c.duration = Motion.fade
             c.timingFunction = CAMediaTimingFunction(name: .easeOut)
             animator().alphaValue = 1
         }
@@ -854,7 +854,7 @@ final class CaptureMenu: NSView {
     func appear() {
         alphaValue = 0
         NSAnimationContext.runAnimationGroup { c in
-            c.duration = 0.12
+            c.duration = Motion.quick
             animator().alphaValue = 1
         }
     }

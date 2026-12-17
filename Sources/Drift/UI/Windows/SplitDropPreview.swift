@@ -67,7 +67,7 @@ final class SplitDropPreview {
         isShown = false
         hovered = nil
         CATransaction.begin()
-        CATransaction.setAnimationDuration(dropped ? 0.12 : 0.16)
+        CATransaction.setAnimationDuration(dropped ? Motion.quick : Motion.fade)
         CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
         CATransaction.setCompletionBlock { [weak self, weak panel] in
             guard let self, !self.isShown, let panel else { return }

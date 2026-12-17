@@ -86,7 +86,7 @@ final class SidebarJumpPill: NSView {
             let fade = CABasicAnimation(keyPath: "opacity")
             fade.fromValue = 0
             fade.toValue = 1
-            fade.duration = 0.18
+            fade.duration = Motion.fade
             layer.add(fade, forKey: "fade")
             let move = CASpringAnimation(perceptualDuration: 0.32, bounce: 0.2)
             move.keyPath = "sublayerTransform"

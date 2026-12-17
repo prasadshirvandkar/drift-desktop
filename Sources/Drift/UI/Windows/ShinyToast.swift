@@ -378,7 +378,7 @@ final class ShinyToast {
         let bump = CAKeyframeAnimation(keyPath: "transform.scale")
         bump.values = [1, 1.044, 1]
         bump.keyTimes = [0, 0.2, 1]
-        bump.duration = 0.21
+        bump.duration = Motion.standard
         bump.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeInEaseOut)]
         pill.add(bump, forKey: "appear")
     }

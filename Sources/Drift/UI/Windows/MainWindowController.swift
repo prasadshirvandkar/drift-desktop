@@ -2994,7 +2994,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         }
         let group = CAAnimationGroup()
         group.animations = parts
-        group.duration = 0.16
+        group.duration = Motion.fade
         group.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
         layer.add(group, forKey: "commandBarIn")
     }

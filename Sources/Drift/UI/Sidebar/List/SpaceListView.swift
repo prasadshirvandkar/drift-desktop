@@ -734,7 +734,7 @@ final class SpaceListView: NSView, NSDraggingSource {
     private func updateDropChrome() {
         let fill = colors.hoverFill.cgColor
         CATransaction.begin()
-        CATransaction.setAnimationDuration(0.2)
+        CATransaction.setAnimationDuration(Motion.standard)
         pinnedHighlight.backgroundColor = fill
         todayHighlight.backgroundColor = fill
         pinnedHighlight.frame = pinnedFrame.insetBy(dx: -2, dy: 0)

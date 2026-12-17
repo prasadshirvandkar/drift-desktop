@@ -604,7 +604,7 @@ private final class StripTabView: NSView {
 
     private func refresh(animated: Bool) {
         CATransaction.begin()
-        CATransaction.setAnimationDuration(animated ? 0.12 : 0)
+        CATransaction.setAnimationDuration(animated ? Motion.quick : 0)
         CATransaction.setDisableActions(!animated)
         if isOpen {
             shape.fillColor = openFill.cgColor
