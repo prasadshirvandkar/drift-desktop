@@ -531,7 +531,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         searchGlyph.contentTintColor = ink.withAlphaComponent(0.5)
         field.textColor = colors.textPrimary
         // Picked chips show on the button: Arc's dark pill.
-        menuButton.layer?.backgroundColor = (filterActive ? ink.withAlphaComponent(colors.isDark ? 0.85 : 0.68) : ink.withAlphaComponent(0.08)).cgColor
+        menuButton.layer?.setFill(filterActive ? ink.withAlphaComponent(colors.isDark ? 0.85 : 0.68) : ink.withAlphaComponent(0.08))
         let label = filterActive ? (colors.isDark ? NSColor.black : NSColor.white) : ink.withAlphaComponent(0.7)
         menuGlyph.contentTintColor = label
         filterLabel.textColor = label
