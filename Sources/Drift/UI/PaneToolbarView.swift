@@ -285,6 +285,16 @@ final class PaneToolbarView: NSView {
         let b = make()
         buttons[key] = b
         addSubview(b)
+        // One that turns up on a bar already on screen (a pinned extension, the blocked pop-ups
+        // sign) fades in rather than appearing in one frame.
+        if window != nil, !Motion.reduced {
+            b.alphaValue = 0
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = Motion.fade
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                b.animator().alphaValue = 1
+            }
+        }
         return b
     }
 
@@ -717,6 +727,14 @@ final class ToolbarGlyphButton: NSView {
                 imageView.contentTintColor = enabled ? tint : tint.withAlphaComponent(tint.alphaComponent * 0.4)
             } else {
                 imageView.imageScaling = .scaleProportionallyUpOrDown
+                // An extension's badge (baked into its icon) changing cross-fades instead of snapping.
+                if let prev = shown, prev.0 == nil, prev.1 != nil, prev.1 !== image, window != nil, !Motion.reduced {
+                    imageView.wantsLayer = true
+                    let t = CATransition()
+                    t.type = .fade
+                    t.duration = Motion.quick
+                    imageView.layer?.add(t, forKey: "badge")
+                }
                 imageView.image = image ?? SidebarSymbols.image("puzzlepiece.extension", size: iconSize)
                 // A monochrome extension icon (ExtensionStore.toolbarIcon) is a template: the bar's ink.
                 imageView.contentTintColor = image == nil || image?.isTemplate == true ? tint : nil
