@@ -202,7 +202,15 @@ final class TabStripView: NSView {
                 for t in g.tabs { tabView(t) }
             }
         }
-        for (id, v) in tabViews where !liveTabs.contains(id) { v.removeFromSuperview(); tabViews[id] = nil }
+        for (id, v) in tabViews where !liveTabs.contains(id) {
+            tabViews[id] = nil
+            // A closed tab fades where it was while its neighbours close the gap.
+            guard animate, !Motion.reduced else { v.removeFromSuperview(); continue }
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = Motion.quick
+                v.animator().alphaValue = 0
+            } completionHandler: { v.removeFromSuperview() }
+        }
         for (id, c) in chips where !liveGroups.contains(id) { c.removeFromSuperview(); chips[id] = nil }
         for (id, l) in frames where !liveGroups.contains(id) { l.removeFromSuperlayer(); frames[id] = nil }
         // The open tab draws over its neighbours' pills and the group capsules.
@@ -253,7 +261,9 @@ final class TabStripView: NSView {
         // the card; its content keeps to the pill's band.
         let tabTop = top - 2, tabH = b.height - tabTop
         func place(_ v: NSView, _ r: NSRect) {
-            if animated { v.animator().frame = r } else { v.frame = r }
+            // A view that has never been placed (a tab just opened) starts at its slot and fades
+            // in there, instead of sliding over from the row's corner.
+            if animated, v.frame != .zero { v.animator().frame = r } else { v.frame = r }
         }
         CATransaction.begin()
         CATransaction.setDisableActions(!animated)
