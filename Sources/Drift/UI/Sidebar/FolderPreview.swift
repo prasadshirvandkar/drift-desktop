@@ -480,7 +480,7 @@ final class FolderPreviewView: NSView, NSTextFieldDelegate {
         while rows.count > shown.count { rows.removeLast().removeFromSuperview() }
         let now = Date()
         for (i, (r, item)) in zip(rows, shown).enumerated() { r.show(item, now: now, selected: i == selected) }
-        empty.isHidden = !shown.isEmpty
+        empty.setEmptyStateShown(shown.isEmpty)
         needsLayout = true
         refreshHover()
     }

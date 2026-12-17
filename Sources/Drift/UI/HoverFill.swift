@@ -46,3 +46,16 @@ extension NSView {
         layer.add(a, forKey: "pressed")
     }
 }
+
+extension NSView {
+    /// An empty state: fades in when it appears, goes at once when content arrives (so it never
+    /// overlaps the rows that replace it).
+    func setEmptyStateShown(_ shown: Bool) {
+        if shown {
+            PageChatAnimation.setShown(self, true, duration: Motion.duration(Motion.fade))
+        } else {
+            isHidden = true
+            alphaValue = 1
+        }
+    }
+}

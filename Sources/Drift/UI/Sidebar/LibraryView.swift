@@ -504,7 +504,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         let inPlace = ListRefresh.inPlace(old: rows.map(\.refreshKey), new: out.map(\.refreshKey))
         rows = out
         needsLayout = true
-        empty.isHidden = !out.isEmpty
+        empty.setEmptyStateShown(out.isEmpty)
         scroll.isHidden = out.isEmpty
         // A running download's progress keeps its rows: they show the new numbers in place, so the hovered row keeps its
         // view and its tip (#1172, ported from Cra ba5aa97e9). A rebuild took every row out of the window.

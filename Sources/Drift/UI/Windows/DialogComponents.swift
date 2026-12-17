@@ -179,6 +179,8 @@ final class DialogPanel: NSPanel {
         if let owner {
             owner.beginSheet(self) { [weak self] _ in self?.finishClose() }
         } else {
+            // A free-standing dialog fades in; a sheet has AppKit's own slide.
+            fadeIn()
             makeKeyAndOrderFront(nil)
         }
     }
@@ -194,7 +196,7 @@ final class DialogPanel: NSPanel {
         if let parent = sheetParent {
             parent.endSheet(self)
         } else {
-            finishClose()
+            fadeOut { [weak self] in self?.finishClose() }
         }
     }
 

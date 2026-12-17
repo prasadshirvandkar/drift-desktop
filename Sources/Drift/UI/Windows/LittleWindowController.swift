@@ -1732,7 +1732,7 @@ final class LittleToolbarView: NSView {
         // Arc keeps the magnifier while a first response is awaited.
         showSecurity(insecure: !waiting && LittleAddress.isInsecure(url))
         pill.toolTip = url
-        pill.layer?.backgroundColor = NSColor(hover == .pill ? LittlePalette.pillHover : LittlePalette.pill).cgColor
+        pill.layer?.setFill(NSColor(hover == .pill ? LittlePalette.pillHover : LittlePalette.pill))
         puzzle.hovered = hover == .puzzle
         link.hovered = hover == .link
         profileChip.isHidden = profile == nil
@@ -1744,8 +1744,8 @@ final class LittleToolbarView: NSView {
                                                                          .foregroundColor: NSColor(LittlePalette.spaceName(space.theme))]))
         openLabel.attributedStringValue = text
         openButton.toolTip = "Open this page in \(space.title) as a tab (⌘O)"
-        openPart.layer?.backgroundColor = hover == .open ? NSColor(LittlePalette.buttonHover).cgColor : nil
-        chevronPart.layer?.backgroundColor = hover == .chevron ? NSColor(LittlePalette.buttonHover).cgColor : nil
+        openPart.layer?.setFill(hover == .open ? NSColor(LittlePalette.buttonHover) : .clear)
+        chevronPart.layer?.setFill(hover == .chevron ? NSColor(LittlePalette.buttonHover) : .clear)
         chevron.image = SidebarSymbols.image(popupOpen ? "chevron.up" : "chevron.down", size: 10, weight: .bold)
         needsLayout = true
     }
@@ -1835,7 +1835,7 @@ final class LittleProfileChip: NSView {
     var name = "" { didSet { if name != oldValue { label.stringValue = name; needsLayout = true } } }
     var hovered = false {
         didSet {
-            layer?.backgroundColor = NSColor.white.withAlphaComponent(hovered ? 46 / 255 : 31 / 255).cgColor
+            layer?.setFill(NSColor.white.withAlphaComponent(hovered ? 46 / 255 : 31 / 255))
             let ink = NSColor(hovered ? LittlePalette.iconHot : LittlePalette.text)
             label.textColor = ink
             face.ink = ink
@@ -1882,7 +1882,7 @@ private final class LittleIconView: NSView {
     var hovered = false {
         didSet {
             glyph.contentTintColor = NSColor(hovered ? LittlePalette.iconHot : LittlePalette.icon)
-            layer?.backgroundColor = hovered ? NSColor(LittlePalette.iconHover).cgColor : nil
+            layer?.setFill(hovered ? NSColor(LittlePalette.iconHover) : .clear)
         }
     }
 

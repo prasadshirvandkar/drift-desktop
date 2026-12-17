@@ -392,7 +392,7 @@ private class SiteTile: SiteHoverView {
 
     private var glyphSize: CGFloat?
 
-    override func refresh() { layer?.backgroundColor = (hovered ? colors.tileHover : colors.tile).cgColor }
+    override func refresh() { layer?.setFill(hovered ? colors.tileHover : colors.tile) }
 
     override func layout() {
         super.layout()
@@ -518,7 +518,7 @@ private final class SiteActionButton: SiteHoverView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    override func refresh() { layer?.backgroundColor = (hovered ? colors.tileHover : colors.tile).cgColor }
+    override func refresh() { layer?.setFill(hovered ? colors.tileHover : colors.tile) }
 
     override func layout() {
         super.layout()
@@ -586,7 +586,7 @@ private final class SiteSettingRow: SiteHoverView {
         t.frame.size.width = v.frame.minX - 8 - t.frame.minX
     }
 
-    override func refresh() { layer?.backgroundColor = hovered ? colors.tile.cgColor : NSColor.clear.cgColor }
+    override func refresh() { layer?.setFill(hovered ? colors.tile : .clear) }
 }
 
 /// A WebKit page's place for the extensions: which engine plays it, and what that means here
@@ -707,7 +707,7 @@ private final class SiteSecurityPill: SiteHoverView {
     required init?(coder: NSCoder) { fatalError() }
 
     override func refresh() {
-        layer?.backgroundColor = (hovered && clickable ? colors.hovered(colors.footerFill) : colors.footerFill).cgColor
+        layer?.setFill(hovered && clickable ? colors.hovered(colors.footerFill) : colors.footerFill)
     }
 }
 
@@ -746,7 +746,7 @@ private final class SiteMoreButton: SiteHoverView {
     required init?(coder: NSCoder) { fatalError() }
 
     override func refresh() {
-        layer?.backgroundColor = (hovered ? colors.hovered(colors.moreFill) : colors.moreFill).cgColor
+        layer?.setFill(hovered ? colors.hovered(colors.moreFill) : colors.moreFill)
     }
 }
 

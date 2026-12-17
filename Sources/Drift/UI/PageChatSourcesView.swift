@@ -164,7 +164,7 @@ private final class PageChatSourceRow: NSView {
 
     private func refresh() {
         let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        layer?.backgroundColor = hovered ? NSColor(white: dark ? 1 : 0, alpha: dark ? 0.07 : 0.05).cgColor : NSColor.clear.cgColor
+        layer?.setFill(hovered ? NSColor(white: dark ? 1 : 0, alpha: dark ? 0.07 : 0.05) : .clear)
         text.textColor = hovered ? .labelColor : .secondaryLabelColor
     }
 

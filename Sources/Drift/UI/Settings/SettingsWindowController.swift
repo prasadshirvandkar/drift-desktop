@@ -311,17 +311,42 @@ struct SettingsSidebar: View {
             }
             .padding(.leading, 10)
             .frame(height: 28)
-            .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(selected ? (key ? Color.accentColor : Color.primary.opacity(0.1)) : Color.clear))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SettingsRowStyle(fill: selected ? (key ? Color.accentColor : Color.primary.opacity(0.1)) : nil))
+    }
+}
+
+/// A sidebar row: its selection fill, a faint fill under the pointer, and a slight give while
+/// held, all eased (Motion.quick) unless Reduce Motion is on.
+private struct SettingsRowStyle: ButtonStyle {
+    let fill: Color?
+
+    func makeBody(configuration: Configuration) -> some View { Row(configuration: configuration, fill: fill) }
+
+    private struct Row: View {
+        let configuration: ButtonStyleConfiguration
+        let fill: Color?
+        @State private var hovered = false
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        var body: some View {
+            configuration.label
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(fill ?? (hovered ? Color.primary.opacity(configuration.isPressed ? 0.09 : 0.05) : Color.clear)))
+                .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+                .onHover { hovered = $0 }
+                .animation(reduceMotion ? nil : .easeOut(duration: Motion.quick), value: hovered)
+                .animation(reduceMotion ? nil : .easeOut(duration: Motion.quick), value: configuration.isPressed)
+                .animation(reduceMotion ? nil : .easeOut(duration: Motion.quick), value: fill)
+        }
     }
 }
 
 struct SettingsContent: View {
     let nav: SettingsNavigation
     let actions: SettingsActions
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
@@ -339,11 +364,15 @@ struct SettingsContent: View {
                 case .advanced: AdvancedPane(actions: actions)
                 }
             }
+            // Switching panes cross-fades rather than swapping in one frame.
+            .id(nav.pane)
+            .transition(.opacity)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             // Scroll views can draw into the ignored titlebar safe area. Keep every
             // pane inside its viewport below the fixed navigation row.
             .clipped()
         }
         .ignoresSafeArea(.container, edges: .top)
+        .animation(reduceMotion ? nil : .easeInOut(duration: Motion.fade), value: nav.pane)
     }
 }
