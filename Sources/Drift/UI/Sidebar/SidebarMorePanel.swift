@@ -53,6 +53,8 @@ final class SidebarMorePanel: NSPanel {
         setFrameOrigin(NSPoint(x: (button.midX - frame.width / 2).rounded(), y: tipY - frame.height))
         parent.addChildWindow(self, ordered: .above)
         orderFront(nil)
+        // Eases in and out (Motion.fade / Motion.quick) instead of cutting; at once under Reduce Motion.
+        fadeIn()
         monitors.append(NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] e in
             guard let self else { return e }
             if e.window === self { return e }
@@ -83,8 +85,11 @@ final class SidebarMorePanel: NSPanel {
         monitors.forEach { NSEvent.removeMonitor($0) }
         monitors = []
         NotificationCenter.default.removeObserver(self)
-        parent?.removeChildWindow(self)
-        orderOut(nil)
+        fadeOut { [weak self] in
+            guard let self else { return }
+            self.parent?.removeChildWindow(self)
+            self.orderOut(nil)
+        }
         onClose?()
     }
 }
