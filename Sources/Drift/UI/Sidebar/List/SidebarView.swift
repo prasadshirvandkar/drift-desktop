@@ -623,6 +623,8 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
     private var field: NSTextField?
     private(set) var editingTab: UUID?
     private var savedSelectionAttributes: [NSAttributedString.Key: Any]?
+    /// The shared field editor's caret colour before this edit tinted it, put back after.
+    private var savedCaretColor: NSColor?
     private var resignObserver: NSObjectProtocol?
     /// Return in the field, with what was typed.
     var onCommit: (String) -> Void = { _ in }
@@ -878,6 +880,7 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
         if let editor = f.currentEditor() as? NSTextView {
             // The window's field editor is shared: put its selection colours back afterwards.
             savedSelectionAttributes = editor.selectedTextAttributes
+            savedCaretColor = editor.insertionPointColor
             editor.selectedTextAttributes = [.backgroundColor: colors.textPrimary.withAlphaComponent(0.2), .foregroundColor: colors.textPrimary]
             editor.insertionPointColor = colors.textPrimary
             editor.selectAll(nil)
@@ -895,8 +898,13 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
         if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
         resignObserver = nil
         let text = f.stringValue
-        if let editor = f.currentEditor() as? NSTextView, let saved = savedSelectionAttributes { editor.selectedTextAttributes = saved }
+        if let editor = f.currentEditor() as? NSTextView {
+            if let saved = savedSelectionAttributes { editor.selectedTextAttributes = saved }
+            // Other fields in this window (find, Library search) keep the accent caret.
+            if let caret = savedCaretColor { editor.insertionPointColor = caret }
+        }
         savedSelectionAttributes = nil
+        savedCaretColor = nil
         if f.currentEditor() != nil { f.window?.makeFirstResponder(nil) }
         f.removeFromSuperview()
         label.isHidden = false
