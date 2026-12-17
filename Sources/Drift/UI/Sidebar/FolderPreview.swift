@@ -92,6 +92,13 @@ final class FolderPreviewController {
         extended = false
         let panel = self.panel ?? FolderPreviewPanel()
         self.panel = panel
+        // Moving from one open folder to another cross-fades the contents rather than cutting.
+        if wasOpen, panel.isVisible, !Motion.reduced, let layer = panel.preview.layer {
+            let t = CATransition()
+            t.type = .fade
+            t.duration = Motion.fade
+            layer.add(t, forKey: "swap")
+        }
         panel.preview.show(title: folder.title ?? "Folder", items: items)
         // Right of the sidebar, centred on the folder, kept 18 pt inside the window.
         let size = NSSize(width: FolderPreviewMetrics.width, height: FolderPreviewMetrics.height(rows: items.count))
@@ -101,6 +108,11 @@ final class FolderPreviewController {
         var origin = NSPoint(x: sidebarRect.maxX + FolderPreviewMetrics.gapFromSidebar, y: rowRect.midY - size.height / 2)
         let bounds = host.parent?.frame ?? host.frame
         origin.y = max(min(origin.y, bounds.maxY - inset - size.height), bounds.minY + inset)
+        // And never off the screen it opens on (a window pushed past a display edge).
+        if let screen = (host.screen ?? NSScreen.main)?.visibleFrame {
+            origin.x = max(min(origin.x, screen.maxX - size.width), screen.minX)
+            origin.y = max(min(origin.y, screen.maxY - size.height), screen.minY)
+        }
         panel.setFrame(NSRect(origin: origin, size: size), display: true)
         if panel.parent !== host {
             panel.parent?.removeChildWindow(panel)
