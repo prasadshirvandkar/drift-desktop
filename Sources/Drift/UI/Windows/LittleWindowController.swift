@@ -736,6 +736,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         let y = window.frame.maxY - LittleMetrics.barHeight - size.height + 4
         panel.setFrame(onScreen(NSRect(x: x, y: y, width: size.width, height: size.height), of: window), display: true)
         window.addChildWindow(panel, ordered: .above)
+        panel.fadeIn(duration: Motion.quick)
         panel.orderFront(nil)
         tooltip = panel
     }
@@ -753,8 +754,10 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     private func hideTooltip() {
         guard let t = tooltip else { return }
         tooltip = nil
-        window?.removeChildWindow(t)
-        t.orderOut(nil)
+        t.fadeOut { [weak window] in
+            window?.removeChildWindow(t)
+            t.orderOut(nil)
+        }
     }
 
     // MARK: Spaces popup (Arc: LittleBrowserMoveMenu)
@@ -776,6 +779,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         window.addChildWindow(panel, ordered: .above)
         popup = panel
         state.popupOpen = true
+        panel.fadeIn()
         panel.makeKeyAndOrderFront(nil)
     }
 
@@ -783,8 +787,11 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         guard let panel = popup else { return }
         popup = nil
         state.popupOpen = false
-        window?.removeChildWindow(panel)
-        panel.orderOut(nil)
+        panel.ignoresMouseEvents = true
+        panel.fadeOut { [weak window] in
+            window?.removeChildWindow(panel)
+            panel.orderOut(nil)
+        }
         window?.makeKeyAndOrderFront(nil)
     }
 
