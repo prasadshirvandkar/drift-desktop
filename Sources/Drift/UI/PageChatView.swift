@@ -368,6 +368,8 @@ final class PageChatView: NSView, NSTextViewDelegate {
     private func syncSendButton() {
         let hasText = !field.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let symbol = busy ? "stop.fill" : "arrow.up"
+        // Send and Stop cross-fade as a reply starts or ends (typing alone keeps the glyph).
+        if sendButton.toolTip != nil, sendButton.toolTip != (busy ? "Stop" : "Send") { sendButton.crossFade("glyph") }
         sendButton.image = NSImage(systemSymbolName: symbol, accessibilityDescription: busy ? "Stop" : "Send")?
             .withSymbolConfiguration(.init(pointSize: busy ? 10 : 13, weight: .bold))
         sendButton.toolTip = busy ? "Stop" : "Send"
