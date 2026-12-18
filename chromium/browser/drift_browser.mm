@@ -22,6 +22,7 @@
 #include "chrome/browser/favicon/favicon_utils.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
+#include "components/webrtc/media_capture_indicator.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/printing/print_view_manager_common.h"
 #include "chrome/browser/printing/printing_init.h"
@@ -526,7 +527,7 @@ class PageEvents : public content::WebContentsObserver, public content::WebConte
 // TabFeatures, which Drift's pages don't have), their results to the DriftBrowser.
 class PageHelpers : public find_in_page::FindResultObserver,
                     public favicon::FaviconDriverObserver,
-                    public MediaStreamCaptureIndicator::Observer {
+                    public webrtc::MediaCaptureIndicator::Observer {
  public:
   PageHelpers(content::WebContents* contents, DriftBrowser* owner) : owner_(owner) {
     // Chrome's autofill client, which Chrome's tabs get from TabFeatures and extension popups
@@ -562,7 +563,7 @@ class PageHelpers : public find_in_page::FindResultObserver,
     [owner_ pageFound:result.number_of_matches() active:result.active_match_ordinal()];
   }
 
-  // MediaStreamCaptureIndicator::Observer: the page's camera or microphone, as Chrome's tab
+  // webrtc::MediaCaptureIndicator::Observer: the page's camera or microphone, as Chrome's tab
   // recording indicator counts them.
   void OnIsCapturingVideoChanged(content::WebContents* contents, bool) override { CaptureChanged(contents); }
   void OnIsCapturingAudioChanged(content::WebContents* contents, bool) override { CaptureChanged(contents); }
