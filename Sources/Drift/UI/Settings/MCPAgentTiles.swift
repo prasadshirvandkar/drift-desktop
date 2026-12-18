@@ -84,6 +84,7 @@ private struct MCPAgentTile: View {
         .disabled(!installed)
         .opacity(installed ? 1 : 0.5)
         .onHover { hovering = $0 }
+        .hoverEase(hovering)
         .help(help(state, installed: installed))
         .contextMenu {
             if state == .current || state == .outdated {
