@@ -85,8 +85,10 @@ final class PaneCardView: NSView {
     var focusRing: NSColor? {
         didSet {
             guard focusRing != oldValue else { return }
-            ring.isHidden = focusRing == nil
-            ring.layer?.borderColor = focusRing?.cgColor
+            // The ring fades out of the pane focus left and into the one it moved to; a colour
+            // change on the focused pane (a space switch) applies at once.
+            if let focusRing { ring.layer?.borderColor = focusRing.cgColor }
+            PageChatAnimation.setShown(ring, focusRing != nil, duration: Motion.duration(Motion.quick))
         }
     }
     private let ring = FocusRingView()
