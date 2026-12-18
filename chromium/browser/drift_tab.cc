@@ -101,6 +101,10 @@ base::CallbackListSubscription DriftTab::RegisterGroupChanged(GroupChangedCallba
 base::CallbackListSubscription DriftTab::RegisterBlockedStateChanged(BlockedStateChangedCallback callback) {
   return blocked_changed_.Add(std::move(callback));
 }
+// Drift's tabs are never in one of Chrome's splits (GetSplit), so this never fires.
+base::CallbackListSubscription DriftTab::RegisterSplitChanged(SplitChangedCallback callback) {
+  return split_changed_.Add(std::move(callback));
+}
 // Chrome's tab-modal UI hangs off its browser window, which Drift's tabs don't have.
 bool DriftTab::CanShowModalUI() const {
   return false;

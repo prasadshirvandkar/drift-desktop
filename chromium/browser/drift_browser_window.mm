@@ -373,10 +373,6 @@ DriftBrowserWindow::GetWebContentsModalDialogHostFor(
   return nullptr;
 }
 
-ExclusiveAccessContext* DriftBrowserWindow::GetExclusiveAccessContext() {
-  return nullptr;
-}
-
 std::string DriftBrowserWindow::GetWorkspace() const {
   return workspace_;
 }

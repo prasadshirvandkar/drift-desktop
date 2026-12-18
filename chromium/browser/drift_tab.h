@@ -53,6 +53,7 @@ class DriftTab : public tabs::TabInterface {
   base::CallbackListSubscription RegisterPinnedStateChanged(PinnedStateChangedCallback callback) override;
   base::CallbackListSubscription RegisterGroupChanged(GroupChangedCallback callback) override;
   base::CallbackListSubscription RegisterBlockedStateChanged(BlockedStateChangedCallback callback) override;
+  base::CallbackListSubscription RegisterSplitChanged(SplitChangedCallback callback) override;
   bool CanShowModalUI() const override;
   std::unique_ptr<tabs::ScopedTabModalUI> ShowModalUI() override;
   base::CallbackListSubscription RegisterModalUIChanged(TabInterfaceCallback callback) override;
@@ -86,6 +87,7 @@ class DriftTab : public tabs::TabInterface {
   base::RepeatingCallbackList<void(TabInterface*, bool)> pinned_changed_;
   base::RepeatingCallbackList<void(TabInterface*, std::optional<tab_groups::TabGroupId>)> group_changed_;
   base::RepeatingCallbackList<void(TabInterface*, bool)> blocked_changed_;
+  base::RepeatingCallbackList<void(TabInterface*, std::optional<split_tabs::SplitTabId>)> split_changed_;
   base::RepeatingCallbackList<void(TabInterface*)> modal_changed_;
   std::unique_ptr<blocked_content::PopupBlockerTabHelper> popup_blocker_;
   base::WeakPtrFactory<DriftTab> weak_factory_{this};

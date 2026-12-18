@@ -66,6 +66,8 @@ class DriftSidePanelUI : public SidePanelUI {
     return current_ ? std::optional<SidePanelEntryId>(current_->id()) : std::nullopt;
   }
   int GetCurrentEntryDefaultContentWidth() const override { return 0; }
+  // Only narrow Android windows defer side panels.
+  bool CanShow() const override { return true; }
   bool IsSidePanelShowing() const override { return current_.has_value(); }
   bool IsSidePanelEntryShowing(const SidePanelEntryKey& entry_key) const override { return current_ == entry_key; }
   bool IsSidePanelEntryShowing(const SidePanelEntryKey& entry_key, bool) const override {
