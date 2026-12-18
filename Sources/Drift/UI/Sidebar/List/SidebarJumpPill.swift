@@ -136,8 +136,20 @@ final class SidebarJumpPill: NSView {
 
     private func refreshFill() {
         body.layer?.setFill((hovering ? Self.fillHover : Self.fill))
+        // The rings that cut the overlapping icons apart match the body, so they fade with it.
+        let ring = (hovering ? Self.fillHover : Self.fill).cgColor
+        let d = Motion.duration(Motion.quick)
         for v in icons.dropFirst() {
-            v.layer?.borderColor = (hovering ? Self.fillHover : Self.fill).cgColor
+            guard let l = v.layer, l.borderColor != ring else { continue }
+            if d > 0 {
+                let a = CABasicAnimation(keyPath: "borderColor")
+                a.fromValue = l.presentation()?.borderColor ?? l.borderColor
+                a.toValue = ring
+                a.duration = d
+                a.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                l.add(a, forKey: "ring")
+            }
+            l.borderColor = ring
         }
     }
 
