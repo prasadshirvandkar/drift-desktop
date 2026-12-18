@@ -294,8 +294,8 @@ final class ShinyToast {
         if persistent {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            if action?.symbol == nil { button.backgroundColor = buttonTint.withAlphaComponent(inside ? 0.16 : 0.1).cgColor }
-            if !inside { closeButton.backgroundColor = NSColor.clear.cgColor }
+            if action?.symbol == nil { button.setFill(buttonTint.withAlphaComponent(inside ? 0.16 : 0.1)) }
+            if !inside { closeButton.setFill(.clear) }
             CATransaction.commit()
             return
         }
@@ -306,7 +306,7 @@ final class ShinyToast {
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        if action?.symbol == nil { button.backgroundColor = buttonTint.withAlphaComponent(inside ? 0.16 : 0.1).cgColor }
+        if action?.symbol == nil { button.setFill(buttonTint.withAlphaComponent(inside ? 0.16 : 0.1)) }
         CATransaction.commit()
     }
 
@@ -317,7 +317,7 @@ final class ShinyToast {
         let over = closeButton.frame.insetBy(dx: -4, dy: -4).contains(local)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        closeButton.backgroundColor = over ? buttonTint.withAlphaComponent(0.12).cgColor : NSColor.clear.cgColor
+        closeButton.setFill(over ? buttonTint.withAlphaComponent(0.12) : .clear)
         CATransaction.commit()
     }
 
