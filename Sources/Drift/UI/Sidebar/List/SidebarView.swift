@@ -678,7 +678,7 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
         self.tabID = tabID
         field?.textColor = colors.textPrimary
         self.protectedMedia = protectedMedia
-        noticeLine.isHidden = notice == nil
+        noticeLine.setEmptyStateShown(notice != nil)
         noticeLine.title = notice ?? ""
         noticeLine.tint = colors.textSecondary
         noticeLine.hoverTint = colors.textPrimary
