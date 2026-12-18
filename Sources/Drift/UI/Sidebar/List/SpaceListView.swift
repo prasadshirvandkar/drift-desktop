@@ -464,6 +464,19 @@ final class SpaceListView: NSView, NSDraggingSource {
             closingDepth = nil
             if let id = row.itemID, newKeys.contains(row.key), !store.isExpanded(id) { closingDepth = row.depth }
         }
+        // A tab group isn't a folder: folding it fades its tabs out as the rows below close up
+        // over them, and opening it lets them in one after another (placeViews).
+        let previousKeys = Set(previousRows.map(\.key))
+        var foldingGroupTabs = Set<RowKey>()
+        var openingGroupTabs: [RowKey] = []
+        for row in previousRows where !newKeys.contains(row.key) {
+            if let p = row.parent, store.item(p)?.isTabGroup == true, !store.isExpanded(p) { foldingGroupTabs.insert(row.key) }
+        }
+        for row in rows where !previousKeys.contains(row.key) {
+            if let p = row.parent, store.item(p)?.isTabGroup == true, previousKeys.contains(.item(p)) { openingGroupTabs.append(row.key) }
+        }
+        closingChildren.subtract(foldingGroupTabs)
+        staggered = openingGroupTabs.count > 1 ? openingGroupTabs : []
         var gone: [SidebarRowView] = []
         for (k, v) in views where !keep.contains(k) {
             views[k] = nil
@@ -559,6 +572,9 @@ final class SpaceListView: NSView, NSDraggingSource {
         }
     }
 
+    /// The rows of a tab group that just opened, in list order, for placeViews to stagger.
+    private var staggered: [RowKey] = []
+
     private func retire(_ v: SidebarRowView) {
         if hovered === v { hovered = nil }
         v.removeFromSuperview()
@@ -639,6 +655,7 @@ final class SpaceListView: NSView, NSDraggingSource {
     private func placeViews(animated: Bool, fresh: [SidebarRowView], gone: [SidebarRowView]) {
         updateGroupCards(animated: animated)
         guard animated else {
+            staggered = []
             for row in rows { views[row.key]?.frame = placed(row) }
             gone.forEach { $0.removeFromSuperview() }
             return
@@ -661,6 +678,21 @@ final class SpaceListView: NSView, NSDraggingSource {
                 if v.frame != placed(row) { v.animator().frame = placed(row) }
                 if freshSet.contains(ObjectIdentifier(v)) { v.animator().alphaValue = 1 }
             }
+            // An opening group's tabs arrive 20 ms apart (at most 100 ms behind the first).
+            if !Motion.reduced {
+                for (i, key) in staggered.enumerated() where i > 0 {
+                    guard let layer = views[key]?.layer else { continue }
+                    let fade = CABasicAnimation(keyPath: "opacity")
+                    fade.fromValue = 0
+                    fade.toValue = 1
+                    fade.beginTime = CACurrentMediaTime() + Double(min(i, 5)) * 0.02
+                    fade.duration = ctx.duration
+                    fade.timingFunction = SidebarListMetrics.timing
+                    fade.fillMode = .backwards
+                    layer.add(fade, forKey: "groupStagger")
+                }
+            }
+            staggered = []
             // A closed tab fades while the rows below close up over it; it sinks a touch so it
             // reads as leaving rather than blinking out.
             for v in gone {
