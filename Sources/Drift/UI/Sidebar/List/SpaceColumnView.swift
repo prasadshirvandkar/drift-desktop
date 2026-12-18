@@ -114,6 +114,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
     private let title = NSTextField.sidebarLabel(size: 13, weight: .semibold)
     /// An Icon-tab glyph in the emoji's place.
     private let symbol = NSImageView()
+    private var symbolName: String?
     private lazy var more = SidebarGlyphButton(symbol: "ellipsis", size: 24, height: 24, iconSize: 13, weight: .semibold, help: "", colors: colors) { [weak self] in
         self?.showMenu(NSApp.currentEvent)
     }
@@ -186,10 +187,23 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
             // Drift's header names the pinned section, not the space: the space's name and icon
             // are at the bottom, by its dock icon (SpaceDockView). A Blank Window keeps its own.
             if blank {
+                // A Blank Window's header cross-fades to an icon picked for it (not under Reduce Motion).
+                if window != nil, !Motion.reduced, emoji.stringValue != space.emoji || symbolName != space.symbol {
+                    for v in [emoji as NSView, symbol] {
+                        v.wantsLayer = true
+                        let t = CATransition()
+                        t.type = .fade
+                        t.duration = Motion.fade
+                        t.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                        v.layer?.add(t, forKey: "change")
+                    }
+                }
+                symbolName = space.symbol
                 emoji.stringValue = space.emoji
                 symbol.image = space.symbol.flatMap { SidebarSymbols.image($0, size: 13, weight: .medium) }
                 title.stringValue = space.title
             } else {
+                symbolName = nil
                 emoji.stringValue = ""
                 symbol.image = SidebarSymbols.image("pin", size: 12, weight: .medium)
                 title.stringValue = "Pinned"
