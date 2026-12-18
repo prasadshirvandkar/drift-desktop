@@ -36,6 +36,7 @@ struct SidebarIconButton: View {
         .buttonStyle(.plain)
         .disabled(!enabled)
         .onHover { hover = $0 }
+        .hoverEase(hover)
         .arcTooltip(help, optionHelp: optionHelp)
     }
 }
