@@ -10,6 +10,7 @@ struct ShortcutsPane: View {
     @State private var selectedID: String?
     @State private var customizedOnly = false
     @State private var conflictingOnly = false
+    @State private var hoveredID: String?
 
     /// Dia's selected shortcut row (sampled 95,144,229 in dark mode; it is not the accent colour).
     private static let selectionFill = Color(.sRGB, red: 95 / 255, green: 144 / 255, blue: 229 / 255, opacity: 1)
@@ -115,10 +116,12 @@ struct ShortcutsPane: View {
             }
             .padding(.horizontal, 10)
             .frame(height: Self.rowHeight)
-            .background(selected ? Self.selectionFill : Color.clear)
+            .background(selected ? Self.selectionFill : (hoveredID == a.id ? Color.primary.opacity(0.05) : Color.clear))
+            .animation(.easeOut(duration: Motion.duration(Motion.quick)), value: hoveredID == a.id)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { hoveredID = $0 ? a.id : (hoveredID == a.id ? nil : hoveredID) }
     }
 
     // MARK: Detail
@@ -147,9 +150,13 @@ struct ShortcutsPane: View {
                          + c.map(\.name).joined(separator: ", "))
                         .font(.system(size: 11)).foregroundStyle(.orange)
                         .fixedSize(horizontal: false, vertical: true)
+                        .transition(.opacity)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
+            // A conflict warning fades in when a new shortcut clashes and out when it's cleared;
+            // keyed on the action too, so picking another row swaps it at once.
+            .animation(.easeOut(duration: Motion.duration(Motion.fade)), value: conflicts(of: a).map(\.id))
         } else {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Perform common actions in Drift faster and from anywhere.")
@@ -182,6 +189,8 @@ struct ShortcutRecorder: View {
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.black))
                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(recording ? Color.accentColor : Color.clear))
                 .contentShape(Rectangle())
+                // The ring and "Press keys…" ease in as recording starts and out as it ends.
+                .animation(.easeOut(duration: Motion.duration(Motion.quick)), value: recording)
         }
         .buttonStyle(.plain)
         .help("Click, then press the new shortcut. Esc cancels, ⌫ removes it.")
