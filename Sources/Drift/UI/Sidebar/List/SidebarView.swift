@@ -1479,7 +1479,7 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
     private func refreshFill(_ on: Bool? = nil) {
         let fill = colors.isDark ? NSColor.white.withAlphaComponent(0.078) : NSColor.black.withAlphaComponent(0.05)
         let show = targeted || (on ?? (lit && !selected))
-        layer?.backgroundColor = (show ? fill : .clear).cgColor
+        layer?.setFill(show ? fill : .clear)
     }
 
     /// The width the name needs beside the icon (its text and the label's own few points).
