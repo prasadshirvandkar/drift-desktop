@@ -1,8 +1,9 @@
 # Builds Drift's engine (Chromium with chromium/patches and chromium/args.gn) on free GitHub
 # runners: a chain of hops (engine-hop.yml), each building until GitHub's 6-hour job limit and
 # handing its build folder to the next. Takes 2-4 days. When the engine is built it is published as
-# the pre-release named below; then scripts/fetch-engine.sh is pointed at it (ENGINE_RELEASE and
-# its SHA-256) and Drift is rebuilt.
+# the pre-release named below, and the publish job commits scripts/fetch-engine.sh pointing at it
+# (ENGINE_VERSION, the -driftN suffix and its SHA-256) to main. No app release is started.
+# engine-watch.yml starts this workflow when Chrome stable has a new build of the same milestone.
 name: Engine
 on:
   workflow_dispatch:
@@ -106,6 +107,10 @@ jobs:
     if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: repo
       - uses: actions/download-artifact@v4
         with:
           name: engine
@@ -119,3 +124,29 @@ jobs:
           gh release create "$RELEASE" engine/drift-engine-arm64.tar.gz --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --prerelease --latest=false --title "Drift engine ($RELEASE)" \
             --notes "Chromium with Drift's patches (chromium/patches) and arguments (chromium/args.gn), for Apple silicon, built by .github/workflows/engine.yml. Downloaded by scripts/fetch-engine.sh; not a Drift release. SHA-256: $(cut -d' ' -f1 engine/SHA256)"
+      - name: Point scripts/fetch-engine.sh at the new engine
+        env:
+          RELEASE: ${{ inputs.release }}
+        working-directory: repo
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE" =~ ^engine-([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)-drift([0-9]+)$ ]] \
+            || { echo "::warning::$RELEASE isn't engine-<version>-drift<N>; update scripts/fetch-engine.sh by hand."; exit 0; }
+          version="${BASH_REMATCH[1]}" n="${BASH_REMATCH[2]}"
+          sha="$(cut -d' ' -f1 ../engine/SHA256)"
+          f=scripts/fetch-engine.sh
+          sed -i -E \
+            -e "s/^(ENGINE_VERSION=\"\\\$\{ENGINE_VERSION:-)[^}]*\}/\1$version}/" \
+            -e "s/^(ENGINE_RELEASE=.*-drift)[0-9]+\}/\1$n}/" \
+            -e "s/^(ENGINE_SHA256_arm64=\")[0-9a-f]*\"/\1$sha\"/" "$f"
+          grep -q "ENGINE_VERSION:-$version}" "$f" && grep -q -- "-drift$n}" "$f" && grep -q "$sha" "$f" \
+            || { echo "::error::Couldn't update $f"; git diff; exit 1; }
+          git diff --quiet && { echo "$f already points at $RELEASE"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Engine: use $RELEASE" "$f"
+          for i in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            git pull -q --rebase origin main
+          done
+          exit 1

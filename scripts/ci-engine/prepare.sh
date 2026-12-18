@@ -6,8 +6,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 CR="${CR:-$HOME/cr}"
-eval "$(grep -E '^ENGINE_VERSION=' "$ROOT/scripts/fetch-engine.sh")"
-VERSION="${CHROMIUM_VERSION:-$ENGINE_VERSION}"
+# chromium/VERSION is the Chrome stable release to build (.github/workflows/engine-watch.yml bumps it).
+VERSION="${CHROMIUM_VERSION:-$(tr -d '[:space:]' < "$ROOT/chromium/VERSION")}"
 
 mkdir -p "$CR"
 cd "$CR"

@@ -1,0 +1,83 @@
+# Keeps the engine on Chrome stable security releases (docs/chromium-engine.md, "Following Chrome").
+# Daily, it compares Chrome stable for Mac with chromium/VERSION:
+#   same milestone, newer build: bumps chromium/VERSION on main and starts the Engine workflow
+#     (engine.yml) with the next engine-<version>-drift<N+1> release; its publish job then points
+#     scripts/fetch-engine.sh at the new engine.
+#   new milestone: opens (or updates) an issue, since Drift's patches need porting first.
+name: Engine watch
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: engine-watch
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Compare Chrome stable with the pinned Chromium
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          pinned="$(tr -d '[:space:]' < chromium/VERSION)"
+          stable="$(curl -fsSL --retry 3 'https://versionhistory.googleapis.com/v1/chrome/platforms/mac/channels/stable/versions?pageSize=1' | jq -r '.versions[0].version')"
+          [[ "$stable" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Unexpected Chrome stable version '$stable'"; exit 1; }
+          echo "Pinned $pinned, Chrome stable for Mac $stable"
+          newest="$(printf '%s\n%s\n' "$pinned" "$stable" | sort -V | tail -1)"
+          if [ "$stable" = "$pinned" ] || [ "$newest" != "$stable" ]; then
+            echo "Up to date."; exit 0
+          fi
+
+          major="${stable%%.*}"
+          if [ "$major" != "${pinned%%.*}" ]; then
+            title="Chromium $major stable is out: patches need porting"
+            body="Chrome stable for Mac is $stable; the engine builds $pinned (chromium/VERSION). Drift's patches (chromium/patches) probably won't apply to a new milestone, so Engine watch doesn't build it. Port them, set chromium/VERSION, and start the Engine workflow."
+            number="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number,title \
+              --jq "map(select(.title == \"$title\"))[0].number // empty")"
+            if [ -n "$number" ]; then
+              gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body "$body"
+              echo "Updated issue #$number"
+            else
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+            fi
+            exit 0
+          fi
+
+          # Same milestone, newer build: next -driftN after the newest engine-* release, or after
+          # fetch-engine.sh's ENGINE_RELEASE.
+          n="$(sed -n 's/^ENGINE_RELEASE=.*-drift\([0-9][0-9]*\)}*"$/\1/p' scripts/fetch-engine.sh)"
+          for tag in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName --jq '.[].tagName | select(startswith("engine-"))'); do
+            [[ "$tag" =~ -drift([0-9]+)$ ]] && [ "${BASH_REMATCH[1]}" -gt "${n:-0}" ] && n="${BASH_REMATCH[1]}"
+          done
+          release="engine-$stable-drift$(( ${n:-0} + 1 ))"
+          echo "Next engine release: $release"
+
+          if gh release view "$release" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || git ls-remote --exit-code --tags origin "refs/tags/$release" >/dev/null 2>&1; then
+            echo "$release already exists; skipping."; exit 0
+          fi
+          busy="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow engine.yml --limit 20 --json status \
+            --jq 'map(select(.status != "completed")) | length')"
+          if [ "$busy" != "0" ]; then
+            echo "An Engine run is already in progress or queued; trying again tomorrow."; exit 0
+          fi
+
+          echo "$stable" > chromium/VERSION
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Engine: follow Chromium stable $stable" chromium/VERSION
+          git push origin HEAD:main
+          gh workflow run engine.yml --repo "$GITHUB_REPOSITORY" --ref main -f release="$release"
+          echo "Started the Engine workflow for $release"

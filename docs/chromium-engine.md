@@ -97,7 +97,7 @@ CEF is three things for Drift: a C++ API over `//content` and `//chrome` (`CefBr
 ## Build
 
 `scripts/fetch-chromium.sh` checks out Chromium at the pinned Chrome stable tag
-(`CHROMIUM_VERSION`, 159.0.8154.34) into `~/chromium.noindex` with depot_tools, about 60 GB without
+(`CHROMIUM_VERSION`, default `chromium/VERSION`) into `~/chromium.noindex` with depot_tools, about 60 GB without
 history. `scripts/build-chromium.sh` links `//drift` (this repo's `chromium/` folder) into the
 checkout, applies `chromium/patches/`, and builds with:
 
@@ -118,6 +118,16 @@ as `publish-cef.sh` does for CEF.
 
 Following Chrome: each stable update is a new tag, `fetch-chromium.sh` again, patches rebased,
 `build-chromium.sh`. No waiting for a CEF branch.
+
+Following Chrome automatically: `.github/workflows/engine-watch.yml` runs daily and compares Chrome
+stable for Mac (versionhistory.googleapis.com) with `chromium/VERSION`, the release the engine
+builds. A newer build of the same milestone (a security update) is committed to `chromium/VERSION`
+("Engine: follow Chromium stable <ver>") and the Engine workflow is started with
+`engine-<ver>-drift<N+1>`, unless an Engine run is already running or queued or that release
+exists. When the engine publishes, its last step commits `scripts/fetch-engine.sh` pointing at the
+new release and SHA-256 ("Engine: use <release>"); cutting a Drift release stays manual. A new
+milestone isn't built: the watch opens one issue, "Chromium <major> stable is out: patches need
+porting", and the patches are ported by hand.
 
 ## Phase 1 results (15 Nov 2026)
 

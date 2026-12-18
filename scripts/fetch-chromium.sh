@@ -2,11 +2,11 @@
 # Checks out Chromium at the Chrome stable release Drift's own engine builds on (docs/chromium-engine.md),
 # without history: about 60 GB. Re-running moves an existing checkout to CHROMIUM_VERSION and syncs.
 #
-#   CHROMIUM_VERSION   the Chrome release tag (default below: Chrome stable for Mac, 14 Nov 2026)
+#   CHROMIUM_VERSION   the Chrome release tag (default: chromium/VERSION)
 #   CHROMIUM_DIR       where the checkout goes (default ~/chromium.noindex; .noindex keeps Spotlight out)
 #   DEPOT_TOOLS        depot_tools (default ~/depot_tools, cloned when missing)
 set -euo pipefail
-CHROMIUM_VERSION="${CHROMIUM_VERSION:-159.0.8154.34}"
+CHROMIUM_VERSION="${CHROMIUM_VERSION:-$(tr -d '[:space:]' < "$(dirname "$0")/../chromium/VERSION")}"
 CHROMIUM_DIR="${CHROMIUM_DIR:-$HOME/chromium.noindex}"
 DEPOT_TOOLS="${DEPOT_TOOLS:-$HOME/depot_tools}"
 

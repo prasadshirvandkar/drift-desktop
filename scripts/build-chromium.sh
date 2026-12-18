@@ -24,7 +24,7 @@ python3 "$ROOT/chromium/engine/generate_stubs.py" "$ROOT/Sources/DriftEngineChro
 # Patches go on a branch of their own over the release tag, so a re-run starts from the tag again.
 if compgen -G "$ROOT/chromium/patches/*.patch" > /dev/null; then
   git checkout -q -B drift-patches HEAD
-  git reset -q --hard "tags/${CHROMIUM_VERSION:-159.0.8154.34}"
+  git reset -q --hard "tags/${CHROMIUM_VERSION:-$(tr -d '[:space:]' < "$ROOT/chromium/VERSION")}"
   git -c user.name=Drift -c user.email=drift@localhost am -q --3way "$ROOT"/chromium/patches/*.patch
 fi
 
