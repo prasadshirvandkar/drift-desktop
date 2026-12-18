@@ -12,4 +12,27 @@ public enum ListRefresh {
         guard !new.isEmpty, old.count == new.count else { return false }
         return zip(old, new).allSatisfy { a, b in a != nil && a == b }
     }
+
+    /// A change a list can animate row by row: only new rows (`inserted`, indices in `new`) or only gone
+    /// rows (`removed`, indices in `old`), every other row keeping its key and order. Anything else, a
+    /// row without a key, a repeated key, or both kinds at once, is nil: the list rebuilds.
+    public enum Edit: Equatable {
+        case inserted([Int])
+        case removed([Int])
+    }
+
+    public static func edit(old: [String?], new: [String?]) -> Edit? {
+        guard !old.isEmpty, !new.isEmpty, old.count != new.count else { return nil }
+        let o = old.compactMap { $0 }, n = new.compactMap { $0 }
+        guard o.count == old.count, n.count == new.count,
+              Set(o).count == o.count, Set(n).count == n.count else { return nil }
+        let (long, short) = n.count > o.count ? (n, o) : (o, n)
+        var picked: [Int] = []
+        var j = 0
+        for (i, k) in long.enumerated() {
+            if j < short.count, short[j] == k { j += 1 } else { picked.append(i) }
+        }
+        guard j == short.count else { return nil }
+        return n.count > o.count ? .inserted(picked) : .removed(picked)
+    }
 }

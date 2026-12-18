@@ -338,6 +338,13 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
             default: return nil
             }
         }
+
+        /// The row as ListRefresh.edit names it to animate a pure insert or removal: an archived
+        /// tab by its id as well.
+        var editKey: String? {
+            if case .archived(let a) = self { return "a:" + a.id.uuidString }
+            return refreshKey
+        }
     }
 
     private let store: SidebarStore
@@ -503,13 +510,26 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
                        detail: store.archive.isEmpty ? "Tabs you close end up here." : nil)
         }
         let inPlace = ListRefresh.inPlace(old: rows.map(\.refreshKey), new: out.map(\.refreshKey))
+        let edit = inPlace || window == nil || scroll.isHidden ? nil : ListRefresh.edit(old: rows.map(\.editKey), new: out.map(\.editKey))
         rows = out
         needsLayout = true
         empty.setEmptyStateShown(out.isEmpty)
         scroll.isHidden = out.isEmpty
         // A running download's progress keeps its rows: they show the new numbers in place, so the hovered row keeps its
         // view and its tip (#1172, ported from Cra ba5aa97e9). A rebuild took every row out of the window.
-        if inPlace { refreshVisibleRows() } else { table.reloadData() }
+        // A row added or taken away (a new download, a deleted or restored tab) fades in or out
+        // where it is; any other change rebuilds the list.
+        if inPlace {
+            refreshVisibleRows()
+        } else if let edit, !out.isEmpty {
+            let fx: NSTableView.AnimationOptions = Motion.reduced ? [] : .effectFade
+            switch edit {
+            case .inserted(let i): table.insertRows(at: IndexSet(i), withAnimation: fx)
+            case .removed(let i): table.removeRows(at: IndexSet(i), withAnimation: fx)
+            }
+        } else {
+            table.reloadData()
+        }
         refresh()
     }
 

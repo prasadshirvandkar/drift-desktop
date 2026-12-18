@@ -27,4 +27,17 @@ import Testing
         #expect(!ListRefresh.inPlace(old: ["h:Today", nil], new: ["h:Today", nil]))
         #expect(!ListRefresh.inPlace(old: [], new: []))
     }
+
+    @Test func aPureInsertOrRemoveNamesItsRows() {
+        #expect(ListRefresh.edit(old: ["h:T", "d:a"], new: ["h:T", "d:n", "d:a"]) == .inserted([1]))
+        #expect(ListRefresh.edit(old: ["h:T", "a:1", "a:2", "h:Y", "a:3"], new: ["h:T", "a:2", "a:3"]) == .removed([1, 3]))
+    }
+
+    @Test func anythingElseRebuilds() {
+        #expect(ListRefresh.edit(old: ["d:a", "d:b"], new: ["d:b", "d:a", "d:c"]) == nil)
+        #expect(ListRefresh.edit(old: ["d:a"], new: ["d:a", nil]) == nil)
+        #expect(ListRefresh.edit(old: ["d:a", "d:a"], new: ["d:a"]) == nil)
+        #expect(ListRefresh.edit(old: ["d:a"], new: ["d:a"]) == nil)
+        #expect(ListRefresh.edit(old: [], new: ["d:a"]) == nil)
+    }
 }
