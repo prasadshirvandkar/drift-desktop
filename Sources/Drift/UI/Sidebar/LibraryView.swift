@@ -546,8 +546,8 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         // Typing in it (Tab or a click) the box deepens and takes a hairline, so the keyboard's
         // place reads without the system ring (the field has none).
         searchBox.layer?.setFill(ink.withAlphaComponent(searchFocused ? 0.12 : 0.08))
-        searchBox.layer?.borderWidth = searchFocused ? 1 : 0
-        searchBox.layer?.borderColor = ink.withAlphaComponent(0.16).cgColor
+        searchBox.layer?.borderWidth = 1
+        searchBox.layer?.setStroke(searchFocused ? ink.withAlphaComponent(0.16) : .clear, animated: window != nil)
         searchGlyph.contentTintColor = ink.withAlphaComponent(0.5)
         field.textColor = colors.textPrimary
         // Picked chips show on the button: Arc's dark pill.

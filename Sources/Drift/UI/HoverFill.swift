@@ -20,6 +20,24 @@ extension CALayer {
     }
 }
 
+extension CALayer {
+    /// Sets a border colour with the same Motion.quick cross-fade as `setFill`; a hairline that
+    /// comes and goes keeps its width and fades its colour to and from clear.
+    func setStroke(_ color: NSColor, animated: Bool = true) {
+        let new = color.cgColor
+        if let old = borderColor, old == new { return }
+        if animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            let a = CABasicAnimation(keyPath: "borderColor")
+            a.fromValue = presentation()?.borderColor ?? borderColor ?? NSColor.clear.cgColor
+            a.toValue = new
+            a.duration = Motion.quick
+            a.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            add(a, forKey: "stroke")
+        }
+        borderColor = new
+    }
+}
+
 extension NSView {
     /// Pressed feedback: shrinks to 97% about the centre while held and springs back on release.
     /// Under Reduce Motion it dims instead of moving.
