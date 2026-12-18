@@ -37,7 +37,10 @@ struct SpaceIconPicker: View {
                 .help("Remove Icon")
             }
             .padding(.top, 13.5)
+            // Emoji and Icon cross-fade as the segment changes (at once under Reduce Motion).
+            ZStack(alignment: .top) {
             if tab == 0 {
+                VStack(spacing: 0) {
                 HStack(spacing: 5) {
                     Image(systemName: "magnifyingglass").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
                     TextField("Search", text: $query).textFieldStyle(.plain).font(.system(size: 13)).focused($searchFocused)
@@ -50,13 +53,20 @@ struct SpaceIconPicker: View {
                 .padding(.horizontal, 8)
                 .padding(.top, 9.5)
                 emojiGrid
+                }
+                .transition(.opacity)
             } else {
                 SpaceSymbolGrid(current: currentSymbol, onPick: onPickSymbol)
+                    .transition(.opacity)
             }
+            }
+            .animation(.easeOut(duration: Motion.duration(Motion.fade)), value: tab)
         }
         .frame(width: 272, height: 272)
         .onAppear {
-            tab = currentSymbol == nil ? 0 : 1
+            var t = Transaction()
+            t.disablesAnimations = true
+            withTransaction(t) { tab = currentSymbol == nil ? 0 : 1 }
             searchFocused = true
         }
     }
