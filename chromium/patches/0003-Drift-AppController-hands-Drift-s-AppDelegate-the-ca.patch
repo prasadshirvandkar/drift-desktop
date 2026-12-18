@@ -11,7 +11,7 @@ launching reaches it too; links from other apps, reopen and the dock menu are it
  1 file changed, 26 insertions(+)
 
 diff --git a/chrome/browser/app_controller_mac.mm b/chrome/browser/app_controller_mac.mm
-index f251259f82..56f459e25c 100644
+index 4772cd2..ef941ed 100644
 --- a/chrome/browser/app_controller_mac.mm
 +++ b/chrome/browser/app_controller_mac.mm
 @@ -4,6 +4,8 @@
@@ -23,10 +23,10 @@ index f251259f82..56f459e25c 100644
  #include <AppKit/AppKit.h>
  #include <dispatch/dispatch.h>
  #include <stddef.h>
-@@ -1291,6 +1293,12 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
- // This is called after profiles have been loaded and preferences registered.
- // It is safe to access the default profile here.
- - (void)applicationDidFinishLaunching:(NSNotification*)notify {
+@@ -1293,6 +1295,12 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
+     return;
+   }
+ 
 +  // Drift (drift/browser/drift_runtime.h): its AppDelegate hears it too.
 +  if (id<NSApplicationDelegate> drift = drift::EmbedderAppDelegate();
 +      [drift respondsToSelector:@selector(applicationDidFinishLaunching:)]) {
@@ -36,7 +36,7 @@ index f251259f82..56f459e25c 100644
    if (g_browser_process->browser_policy_connector()
            ->chrome_browser_cloud_management_controller()
            ->IsEnterpriseStartupDialogShowing()) {
-@@ -1852,6 +1860,12 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
+@@ -1859,6 +1867,12 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
  // browser windows.
  - (BOOL)applicationShouldHandleReopen:(NSApplication*)theApplication
                      hasVisibleWindows:(BOOL)hasVisibleWindows {
@@ -49,7 +49,7 @@ index f251259f82..56f459e25c 100644
    // If the browser is currently trying to quit, don't do anything and return NO
    // to prevent AppKit from doing anything.
    if (browser_shutdown::IsTryingToQuit())
-@@ -2058,6 +2072,13 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
+@@ -2067,6 +2081,13 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
  }
  
  - (void)application:(NSApplication*)sender openURLs:(NSArray<NSURL*>*)urls {
@@ -63,7 +63,7 @@ index f251259f82..56f459e25c 100644
    StartupTabs startupTabs;
    for (NSURL* url in urls) {
      // Handle the google-chrome:// scheme (and chromium://).
-@@ -2142,6 +2163,11 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
+@@ -2151,6 +2172,11 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
  }
  
  - (NSMenu*)applicationDockMenu:(NSApplication*)sender {

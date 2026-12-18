@@ -7,7 +7,7 @@ Drift's browser-process code is compiled into //chrome/browser:core
 parts (drift::DriftBrowserMainExtraParts).
 ---
 diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
-index f0f529901a..7450978e78 100644
+index 24b6bb0..04321c8 100644
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
 @@ -38,6 +38,7 @@ import("//rlz/buildflags/buildflags.gni")
@@ -18,7 +18,7 @@ index f0f529901a..7450978e78 100644
  import("//third_party/webrtc/webrtc.gni")
  import("//third_party/widevine/cdm/widevine.gni")
  import("//tools/grit/grit_rule.gni")
-@@ -1798,6 +1799,7 @@ source_set("core") {
+@@ -1818,6 +1819,7 @@ source_set("core") {
    }
  
    if (is_mac) {
@@ -27,12 +27,12 @@ index f0f529901a..7450978e78 100644
        "app_controller_mac.mm",
        "browser_process_platform_part_mac.mm",
 diff --git a/chrome/browser/chrome_browser_main.cc b/chrome/browser/chrome_browser_main.cc
-index 9aa6f338c7..a22cf0bb88 100644
+index 4c1f156..da03204 100644
 --- a/chrome/browser/chrome_browser_main.cc
 +++ b/chrome/browser/chrome_browser_main.cc
-@@ -35,6 +35,10 @@
- #include "chrome/browser/browser_process.h"
+@@ -37,6 +37,10 @@
  #include "chrome/browser/browser_process_impl.h"
+ #include "chrome/browser/chrome_browser_field_trials.h"
  #include "chrome/browser/chrome_browser_main_extra_parts.h"
 +
 +#if BUILDFLAG(IS_MAC)
@@ -41,7 +41,7 @@ index 9aa6f338c7..a22cf0bb88 100644
  #include "chrome/browser/component_updater/registration.h"
  #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
  #include "chrome/browser/enterprise/chrome_browser_main_extra_parts_enterprise.h"
-@@ -822,6 +826,7 @@ std::unique_ptr<content::BrowserMainParts> ChromeBrowserMainParts::Create(
+@@ -867,6 +871,7 @@ std::unique_ptr<content::BrowserMainParts> ChromeBrowserMainParts::Create(
  
  #if BUILDFLAG(IS_MAC)
    main_parts->AddParts(std::make_unique<ChromeBrowserMainExtraPartsMac>());

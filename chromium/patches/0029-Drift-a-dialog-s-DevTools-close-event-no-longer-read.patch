@@ -17,10 +17,10 @@ dialog opened.
  2 files changed, 19 insertions(+), 10 deletions(-)
 
 diff --git a/content/browser/web_contents/web_contents_impl.cc b/content/browser/web_contents/web_contents_impl.cc
-index 861b89b..377574f 100644
+index 2765c34..e7dd001 100644
 --- a/content/browser/web_contents/web_contents_impl.cc
 +++ b/content/browser/web_contents/web_contents_impl.cc
-@@ -9801,7 +9801,8 @@ void WebContentsImpl::RunJavaScriptDialog(
+@@ -9925,7 +9925,8 @@ void WebContentsImpl::RunJavaScriptDialog(
    auto callback = base::BindOnce(
        &WebContentsImpl::OnDialogClosed, weak_factory_.GetWeakPtr(),
        render_frame_host->GetProcess()->GetDeprecatedID(),
@@ -30,7 +30,7 @@ index 861b89b..377574f 100644
        std::move(*blocker));
  
    std::vector<protocol::PageHandler*> page_handlers =
-@@ -9938,7 +9939,8 @@ void WebContentsImpl::RunBeforeUnloadConfirm(
+@@ -10062,7 +10063,8 @@ void WebContentsImpl::RunBeforeUnloadConfirm(
    auto callback = base::BindOnce(
        &WebContentsImpl::OnDialogClosed, weak_factory_.GetWeakPtr(),
        render_frame_host->GetProcess()->GetDeprecatedID(),
@@ -40,7 +40,7 @@ index 861b89b..377574f 100644
        std::move(*blocker));
  
    std::vector<protocol::PageHandler*> page_handlers =
-@@ -11891,13 +11893,15 @@ int WebContentsImpl::GetNextDownloadId() {
+@@ -12036,13 +12038,15 @@ int WebContentsImpl::GetNextDownloadId() {
    return ++next_image_download_id;
  }
  
@@ -60,10 +60,10 @@ index 861b89b..377574f 100644
 +    bool dialog_was_suppressed,
 +    bool success,
 +    const std::u16string& user_input) {
-   RenderFrameHostImpl* rfh =
-       RenderFrameHostImpl::FromID(render_process_id, render_frame_id);
-   // The user confirms and closes a dialog even after the page has navigated
-@@ -11929,8 +11933,12 @@ void WebContentsImpl::OnDialogClosed(int render_process_id,
+   // TODO(crbug.com/379869738): Remove FromUnsafeValue().
+   RenderFrameHostImpl* rfh = RenderFrameHostImpl::FromID(
+       ChildProcessId::FromUnsafeValue(render_process_id), render_frame_id);
+@@ -12075,8 +12079,12 @@ void WebContentsImpl::OnDialogClosed(int render_process_id,
  
    std::vector<protocol::PageHandler*> page_handlers =
        protocol::PageHandler::EnabledForWebContents(this);
@@ -78,10 +78,10 @@ index 861b89b..377574f 100644
    }
  
 diff --git a/content/browser/web_contents/web_contents_impl.h b/content/browser/web_contents/web_contents_impl.h
-index 31c5a06..23a47e3 100644
+index 97b014b..5f9385c 100644
 --- a/content/browser/web_contents/web_contents_impl.h
 +++ b/content/browser/web_contents/web_contents_impl.h
-@@ -2045,6 +2045,7 @@ class CONTENT_EXPORT WebContentsImpl
+@@ -2059,6 +2059,7 @@ class CONTENT_EXPORT WebContentsImpl
    // possible for the RenderFrameHost to be deleted by the time this is called.
    void OnDialogClosed(int render_process_id,
                        int render_frame_id,
