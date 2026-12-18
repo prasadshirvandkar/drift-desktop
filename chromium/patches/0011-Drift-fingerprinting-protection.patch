@@ -28,10 +28,10 @@ noise moved to Chrome 158's chunked rendering.
  .../core/offscreencanvas/offscreen_canvas.cc  |   4 +-
  .../renderer/core/workers/worker_settings.cc  |   3 +
  .../renderer/core/workers/worker_settings.h   |   4 +
- .../canvas2d/base_rendering_context_2d.cc     |  12 ++
+ .../canvas2d/base_rendering_context_2d.cc     |  17 ++-
  .../modules/webaudio/offline_audio_context.cc |   8 +
  .../webgl/webgl_rendering_context_base.cc     |  23 +++
- 22 files changed, 312 insertions(+), 2 deletions(-)
+ 22 files changed, 315 insertions(+), 4 deletions(-)
  create mode 100644 third_party/blink/renderer/core/canvas_interventions/drift_fingerprinting.cc
  create mode 100644 third_party/blink/renderer/core/canvas_interventions/drift_fingerprinting.h
 
@@ -562,7 +562,7 @@ index 9d00b5f..59f093b 100644
    bool allow_running_of_insecure_content_ = false;
    bool strictly_block_blockable_mixed_content_ = false;
 diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
-index c4ad3b1..ee8f142 100644
+index c4ad3b1..c801afa 100644
 --- a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
 +++ b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
 @@ -72,6 +72,7 @@
@@ -573,7 +573,17 @@ index c4ad3b1..ee8f142 100644
  #include "third_party/blink/renderer/core/css/properties/computed_style_utils.h"
  #include "third_party/blink/renderer/core/css/style_change_reason.h"
  #include "third_party/blink/renderer/core/dom/dom_node_ids.h"
-@@ -1685,6 +1686,17 @@ ImageData* BaseRenderingContext2D::getImageDataInternal(
+@@ -1678,13 +1679,25 @@ ImageData* BaseRenderingContext2D::getImageDataInternal(
+       return image_data;
+     }
+ 
++    SkPixmap image_data_pixmap = image_data->GetSkPixmap();
+     const bool read_pixels_successful =
+-        snapshot->PaintImageForCurrentFrame().readPixels(
+-            image_data->GetSkPixmap(), sx, sy);
++        snapshot->PaintImageForCurrentFrame().readPixels(image_data_pixmap, sx,
++                                                         sy);
+     if (!read_pixels_successful) {
        SkIRect bounds =
            snapshot->PaintImageForCurrentFrame().GetSkImageInfo().bounds();
        DCHECK(!bounds.intersect(SkIRect::MakeXYWH(sx, sy, sw, sh)));
