@@ -119,7 +119,8 @@ public enum PageChat {
     }
 
     public static func prompt(pages: [Page], history: [Message], question: String, onDevice: Bool = true) -> String {
-        var lines = [context(pages)]
+        // No page attached: a general question, the history and the question only.
+        var lines = pages.isEmpty ? [] : [context(pages)]
         for m in history.suffix(historyLimit(onDevice: onDevice)) {
             lines.append("\(m.role == .user ? "User" : "Assistant"): \(m.text)")
         }
@@ -142,7 +143,7 @@ public enum PageChat {
             out.append(m)
         }
         out.append(Message(role: .user, text: question))
-        out[0].text = context(pages) + "\n\n" + out[0].text
+        if !pages.isEmpty { out[0].text = context(pages) + "\n\n" + out[0].text }
         return out
     }
 }
