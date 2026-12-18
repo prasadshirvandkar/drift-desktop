@@ -32,6 +32,8 @@ final class CommandBarView: NSView {
     private let pillLabel = NSTextField.sidebarLabel(size: 13, weight: .semibold)
     private let hint = NSTextField.sidebarLabel(size: 13, weight: .semibold)
     private let keycap = NSView()
+    /// Whether the "Search …  Tab" chip is offered; layout makes room for it only then.
+    private var chipOffered = false
     private let keycapLabel = NSTextField.sidebarLabel(size: 13, weight: .semibold)
     private let divider = NSView()
     private var rows: [CommandBarRowView] = []
@@ -275,13 +277,17 @@ final class CommandBarView: NSView {
         }
         // Arc shows no hint for the actions Tab offers on the empty field.
         let offered = scope == nil && c.previewText == nil && c.result.scope != .actions ? c.result.scope : nil
-        hint.isHidden = offered == nil
+        // Arc's "Search …  Tab" chip fades in as the typed text names a site, and out when it doesn't.
+        // Layout reads chipOffered, so a chip fading out no longer holds the field's width.
+        chipOffered = offered != nil
+        let chipDuration = Motion.duration(Motion.quick)
+        PageChatAnimation.setShown(hint, offered != nil, duration: c.isOpen ? chipDuration : 0)
         // Arc keeps the badge while typing ("alpha", "golf"); a site's "Search …  Tab" takes its place,
         // and so does the banner it opens (DriftCore SearchSuggestionsNotice).
         info.isHidden = !c.showsNoticeBadge
         notice.isHidden = !c.showsNoticeBanner
         if !notice.isHidden { notice.apply(tones: tones) }
-        keycap.isHidden = offered == nil
+        PageChatAnimation.setShown(keycap, offered != nil, duration: c.isOpen ? chipDuration : 0)
         if let offered {
             hint.stringValue = "Search \(offered.name)"
             hint.textColor = NSColor.labelColor.withAlphaComponent(0.33)
@@ -380,7 +386,7 @@ final class CommandBarView: NSView {
             info.frame = NSRect(x: end - 21 - 24, y: (fh - 24) / 2, width: 24, height: 24)
             right = info.frame.minX - 14
         }
-        if !keycap.isHidden {
+        if chipOffered {
             // Key cap 23 tall, 4 pt around "Tab", 10 pt after the hint.
             let kw = ceil(keycapLabel.attributedStringValue.size().width), kh = keycapLabel.intrinsicContentSize.height
             keycap.frame = NSRect(x: right - kw - 8, y: (fh - 23) / 2, width: kw + 8, height: 23)
