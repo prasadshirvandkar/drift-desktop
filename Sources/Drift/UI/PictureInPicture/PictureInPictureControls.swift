@@ -243,7 +243,7 @@ final class PictureInPictureButton: NSView {
 
     private func updateBackground() {
         let alpha: CGFloat = isPressed ? 0.32 : (isHovered ? 0.2 : 0)
-        layer?.backgroundColor = NSColor.white.withAlphaComponent(alpha).cgColor
+        layer?.setFill(NSColor.white.withAlphaComponent(alpha), animated: window != nil)
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
