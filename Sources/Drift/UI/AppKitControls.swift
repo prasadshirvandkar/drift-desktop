@@ -4,6 +4,16 @@ import AppKit
 /// `.buttonStyle(.plain)`, or a small push button with a title.
 final class ClosureButton: NSButton {
     var onPress: () -> Void
+    /// A plain glyph's ink; nil for a push button, which AppKit dims itself.
+    private var tint: NSColor?
+
+    /// A tinted glyph stays at full ink when disabled: it dims to 35 % instead.
+    override var isEnabled: Bool {
+        didSet {
+            guard isEnabled != oldValue, let tint else { return }
+            setTint(isEnabled ? tint : tint.withAlphaComponent(tint.alphaComponent * 0.35))
+        }
+    }
 
     /// A plain glyph: no bezel, no hover, the symbol in `tint`.
     init(symbol: String, size: CGFloat, weight: NSFont.Weight = .regular, tint: NSColor = .labelColor, onPress: @escaping () -> Void) {
@@ -12,6 +22,7 @@ final class ClosureButton: NSButton {
         isBordered = false
         imagePosition = .imageOnly
         image = SidebarSymbols.image(symbol, size: size, weight: weight)
+        self.tint = tint
         contentTintColor = tint
         setButtonType(.momentaryChange)
         target = self
@@ -100,5 +111,22 @@ extension NSView {
     /// Whether a pointer event's spot is on the shown part of the view (`shownRect`).
     func shows(_ event: NSEvent) -> Bool {
         event.window === window && shownRect.contains(convert(event.locationInWindow, from: nil))
+    }
+}
+
+extension NSButton {
+    /// Changes a tinted button's ink with a Motion.quick cross-fade (none off screen or under
+    /// Reduce Motion): a disabled glyph or chip dims rather than snapping.
+    func setTint(_ color: NSColor) {
+        guard contentTintColor != color else { return }
+        let d = window == nil ? 0 : Motion.duration(Motion.quick)
+        if d > 0, let layer {
+            let t = CATransition()
+            t.type = .fade
+            t.duration = d
+            t.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            layer.add(t, forKey: "tint")
+        }
+        contentTintColor = color
     }
 }

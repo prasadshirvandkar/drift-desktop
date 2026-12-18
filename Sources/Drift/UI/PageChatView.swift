@@ -261,8 +261,9 @@ final class PageChatView: NSView, NSTextViewDelegate {
         modelButton.contentTintColor = ink.withAlphaComponent(0.7)
         for b in chips {
             b.layer?.backgroundColor = NSColor(white: dark ? 1 : 0, alpha: dark ? 0.08 : 0.05).cgColor
-            b.contentTintColor = ink.withAlphaComponent(0.75)
+            b.contentTintColor = ink.withAlphaComponent(b.isEnabled ? 0.75 : 0.75 * 0.35)
         }
+        chipInk = ink
         // On the space's backdrop the composer is a lighter pane of it (Dia's), else a solid card.
         composer.layer?.backgroundColor = (backdrop != nil
             ? (dark ? NSColor(white: 1, alpha: 0.08) : NSColor(white: 1, alpha: 0.72))
@@ -387,10 +388,20 @@ final class PageChatView: NSView, NSTextViewDelegate {
         }
         sendButton.isEnabled = on
         placeholder.isHidden = !field.string.isEmpty
-        for b in chips { b.isEnabled = !busy && !shownCompact }
+        setChipsEnabled(!busy && !shownCompact)
     }
 
     // MARK: Input
+
+    /// The chips' ink, for their disabled dimming (a tinted button stays at full ink otherwise).
+    private var chipInk: NSColor?
+
+    private func setChipsEnabled(_ on: Bool) {
+        for b in chips where b.isEnabled != on {
+            b.isEnabled = on
+            if let chipInk { b.setTint(chipInk.withAlphaComponent(on ? 0.75 : 0.75 * 0.35)) }
+        }
+    }
 
     @objc private func chipPressed(_ sender: NSButton) { onAction(PageChat.Action.allCases[sender.tag]) }
 
@@ -616,7 +627,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
     private func syncCompact() {
         guard compact != shownCompact else { return }
         shownCompact = compact
-        for b in chips { b.isEnabled = !busy && !compact }
+        setChipsEnabled(!busy && !compact)
         placeholder.stringValue = compact ? "Ask another question…" : "Ask a question about this page…"
         guard window != nil, !PageChatAnimation.reduceMotion else { needsLayout = true; return }
         // Only the composer's parts and the list's edge move; the messages lay out as ever (an
