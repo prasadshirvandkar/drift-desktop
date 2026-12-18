@@ -196,6 +196,6 @@ private final class TabIconButton: NSView {
         // A pinned tab rests on a faint tile, under the hover's and the open tab's fills.
         let rest: CGFloat = item.pinned ? (dark ? 0.06 : 0.045) : 0
         let alpha: CGFloat = item.selected ? (dark ? 0.18 : 0.12) : hovered ? (dark ? 0.11 : 0.08) : rest
-        layer?.backgroundColor = base.withAlphaComponent(alpha).cgColor
+        layer?.setFill(base.withAlphaComponent(alpha), animated: window != nil)
     }
 }
