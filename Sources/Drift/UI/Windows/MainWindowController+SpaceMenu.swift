@@ -57,6 +57,7 @@ extension MainWindowController {
         host.sizingOptions = []
         panel.contentView = host
         window.addChildWindow(panel, ordered: .above)
+        panel.fadeIn()
         panel.makeKeyAndOrderFront(nil)
     }
 
@@ -159,6 +160,8 @@ final class StyleEditorPanel: NSPanel {
         if let parentObserver { NotificationCenter.default.removeObserver(parentObserver) }
         parentObserver = nil
         parent?.removeChildWindow(self)
-        super.close()
+        fadeOut { [weak self] in self?.closeNow() }
     }
+
+    private func closeNow() { super.close() }
 }
