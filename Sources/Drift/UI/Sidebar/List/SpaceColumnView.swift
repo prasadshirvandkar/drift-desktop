@@ -219,11 +219,21 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
             }
         }
         refresh()
+        storeHides = hide
+        applyHidden()
+        takeRenameRequest()
+    }
+
+    /// Whether the store hides the header (Arc's single-space mode).
+    private var storeHides = false
+    /// The Pinned header isn't shown: the pinned tiles speak for themselves. It appears only while
+    /// the space is being renamed (Rename Space… from the dock), the field it renames in.
+    private func applyHidden() {
+        let hide = storeHides || (!blank && renameField == nil)
         if hide != isHidden {
             isHidden = hide
             onHiddenChange?()
         }
-        takeRenameRequest()
     }
 
     override func viewDidMoveToWindow() {
@@ -236,7 +246,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
     private func takeRenameRequest() {
         guard ui.renamingSpaceID == spaceID, window != nil else { return }
         ui.renamingSpaceID = nil
-        if !isHidden { beginRename() }
+        if !storeHides { beginRename() }
     }
 
     private func refresh() {
@@ -382,6 +392,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         renameField = f
         addSubview(f)
         title.isHidden = true
+        applyHidden()
         refresh()
         DispatchQueue.main.async { [weak self, weak f] in
             guard let f, let w = self?.window else { return }
@@ -397,6 +408,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         if let w = window, let editor = f.currentEditor(), w.firstResponder === editor { w.makeFirstResponder(nil) }
         f.removeFromSuperview()
         title.isHidden = false
+        applyHidden()
         if let w = window { hovering = bounds.contains(convert(w.mouseLocationOutsideOfEventStream, from: nil)) }
         refresh()
     }
