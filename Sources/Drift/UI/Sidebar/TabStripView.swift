@@ -744,7 +744,7 @@ private final class StripSpacePill: NSView {
     private func refreshName() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        nameFill.backgroundColor = nameHovered ? stripInk(dark, 0.08).cgColor : NSColor.clear.cgColor
+        nameFill.setFill(nameHovered ? stripInk(dark, 0.08) : .clear, animated: window != nil)
         CATransaction.commit()
     }
 
