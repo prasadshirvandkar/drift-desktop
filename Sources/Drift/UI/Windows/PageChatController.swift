@@ -15,8 +15,9 @@ final class PageChatController {
     private var entries: [PageChatEntry] = []
     private var task: Task<Void, Never>?
     private var taskID: UUID?
-    /// Other tabs each question reads too, besides the page in front.
-    private(set) var otherTabs: [UUID] = []
+    /// The tabs each question reads, as chips over the field: the tab in front to start with;
+    /// none, a general question.
+    private(set) var context = PageChatContextList<UUID>()
 
     private static let widthKey = "pageChatWidth"
     static var savedWidth: CGFloat {
@@ -58,7 +59,9 @@ final class PageChatController {
         NotificationCenter.default.addObserver(forName: Self.appearanceChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.view.look = PageChatAppearance.saved }
         }
-        view.tabsMenu = { [weak self] in self?.tabsMenu() ?? NSMenu() }
+        view.onRemoveContext = { [weak self] i in self?.removeContext(at: i) }
+        view.onAddTab = { [weak self] id in self?.addTab(id) }
+        view.pickerRows = { [weak self] q in self?.pickerRows(query: q) ?? [] }
     }
 
     func toggle() { isShowing ? hide() : show() }
@@ -129,34 +132,46 @@ final class PageChatController {
 
     // MARK: The page and the model
 
-    /// The tab in front as the chip over the field shows it. Cheap: runs on every refresh.
+    /// The tabs a question reads, as the chips over the field show them. Cheap: runs on every refresh.
     func refreshContext() {
         guard isShowing, let owner else { return }
-        guard let id = owner.selectedTabID, let tab = owner.store.item(id)?.tab else {
-            view.setPage(title: nil, host: nil, icon: nil)
-            return
-        }
-        let url = owner.currentBrowser?.currentURL ?? tab.url
-        let title = owner.store.item(id)?.displayTitle
-        let icon = owner.app.favicons.image(for: url)
-            ?? FaviconKey.key(for: url).flatMap { owner.app.favicons.image(forKey: FaviconKey.siteKey(of: $0)) }
-        view.setPage(title: title, host: URL(string: url)?.host, icon: icon, others: includedOtherTabs.count)
-    }
-
-    // MARK: Other tabs
-
-    /// The other tabs a question reads now: still open, not the one in front, at most a few.
-    private var includedOtherTabs: [UUID] {
-        guard let owner else { return [] }
         let front = owner.selectedTabID
-        return Array(otherTabs.filter { $0 != front && owner.store.item($0)?.tab != nil }.prefix(PageChat.maximumPages - 1))
+        let chips: [PageChatAttachment] = context.items.compactMap { item in
+            switch item {
+            case .current:
+                guard let id = front, let tab = owner.store.item(id)?.tab else {
+                    return PageChatAttachment(key: "current", title: nil, host: nil, icon: nil)
+                }
+                let url = owner.currentBrowser?.currentURL ?? tab.url
+                return PageChatAttachment(key: "current", title: owner.store.item(id)?.displayTitle, host: URL(string: url)?.host, icon: icon(url))
+            case .tab(let id):
+                // A closed tab's chip goes.
+                guard let item = owner.store.item(id), let tab = item.tab else { return nil }
+                return PageChatAttachment(key: id.uuidString, title: item.displayTitle, host: URL(string: tab.url)?.host, icon: icon(tab.url))
+            }
+        }
+        view.setContext(chips)
     }
 
-    /// The tabs of the space in front, the one in front left out.
+    private func icon(_ url: String) -> NSImage? {
+        guard let owner else { return nil }
+        return owner.app.favicons.image(for: url)
+            ?? FaviconKey.key(for: url).flatMap { owner.app.favicons.image(forKey: FaviconKey.siteKey(of: $0)) }
+    }
+
+    // MARK: Context
+
+    /// The tabs a question reads now, in the chips' order: still open, each once.
+    private var contextTabs: [UUID] {
+        guard let owner else { return [] }
+        return context.resolved(front: owner.selectedTabID).filter { owner.store.item($0)?.tab != nil }
+    }
+
+    /// The tabs of the space in front, the one in front first.
     private var spaceTabs: [SidebarItem] {
         guard let owner else { return [] }
         let space = owner.store.focusedSpaceID(window: owner.windowID)
-        return owner.store.visibleTabs(in: space).filter { $0.id != owner.selectedTabID }
+        return owner.store.visibleTabs(in: space)
     }
 
     /// The panes beside the one in front, when it's in a split.
@@ -165,68 +180,52 @@ final class PageChatController {
         return owner.store.paneTabIDs(for: front).filter { $0 != front }
     }
 
-    func setOtherTabs(_ ids: [UUID]) {
-        otherTabs = ids
+    private func removeContext(at i: Int) {
+        guard context.items.indices.contains(i) else { return }
+        context.remove(context.items[i])
         refreshContext()
-        DriftLog.note("page chat: asks about \(includedOtherTabs.count) other tabs")
+        DriftLog.note("page chat: reads \(contextTabs.count) tabs")
     }
 
-    private func tabsMenu() -> NSMenu {
-        let menu = NSMenu()
-        let header = NSMenuItem(title: "Ask About These Tabs Too", action: nil, keyEquivalent: "")
-        header.isEnabled = false
-        menu.addItem(header)
-        let split = splitPartners
-        if !split.isEmpty {
-            menu.addItem(PageChatMenuAction.item("All Tabs in This Split", on: Set(split).isSubset(of: Set(otherTabs))) { [weak self] in
-                guard let self else { return }
-                self.setOtherTabs(Array(Set(self.otherTabs).union(split)))
-            })
-            menu.addItem(.separator())
-        }
+    private func addTab(_ id: UUID) {
+        guard context.add(.tab(id), front: owner?.selectedTabID) else { return }
+        refreshContext()
+        DriftLog.note("page chat: reads \(contextTabs.count) tabs")
+    }
+
+    /// The picker's rows: the space's tabs not attached yet, the one in front first.
+    private func pickerRows(query: String) -> [PageChatPickerRow] {
+        guard let owner, !context.isFull else { return [] }
         let tabs = spaceTabs
-        for tab in tabs.prefix(30) {
-            let item = PageChatMenuAction.item(tab.displayTitle, on: otherTabs.contains(tab.id)) { [weak self] in
-                guard let self else { return }
-                self.setOtherTabs(self.otherTabs.contains(tab.id) ? self.otherTabs.filter { $0 != tab.id } : self.otherTabs + [tab.id])
-            }
-            if let url = tab.tab?.url, let icon = owner?.app.favicons.image(for: url)?.copy() as? NSImage {
-                icon.size = NSSize(width: 16, height: 16)
-                item.image = icon
-            }
-            item.isEnabled = otherTabs.contains(tab.id) || includedOtherTabs.count < PageChat.maximumPages - 1
-            menu.addItem(item)
+        let front = owner.selectedTabID
+        let ids = PageChat.pickerTabs(tabs.map { (id: $0.id, title: $0.displayTitle, url: $0.tab?.url ?? "") },
+                                      front: front, query: query, attached: context)
+        let byID = Dictionary(tabs.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return ids.prefix(30).compactMap { id in
+            guard let t = byID[id] else { return nil }
+            return PageChatPickerRow(id: id, title: t.displayTitle, icon: t.tab.flatMap { icon($0.url) }, current: id == front)
         }
-        if tabs.isEmpty {
-            let none = NSMenuItem(title: "No Other Tabs in This Space", action: nil, keyEquivalent: "")
-            none.isEnabled = false
-            menu.addItem(none)
-        }
-        if !otherTabs.isEmpty {
-            menu.addItem(.separator())
-            menu.addItem(PageChatMenuAction.item("Only This Page", on: false) { [weak self] in self?.setOtherTabs([]) })
-        }
-        return menu
     }
 
     /// drift://debug?pageChatTabs=all|split|none: which other tabs a question reads.
     func debugIncludeTabs(_ which: String) {
+        context = PageChatContextList()
+        let front = owner?.selectedTabID
         switch which {
-        case "all": setOtherTabs(spaceTabs.map(\.id))
-        case "split": setOtherTabs(splitPartners)
-        default: setOtherTabs([])
+        case "all": for t in spaceTabs { context.add(.tab(t.id), front: front) }
+        case "split": for id in splitPartners { context.add(.tab(id), front: front) }
+        case "general": context.remove(.current)
+        default: break
         }
+        refreshContext()
     }
 
     func refreshModel() {
         let store = AIProviderStore.shared
         if let p = store.selected {
-            view.setModel(name: p.name, symbol: "cloud",
-                          privacyNote: p.isLocal ? "\(p.model) on \(p.host). Nothing leaves this Mac."
-                                                 : "Page text and your questions go to \(p.host) (\(p.model)).")
+            view.setModel(name: p.name, symbol: "cloud")
         } else {
-            view.setModel(name: "Apple Intelligence", symbol: "apple.intelligence",
-                          privacyNote: "Answered on this Mac. Nothing leaves it.")
+            view.setModel(name: "Apple Intelligence", symbol: "apple.intelligence")
         }
     }
 
@@ -333,11 +332,10 @@ final class PageChatController {
             }
             let read = await self.readPages(question: question, onDevice: provider == nil)
             let pages = read.map(\.page)
-            let page = pages[0]
             guard !Task.isCancelled else { return }
             self.updateAnswer {
                 $0.phase = .thinking
-                $0.steps = [PageChat.readingStep(pages)]
+                $0.steps = pages.isEmpty ? [] : [PageChat.readingStep(pages)]
                 $0.sources = PageChat.citations(pages).map { PageChatSource(tabID: read[$0.page].tabID, passage: $0.passage) }
             }
             if provider == nil, !PageChatService.appleModelAvailable {
@@ -369,7 +367,7 @@ final class PageChatController {
                 // Lengths and time only: the page and the question stay out of the log.
                 DriftLog.note(String(format: "page chat: answered by %@ in %.1f s, %d characters (read %.0f%%)",
                                      provider?.kind.rawValue ?? "apple", Date().timeIntervalSince(started),
-                                     self.entries.last?.text.count ?? 0, page.excerpt.fraction * 100))
+                                     self.entries.last?.text.count ?? 0, (pages.first?.excerpt.fraction ?? 0) * 100))
             } catch {
                 guard !Task.isCancelled else { return }
                 self.fail(error.localizedDescription)
@@ -405,14 +403,16 @@ final class PageChatController {
 
     private func render() { view.update(entries: entries, busy: task != nil) }
 
-    /// The pages an answer reads, each with its tab: the page in front, then the other tabs asked
-    /// about, sharing the model's budget.
+    /// The pages an answer reads, each with its tab, in the chips' order, sharing the model's
+    /// budget. None: a general question.
     private func readPages(question: String, onDevice: Bool) async -> [(tabID: UUID?, page: PageChat.Page)] {
-        let others = includedOtherTabs
-        let budget = PageChat.budget(onDevice: onDevice, pages: 1 + others.count)
-        var out: [(tabID: UUID?, page: PageChat.Page)] = [(owner?.selectedTabID, await readFront(question: question, budget: budget))]
-        for id in others {
-            out.append((id, await readTab(id, question: question, budget: budget)))
+        let tabs = contextTabs
+        let budget = PageChat.budget(onDevice: onDevice, pages: max(1, tabs.count))
+        var out: [(tabID: UUID?, page: PageChat.Page)] = []
+        for id in tabs {
+            let page = id == owner?.selectedTabID ? await readFront(question: question, budget: budget)
+                                                   : await readTab(id, question: question, budget: budget)
+            out.append((id, page))
         }
         return out
     }
@@ -526,7 +526,8 @@ final class PageChatController {
     func stateDescription() -> String {
         let model = AIProviderStore.shared.selected.map { "\($0.kind.rawValue):\($0.model)" } ?? "apple"
         let lines = entries.map { e in "\(e.role.rawValue)\(e.pending ? "…" : "")\(e.failed ? "!" : ""): \(e.text.replacingOccurrences(of: "\n", with: " ⏎ "))" }
-        let tabs = includedOtherTabs.isEmpty ? "" : " otherTabs=\(includedOtherTabs.count)"
+        let n = contextTabs.count
+        let tabs = n > 1 ? " otherTabs=\(n - 1)" : n == 0 ? " general" : ""
         return "showing=\(isShowing) model=\(model) busy=\(task != nil) width=\(Int(shell.sidePanelWidth)) [\(lines.joined(separator: " | "))]\(tabs)"
     }
 }

@@ -96,23 +96,24 @@ enum PageChatService {
 
     static var appleModelAvailable: Bool { TidyTabsService.fakeModel || TidyTabsService.shared.modelAvailable }
 
-    /// The answer so far, each time it grows. `provider` nil: the Mac's model. `pages`: the page
-    /// in front first, then any other tabs asked about.
+    /// The answer so far, each time it grows. `provider` nil: the Mac's model. `pages`: the tabs
+    /// asked about, in the chips' order (none: a general question).
     static func answer(provider: AIProvider?, pages: [PageChat.Page], history: [PageChat.Message],
                        question: String) -> AsyncThrowingStream<String, Error> {
         if let provider {
             let key = AIProviderStore.shared.key(for: provider.id)
-            return remote(provider, key: key, messages: PageChat.conversation(pages: pages, history: history, question: question))
+            return remote(provider, key: key, system: PageChat.instructions(pages: pages),
+                          messages: PageChat.conversation(pages: pages, history: history, question: question))
         }
-        return onDevice(prompt: PageChat.prompt(pages: pages, history: history, question: question), page: pages[0], question: question)
+        return onDevice(prompt: PageChat.prompt(pages: pages, history: history, question: question), pages: pages, question: question)
     }
 
-    private static func onDevice(prompt: String, page: PageChat.Page, question: String) -> AsyncThrowingStream<String, Error> {
+    private static func onDevice(prompt: String, pages: [PageChat.Page], question: String) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
             let task = Task { @MainActor in
                 if TidyTabsService.fakeModel {
                     // Scenarios' stand-in: the page's sentence closest to the question, in two parts.
-                    let answer = AskOnPage.fakeAnswer(page: page.excerpt.text, question: question).answer
+                    let answer = AskOnPage.fakeAnswer(page: pages.first?.excerpt.text ?? "", question: question).answer
                     let half = answer.index(answer.startIndex, offsetBy: answer.count / 2)
                     try? await Task.sleep(for: .seconds(0.2))
                     continuation.yield(String(answer[..<half]))
@@ -124,7 +125,7 @@ enum PageChatService {
                 #if canImport(FoundationModels)
                 if #available(macOS 26.0, *), TidyTabsService.shared.modelAvailable {
                     do {
-                        let session = LanguageModelSession(instructions: PageChat.instructions)
+                        let session = LanguageModelSession(instructions: PageChat.instructions(pages: pages))
                         for try await snapshot in session.streamResponse(to: prompt) {
                             if Task.isCancelled { break }
                             continuation.yield(snapshot.content)
@@ -157,11 +158,11 @@ enum PageChatService {
     private static func describe(_ error: Error) -> String { error.localizedDescription }
     #endif
 
-    private static func remote(_ provider: AIProvider, key: String?, messages: [PageChat.Message]) -> AsyncThrowingStream<String, Error> {
+    private static func remote(_ provider: AIProvider, key: String?, system: String, messages: [PageChat.Message]) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    let request = try AIProviderAPI.request(provider, key: key, system: PageChat.instructions, messages: messages)
+                    let request = try AIProviderAPI.request(provider, key: key, system: system, messages: messages)
                     let (bytes, response) = try await URLSession.shared.bytes(for: request)
                     let status = (response as? HTTPURLResponse)?.statusCode ?? 0
                     guard (200..<300).contains(status) else {

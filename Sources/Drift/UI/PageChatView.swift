@@ -3,6 +3,8 @@ import DriftCore
 
 /// The page a question was asked about, as its chip showed it.
 struct PageChatAttachment {
+    /// Which chip it is: its place in the context list.
+    var key = ""
     var title: String?
     var host: String?
     var icon: NSImage?
@@ -77,19 +79,27 @@ final class PageChatView: NSView, NSTextViewDelegate {
     private let empty = PageChatEmptyView()
     private var chips: [NSButton] = []
     private let composer = NSView()
-    private let contextChip = PageChatContextChip()
+    /// The tabs a question reads, over the field (none: a general question).
+    private var contextChips: [PageChatContextChip] = []
     private let addTabsButton = NSButton()
+    private let picker = PageChatTabPicker()
+    /// The "@query" being typed, while the picker filters by it.
+    private var mentionRange: NSRange?
+    private var pickerMonitor: Any?
     /// The question being edited: its index in the entries.
     private(set) var editingIndex: Int?
     private let editingNote = NSTextField(labelWithString: "")
     private let cancelEditButton = NSButton(title: "Cancel", target: nil, action: nil)
-    /// The menu of other tabs to ask about, built each time it opens.
-    var tabsMenu: () -> NSMenu = { NSMenu() }
+    /// A chip's ✕: its index in the chips.
+    var onRemoveContext: (Int) -> Void = { _ in }
+    /// The picker's tabs for what's typed after "@" (empty: all of them).
+    var pickerRows: (String) -> [PageChatPickerRow] = { _ in [] }
+    /// A tab picked to read too.
+    var onAddTab: (UUID) -> Void = { _ in }
     private let fieldScroll = NSScrollView()
     let field = PageChatTextView()
     private let placeholder = NSTextField(labelWithString: "Ask a question about this page…")
     private let sendButton = NSButton()
-    private let privacy = NSTextField(labelWithString: "")
     private(set) var entries: [PageChatEntry] = []
     private(set) var busy = false
 
@@ -153,14 +163,13 @@ final class PageChatView: NSView, NSTextViewDelegate {
             return s
         }()
         addSubview(composer)
-        composer.addSubview(contextChip)
         addTabsButton.isBordered = false
-        addTabsButton.image = NSImage(systemSymbolName: "plus.square.on.square", accessibilityDescription: "Ask About Other Tabs")?
+        addTabsButton.image = NSImage(systemSymbolName: "plus.square.on.square", accessibilityDescription: "Add Tabs")?
             .withSymbolConfiguration(.init(pointSize: 13, weight: .regular))
         addTabsButton.contentTintColor = .secondaryLabelColor
-        addTabsButton.toolTip = "Ask about other tabs too"
+        addTabsButton.toolTip = "Add tabs to ask about (or type @)"
         addTabsButton.target = self
-        addTabsButton.action = #selector(showTabsMenu)
+        addTabsButton.action = #selector(toggleTabPicker)
         addTabsButton.setAccessibilityIdentifier("pageChat.addTabs")
         composer.addSubview(addTabsButton)
         let pencil = NSTextAttachment()
@@ -194,6 +203,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
         field.delegate = self
         field.onReturn = { [weak self] in self?.submit() }
         field.onUpInEmpty = { [weak self] in self?.editLastQuestion() ?? false }
+        field.onPickerKey = { [weak self] key in self?.pickerKey(key) ?? false }
         field.setAccessibilityIdentifier("pageChat.field")
         fieldScroll.documentView = field
         fieldScroll.drawsBackground = false
@@ -210,11 +220,8 @@ final class PageChatView: NSView, NSTextViewDelegate {
         sendButton.contentTintColor = .white
         sendButton.setAccessibilityIdentifier("pageChat.send")
         composer.addSubview(sendButton)
-        privacy.font = .systemFont(ofSize: 10.5)
-        privacy.textColor = .tertiaryLabelColor
-        privacy.alignment = .center
-        privacy.lineBreakMode = .byTruncatingTail
-        addSubview(privacy)
+        picker.onPick = { [weak self] id in self?.pick(id) }
+        addSubview(picker)
         refreshColors()
         syncSendButton()
     }
@@ -277,25 +284,147 @@ final class PageChatView: NSView, NSTextViewDelegate {
 
     // MARK: State
 
-    func setModel(name: String, symbol: String, privacyNote: String) {
+    func setModel(name: String, symbol: String) {
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: 11, weight: .medium))
         modelButton.image = image
         modelButton.attributedTitle = NSAttributedString(string: " \(name) ▾", attributes: [
             .font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: modelButton.contentTintColor ?? .secondaryLabelColor])
-        privacy.stringValue = privacyNote
         needsLayout = true
     }
 
-    /// The page in front over the field; `others`: how many other tabs are asked about too.
-    func setPage(title: String?, host: String?, icon: NSImage?, others: Int = 0) {
-        if others != contextChip.others, window != nil { PageChatAnimation.crossfade(contextChip) }
-        contextChip.set(title: title, host: PageChat.otherTabsNote(others) ?? host, icon: icon, others: others)
+    /// The tabs a question reads, as chips over the field, in order. A new chip pops in; a
+    /// removed one fades out.
+    func setContext(_ items: [PageChatAttachment]) {
+        let animate = window != nil
+        var next: [PageChatContextChip] = []
+        for item in items {
+            if let c = contextChips.first(where: { $0.shown.key == item.key }) {
+                c.set(item)
+                next.append(c)
+            } else {
+                let c = PageChatContextChip()
+                c.set(item)
+                c.onRemove = { [weak self, weak c] in
+                    guard let self, let c, let i = self.contextChips.firstIndex(where: { $0 === c }) else { return }
+                    self.onRemoveContext(i)
+                }
+                composer.addSubview(c)
+                next.append(c)
+                if animate { c.needsPopIn = true }
+            }
+        }
+        for c in contextChips where !next.contains(where: { $0 === c }) {
+            c.onRemove = {}
+            guard animate, Motion.duration(Motion.fade) > 0 else { c.removeFromSuperview(); continue }
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = Motion.fade
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                c.animator().alphaValue = 0
+            } completionHandler: {
+                MainActor.assumeIsolated { c.removeFromSuperview() }
+            }
+        }
+        contextChips = next
+        syncPlaceholder()
+        if !picker.isHidden { refreshPicker() }
+        needsLayout = true
+        if animate { layoutSubtreeIfNeeded() }
+        for c in next where c.needsPopIn {
+            c.needsPopIn = false
+            c.alphaValue = 0
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = Motion.duration(Motion.fade)
+                c.animator().alphaValue = 1
+            }
+            c.popIn()
+        }
+    }
+
+    /// What a new question carries over its bubble: the first tab, and how many more.
+    private var shownAttachment: PageChatAttachment? {
+        guard var a = contextChips.first?.shown else { return nil }
+        a.others = contextChips.count - 1
+        return a
+    }
+
+    private func syncPlaceholder() {
+        placeholder.stringValue = shownCompact ? "Ask another question…"
+            : contextChips.isEmpty ? "Ask anything…"
+            : contextChips.count > 1 ? "Ask a question about these tabs…" : "Ask a question about this page…"
+    }
+
+    // MARK: The tab picker
+
+    @objc private func toggleTabPicker() {
+        if picker.isHidden { showPicker(mention: nil) } else { hidePicker() }
+        focusField()
+    }
+
+    private func showPicker(mention: NSRange?) {
+        mentionRange = mention
+        refreshPicker()
+        needsLayout = true
+        layoutSubtreeIfNeeded()
+        guard picker.isHidden else { return }
+        PageChatAnimation.setShown(picker, true, duration: Motion.duration(Motion.fade))
+        if window != nil { picker.popIn() }
+        pickerMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+            guard let self, event.window == self.window else { return event }
+            let p = self.convert(event.locationInWindow, from: nil)
+            if !self.picker.frame.contains(p), !self.addTabsButton.convert(self.addTabsButton.bounds, to: self).contains(p) {
+                self.hidePicker()
+            }
+            return event
+        }
+    }
+
+    private func hidePicker() {
+        mentionRange = nil
+        if let m = pickerMonitor { NSEvent.removeMonitor(m); pickerMonitor = nil }
+        guard !picker.isHidden else { return }
+        PageChatAnimation.setShown(picker, false, duration: Motion.duration(Motion.quick))
+    }
+
+    private func refreshPicker() {
+        let query = mentionRange.map { (field.string as NSString).substring(with: NSRange(location: $0.location + 1, length: $0.length - 1)) } ?? ""
+        picker.set(rows: pickerRows(query))
         needsLayout = true
     }
 
-    @objc private func showTabsMenu() {
-        tabsMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: addTabsButton.bounds.height + 4), in: addTabsButton)
+    private func pick(_ id: UUID) {
+        if let r = mentionRange, NSMaxRange(r) <= (field.string as NSString).length {
+            field.textStorage?.replaceCharacters(in: r, with: "")
+            field.setSelectedRange(NSRange(location: r.location, length: 0))
+            field.didChangeText()
+        }
+        hidePicker()
+        onAddTab(id)
+        focusField()
+    }
+
+    /// The field's keys while the picker shows: true when the picker took it.
+    private func pickerKey(_ key: PageChatTextView.PickerKey) -> Bool {
+        guard !picker.isHidden else { return false }
+        switch key {
+        case .up: picker.move(-1)
+        case .down: picker.move(1)
+        case .pick:
+            guard !picker.rows.isEmpty else { hidePicker(); return mentionRange != nil }
+            picker.pickHighlighted()
+        case .escape: hidePicker()
+        }
+        return true
+    }
+
+    /// "@" typed: the picker opens, filtered by what follows; the caret leaving it closes it.
+    private func syncMention() {
+        let caret = field.selectedRange().location
+        if let m = PageChat.mention(in: field.string, caret: caret) {
+            showPicker(mention: m.range)
+        } else if mentionRange != nil {
+            hidePicker()
+        }
     }
 
     func update(entries new: [PageChatEntry], busy: Bool) {
@@ -336,7 +465,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
         for (i, b) in bubbles.enumerated() { b.isLast = i == new.count - 1 && !busy }
         entries = new
         // A new question carries the page it was asked about, over its bubble (Dia's).
-        for b in entering where b.entry.role == .user { b.attachment = contextChip.shown }
+        for b in entering where b.entry.role == .user { b.attachment = shownAttachment }
         if window != nil { PageChatAnimation.setShown(empty, new.isEmpty) } else { empty.isHidden = !new.isEmpty }
         syncSendButton()
         syncCompact()
@@ -426,6 +555,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
             return
         }
         guard !busy else { return }
+        hidePicker()
         field.string = ""
         textDidChange(Notification(name: NSText.didChangeNotification))
         onSend(text)
@@ -549,11 +679,12 @@ final class PageChatView: NSView, NSTextViewDelegate {
 
     func textDidChange(_ notification: Notification) {
         syncSendButton()
+        syncMention()
         needsLayout = true
     }
 
     override func cancelOperation(_ sender: Any?) {
-        if editingIndex != nil { cancelEditing() } else { onClose() }
+        if !picker.isHidden { hidePicker() } else if editingIndex != nil { cancelEditing() } else { onClose() }
     }
 
     // MARK: Layout
@@ -578,19 +709,19 @@ final class PageChatView: NSView, NSTextViewDelegate {
         let mw = min(ms.width, max(0, closeButton.frame.minX - appearanceButton.frame.maxX - 16))
         modelButton.frame = NSRect(x: closeButton.frame.minX - 6 - mw, y: (barH - ms.height) / 2, width: mw, height: ms.height)
 
-        privacy.frame = NSRect(x: pad, y: 6, width: b.width - pad * 2, height: 14)
         let fh = fieldHeight
         if shownCompact {
             layoutCompact(fieldHeight: fh)
+            layoutPicker()
             return
         }
         composer.layer?.cornerRadius = 16
-        contextChip.alphaValue = 1
         addTabsButton.alphaValue = 1
-        let chipH: CGFloat = 34
-        let composerH = 12 + chipH + 8 + fh + 8 + 30 + 10
-        composer.frame = NSRect(x: pad, y: privacy.frame.maxY + 6, width: b.width - pad * 2, height: composerH)
-        let cw = composer.bounds.width
+        let cw = b.width - pad * 2
+        let rows = chipRows(width: cw, withPlus: true)
+        let composerH = PageChatContextChip.inset + rows.height + 8 + fh + 8 + 30 + 10
+        composer.frame = NSRect(x: pad, y: pad, width: cw, height: composerH)
+        placeChips(rows, composerHeight: composerH)
         sendButton.frame = NSRect(x: cw - 10 - 28, y: 10, width: 28, height: 28)
         fieldScroll.frame = NSRect(x: 12, y: sendButton.frame.maxY + 6, width: cw - 24, height: fh)
         let en = editingNote.fittingSize, cs = cancelEditButton.fittingSize
@@ -600,9 +731,6 @@ final class PageChatView: NSView, NSTextViewDelegate {
         field.minSize = NSSize(width: 0, height: fh)
         placeholder.sizeToFit()
         placeholder.frame.origin = NSPoint(x: 12, y: fieldScroll.frame.maxY - placeholder.frame.height)
-        let chipW = min(cw - 24 - 30, contextChip.fittingWidth)
-        contextChip.frame = NSRect(x: 12, y: composerH - 12 - chipH, width: chipW, height: chipH)
-        addTabsButton.frame = NSRect(x: contextChip.frame.maxX + 4, y: contextChip.frame.midY - 13, width: 26, height: 26)
 
         var x = pad
         let chipY = composer.frame.maxY + 10
@@ -618,6 +746,45 @@ final class PageChatView: NSView, NSTextViewDelegate {
         scroll.frame = NSRect(x: 0, y: bottom, width: b.width, height: max(0, top - bottom))
         empty.frame = scroll.frame
         layoutMessages()
+        layoutPicker()
+    }
+
+    /// The chips (and, in the full composer, +) in rows as wide as the composer: their frames
+    /// measured down from the top of the block, and its height.
+    private func chipRows(width cw: CGFloat, withPlus: Bool) -> (chips: [NSRect], plus: NSRect?, height: CGFloat) {
+        let inset = PageChatContextChip.inset, h = PageChatContextChip.height, gap: CGFloat = 6
+        let maxW = cw - inset * 2
+        var x = inset, y: CGFloat = 0, out: [NSRect] = []
+        for c in contextChips {
+            let w = min(maxW - (withPlus ? 30 : 0), c.fittingWidth)
+            if x > inset, x + w > cw - inset { x = inset; y += h + gap }
+            out.append(NSRect(x: x, y: y, width: w, height: h))
+            x += w + gap
+        }
+        var plus: NSRect?
+        if withPlus {
+            if x > inset, x + 26 > cw - inset { x = inset; y += h + gap }
+            plus = NSRect(x: x - 2, y: y + (h - 26) / 2, width: 26, height: 26)
+        }
+        let height = out.isEmpty && !withPlus ? 0 : y + h
+        return (out, plus, height)
+    }
+
+    /// The chips' rows at the composer's top.
+    private func placeChips(_ rows: (chips: [NSRect], plus: NSRect?, height: CGFloat), composerHeight: CGFloat) {
+        let top = composerHeight - PageChatContextChip.inset
+        for (c, f) in zip(contextChips, rows.chips) {
+            c.frame = NSRect(x: f.minX, y: top - f.maxY, width: f.width, height: f.height)
+            if !c.needsPopIn { c.alphaValue = 1 }
+        }
+        if let p = rows.plus { addTabsButton.frame = NSRect(x: p.minX, y: top - p.maxY, width: p.width, height: p.height) }
+    }
+
+    /// The picker over the composer, as wide as it.
+    private func layoutPicker() {
+        let h = picker.preferredHeight
+        let top = topBar.frame.minY - 8
+        picker.frame = NSRect(x: composer.frame.minX, y: min(composer.frame.maxY + 6, top - h), width: composer.frame.width, height: h)
     }
 
     /// Once the conversation has started, the composer folds to one line, Dia's "Ask another
@@ -630,11 +797,11 @@ final class PageChatView: NSView, NSTextViewDelegate {
         guard compact != shownCompact else { return }
         shownCompact = compact
         setChipsEnabled(!busy && !compact)
-        placeholder.stringValue = compact ? "Ask another question…" : "Ask a question about this page…"
+        syncPlaceholder()
         guard window != nil, !PageChatAnimation.reduceMotion else { needsLayout = true; return }
         // Only the composer's parts and the list's edge move; the messages lay out as ever (an
         // animated pass would grow a new message's parts out of nothing).
-        let moving: [NSView] = [composer, sendButton, addTabsButton, fieldScroll, placeholder, contextChip, scroll, empty] + chips
+        let moving: [NSView] = [composer, sendButton, addTabsButton, fieldScroll, placeholder, scroll, empty] + chips + contextChips
         let before = moving.map { ($0.frame, $0.alphaValue) }
         layout()
         let after = moving.map { ($0.frame, $0.alphaValue) }
@@ -652,8 +819,12 @@ final class PageChatView: NSView, NSTextViewDelegate {
     private func layoutCompact(fieldHeight fh: CGFloat) {
         let b = bounds
         let rowH = max(44, fh + 26)
-        composer.frame = NSRect(x: pad, y: privacy.frame.maxY + 6, width: b.width - pad * 2, height: rowH)
-        composer.layer?.cornerRadius = min(22, rowH / 2)
+        let rows = chipRows(width: b.width - pad * 2, withPlus: false)
+        // The tabs it reads stay over the field, so one can go (or come back) between questions.
+        let composerH = rowH + (rows.chips.isEmpty ? 0 : PageChatContextChip.inset + rows.height)
+        composer.frame = NSRect(x: pad, y: pad, width: b.width - pad * 2, height: composerH)
+        composer.layer?.cornerRadius = rows.chips.isEmpty ? min(22, rowH / 2) : 16
+        placeChips(rows, composerHeight: composerH)
         let cw = composer.bounds.width
         sendButton.frame = NSRect(x: cw - 8 - 28, y: (rowH - 28) / 2, width: 28, height: 28)
         addTabsButton.frame = NSRect(x: sendButton.frame.minX - 6 - 26, y: (rowH - 26) / 2, width: 26, height: 26)
@@ -663,9 +834,6 @@ final class PageChatView: NSView, NSTextViewDelegate {
         field.minSize = NSSize(width: 0, height: fh)
         placeholder.sizeToFit()
         placeholder.frame.origin = NSPoint(x: 16, y: fieldScroll.frame.maxY - placeholder.frame.height)
-        // Out of sight in the row; still the page the next question reads.
-        contextChip.alphaValue = 0
-        contextChip.frame = NSRect(x: 16, y: rowH, width: contextChip.frame.width, height: contextChip.frame.height)
         for c in chips { c.alphaValue = 0 }
         let top = topBar.frame.minY
         let bottom = composer.frame.maxY + 8
@@ -692,8 +860,21 @@ final class PageChatTextView: NSTextView {
     var onReturn: () -> Void = {}
     /// ↑ in an empty field; true when it was used.
     var onUpInEmpty: () -> Bool = { false }
+    enum PickerKey { case up, down, pick, escape }
+    /// A key the tab picker may take while it shows: true when it did.
+    var onPickerKey: (PickerKey) -> Bool = { _ in false }
 
     override func keyDown(with event: NSEvent) {
+        if !hasMarkedText(), event.modifierFlags.intersection([.command, .option, .control]).isEmpty {
+            let key: PickerKey? = switch event.keyCode {
+            case 126: .up
+            case 125: .down
+            case 36, 76, 48: event.modifierFlags.contains(.shift) ? nil : .pick
+            case 53: .escape
+            default: nil
+            }
+            if let key, onPickerKey(key) { return }
+        }
         if event.keyCode == 36 || event.keyCode == 76, !event.modifierFlags.contains(.shift), !hasMarkedText() {
             onReturn()
             return
@@ -702,62 +883,6 @@ final class PageChatTextView: NSTextView {
             return
         }
         super.keyDown(with: event)
-    }
-}
-
-/// The page the chat reads, over the field: its icon, title and site.
-final class PageChatContextChip: NSView {
-    private let icon = NSImageView()
-    private let title = NSTextField(labelWithString: "")
-    private let host = NSTextField(labelWithString: "")
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        wantsLayer = true
-        layer?.cornerRadius = 9
-        layer?.cornerCurve = .continuous
-        icon.imageScaling = .scaleProportionallyUpOrDown
-        title.font = .systemFont(ofSize: 12, weight: .medium)
-        host.font = .systemFont(ofSize: 10.5)
-        host.textColor = .secondaryLabelColor
-        for l in [title, host] { l.lineBreakMode = .byTruncatingTail; l.cell?.usesSingleLineMode = true }
-        addSubview(icon); addSubview(title); addSubview(host)
-        setAccessibilityIdentifier("pageChat.context")
-    }
-
-    required init?(coder: NSCoder) { fatalError() }
-
-    private(set) var others = 0
-
-    /// What it shows: a question takes it over its bubble.
-    private(set) var shown: PageChatAttachment?
-
-    func set(title t: String?, host h: String?, icon image: NSImage?, others: Int = 0) {
-        self.others = others
-        shown = PageChatAttachment(title: t, host: h, icon: image, others: others)
-        host.textColor = others > 0 ? .controlAccentColor : .secondaryLabelColor
-        title.stringValue = t?.isEmpty == false ? t! : "This page"
-        host.stringValue = h ?? ""
-        icon.image = image ?? NSImage(systemSymbolName: "globe", accessibilityDescription: nil)
-        needsLayout = true
-    }
-
-    var fittingWidth: CGFloat { 8 + 20 + 8 + max(title.intrinsicContentSize.width, host.intrinsicContentSize.width) + 12 }
-
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        layer?.backgroundColor = NSColor(white: dark ? 1 : 0, alpha: dark ? 0.07 : 0.04).cgColor
-    }
-
-    override func layout() {
-        super.layout()
-        viewDidChangeEffectiveAppearance()
-        let b = bounds
-        icon.frame = NSRect(x: 8, y: (b.height - 18) / 2, width: 18, height: 18)
-        let x = icon.frame.maxX + 8, w = max(0, b.width - x - 8)
-        title.frame = NSRect(x: x, y: b.height / 2 - 1, width: w, height: 16)
-        host.frame = NSRect(x: x, y: b.height / 2 - 15, width: w, height: 14)
     }
 }
 

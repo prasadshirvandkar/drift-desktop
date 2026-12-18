@@ -1248,8 +1248,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if let q = dict["ask"] { main.askOnPage(q); return }
             // Page Chat. pageChat=open|close|new|state|ask|retry|regenerate|edit|stop|cite|followups|followup, with
             // q=<question> for ask and edit (the last question, edited and sent again)
-            // and n=<number> for cite and followup (of the last answer); pageChatTabs=all|split|none
-            // picks the other tabs in the space it reads too;
+            // and n=<number> for cite and followup (of the last answer); pageChatTabs=all|split|none|general
+            // picks the tabs it reads (general: none, a question with no page);
             // pageChatAction=summarize|analyze|explain. aiProvider=apple, or a kind
             // (openAI|anthropic|gemini|openAICompatible) with base=<url>&model=<name>, picks the model.
             // Library ▸ Bookmarks: libraryBookmarks=state logs its rows ("# space", "> folder",
