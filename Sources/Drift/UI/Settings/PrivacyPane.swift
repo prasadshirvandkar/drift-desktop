@@ -70,8 +70,16 @@ private struct SecureDNSRows: View {
     private let dns = SecureDNSSetting.shared
     @State private var editingCustom = false
     @State private var customText = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        // The custom provider's row fades in and out as Custom is picked or left, and the card
+        // grows or closes up with it.
+        VStack(spacing: 0) { rows }
+            .animation(reduceMotion ? nil : .easeOut(duration: Motion.fade), value: showsCustom)
+    }
+
+    @ViewBuilder private var rows: some View {
         // The menu on the right like every other row's control (it sat under the text).
         SettingsPlainRow("Secure DNS",
                            detail: "Looks up sites’ addresses over an encrypted connection, so your network can’t see or change them." + (footnote.map { " " + $0 } ?? ""),
@@ -91,6 +99,7 @@ private struct SecureDNSRows: View {
             .onChange(of: liveCustom, initial: true) { if let liveCustom { customText = liveCustom } }
         })
         if showsCustom {
+            VStack(spacing: 0) {
             SettingsCardDivider()
             SettingsCardRow {
                 TextField("Custom provider", text: $customText, prompt: Text("https://dns.example/dns-query{?dns}"))
@@ -102,6 +111,8 @@ private struct SecureDNSRows: View {
                 Button("Use", action: saveCustom)
                     .disabled(dns.isManaged || customText.trimmingCharacters(in: .whitespacesAndNewlines) == liveCustom)
             }
+            }
+            .transition(.opacity)
         }
     }
 
