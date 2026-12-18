@@ -126,6 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         composition.sync.start()
         observeSystemWake()
         logSidebarProblems()
+        if !HitchMonitor.background { UpdateChecker.shared.checkAtLaunch(app: self) }
         // A restart into an update while the user was away leaves the front app alone.
         if HitchMonitor.background {
             // Measured behind whatever is in front; still on screen, so pages keep drawing.
@@ -2517,6 +2518,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
         let appMenu = NSMenu(title: "Drift")
         appMenu.addItem(withTitle: "About Drift", action: #selector(showAbout), keyEquivalent: "").target = self
+        appMenu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "").target = self
         appMenu.addItem(.separator())
         appMenu.addItem(item("settings"))
         let setDefault = item("setDefaultBrowser")
@@ -2677,6 +2679,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc private func exportDiagnostics() {
         Diagnostics.export(windows: mainWindows, store: store)
     }
+
+    @objc private func checkForUpdates() { UpdateChecker.shared.checkNow(app: self) }
 
     @objc private func showAbout() {
         let info = Bundle.main.infoDictionary

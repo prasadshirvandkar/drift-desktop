@@ -5,6 +5,7 @@ import SwiftUI
 /// name; then Sync and App Icon.
 struct GeneralPane: View {
     private let system = SystemIntegration.shared
+    @Environment(SidebarStore.self) private var store
 
     var body: some View {
         SettingsCardPane {
@@ -40,6 +41,12 @@ struct GeneralPane: View {
                                   isOn: Binding(get: { system.launchesAtLogin }, set: { error = system.setLaunchAtLogin($0) }))
             }
             if let error { SettingsFootnote(error).foregroundStyle(.red) }
+            SettingsHeader("Updates").padding(.top, 20)
+            SettingsFeatureCard {
+                SettingsToggleRow("Check for updates automatically",
+                                  detail: "Once a day, Drift asks GitHub for its latest release and tells you when there is a newer one. Nothing is installed.",
+                                  isOn: Binding(get: { store.settings.checkForUpdates }, set: { store.settings.checkForUpdates = $0 }))
+            }
             SyncSection().padding(.top, 20)
         }
         .onAppear { system.refresh() }
