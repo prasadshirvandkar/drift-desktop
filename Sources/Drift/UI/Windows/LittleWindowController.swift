@@ -1909,7 +1909,7 @@ private final class LittleIconView: NSView {
     private let glyph = NSImageView()
     var hovered = false {
         didSet {
-            glyph.contentTintColor = NSColor(hovered ? LittlePalette.iconHot : LittlePalette.icon)
+            glyph.setTint(NSColor(hovered ? LittlePalette.iconHot : LittlePalette.icon))
             layer?.setFill(hovered ? NSColor(LittlePalette.iconHover) : .clear)
         }
     }

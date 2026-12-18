@@ -130,3 +130,20 @@ extension NSButton {
         contentTintColor = color
     }
 }
+
+extension NSImageView {
+    /// Changes a template glyph's ink with a Motion.quick cross-fade (none off screen or under
+    /// Reduce Motion), like `NSButton.setTint`.
+    func setTint(_ color: NSColor) {
+        guard contentTintColor != color else { return }
+        let d = window == nil ? 0 : Motion.duration(Motion.quick)
+        if d > 0, let layer {
+            let t = CATransition()
+            t.type = .fade
+            t.duration = d
+            t.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            layer.add(t, forKey: "tint")
+        }
+        contentTintColor = color
+    }
+}
