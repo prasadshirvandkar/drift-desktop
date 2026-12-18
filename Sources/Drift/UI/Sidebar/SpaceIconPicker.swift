@@ -103,6 +103,7 @@ struct SpaceIconPicker: View {
                 RoundedRectangle(cornerRadius: 5, style: .continuous)
                     .fill(Color.primary.opacity(e.emoji == current ? 0.16 : hovered == e.emoji ? 0.08 : 0))
                     .frame(width: 27.5, height: 27.5)
+                    .animation(.easeOut(duration: Motion.duration(Motion.quick)), value: hovered == e.emoji)
             )
             .contentShape(Rectangle())
             .onHover { hovered = $0 ? e.emoji : (hovered == e.emoji ? nil : hovered) }
@@ -152,6 +153,7 @@ struct SpaceSymbolGrid: View {
                         RoundedRectangle(cornerRadius: 5, style: .continuous)
                             .fill(Color.primary.opacity(name == current ? 0.16 : hovered == name ? 0.1 : 0))
                             .frame(width: 29, height: 29)
+                            .animation(.easeOut(duration: Motion.duration(Motion.quick)), value: hovered == name)
                     )
                     .contentShape(Rectangle())
                     .onHover { hovered = $0 ? name : (hovered == name ? nil : hovered) }

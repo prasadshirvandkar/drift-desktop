@@ -45,6 +45,7 @@ struct FolderIconPicker: View {
                                 RoundedRectangle(cornerRadius: 5, style: .continuous)
                                     .fill(Color.primary.opacity(symbol == current ? 0.16 : hovered == symbol ? 0.1 : 0))
                                     .frame(width: 29, height: 29)
+                                    .animation(.easeOut(duration: Motion.duration(Motion.quick)), value: hovered == symbol)
                             )
                             .contentShape(Rectangle())
                     }
