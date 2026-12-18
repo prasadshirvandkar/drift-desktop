@@ -367,7 +367,7 @@ final class SidebarGlyphButton: NSView {
     }
 
     // Rows hide their buttons rather than remove them; a button shown again under the pointer is hovered.
-    override func viewDidHide() { hovering = false }
+    override func viewDidHide() { hovering = false; pressed = false }
     override func viewDidUnhide() {
         viewDidMoveToWindow()
         if mark != nil { needsLayout = true }   // the row may have scrolled while hidden
@@ -380,14 +380,21 @@ final class SidebarGlyphButton: NSView {
 
     override func mouseEntered(with event: NSEvent) { hovering = true }
     override func mouseExited(with event: NSEvent) { hovering = false }
+    // The other glyphs (back, forward, a tab's speaker) give under the pointer while held, as
+    // the toolbar's plain glyph buttons do, and spring back when it leaves or lets go.
+    private var pressed = false {
+        didSet { if pressed != oldValue { setPressed(pressed) } }
+    }
     override func mouseDown(with event: NSEvent) {
-        if turnsOnPress, enabled { glyph.pressTurn(true) }
+        if turnsOnPress, enabled { glyph.pressTurn(true) } else if enabled { pressed = true }
     }
     override func mouseDragged(with event: NSEvent) {
-        if turnsOnPress, enabled { glyph.pressTurn(bounds.contains(convert(event.locationInWindow, from: nil))) }
+        let inside = bounds.contains(convert(event.locationInWindow, from: nil))
+        if turnsOnPress, enabled { glyph.pressTurn(inside) } else if enabled { pressed = inside }
     }
     override func mouseUp(with event: NSEvent) {
         if turnsOnPress { glyph.pressTurn(false) }
+        pressed = false
         if enabled, bounds.contains(convert(event.locationInWindow, from: nil)) { action() }
     }
 }
