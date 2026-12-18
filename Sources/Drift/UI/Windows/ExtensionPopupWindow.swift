@@ -40,6 +40,56 @@ final class ExtensionPopupWindow: NSWindow {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown, bubble != nil, isOnTitleBar(event) {
+            trackDrag(from: event)
+            return
+        }
+        super.sendEvent(event)
+    }
+
+    /// A press on the title bar's empty part (not the traffic lights).
+    private func isOnTitleBar(_ event: NSEvent) -> Bool {
+        let titleHeight = max(Self.titleBarHeight, frame.height - contentLayoutRect.maxY)
+        let p = event.locationInWindow
+        guard p.y >= frame.height - titleHeight else { return false }
+        let hit = contentView?.superview?.hitTest(p)
+        return !(hit is NSControl) && !(hit is TrafficLight)
+    }
+
+    /// Moves the frame and the bubble together on every step, in this app, so they can't part.
+    private func trackDrag(from down: NSEvent) {
+        let startMouse = NSEvent.mouseLocation
+        let startOrigin = frame.origin
+        dragging = true
+        dragStart = NSPoint(x: frame.minX, y: frame.maxY)
+        while let e = nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+            let m = NSEvent.mouseLocation
+            var origin = NSPoint(x: startOrigin.x + m.x - startMouse.x, y: startOrigin.y + m.y - startMouse.y)
+            // Keep the title bar on a screen, as AppKit's own drag does.
+            if let screen = (NSScreen.screens.first { $0.frame.contains(m) } ?? screen)?.visibleFrame {
+                origin.y = min(origin.y, screen.maxY - frame.height)
+            }
+            if origin != frame.origin {
+                placing = true
+                setFrameOrigin(origin)
+                if let bubble {
+                    let inset = Self.bubbleInset
+                    let b = NSPoint(x: origin.x - inset, y: origin.y - inset)
+                    if bubble.frame.origin != b { bubble.setFrameOrigin(b) }
+                }
+                placing = false
+            }
+            if e.type == .leftMouseUp { break }
+        }
+        dragging = false
+        let moved = NSPoint(x: frame.minX, y: frame.maxY)
+        // A click on the title bar that barely moved it is not a new place.
+        guard hypot(moved.x - dragStart.x, moved.y - dragStart.y) > 4 else { return }
+        offset = NSPoint(x: moved.x - (anchor.x - frame.width), y: moved.y - anchor.y)
+        Self.savedOffset = offset
+    }
+
     private init() {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200),
                    styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
@@ -49,6 +99,9 @@ final class ExtensionPopupWindow: NSWindow {
         isReleasedWhenClosed = false
         animationBehavior = .none
         collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
+        // Drift drags the frame itself (sendEvent): the window server's drag moved the frame and
+        // Chrome's bubble in separate steps, so the page trailed the title bar and flickered.
+        isMovable = false
         // The frame is never key, so AppKit would draw all three buttons inactive (grey).
         // Arc shows a live red close button next to two disabled ones: draw those in place.
         for kind: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {
@@ -118,7 +171,10 @@ final class ExtensionPopupWindow: NSWindow {
             }
         })
         w.observers.append(NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: w, queue: .main) { [weak w] _ in
-            MainActor.assumeIsolated { w?.userMoved() }
+            MainActor.assumeIsolated {
+                if w?.dragging == true { w?.glueBubble() }
+                w?.userMoved()
+            }
         })
     }
 
@@ -135,7 +191,12 @@ final class ExtensionPopupWindow: NSWindow {
         }
         if dragging {
             // Through the drop too: the frame's own didMove comes on the leftMouseUp, maybe after the bubble's.
-            if NSEvent.pressedMouseButtons & 1 != 0 || isUserGesture(NSApp.currentEvent, [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { return }
+            if NSEvent.pressedMouseButtons & 1 != 0 || isUserGesture(NSApp.currentEvent, [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) {
+                // Chrome re-anchors its bubble while the frame moves: keep it in the frame, never
+                // the frame on the bubble, or the page jumps away from the title bar mid-drag.
+                glueBubble()
+                return
+            }
             dragging = false
         }
         placing = true
@@ -156,6 +217,17 @@ final class ExtensionPopupWindow: NSWindow {
         if self.frame != frame { setFrame(frame, display: true) }
         let origin = NSPoint(x: frame.minX - inset, y: frame.minY - inset)
         if bubble.frame.origin != origin { bubble.setFrameOrigin(origin) }
+    }
+
+    /// Puts the bubble back inside the frame where it is now.
+    private func glueBubble() {
+        guard let bubble, !placing else { return }
+        let inset = Self.bubbleInset
+        let origin = NSPoint(x: frame.minX - inset, y: frame.minY - inset)
+        guard bubble.frame.origin != origin else { return }
+        placing = true
+        defer { placing = false }
+        bubble.setFrameOrigin(origin)
     }
 
     /// The left button is held on this frame's title bar (a drag of it, even one the window server runs).
