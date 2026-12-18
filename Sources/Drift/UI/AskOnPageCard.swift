@@ -88,7 +88,13 @@ final class AskCardView: NSView, NSTextFieldDelegate {
         noteLabel.stringValue = state.note ?? ""
         noteLabel.isHidden = state.note == nil
         answerLabel.stringValue = state.answer
-        answerLabel.isHidden = state.answer.isEmpty
+        // The answer's first words fade in where "Thinking…" was, rather than cutting over it.
+        if answerLabel.isHidden, !state.answer.isEmpty, window != nil, !Motion.reduced {
+            PageChatAnimation.setShown(answerLabel, true, duration: Motion.fade)
+        } else {
+            answerLabel.isHidden = state.answer.isEmpty
+            if state.answer.isEmpty { answerLabel.alphaValue = 1 }
+        }
         let status: String? = state.failed ? "Couldn't answer from this page."
             : state.reading ? "Reading the page…"
             : (state.answer.isEmpty && state.quotes.isEmpty && !state.finished) ? "Thinking…" : nil

@@ -100,7 +100,11 @@ final class PaneToolbarView: NSView {
         urlButton.onCopy = { [weak self] in self?.copyURL() }
         urlButton.menuProvider = { [weak self] in self?.addressMenu() }
         urlButton.onCommit = { [weak self] in self?.actions.loadTyped($0) }
-        urlButton.onEditingChange = { [weak self] in self?.editVeil.isHidden = !$0 }
+        urlButton.onEditingChange = { [weak self] editing in
+            // The veil eases in and out with the edit (Motion.quick), at once under Reduce Motion.
+            guard let veil = self?.editVeil else { return }
+            if veil.window == nil || Motion.reduced { veil.isHidden = !editing; veil.alphaValue = 1 } else { PageChatAnimation.setShown(veil, editing, duration: Motion.quick) }
+        }
         editVeil.wantsLayer = true
         editVeil.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.09).cgColor
         for v in [hairline, editVeil, devDivider, devTrailingDivider, urlButton, placeholderLabel] as [NSView] {
