@@ -1,6 +1,4 @@
 import AppKit
-import CoreImage
-import SwiftUI
 import DriftCore
 
 /// The page a question was asked about, as its chip showed it.
@@ -78,7 +76,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
     private let scroll = NSScrollView()
     private let content = FlippedView()
     private var bubbles: [PageChatBubble] = []
-    private let empty = PageChatEmptyView()
+    private let empty = PageChatDeckView()
     private var chips: [NSButton] = []
     private let composer = NSView()
     /// The tabs a question reads, over the field (none: a general question).
@@ -259,7 +257,6 @@ final class PageChatView: NSView, NSTextViewDelegate {
         addSubview(v, positioned: .below, relativeTo: nil)
         backdrop = v
         appearance = NSAppearance(named: palette.isDark ? .darkAqua : .aqua)
-        empty.colors = palette.gradientColors.map { NSColor($0) }
         refreshColors()
     }
 
@@ -333,6 +330,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
             if animate, !c.isHidden { PageChatSpring.tuck(c) { c.removeFromSuperview() } } else { c.removeFromSuperview() }
         }
         contextChips = next
+        empty.set(items: items, animated: animate)
         syncPlaceholder()
         if !picker.isHidden { refreshPicker() }
         // A tab added to the folded composer opens it, showing the tabs it reads.
@@ -384,7 +382,6 @@ final class PageChatView: NSView, NSTextViewDelegate {
     }
 
     private func syncPlaceholder() {
-        empty.text = contextChips.isEmpty ? "Ask anything" : contextChips.count > 1 ? "Ask about these tabs" : "Ask about this page"
         placeholder.stringValue = shownCompact ? "Ask another question…"
             : contextChips.isEmpty ? "Ask anything…"
             : contextChips.count > 1 ? "Ask a question about these tabs…" : "Ask a question about this page…"
@@ -953,87 +950,6 @@ final class PageChatTextView: NSTextView {
             return
         }
         super.keyDown(with: event)
-    }
-}
-
-/// What shows before the first question.
-private final class PageChatEmptyView: NSView {
-    private let glow = CALayer()
-    private let title = NSTextField(labelWithString: "Ask about this page")
-    /// The Space's colours the glow is made of (none: the accent colour).
-    var colors: [NSColor] = [] { didSet { renderedKey = nil; needsLayout = true } }
-    var text = "Ask about this page" {
-        didSet { guard text != oldValue else { return }; title.stringValue = text }
-    }
-    private var renderedKey: String?
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        wantsLayer = true
-        glow.contentsGravity = .resize
-        glow.magnificationFilter = .linear
-        layer?.addSublayer(glow)
-        title.font = .systemFont(ofSize: 15, weight: .semibold)
-        title.textColor = .secondaryLabelColor
-        title.alignment = .center
-        addSubview(title)
-    }
-
-    required init?(coder: NSCoder) { fatalError() }
-
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        renderedKey = nil
-        needsLayout = true
-    }
-
-    override func layout() {
-        super.layout()
-        let b = bounds, w = min(260, b.width - 40)
-        title.frame = NSRect(x: b.midX - w / 2, y: b.midY - 10, width: w, height: 20)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        glow.frame = b
-        CATransaction.commit()
-        renderGlow()
-    }
-
-    /// The glow: a few large soft colour blobs, blurred heavily, drawn once per theme and size
-    /// (small, then scaled up, which softens it further). Static: no timers, no animation.
-    private func renderGlow() {
-        let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        let size = NSSize(width: max(1, (bounds.width / 4).rounded()), height: max(1, (bounds.height / 4).rounded()))
-        guard bounds.width > 8, bounds.height > 8 else { return }
-        var base = colors.compactMap { $0.usingColorSpace(.sRGB) }.filter { $0.saturationComponent > 0.08 }
-        let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue
-        if base.isEmpty { base = [accent] }
-        // Three blobs: the theme's colours, and hue-shifted neighbours when it has fewer.
-        var blobs = Array(base.prefix(3))
-        while blobs.count < 3 {
-            let c = blobs[blobs.count - 1]
-            blobs.append(NSColor(hue: (c.hueComponent + 0.09).truncatingRemainder(dividingBy: 1),
-                                 saturation: c.saturationComponent, brightness: c.brightnessComponent, alpha: 1))
-        }
-        let key = "\(Int(size.width))x\(Int(size.height)) \(dark) " + blobs.map { "\($0.redComponent),\($0.greenComponent),\($0.blueComponent)" }.joined(separator: ";")
-        guard key != renderedKey else { return }
-        renderedKey = key
-        let w = Int(size.width), h = Int(size.height)
-        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
-                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
-        let alpha: CGFloat = dark ? 0.42 : 0.34
-        // Centres and radii as fractions of the area, overlapping around its middle.
-        let spots: [(CGFloat, CGFloat, CGFloat)] = [(0.32, 0.58, 0.55), (0.70, 0.50, 0.50), (0.50, 0.34, 0.45)]
-        for (c, (fx, fy, fr)) in zip(blobs, spots) {
-            let center = CGPoint(x: CGFloat(w) * fx, y: CGFloat(h) * fy)
-            let r = min(CGFloat(w), CGFloat(h)) * fr
-            let colors = [c.withAlphaComponent(alpha).cgColor, c.withAlphaComponent(0).cgColor] as CFArray
-            guard let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors, locations: [0, 1]) else { continue }
-            ctx.drawRadialGradient(g, startCenter: center, startRadius: 0, endCenter: center, endRadius: r, options: [])
-        }
-        guard let drawn = ctx.makeImage() else { return }
-        let input = CIImage(cgImage: drawn)
-        let blurred = input.clampedToExtent().applyingGaussianBlur(sigma: Double(min(w, h)) / 10).cropped(to: input.extent)
-        glow.contents = CIContext(options: nil).createCGImage(blurred, from: input.extent) ?? drawn
     }
 }
 
