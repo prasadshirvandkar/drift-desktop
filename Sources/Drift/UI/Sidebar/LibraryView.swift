@@ -294,7 +294,7 @@ private final class LibraryRailButton: NSView {
             glyph.image = NSImage(systemSymbolName: page.symbol, accessibilityDescription: nil)?.withSymbolConfiguration(config)
             glyph.contentTintColor = ink.withAlphaComponent(0.6)
         }
-        label.textColor = ink.withAlphaComponent(selected ? 0.82 : 0.6)
+        label.setInk(ink.withAlphaComponent(selected ? 0.82 : 0.6))
         layer?.setFill(ink.withAlphaComponent(selected ? 0.07 : (hovering ? 0.04 : 0)))
     }
 
