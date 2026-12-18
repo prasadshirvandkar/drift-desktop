@@ -1030,8 +1030,8 @@ final class ToolbarURLButton: NSView, NSTextFieldDelegate {
 
     private func refreshFill() {
         layer?.setFill(!split && region != .none ? hover : .clear)
-        copyFill.layer?.backgroundColor = (split && region == .copy ? copyHover : .clear).cgColor
-        addressFill.layer?.backgroundColor = (split && region == .address ? hover : .clear).cgColor
+        copyFill.layer?.setFill(split && region == .copy ? copyHover : .clear)
+        addressFill.layer?.setFill(split && region == .address ? hover : .clear)
     }
 
     private func region(at event: NSEvent) -> Region {
