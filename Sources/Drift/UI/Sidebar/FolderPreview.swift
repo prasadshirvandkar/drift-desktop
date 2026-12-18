@@ -677,6 +677,7 @@ final class FolderPreviewRowView: NSView {
         colors.isDark = true
         favicon.show(item.icon, flip: item.icon != nil && item.glyphDark == true, colors: colors)
         title.stringValue = item.title
+        title.toolTip = item.title  // a long title is cut off at the row's edge
         age.stringValue = FolderPreviewMetrics.age(of: item.lastVisit, now: now)
         badge.isHidden = !item.badged
         isSelected = selected

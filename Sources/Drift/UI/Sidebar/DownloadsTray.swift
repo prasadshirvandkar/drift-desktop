@@ -229,6 +229,8 @@ private final class DownloadsTrayRowView: NSView, NSDraggingSource {
             name.stringValue = l.name
             image = NSWorkspace.shared.icon(for: UTType(filenameExtension: (l.name as NSString).pathExtension) ?? .data)
         }
+        // A long file name is cut in the middle: the whole name on hover.
+        name.toolTip = name.stringValue
         if let image {
             // .aspectRatio(contentMode: .fill): the layer fills and crops.
             let scale = window?.backingScaleFactor ?? 2
