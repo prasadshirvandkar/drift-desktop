@@ -166,6 +166,8 @@ built release app with a test profile. Note anything that fails in the release's
   enabled extension…" instead of crashing.
 - **#8:** a Bitwarden popup opens in under 0.5 s and hangs from the button's right edge. A
   dragged popup reopens at the same offset after the window moves.
+- **Extension popup drag:** drag a popup by its title bar in fast circles. The page never leaves
+  the frame or flickers back under the button (needs a real pointer: the window server runs it).
 - With Drift in native full screen and Bitwarden locked, open its separate vault-unlock window:
   it appears over Drift on the same macOS Space, accepts the password and closes normally without
   switching to a desktop. Compare with Arc; also check windowed Drift and a second display.
