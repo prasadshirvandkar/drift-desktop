@@ -540,9 +540,19 @@ final class CaptureView: NSView {
         actionsMenu = m
     }
 
+    /// The menu fades out as it goes (Motion.quick, as it came), at once under Reduce Motion.
     private func dropMenu() {
-        actionsMenu?.removeFromSuperview()
+        guard let m = actionsMenu else { return }
         actionsMenu = nil
+        let d = window == nil ? 0 : Motion.duration(Motion.quick)
+        guard d > 0 else { m.removeFromSuperview(); return }
+        NSAnimationContext.runAnimationGroup { c in
+            c.duration = d
+            c.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            m.animator().alphaValue = 0
+        } completionHandler: {
+            m.removeFromSuperview()
+        }
     }
 
     // MARK: Lens drawing and motion
@@ -854,7 +864,7 @@ final class CaptureMenu: NSView {
     func appear() {
         alphaValue = 0
         NSAnimationContext.runAnimationGroup { c in
-            c.duration = Motion.quick
+            c.duration = Motion.duration(Motion.quick)
             animator().alphaValue = 1
         }
     }
