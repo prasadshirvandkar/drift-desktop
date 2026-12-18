@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import DriftCore
 
 extension CALayer {
@@ -92,4 +93,18 @@ extension NSTextField {
         }
         textColor = color
     }
+}
+
+/// A SwiftUI hover's fill and ink ease over Motion.quick, as the AppKit `setFill` does (none
+/// under Reduce Motion).
+private struct HoverEase: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let hover: Bool
+    func body(content: Content) -> some View {
+        content.animation(reduceMotion ? nil : .easeOut(duration: Motion.quick), value: hover)
+    }
+}
+
+extension View {
+    func hoverEase(_ hover: Bool) -> some View { modifier(HoverEase(hover: hover)) }
 }

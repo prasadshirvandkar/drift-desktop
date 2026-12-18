@@ -355,6 +355,7 @@ private struct PinCard: View {
         }
         .contentShape(shape)
         .onHover { hover = $0 }
+        .hoverEase(hover)
         .onTapGesture { withAnimation(.easeOut(duration: 0.12)) { toggle() } }
     }
 }

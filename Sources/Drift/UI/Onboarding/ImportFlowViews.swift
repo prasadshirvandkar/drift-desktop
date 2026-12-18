@@ -417,6 +417,7 @@ private struct BrowserCard: View {
         .frame(width: ImportMetrics.card.width, height: ImportMetrics.card.height)
         .contentShape(shape)
         .onHover { hover = $0 }
+        .hoverEase(hover)
         .onTapGesture { withAnimation(.easeOut(duration: 0.18)) { model.select(source) } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(source.rawValue)
@@ -480,6 +481,7 @@ struct SelectableRow<Content: View>: View {
         .overlay(shape.strokeBorder(c.rowBorder, lineWidth: 0.5))
         .contentShape(shape)
         .onHover { hover = $0; onHover($0) }
+        .hoverEase(hover)
         .onTapGesture { if !disabled { withAnimation(.easeOut(duration: 0.15)) { toggle() } } }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(checked ? [.isButton, .isSelected] : .isButton)
@@ -575,6 +577,7 @@ struct PrimaryButton: View {
         .buttonStyle(.plain)
         .keyboardShortcut(.defaultAction)
         .onHover { hover = $0 }
+        .hoverEase(hover)
         .accessibilityLabel(title)
         .frame(width: width)
     }
@@ -596,6 +599,7 @@ struct SecondaryButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
+        .hoverEase(hover)
         .accessibilityLabel(title)
     }
 }
@@ -615,6 +619,7 @@ struct BackLink: View {
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
+        .hoverEase(hover)
         .offset(y: 22)
     }
 }
@@ -634,6 +639,7 @@ private struct CloseButton: View {
         .buttonStyle(.plain)
         .keyboardShortcut(.cancelAction)
         .onHover { hover = $0 }
+        .hoverEase(hover)
         .accessibilityLabel("Close")
     }
 }
