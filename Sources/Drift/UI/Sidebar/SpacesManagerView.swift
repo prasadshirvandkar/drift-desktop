@@ -252,9 +252,25 @@ private final class SpaceManagerCard: NSView {
 
     override var isFlipped: Bool { true }
 
+    private var symbolName: String?
+
     private func sync() {
         withObservationTracking {
             guard let s = store.space(spaceID) else { return }
+            // A card on screen cross-fades its icon and name when they change (the icon picker,
+            // a rename), rather than snapping; nothing under Reduce Motion.
+            if window != nil, !Motion.reduced {
+                let iconChanged = emoji.stringValue != s.emoji || symbolName != s.symbol
+                for (v, changed) in [(emoji as NSView, iconChanged), (symbol, iconChanged), (title, title.stringValue != s.title)] where changed {
+                    v.wantsLayer = true
+                    let t = CATransition()
+                    t.type = .fade
+                    t.duration = Motion.fade
+                    t.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    v.layer?.add(t, forKey: "change")
+                }
+            }
+            symbolName = s.symbol
             emoji.stringValue = s.emoji
             symbol.image = s.symbol.flatMap { SidebarSymbols.image($0, size: 13, weight: .medium) }
             title.stringValue = s.title
