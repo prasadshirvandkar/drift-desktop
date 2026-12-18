@@ -111,7 +111,8 @@ final class ExtensionPopupWindow: NSWindow {
             MainActor.assumeIsolated {
                 // Only the user's drag of this frame's title bar (AppKit says willMove on its first
                 // leftMouseDragged) starts one: not a move of the frame for any other reason (#634).
-                guard let w, w.isUserGesture(NSApp.currentEvent, [.leftMouseDown, .leftMouseDragged]) else { return }
+                guard let w, !w.placing,
+                      w.isUserGesture(NSApp.currentEvent, [.leftMouseDown, .leftMouseDragged]) || w.titleBarHeld else { return }
                 w.dragging = true
                 w.dragStart = NSPoint(x: w.frame.minX, y: w.frame.maxY)
             }
@@ -126,10 +127,15 @@ final class ExtensionPopupWindow: NSWindow {
     private func layout() {
         guard let bubble, !placing else { return }
         // While the title bar is dragged AppKit carries the bubble along; afterwards the
-        // frame stays where it was dropped.
+        // frame stays where it was dropped. A drag that started without a willMove the app could
+        // read still counts, so the frame never pulls the popup back under its button mid-drag.
+        if !dragging, titleBarHeld {
+            dragging = true
+            dragStart = NSPoint(x: frame.minX, y: frame.maxY)
+        }
         if dragging {
             // Through the drop too: the frame's own didMove comes on the leftMouseUp, maybe after the bubble's.
-            if NSEvent.pressedMouseButtons != 0 || isUserGesture(NSApp.currentEvent, [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { return }
+            if NSEvent.pressedMouseButtons & 1 != 0 || isUserGesture(NSApp.currentEvent, [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { return }
             dragging = false
         }
         placing = true
@@ -152,6 +158,13 @@ final class ExtensionPopupWindow: NSWindow {
         if bubble.frame.origin != origin { bubble.setFrameOrigin(origin) }
     }
 
+    /// The left button is held on this frame's title bar (a drag of it, even one the window server runs).
+    private var titleBarHeld: Bool {
+        let titleHeight = max(Self.titleBarHeight, frame.height - contentLayoutRect.maxY)
+        return ExtensionPopupDrag.isUserDrag(mouseDown: NSEvent.pressedMouseButtons & 1 != 0, mouse: NSEvent.mouseLocation,
+                                             frame: frame, titleBarHeight: titleHeight)
+    }
+
     /// `event` is the user's, on this frame, of one of `types`, and current (not the last one AppKit kept).
     private func isUserGesture(_ event: NSEvent?, _ types: Set<NSEvent.EventType>) -> Bool {
         guard let event, types.contains(event.type), event.window === self else { return false }
@@ -164,8 +177,11 @@ final class ExtensionPopupWindow: NSWindow {
         // layout, and a move after that (into full screen, across a display) became the offset every later popup
         // hung by, away from its button (#634). Only a move inside the gesture counts.
         let event = NSApp.currentEvent
-        guard isUserGesture(event, [.leftMouseDragged, .leftMouseUp]) else { dragging = false; return }
-        if event?.type == .leftMouseUp { dragging = false }
+        // The window server can carry the drag without the app seeing its events: the held button
+        // on the title bar says it's still the user's.
+        let held = titleBarHeld
+        guard held || isUserGesture(event, [.leftMouseDragged, .leftMouseUp]) else { dragging = false; return }
+        if !held || event?.type == .leftMouseUp { dragging = false }
         let moved = NSPoint(x: frame.minX, y: frame.maxY)
         // A click on the title bar that barely moved it is not a new place.
         guard hypot(moved.x - dragStart.x, moved.y - dragStart.y) > 4 else { return }
