@@ -983,7 +983,7 @@ final class NoticeLineButton: NSView {
     override var isFlipped: Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
 
-    private func refresh() { label.textColor = hovering ? hoverTint : tint }
+    private func refresh() { label.setInk(hovering ? hoverTint : tint) }
 
     override func layout() {
         super.layout()
