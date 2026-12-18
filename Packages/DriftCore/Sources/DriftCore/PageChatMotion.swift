@@ -12,6 +12,9 @@ public enum PageChatMotion {
     public static let messageRise: Double = 8
     /// The composer folding to one line once the conversation starts, and back (Dia's).
     public static let composerDuration: TimeInterval = 0.3
+    /// The composer folding to one line or springing open, and its chips gliding into place:
+    /// a little longer than a fade, for the spring's settle.
+    public static let foldDuration: TimeInterval = 0.38
     /// One state giving way to the next (reading, thinking, the answer, an error).
     public static let stateDuration: TimeInterval = 0.18
     /// The shimmer across "Reading the page…" and "Thinking…".

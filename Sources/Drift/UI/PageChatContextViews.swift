@@ -57,8 +57,8 @@ final class PageChatContextChip: NSView {
     }
 
     var fittingWidth: CGFloat {
-        Self.leading + Self.iconSize + 8 + max(title.intrinsicContentSize.width, host.intrinsicContentSize.width)
-            + 6 + Self.removeSize + Self.trailing - 4
+        // The text's own width: the ✕ takes room only while it shows, on hover.
+        Self.leading + Self.iconSize + 8 + ceil(max(title.intrinsicContentSize.width, host.intrinsicContentSize.width)) + 2 + Self.trailing
     }
 
     @objc private func removePressed() { onRemove() }
@@ -77,7 +77,11 @@ final class PageChatContextChip: NSView {
     override func mouseEntered(with event: NSEvent) { setHover(true) }
     override func mouseExited(with event: NSEvent) { setHover(false) }
 
+    private var hovering = false
+
     private func setHover(_ on: Bool) {
+        hovering = on
+        needsLayout = true
         let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         layer?.setFill(fill(dark: dark, hover: on))
         NSAnimationContext.runAnimationGroup { ctx in
@@ -102,7 +106,8 @@ final class PageChatContextChip: NSView {
         icon.frame = NSRect(x: Self.leading, y: (b.height - Self.iconSize) / 2, width: Self.iconSize, height: Self.iconSize)
         removeButton.frame = NSRect(x: b.width - Self.trailing + 4 - Self.removeSize, y: (b.height - Self.removeSize) / 2,
                                     width: Self.removeSize, height: Self.removeSize)
-        let x = icon.frame.maxX + 8, w = max(0, removeButton.frame.minX - 6 - x)
+        let x = icon.frame.maxX + 8
+        let w = max(0, (hovering ? removeButton.frame.minX - 6 : b.width - Self.trailing) - x)
         title.frame = NSRect(x: x, y: b.height / 2 - 1, width: w, height: 16)
         host.frame = NSRect(x: x, y: b.height / 2 - 15, width: w, height: 14)
     }
@@ -249,5 +254,79 @@ final class PageChatTabPicker: NSView {
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
         if let i = rowViews.firstIndex(where: { !$0.isHidden && $0.frame.contains(p) }) { onPick(rows[i].id) }
+    }
+}
+
+/// Page Chat's playful motion: chips spring in and tuck away. Under Reduce Motion they only fade.
+@MainActor
+enum PageChatSpring {
+    /// A transform scaling by `scale` about the layer's centre (an NSView's layer anchors at its corner).
+    private static func scaled(_ layer: CALayer, _ scale: CGFloat) -> CATransform3D {
+        let b = layer.bounds
+        let dx = (0.5 - layer.anchorPoint.x) * b.width, dy = (0.5 - layer.anchorPoint.y) * b.height
+        return CATransform3DTranslate(CATransform3DScale(CATransform3DMakeTranslation(dx, dy, 0), scale, scale, 1), -dx, -dy, 0)
+    }
+
+    /// Springs in from 60% with a slight overshoot as it fades in; `delay` staggers several.
+    static func springIn(_ view: NSView, delay: TimeInterval = 0) {
+        view.wantsLayer = true
+        guard let layer = view.layer else { return }
+        layer.removeAnimation(forKey: "tuck")
+        layer.removeAnimation(forKey: "tuckFade")
+        let begin = delay > 0 ? layer.convertTime(CACurrentMediaTime(), from: nil) + delay : 0
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0
+        fade.toValue = 1
+        fade.duration = Motion.duration(Motion.fade)
+        fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        var anims: [(CAAnimation, String)] = [(fade, "springFade")]
+        if !Motion.reduced {
+            let spring = CASpringAnimation(keyPath: "transform")
+            spring.mass = 1
+            spring.stiffness = 320
+            spring.damping = 18
+            spring.fromValue = scaled(layer, 0.6)
+            spring.toValue = CATransform3DIdentity
+            spring.duration = min(0.4, spring.settlingDuration)
+            anims.append((spring, "spring"))
+        }
+        for (a, key) in anims {
+            if begin > 0 { a.beginTime = begin; a.fillMode = .backwards }
+            layer.add(a, forKey: key)
+        }
+    }
+
+    /// Shrinks and fades away, then `done` (at once under Reduce Motion's plain fade).
+    static func tuck(_ view: NSView, done: @escaping () -> Void = {}) {
+        view.wantsLayer = true
+        guard let layer = view.layer else { return done() }
+        layer.removeAnimation(forKey: "spring")
+        layer.removeAnimation(forKey: "springFade")
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { MainActor.assumeIsolated { done() } }
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = layer.presentation()?.opacity ?? 1
+        fade.toValue = 0
+        fade.duration = Motion.duration(Motion.fade)
+        fade.fillMode = .forwards
+        fade.isRemovedOnCompletion = false
+        layer.add(fade, forKey: "tuckFade")
+        if !Motion.reduced {
+            let shrink = CABasicAnimation(keyPath: "transform")
+            shrink.fromValue = CATransform3DIdentity
+            shrink.toValue = scaled(layer, 0.6)
+            shrink.duration = Motion.fade
+            shrink.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            shrink.fillMode = .forwards
+            shrink.isRemovedOnCompletion = false
+            layer.add(shrink, forKey: "tuck")
+        }
+        CATransaction.commit()
+    }
+
+    /// Ends a tuck: the view shows at full size again.
+    static func untuck(_ view: NSView) {
+        view.layer?.removeAnimation(forKey: "tuck")
+        view.layer?.removeAnimation(forKey: "tuckFade")
     }
 }

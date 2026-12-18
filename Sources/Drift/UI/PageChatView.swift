@@ -163,10 +163,12 @@ final class PageChatView: NSView, NSTextViewDelegate {
             return s
         }()
         addSubview(composer)
+        // A round + at the composer's bottom left, Send's mirror.
         addTabsButton.isBordered = false
-        addTabsButton.image = NSImage(systemSymbolName: "plus.square.on.square", accessibilityDescription: "Add Tabs")?
-            .withSymbolConfiguration(.init(pointSize: 13, weight: .regular))
-        addTabsButton.contentTintColor = .secondaryLabelColor
+        addTabsButton.wantsLayer = true
+        addTabsButton.layer?.cornerRadius = 14
+        addTabsButton.image = NSImage(systemSymbolName: "plus", accessibilityDescription: "Add Tabs")?
+            .withSymbolConfiguration(.init(pointSize: 13, weight: .bold))
         addTabsButton.toolTip = "Add tabs to ask about (or type @)"
         addTabsButton.target = self
         addTabsButton.action = #selector(toggleTabPicker)
@@ -204,6 +206,11 @@ final class PageChatView: NSView, NSTextViewDelegate {
         field.onReturn = { [weak self] in self?.submit() }
         field.onUpInEmpty = { [weak self] in self?.editLastQuestion() ?? false }
         field.onPickerKey = { [weak self] key in self?.pickerKey(key) ?? false }
+        field.onFocus = { [weak self] in self?.setExpanded(true) }
+        field.onBlur = { [weak self] in
+            guard let self, self.field.string.isEmpty, self.picker.isHidden else { return }
+            self.setExpanded(false)
+        }
         field.setAccessibilityIdentifier("pageChat.field")
         fieldScroll.documentView = field
         fieldScroll.drawsBackground = false
@@ -276,6 +283,8 @@ final class PageChatView: NSView, NSTextViewDelegate {
             ? (dark ? NSColor(white: 1, alpha: 0.08) : NSColor(white: 1, alpha: 0.72))
             : (dark ? NSColor(white: 0.19, alpha: 1) : NSColor.white)).cgColor
         composer.layer?.borderColor = NSColor(white: dark ? 1 : 0, alpha: 0.08).cgColor
+        addTabsButton.layer?.backgroundColor = NSColor(white: dark ? 1 : 0, alpha: dark ? 0.12 : 0.07).cgColor
+        addTabsButton.contentTintColor = ink.withAlphaComponent(0.7)
         field.textColor = .labelColor
         field.insertionPointColor = .controlAccentColor
         for b in bubbles { b.refreshColors(dark: dark) }
@@ -297,7 +306,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
     /// removed one fades out.
     func setContext(_ items: [PageChatAttachment]) {
         let animate = window != nil
-        var next: [PageChatContextChip] = []
+        var next: [PageChatContextChip] = [], added: [PageChatContextChip] = []
         for item in items {
             if let c = contextChips.first(where: { $0.shown.key == item.key }) {
                 c.set(item)
@@ -309,35 +318,58 @@ final class PageChatView: NSView, NSTextViewDelegate {
                     guard let self, let c, let i = self.contextChips.firstIndex(where: { $0 === c }) else { return }
                     self.onRemoveContext(i)
                 }
+                c.isHidden = shownCompact
                 composer.addSubview(c)
                 next.append(c)
-                if animate { c.needsPopIn = true }
+                added.append(c)
             }
         }
+        // A removed chip shrinks and fades where it was, then goes.
         for c in contextChips where !next.contains(where: { $0 === c }) {
             c.onRemove = {}
-            guard animate, Motion.duration(Motion.fade) > 0 else { c.removeFromSuperview(); continue }
-            NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = Motion.fade
-                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                c.animator().alphaValue = 0
-            } completionHandler: {
-                MainActor.assumeIsolated { c.removeFromSuperview() }
-            }
+            if animate, !c.isHidden { PageChatSpring.tuck(c) { c.removeFromSuperview() } } else { c.removeFromSuperview() }
         }
         contextChips = next
         syncPlaceholder()
         if !picker.isHidden { refreshPicker() }
-        needsLayout = true
-        if animate { layoutSubtreeIfNeeded() }
-        for c in next where c.needsPopIn {
-            c.needsPopIn = false
-            c.alphaValue = 0
-            NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = Motion.duration(Motion.fade)
-                c.animator().alphaValue = 1
-            }
-            c.popIn()
+        // A tab added to the folded composer opens it, showing the tabs it reads.
+        if !added.isEmpty, animate, !entries.isEmpty, !expanded {
+            expanded = true
+            syncCompact()
+            return
+        }
+        guard animate, !shownCompact else { needsLayout = true; return }
+        glide(popping: added)
+    }
+
+    /// Lays out again with the composer's parts gliding to their places on a springy curve (the
+    /// list's edge on a plain one); `popping` chips spring in where they land, `stagger` apart.
+    private func glide(popping: [PageChatContextChip] = [], stagger: TimeInterval = 0) {
+        foldedLayout = shownCompact
+        guard window != nil else { needsLayout = true; return }
+        let parts: [NSView] = [composer, sendButton, addTabsButton, fieldScroll, placeholder, editingNote, cancelEditButton] + chips
+            + contextChips.filter { c in !popping.contains { $0 === c } }
+        let edges: [NSView] = [scroll, empty]
+        let moving = parts + edges
+        let before = moving.map(\.frame)
+        layout()
+        let after = moving.map(\.frame)
+        for (i, c) in popping.enumerated() {
+            c.isHidden = false
+            PageChatSpring.springIn(c, delay: Double(i) * stagger)
+        }
+        guard !Motion.reduced else { return }
+        for (v, f) in zip(moving, before) { v.frame = f }
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = PageChatMotion.foldDuration
+            // Overshoots a touch and settles: a spring's feel for frames.
+            ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.34, 1.3, 0.64, 1)
+            for (v, f) in zip(parts, after.prefix(parts.count)) { v.animator().frame = f }
+        }
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = PageChatMotion.foldDuration
+            ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
+            for (v, f) in zip(edges, after.suffix(edges.count)) { v.animator().frame = f }
         }
     }
 
@@ -556,6 +588,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
         }
         guard !busy else { return }
         hidePicker()
+        expanded = false
         field.string = ""
         textDidChange(Notification(name: NSText.didChangeNotification))
         onSend(text)
@@ -710,22 +743,22 @@ final class PageChatView: NSView, NSTextViewDelegate {
         modelButton.frame = NSRect(x: closeButton.frame.minX - 6 - mw, y: (barH - ms.height) / 2, width: mw, height: ms.height)
 
         let fh = fieldHeight
-        if shownCompact {
+        if foldedLayout {
             layoutCompact(fieldHeight: fh)
             layoutPicker()
             return
         }
         composer.layer?.cornerRadius = 16
-        addTabsButton.alphaValue = 1
         let cw = b.width - pad * 2
-        let rows = chipRows(width: cw, withPlus: true)
-        let composerH = PageChatContextChip.inset + rows.height + 8 + fh + 8 + 30 + 10
+        let rows = chipRows(width: cw)
+        let composerH = (rows.height > 0 ? PageChatContextChip.inset + rows.height : 4) + 8 + fh + 8 + 30 + 10
         composer.frame = NSRect(x: pad, y: pad, width: cw, height: composerH)
         placeChips(rows, composerHeight: composerH)
         sendButton.frame = NSRect(x: cw - 10 - 28, y: 10, width: 28, height: 28)
+        addTabsButton.frame = NSRect(x: 10, y: 10, width: 28, height: 28)
         fieldScroll.frame = NSRect(x: 12, y: sendButton.frame.maxY + 6, width: cw - 24, height: fh)
         let en = editingNote.fittingSize, cs = cancelEditButton.fittingSize
-        editingNote.frame = NSRect(x: 12, y: sendButton.frame.midY - en.height / 2, width: en.width, height: en.height)
+        editingNote.frame = NSRect(x: addTabsButton.frame.maxX + 8, y: sendButton.frame.midY - en.height / 2, width: en.width, height: en.height)
         cancelEditButton.frame = NSRect(x: editingNote.frame.maxX + 8, y: sendButton.frame.midY - cs.height / 2, width: cs.width, height: cs.height)
         field.frame.size.width = fieldScroll.contentSize.width
         field.minSize = NSSize(width: 0, height: fh)
@@ -749,35 +782,29 @@ final class PageChatView: NSView, NSTextViewDelegate {
         layoutPicker()
     }
 
-    /// The chips (and, in the full composer, +) in rows as wide as the composer: their frames
-    /// measured down from the top of the block, and its height.
-    private func chipRows(width cw: CGFloat, withPlus: Bool) -> (chips: [NSRect], plus: NSRect?, height: CGFloat) {
+    /// The chips in rows as wide as the composer: their frames measured down from the top of
+    /// the block, and its height.
+    private func chipRows(width cw: CGFloat) -> (chips: [NSRect], height: CGFloat) {
         let inset = PageChatContextChip.inset, h = PageChatContextChip.height, gap: CGFloat = 6
-        let maxW = cw - inset * 2
         var x = inset, y: CGFloat = 0, out: [NSRect] = []
         for c in contextChips {
-            let w = min(maxW - (withPlus ? 30 : 0), c.fittingWidth)
+            let w = min(cw - inset * 2, c.fittingWidth)
             if x > inset, x + w > cw - inset { x = inset; y += h + gap }
             out.append(NSRect(x: x, y: y, width: w, height: h))
             x += w + gap
         }
-        var plus: NSRect?
-        if withPlus {
-            if x > inset, x + 26 > cw - inset { x = inset; y += h + gap }
-            plus = NSRect(x: x - 2, y: y + (h - 26) / 2, width: 26, height: 26)
-        }
-        let height = out.isEmpty && !withPlus ? 0 : y + h
-        return (out, plus, height)
+        return (out, out.isEmpty ? 0 : y + h)
     }
 
     /// The chips' rows at the composer's top.
-    private func placeChips(_ rows: (chips: [NSRect], plus: NSRect?, height: CGFloat), composerHeight: CGFloat) {
+    private func placeChips(_ rows: (chips: [NSRect], height: CGFloat), composerHeight: CGFloat) {
         let top = composerHeight - PageChatContextChip.inset
         for (c, f) in zip(contextChips, rows.chips) {
             c.frame = NSRect(x: f.minX, y: top - f.maxY, width: f.width, height: f.height)
-            if !c.needsPopIn { c.alphaValue = 1 }
+            c.isHidden = false
+            c.alphaValue = 1
+            PageChatSpring.untuck(c)
         }
-        if let p = rows.plus { addTabsButton.frame = NSRect(x: p.minX, y: top - p.maxY, width: p.width, height: p.height) }
     }
 
     /// The picker over the composer, as wide as it.
@@ -790,50 +817,69 @@ final class PageChatView: NSView, NSTextViewDelegate {
     /// Once the conversation has started, the composer folds to one line, Dia's "Ask another
     /// question…": the field, Ask About Other Tabs and Send in a row; the page chip and the
     /// quick actions step aside (each question carries its page over its bubble instead).
-    private var compact: Bool { !entries.isEmpty && editingIndex == nil }
+    private var compact: Bool { !entries.isEmpty && editingIndex == nil && !expanded }
     private var shownCompact = false
+    /// The folded composer opened again: the field clicked or focused, or a tab added. Sending
+    /// folds it, as does leaving an empty field.
+    private var expanded = false
+    /// Which fold the last change asked for: a later one wins over a step still waiting.
+    private var foldGeneration = 0
+    /// The fold the layout shows: it follows `shownCompact` once the chips have tucked away.
+    private var foldedLayout = false
+
+    func setExpanded(_ on: Bool) {
+        guard on != expanded else { return }
+        expanded = on
+        syncCompact()
+    }
 
     private func syncCompact() {
         guard compact != shownCompact else { return }
         shownCompact = compact
         setChipsEnabled(!busy && !compact)
         syncPlaceholder()
-        guard window != nil, !PageChatAnimation.reduceMotion else { needsLayout = true; return }
-        // Only the composer's parts and the list's edge move; the messages lay out as ever (an
-        // animated pass would grow a new message's parts out of nothing).
-        let moving: [NSView] = [composer, sendButton, addTabsButton, fieldScroll, placeholder, scroll, empty] + chips + contextChips
-        let before = moving.map { ($0.frame, $0.alphaValue) }
-        layout()
-        let after = moving.map { ($0.frame, $0.alphaValue) }
-        for (v, (f, a)) in zip(moving, before) { v.frame = f; v.alphaValue = a }
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = PageChatMotion.composerDuration
-            ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
-            for (v, (f, a)) in zip(moving, after) {
-                v.animator().frame = f
-                v.animator().alphaValue = a
+        foldGeneration += 1
+        let generation = foldGeneration
+        guard window != nil, !Motion.reduced else {
+            for c in contextChips { PageChatSpring.untuck(c); c.isHidden = shownCompact }
+            foldedLayout = shownCompact
+            needsLayout = true
+            return
+        }
+        if shownCompact {
+            // The chips tuck away first, then the composer springs down to one line.
+            let shown = contextChips.filter { !$0.isHidden }
+            shown.forEach { PageChatSpring.tuck($0) }
+            let wait = shown.isEmpty ? 0 : Motion.quick
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+                guard let self, self.foldGeneration == generation else { return }
+                self.glide()
             }
+        } else {
+            // It springs open, and the chips pop in one after another.
+            glide(popping: contextChips, stagger: 0.03)
         }
     }
 
     private func layoutCompact(fieldHeight fh: CGFloat) {
         let b = bounds
         let rowH = max(44, fh + 26)
-        let rows = chipRows(width: b.width - pad * 2, withPlus: false)
-        // The tabs it reads stay over the field, so one can go (or come back) between questions.
-        let composerH = rowH + (rows.chips.isEmpty ? 0 : PageChatContextChip.inset + rows.height)
-        composer.frame = NSRect(x: pad, y: pad, width: b.width - pad * 2, height: composerH)
-        composer.layer?.cornerRadius = rows.chips.isEmpty ? min(22, rowH / 2) : 16
-        placeChips(rows, composerHeight: composerH)
+        composer.frame = NSRect(x: pad, y: pad, width: b.width - pad * 2, height: rowH)
+        composer.layer?.cornerRadius = min(22, rowH / 2)
         let cw = composer.bounds.width
         sendButton.frame = NSRect(x: cw - 8 - 28, y: (rowH - 28) / 2, width: 28, height: 28)
-        addTabsButton.frame = NSRect(x: sendButton.frame.minX - 6 - 26, y: (rowH - 26) / 2, width: 26, height: 26)
-        addTabsButton.alphaValue = 1
-        fieldScroll.frame = NSRect(x: 16, y: (rowH - fh) / 2, width: max(0, addTabsButton.frame.minX - 8 - 16), height: fh)
+        addTabsButton.frame = NSRect(x: 8, y: (rowH - 28) / 2, width: 28, height: 28)
+        let fx = addTabsButton.frame.maxX + 8
+        fieldScroll.frame = NSRect(x: fx, y: (rowH - fh) / 2, width: max(0, sendButton.frame.minX - 8 - fx), height: fh)
         field.frame.size.width = fieldScroll.contentSize.width
         field.minSize = NSSize(width: 0, height: fh)
         placeholder.sizeToFit()
-        placeholder.frame.origin = NSPoint(x: 16, y: fieldScroll.frame.maxY - placeholder.frame.height)
+        placeholder.frame.origin = NSPoint(x: fx, y: fieldScroll.frame.maxY - placeholder.frame.height)
+        // Folded away; still the tabs the next question reads.
+        for c in contextChips {
+            c.frame.origin.y = rowH - PageChatContextChip.inset - c.frame.height
+            c.isHidden = true
+        }
         for c in chips { c.alphaValue = 0 }
         let top = topBar.frame.minY
         let bottom = composer.frame.maxY + 8
@@ -861,6 +907,26 @@ final class PageChatTextView: NSTextView {
     /// ↑ in an empty field; true when it was used.
     var onUpInEmpty: () -> Bool = { false }
     enum PickerKey { case up, down, pick, escape }
+    /// Clicked or focused, and focus leaving.
+    var onFocus: () -> Void = {}
+    var onBlur: () -> Void = {}
+
+    override func becomeFirstResponder() -> Bool {
+        let ok = super.becomeFirstResponder()
+        if ok { DispatchQueue.main.async { [weak self] in self?.onFocus() } }
+        return ok
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let ok = super.resignFirstResponder()
+        if ok { DispatchQueue.main.async { [weak self] in self?.onBlur() } }
+        return ok
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        onFocus()
+        super.mouseDown(with: event)
+    }
     /// A key the tab picker may take while it shows: true when it did.
     var onPickerKey: (PickerKey) -> Bool = { _ in false }
 

@@ -88,3 +88,9 @@ struct PageChatContextTests {
         #expect(PageChat.instructions(pages: []) == PageChat.generalInstructions)
     }
 }
+
+struct PageChatFoldMotionTests {
+    @Test func foldSettlesWithinASpringsTime() {
+        #expect(PageChatMotion.foldDuration >= PageChatMotion.composerDuration && PageChatMotion.foldDuration <= 0.4)
+    }
+}
