@@ -125,7 +125,7 @@ final class PageChatController {
 
     func resize(by dx: CGFloat) {
         let w = ExtensionSidePanelWidth.clamp(Double(shell.sidePanelWidth - dx), container: Double(shell.contentContainer.bounds.width),
-                                              gap: Double(SplitPaneLayout.Constants.gap), pages: shell.sidePanelPageMinimum)
+                                              gap: Double(ShellView.sidePanelGap), pages: shell.sidePanelPageMinimum)
         Self.savedWidth = CGFloat(w)
         shell.sidePanelWidth = CGFloat(w)
     }

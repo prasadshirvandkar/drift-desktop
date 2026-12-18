@@ -630,8 +630,12 @@ final class ShellView: NSView {
 
     /// The side panel's width in `bounds` (the content area), 0 when none shows: none open, a
     /// page in full screen, or no room beside the page.
+    /// The gap between the pages and the side panel: the page card's margin from the sidebar
+    /// (DriftMetrics.contentInset), so the panel sits as close to the page as the sidebar does.
+    static let sidePanelGap: CGFloat = DriftMetrics.contentInset
+
     private func sidePanelShownWidth(in bounds: NSRect) -> CGFloat {
-        let gap = Double(SplitPaneLayout.Constants.gap)
+        let gap = Double(Self.sidePanelGap)
         let pages = sidePanelPageMinimum
         guard sidePanelWidth > 0, hasTab, !contentFullscreen,
               ExtensionSidePanelWidth.fits(container: Double(bounds.width), gap: gap, pages: pages) else { return 0 }
@@ -656,7 +660,7 @@ final class ShellView: NSView {
     /// The side panel's width as it would show open at `width` now.
     func sidePanelFullWidth(_ width: CGFloat) -> CGFloat {
         let b = contentContainer.bounds
-        let gap = Double(SplitPaneLayout.Constants.gap)
+        let gap = Double(Self.sidePanelGap)
         return CGFloat(ExtensionSidePanelWidth.clamp(Double(width), container: Double(b.width), gap: gap, pages: sidePanelPageMinimum)).rounded()
     }
 
@@ -744,7 +748,7 @@ final class ShellView: NSView {
         let w = sidePanelShownWidth(in: bounds)
         guard w > 0 else { return bounds }
         // The gap opens with the panel as it slides, rather than all at once.
-        let gap = min(SplitPaneLayout.Constants.gap, w)
+        let gap = min(Self.sidePanelGap, w)
         return NSRect(x: bounds.minX, y: bounds.minY, width: bounds.width - w - gap, height: bounds.height)
     }
 
@@ -1057,7 +1061,7 @@ final class ShellView: NSView {
         sidePanel.isHidden = w == 0
         sidePanelHandle.isHidden = w == 0 || sidePanelSlide != nil
         guard w > 0 else { onSidePanelFrame?(nil); return }
-        let gap = SplitPaneLayout.Constants.gap
+        let gap = Self.sidePanelGap
         let f = NSRect(x: cb.maxX - w, y: cb.minY, width: w, height: cb.height)
         if sidePanel.frame != f { sidePanel.frame = f }
         sidePanel.cornerRadius = fillsWindow ? 0 : DriftMetrics.cardCornerRadius(in: window)

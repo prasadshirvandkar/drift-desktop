@@ -221,7 +221,7 @@ final class ExtensionSidePanelController: NSObject, @preconcurrency DriftBrowser
 
     private func resize(by dx: CGFloat) {
         let container = Double(shell.contentContainer.bounds.width)
-        let w = ExtensionSidePanelWidth.clamp(Double(shell.sidePanelWidth - dx), container: container, gap: Double(SplitPaneLayout.Constants.gap),
+        let w = ExtensionSidePanelWidth.clamp(Double(shell.sidePanelWidth - dx), container: container, gap: Double(ShellView.sidePanelGap),
                                               pages: shell.sidePanelPageMinimum)
         Self.savedWidth = CGFloat(w)
         shell.sidePanelWidth = CGFloat(w)

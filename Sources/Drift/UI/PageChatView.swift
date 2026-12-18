@@ -1,4 +1,6 @@
 import AppKit
+import CoreImage
+import SwiftUI
 import DriftCore
 
 /// The page a question was asked about, as its chip showed it.
@@ -257,6 +259,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
         addSubview(v, positioned: .below, relativeTo: nil)
         backdrop = v
         appearance = NSAppearance(named: palette.isDark ? .darkAqua : .aqua)
+        empty.colors = palette.gradientColors.map { NSColor($0) }
         refreshColors()
     }
 
@@ -381,6 +384,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
     }
 
     private func syncPlaceholder() {
+        empty.text = contextChips.isEmpty ? "Ask anything" : contextChips.count > 1 ? "Ask about these tabs" : "Ask about this page"
         placeholder.stringValue = shownCompact ? "Ask another question…"
             : contextChips.isEmpty ? "Ask anything…"
             : contextChips.count > 1 ? "Ask a question about these tabs…" : "Ask a question about this page…"
@@ -498,7 +502,7 @@ final class PageChatView: NSView, NSTextViewDelegate {
         entries = new
         // A new question carries the page it was asked about, over its bubble (Dia's).
         for b in entering where b.entry.role == .user { b.attachment = shownAttachment }
-        if window != nil { PageChatAnimation.setShown(empty, new.isEmpty) } else { empty.isHidden = !new.isEmpty }
+        if window != nil { PageChatAnimation.setShown(empty, new.isEmpty, duration: Motion.duration(Motion.fade)) } else { empty.isHidden = !new.isEmpty }
         syncSendButton()
         syncCompact()
         layoutMessages()
@@ -954,35 +958,82 @@ final class PageChatTextView: NSTextView {
 
 /// What shows before the first question.
 private final class PageChatEmptyView: NSView {
-    private let glyph = NSImageView()
+    private let glow = CALayer()
     private let title = NSTextField(labelWithString: "Ask about this page")
-    private let detail = NSTextField(wrappingLabelWithString: "Questions are answered from the page in front. Select text first to ask about just that part.")
+    /// The Space's colours the glow is made of (none: the accent colour).
+    var colors: [NSColor] = [] { didSet { renderedKey = nil; needsLayout = true } }
+    var text = "Ask about this page" {
+        didSet { guard text != oldValue else { return }; title.stringValue = text }
+    }
+    private var renderedKey: String?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        glyph.image = NSImage(systemSymbolName: "sparkles", accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: 26, weight: .light))
-        glyph.contentTintColor = .tertiaryLabelColor
+        wantsLayer = true
+        glow.contentsGravity = .resize
+        glow.magnificationFilter = .linear
+        layer?.addSublayer(glow)
         title.font = .systemFont(ofSize: 15, weight: .semibold)
         title.textColor = .secondaryLabelColor
         title.alignment = .center
-        detail.font = .systemFont(ofSize: 12)
-        detail.textColor = .tertiaryLabelColor
-        detail.alignment = .center
-        addSubview(glyph); addSubview(title); addSubview(detail)
+        addSubview(title)
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        renderedKey = nil
+        needsLayout = true
+    }
+
     override func layout() {
         super.layout()
         let b = bounds, w = min(260, b.width - 40)
-        let dh = ceil(detail.cell!.cellSize(forBounds: NSRect(x: 0, y: 0, width: w, height: 400)).height)
-        let total = 32 + 10 + 20 + 6 + dh
-        var y = b.midY + total / 2
-        y -= 32; glyph.frame = NSRect(x: b.midX - 16, y: y, width: 32, height: 32)
-        y -= 10 + 20; title.frame = NSRect(x: b.midX - w / 2, y: y, width: w, height: 20)
-        y -= 6 + dh; detail.frame = NSRect(x: b.midX - w / 2, y: y, width: w, height: dh)
+        title.frame = NSRect(x: b.midX - w / 2, y: b.midY - 10, width: w, height: 20)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        glow.frame = b
+        CATransaction.commit()
+        renderGlow()
+    }
+
+    /// The glow: a few large soft colour blobs, blurred heavily, drawn once per theme and size
+    /// (small, then scaled up, which softens it further). Static: no timers, no animation.
+    private func renderGlow() {
+        let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let size = NSSize(width: max(1, (bounds.width / 4).rounded()), height: max(1, (bounds.height / 4).rounded()))
+        guard bounds.width > 8, bounds.height > 8 else { return }
+        var base = colors.compactMap { $0.usingColorSpace(.sRGB) }.filter { $0.saturationComponent > 0.08 }
+        let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue
+        if base.isEmpty { base = [accent] }
+        // Three blobs: the theme's colours, and hue-shifted neighbours when it has fewer.
+        var blobs = Array(base.prefix(3))
+        while blobs.count < 3 {
+            let c = blobs[blobs.count - 1]
+            blobs.append(NSColor(hue: (c.hueComponent + 0.09).truncatingRemainder(dividingBy: 1),
+                                 saturation: c.saturationComponent, brightness: c.brightnessComponent, alpha: 1))
+        }
+        let key = "\(Int(size.width))x\(Int(size.height)) \(dark) " + blobs.map { "\($0.redComponent),\($0.greenComponent),\($0.blueComponent)" }.joined(separator: ";")
+        guard key != renderedKey else { return }
+        renderedKey = key
+        let w = Int(size.width), h = Int(size.height)
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+        let alpha: CGFloat = dark ? 0.42 : 0.34
+        // Centres and radii as fractions of the area, overlapping around its middle.
+        let spots: [(CGFloat, CGFloat, CGFloat)] = [(0.32, 0.58, 0.55), (0.70, 0.50, 0.50), (0.50, 0.34, 0.45)]
+        for (c, (fx, fy, fr)) in zip(blobs, spots) {
+            let center = CGPoint(x: CGFloat(w) * fx, y: CGFloat(h) * fy)
+            let r = min(CGFloat(w), CGFloat(h)) * fr
+            let colors = [c.withAlphaComponent(alpha).cgColor, c.withAlphaComponent(0).cgColor] as CFArray
+            guard let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors, locations: [0, 1]) else { continue }
+            ctx.drawRadialGradient(g, startCenter: center, startRadius: 0, endCenter: center, endRadius: r, options: [])
+        }
+        guard let drawn = ctx.makeImage() else { return }
+        let input = CIImage(cgImage: drawn)
+        let blurred = input.clampedToExtent().applyingGaussianBlur(sigma: Double(min(w, h)) / 10).cropped(to: input.extent)
+        glow.contents = CIContext(options: nil).createCGImage(blurred, from: input.extent) ?? drawn
     }
 }
 
