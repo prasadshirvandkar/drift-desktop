@@ -734,10 +734,11 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
             // The hover and editing fill still reads, as a tint on the glass.
             g.tintColor = hovering || field != nil ? fill : nil
             g.isHidden = false
+            layer?.removeAnimation(forKey: "fill")
             layer?.backgroundColor = NSColor.clear.cgColor
         } else {
             glassView?.isHidden = true
-            layer?.backgroundColor = fill.cgColor
+            layer?.setFill(fill)
         }
     }
 
