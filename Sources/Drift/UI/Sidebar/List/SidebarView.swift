@@ -1408,6 +1408,16 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     func show(icon: SpaceIcon, title: String) {
+        // A new icon picked for a space on screen lands with a cross-fade and a small grow,
+        // rather than snapping in (nothing under Reduce Motion or before the cell is shown).
+        if icon != self.icon, window != nil, !Motion.reduced, let layer {
+            let fade = CATransition()
+            fade.type = .fade
+            fade.duration = Motion.fade
+            fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            layer.add(fade, forKey: "mark")
+            emojiHolder.popIn(from: 0.8, duration: Motion.standard)
+        }
         self.icon = icon
         self.title = title
         nameLabel.stringValue = title
