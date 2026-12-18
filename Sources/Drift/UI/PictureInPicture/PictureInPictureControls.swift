@@ -157,7 +157,14 @@ final class PictureInPictureControlsView: NSView {
 final class PictureInPictureButton: NSView {
     var onClick: () -> Void = {}
     var onPress: () -> Void = {}
-    var symbol: String { didSet { image.image = Self.image(symbol, pointSize) } }
+    /// A new glyph (play and pause, mute and unmute) cross-fades rather than snapping.
+    var symbol: String {
+        didSet {
+            guard symbol != oldValue else { return }
+            image.crossFade("glyph", duration: Motion.quick)
+            image.image = Self.image(symbol, pointSize)
+        }
+    }
     private(set) var isHovered = false { didSet { updateBackground() } }
     private var isPressed = false { didSet { updateBackground() } }
     private var pointSize: CGFloat
