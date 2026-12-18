@@ -1239,13 +1239,14 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         if let hex = m.tileColor {
+            layer?.removeAnimation(forKey: "fill")
             layer?.backgroundColor = NSColor(hex: hex).cgColor
-            shade.backgroundColor = (m.selected || hovering ? (dark ? NSColor.white.withAlphaComponent(0.12) : NSColor.black.withAlphaComponent(0.07)) : .clear).cgColor
+            shade.setFill(m.selected || hovering ? (dark ? NSColor.white.withAlphaComponent(0.12) : NSColor.black.withAlphaComponent(0.07)) : .clear)
         } else {
             let fill: NSColor = m.selected ? (palette.isDark ? NSColor.white.withAlphaComponent(0.13) : NSColor.white.withAlphaComponent(0.38))
                 : NSColor(hovering ? palette.pillHoverFill : palette.pillFill)
-            layer?.backgroundColor = fill.cgColor
-            shade.backgroundColor = NSColor.clear.cgColor
+            layer?.setFill(fill)
+            shade.setFill(.clear)
         }
         if m.logoOutline {
             let selectedCell = m.cells.first { $0.id == m.openCell } ?? m.cells.first
