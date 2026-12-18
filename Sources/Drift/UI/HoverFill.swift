@@ -76,3 +76,20 @@ extension NSView {
         layer.add(a, forKey: "popIn")
     }
 }
+
+extension NSTextField {
+    /// Changes a label's text colour with a Motion.quick cross-fade (none off screen or under
+    /// Reduce Motion), so a hover's ink eases like its fill.
+    func setInk(_ color: NSColor) {
+        guard textColor != color else { return }
+        let d = window == nil ? 0 : Motion.duration(Motion.quick)
+        if d > 0, let layer {
+            let t = CATransition()
+            t.type = .fade
+            t.duration = d
+            t.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            layer.add(t, forKey: "ink")
+        }
+        textColor = color
+    }
+}

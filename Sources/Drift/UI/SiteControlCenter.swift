@@ -674,7 +674,7 @@ private final class SiteLinkLabel: SiteHoverView {
         label.frame = NSRect(x: -SidebarText.inset, y: 0, width: bounds.width + 2 * SidebarText.inset, height: bounds.height)
     }
 
-    override func refresh() { label.textColor = hovered ? colors.text : colors.secondary }
+    override func refresh() { label.setInk(hovered ? colors.text : colors.secondary) }
 }
 
 /// Pressed, it shows the page's certificate (Arc closes the control center and opens it).
