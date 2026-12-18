@@ -8,6 +8,7 @@ import SwiftUI
 struct AdvancedPane: View {
     let actions: SettingsActions
     @Environment(SidebarStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         @Bindable var store = store
@@ -127,6 +128,8 @@ struct AdvancedPane: View {
                     }
                 }
             }
+            // The agent rows fade in or out with the switch, and the card grows or closes up.
+            .animation(reduceMotion ? nil : .easeOut(duration: Motion.fade), value: MCPServer.shared.enabled)
 
             SettingsHeader("About").padding(.top, 20)
             SettingsFeatureCard {
