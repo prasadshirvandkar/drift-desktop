@@ -1458,12 +1458,35 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
         }
         emojiHolder.isHidden = { if case .dot = mark { return true } else { return false } }()
         dot.isHidden = !emojiHolder.isHidden
-        dot.backgroundColor = (colors.isDark ? NSColor.white : NSColor.black)
-            .withAlphaComponent(SpaceDock.dotAlpha(dark: colors.isDark, lit: lit)).cgColor
-        emojiHolder.alphaValue = lit ? 1 : 0.45
+        // Lighting up under the pointer (or going out) eases: the dot's ink, the icon's dim and
+        // its desaturation together, over Motion.quick.
+        let ease = window != nil && !Motion.reduced
+        dot.setFill((colors.isDark ? NSColor.white : NSColor.black)
+            .withAlphaComponent(SpaceDock.dotAlpha(dark: colors.isDark, lit: lit)), animated: ease)
+        let dim: CGFloat = lit ? 1 : 0.45
+        if emojiHolder.alphaValue != dim {
+            if ease {
+                NSAnimationContext.runAnimationGroup { ctx in
+                    ctx.duration = Motion.quick
+                    ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    emojiHolder.animator().alphaValue = dim
+                }
+            } else {
+                emojiHolder.alphaValue = dim
+            }
+        }
         symbol.contentTintColor = colors.textPrimary
         nameLabel.textColor = colors.sectionTitle
-        emojiHolder.layer?.filters = lit ? nil : [CIFilter(name: "CIColorControls", parameters: ["inputSaturation": 0.2])!]
+        if (emojiHolder.layer?.filters?.isEmpty ?? true) != lit {
+            if ease, let layer = emojiHolder.layer {
+                let fade = CATransition()
+                fade.type = .fade
+                fade.duration = Motion.quick
+                fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                layer.add(fade, forKey: "lit")
+            }
+            emojiHolder.layer?.filters = lit ? nil : [CIFilter(name: "CIColorControls", parameters: ["inputSaturation": 0.2])!]
+        }
         // Arc fills a hovered cell only when the dock has room; a squeezed one shows the icon instead.
         refreshFill(pressed || (hovered && !squeezed))
     }
