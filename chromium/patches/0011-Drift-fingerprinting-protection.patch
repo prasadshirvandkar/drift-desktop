@@ -274,8 +274,8 @@ index 0000000..c7cbecf
 +      paint_image.GetSkImageInfo().refColorSpace());
 +  SkBitmap bitmap;
 +  if (!bitmap.tryAllocPixels(info) ||
-+      !paint_image.readPixels(info, bitmap.getPixels(), bitmap.rowBytes(), 0,
-+                              0)) {
++      !paint_image.readPixels(bitmap.pixmap(), /*src_x=*/0,
++                              /*src_y=*/0)) {
 +    return image;
 +  }
 +  // SAFETY: tryAllocPixels(info) allocated computeByteSize() bytes, rows of
