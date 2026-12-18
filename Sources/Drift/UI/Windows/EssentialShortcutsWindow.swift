@@ -116,6 +116,7 @@ private struct ViewAllButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
+        .hoverEase(hover)
     }
 }
 
