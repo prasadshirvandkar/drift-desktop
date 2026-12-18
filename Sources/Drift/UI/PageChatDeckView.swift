@@ -13,7 +13,7 @@ final class PageChatDeckView: NSView {
 
     static let cardSize = NSSize(width: 150, height: 90)
     /// The back cards' turn (degrees) and offset from the front one's place, in the deck's order.
-    private static let fan: [(angle: CGFloat, dx: CGFloat, dy: CGFloat)] = [(0, 0, 0), (-8, -30, 30), (7, 30, 24)]
+    private static let fan: [(angle: CGFloat, dx: CGFloat, dy: CGFloat)] = [(0, 0, 0), (-8, -42, 30), (7, 42, 24)]
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -193,7 +193,7 @@ final class PageChatDeckCard: NSView {
         super.viewDidChangeEffectiveAppearance()
         let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         // Opaque enough that a card behind never shows through as ghost text.
-        layer?.backgroundColor = (dark ? NSColor(calibratedRed: 0.19, green: 0.2, blue: 0.23, alpha: 0.98) : NSColor(white: 0.995, alpha: 0.98)).cgColor
+        layer?.backgroundColor = (dark ? NSColor(calibratedRed: 0.19, green: 0.2, blue: 0.23, alpha: 1) : NSColor(white: 0.995, alpha: 1)).cgColor
         layer?.borderColor = NSColor(white: dark ? 1 : 0, alpha: dark ? 0.14 : 0.08).cgColor
         iconBox.layer?.backgroundColor = NSColor(white: dark ? 1 : 0, alpha: dark ? 0.1 : 0.05).cgColor
         for b in bars { b.layer?.backgroundColor = NSColor(white: dark ? 1 : 0, alpha: dark ? 0.1 : 0.07).cgColor }
