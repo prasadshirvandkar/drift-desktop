@@ -277,6 +277,8 @@ private final class LibraryRailButton: NSView {
     private var accent: (fill: NSColor, ink: NSColor) = (.controlAccentColor, .white)
 
     func show(selected: Bool, ink: NSColor, accent: (fill: NSColor, ink: NSColor)) {
+        // The outlined glyph cross-fades to the filled one as the section is picked.
+        if selected != self.selected { glyph.crossFade() }
         self.selected = selected
         self.ink = ink
         self.accent = accent

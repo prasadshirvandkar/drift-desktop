@@ -126,3 +126,17 @@ private struct HoverEase: ViewModifier {
 extension View {
     func hoverEase(_ hover: Bool) -> some View { modifier(HoverEase(hover: hover)) }
 }
+
+extension NSView {
+    /// Cross-fades whatever the view shows next (text, image) over `duration`: none off screen or
+    /// under Reduce Motion. Call it just before a state change, not on every tick.
+    func crossFade(_ key: String = "crossFade", duration: TimeInterval = Motion.fade) {
+        let d = window == nil ? 0 : Motion.duration(duration)
+        guard d > 0, let layer else { return }
+        let t = CATransition()
+        t.type = .fade
+        t.duration = d
+        t.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        layer.add(t, forKey: key)
+    }
+}
