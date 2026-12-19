@@ -1,5 +1,4 @@
 import AppKit
-import DriftCore
 import SwiftUI
 
 /// Arc's toolbar above the page, in AppKit: nav buttons, the contextual address (host + page

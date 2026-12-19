@@ -1,4 +1,3 @@
-import DriftCore
 import SwiftUI
 
 /// Settings ▸ Tabs. Dia draws this pane as a two-column form of checkboxes, whose titles didn't

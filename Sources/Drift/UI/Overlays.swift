@@ -1,5 +1,4 @@
 import AppKit
-import DriftCore
 import Observation
 
 /// Overlay state shown on top of the web content: link status, find bar.

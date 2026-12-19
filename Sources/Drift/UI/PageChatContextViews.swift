@@ -1,5 +1,4 @@
 import AppKit
-import DriftCore
 
 /// A tab the chat reads, over the field: its icon, title and site, and a ✕ on hover that takes
 /// it away.

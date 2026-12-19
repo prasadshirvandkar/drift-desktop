@@ -8,6 +8,7 @@ xcrun swiftc -swift-version 5 -emit-module -emit-library -module-name DriftCEF \
   -emit-module-path "$TEST_DIR/DriftCEF.swiftmodule"
 xcrun swiftc -swift-version 5 -parse-as-library ${DRIFT_TEST_SWIFTC_FLAGS:-} -I "$TEST_DIR" -L "$TEST_DIR" -lDriftCEF \
   -Xlinker -rpath -Xlinker "$TEST_DIR" \
+  Packages/DriftCore/Sources/DriftCore/ExtensionPopupDrag.swift \
   Sources/Drift/UI/Windows/ExtensionPopupWindow.swift Tests/ExtensionPopupWindowTests.swift \
   -o "$TEST_DIR/popup-window-tests"
 "$TEST_DIR/popup-window-tests"

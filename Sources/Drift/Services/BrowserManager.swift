@@ -1,5 +1,4 @@
 import AppKit
-import DriftCore
 import DriftCEF
 
 /// One live Chromium browser for a tab. Tabs that have not been opened since

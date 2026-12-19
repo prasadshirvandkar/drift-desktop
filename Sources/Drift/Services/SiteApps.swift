@@ -1,6 +1,5 @@
 import AppKit
 import DriftCEF
-import DriftCore
 
 /// File ▸ Install Site as App…: the page's site as an app of its own in ~/Applications/Drift Apps,
 /// so Launchpad, Spotlight and the Dock find it. The app is a tiny launcher (a shell script and

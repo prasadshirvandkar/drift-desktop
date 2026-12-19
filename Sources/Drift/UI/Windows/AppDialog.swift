@@ -69,7 +69,7 @@ final class AppDialog {
         window.show()
         let response = NSApp.runModal(for: window)
         runningModal = false
-        window.close()
+        window.closeNow()
         return response
     }
 

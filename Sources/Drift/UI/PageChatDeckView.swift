@@ -1,5 +1,4 @@
 import AppKit
-import DriftCore
 
 /// What shows before the first question: a fanned deck of frosted cards, one for each tab the
 /// chat reads (the front three), over a title and a line on what to do. The deck re-fans as tabs

@@ -1,6 +1,5 @@
 import AppKit
 import DriftCEF
-import DriftCore
 
 /// Settings ▸ Privacy ▸ "Block ads and trackers", fed by the lists ad blockers use: EasyList,
 /// EasyPrivacy and Peter Lowe's. Their licences don't let Drift ship them, so they're downloaded

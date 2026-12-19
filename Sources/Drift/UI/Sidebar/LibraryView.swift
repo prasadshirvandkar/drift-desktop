@@ -1,5 +1,4 @@
 import AppKit
-import DriftCore
 import SwiftUI
 import UniformTypeIdentifiers
 

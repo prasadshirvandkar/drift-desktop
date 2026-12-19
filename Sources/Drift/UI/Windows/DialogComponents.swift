@@ -200,6 +200,18 @@ final class DialogPanel: NSPanel {
         }
     }
 
+    /// Closes without the fade: a modal's session has already ended (a button, or the old-copy
+    /// timer's stopModal), and the window must be gone when runModal returns, like an NSAlert.
+    func closeNow() {
+        guard !isClosed else { return }
+        isDismissing = true
+        if let parent = sheetParent {
+            parent.endSheet(self)
+        } else {
+            finishClose()
+        }
+    }
+
     private func finishClose() {
         guard !isClosed else { return }
         isClosed = true

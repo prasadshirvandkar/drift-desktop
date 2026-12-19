@@ -16,7 +16,7 @@ enum ExtensionPopupWindowTests {
         guard let window = bubble.parent as? ExtensionPopupWindow else { fatalError("Popup frame missing") }
         window.setFrameOrigin(NSPoint(x: -10000, y: -10000))
         expect(!window.canBecomeKey && !window.canBecomeMain, "the popup frame must not take Chrome's focus")
-        expect(window.isMovable, "the rest of the titlebar remains draggable")
+        expect(!window.isMovable, "Drift drags the titlebar itself, so the page moves with the frame")
         let titleBarBottom = window.frame.minY + window.contentLayoutRect.maxY
         expect(bubble.frame.maxY - ExtensionPopupWindow.bubbleInset == titleBarBottom,
                "the page starts right under AppKit's title bar, whatever its height, with no gap")

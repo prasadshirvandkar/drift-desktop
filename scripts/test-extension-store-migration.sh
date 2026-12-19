@@ -16,6 +16,7 @@ xcrun swiftc -swift-version 5 -parse-as-library ${DRIFT_TEST_SWIFTC_FLAGS:-} \
   Packages/DriftCore/Sources/DriftCore/ExtensionBadge.swift \
   Packages/DriftCore/Sources/DriftCore/ExtensionIcons.swift \
   Packages/DriftCore/Sources/DriftCore/ExtensionProxyControl.swift \
+  Packages/DriftCore/Sources/DriftCore/BundledExtensions.swift \
   Sources/Drift/Services/Import/ExtensionImporter.swift Sources/Drift/Services/ExtensionStore.swift \
   Tests/ExtensionStoreSupport/AppServices.swift Tests/ExtensionStoreMigrationTests.swift \
   -o "$TEST_DIR/extension-migration-tests"

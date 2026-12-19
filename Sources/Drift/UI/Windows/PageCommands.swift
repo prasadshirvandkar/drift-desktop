@@ -1,5 +1,4 @@
 import AppKit
-import DriftCore
 import DriftCEF
 
 /// What a window hands the page commands that both kinds of window run (#333): the page in front

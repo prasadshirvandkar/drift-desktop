@@ -1,5 +1,4 @@
 import AppKit
-import DriftCore
 
 /// The page a question was asked about, as its chip showed it.
 struct PageChatAttachment {

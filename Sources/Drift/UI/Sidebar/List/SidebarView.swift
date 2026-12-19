@@ -1,5 +1,4 @@
 import AppKit
-import DriftCore
 
 /// The whole left column in AppKit, laid out like Arc: traffic lights + sidebar toggle with the
 /// nav buttons at the right of the top row, the space pager (favorites, header, tab list), the

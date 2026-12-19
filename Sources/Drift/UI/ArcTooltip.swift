@@ -1,5 +1,4 @@
 import AppKit
-import DriftCore
 import SwiftUI
 
 /// Arc's hover tips for small controls (ArcTooltip, PresentationBehavior.onMouseIdle).

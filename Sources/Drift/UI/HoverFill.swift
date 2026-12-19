@@ -1,6 +1,5 @@
 import AppKit
 import SwiftUI
-import DriftCore
 
 extension CALayer {
     /// Sets a hover/press fill with a short cross-fade instead of a hard switch. A view's backing

@@ -1,5 +1,4 @@
 import AppKit
-import DriftCore
 
 /// Dia's split drop, as its 60 fps recording shows it (12 Nov 2026). While a sidebar tab is dragged
 /// over the page, two tall cards spring in from the page's sides, "Add left split" and "Add right

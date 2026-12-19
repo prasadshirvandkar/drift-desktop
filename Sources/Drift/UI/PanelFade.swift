@@ -1,5 +1,4 @@
 import AppKit
-import DriftCore
 import ObjectiveC
 
 private var fadeTokenKey: UInt8 = 0

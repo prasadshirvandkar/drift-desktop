@@ -1,5 +1,4 @@
 import AppKit
-import DriftCore
 import DriftCEF
 import QuickLookThumbnailing
 import SwiftUI

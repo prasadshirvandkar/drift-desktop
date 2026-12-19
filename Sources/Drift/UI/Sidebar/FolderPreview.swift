@@ -1,5 +1,4 @@
 import AppKit
-import DriftCore
 
 /// Arc's folder preview (Arc 1.171: Previews.FolderPreviewState / FolderPreviewItem /
 /// FolderPreviewAction, Arc.FolderPreviewView, setting `folderPreviewEnabled`). Resting the

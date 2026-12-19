@@ -1,6 +1,5 @@
 import AppKit
 import CryptoKit
-import DriftCore
 import Observation
 
 /// Favicons keyed by host or by a tab's own icon (FaviconKey). Chromium hands us PNG bytes through the bridge;
