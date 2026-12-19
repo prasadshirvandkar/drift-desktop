@@ -52,6 +52,25 @@ enum AppPaths {
 /// took ~30 ms there, two to four dropped frames after every tab switch.
 private let persistenceQueue = DispatchQueue(label: "dev.drift.native.persistence", qos: .utility)
 
+/// The latest save asked of each file, by any JSONStore on it. A debounced write still pending
+/// when a newer one is asked (by a store since released and replaced, say, a sync reload or the
+/// next launch's composition) is dropped, so a released store can't put its older copy back.
+private final class SaveGenerations: @unchecked Sendable {
+    private let lock = NSLock()
+    private var latest: [String: UInt64] = [:]
+    func next(_ path: String) -> UInt64 {
+        lock.lock(); defer { lock.unlock() }
+        let n = (latest[path] ?? 0) &+ 1
+        latest[path] = n
+        return n
+    }
+    func isLatest(_ n: UInt64, _ path: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return latest[path] == n
+    }
+}
+private let saveGenerations = SaveGenerations()
+
 /// One JSON file, loaded once, saved with a short debounce. Writes are atomic
 /// and the previous version is kept as `<name>.bak`, which is what Arc does
 /// with its timestamped Storable*.json copies, minus the pile-up.
@@ -84,8 +103,13 @@ final class JSONStore<T: Codable> {
 
     func save(_ value: T, delay: TimeInterval = 0.4) {
         pending?.cancel()
-        // Strong: a store released before the debounce fires still writes.
-        let item = DispatchWorkItem { [self] in write(value) }
+        // Strong: a store released before the debounce fires still writes, unless a newer save
+        // of the same file came since (SaveGenerations).
+        let generation = saveGenerations.next(url.path)
+        let item = DispatchWorkItem { [self] in
+            guard saveGenerations.isLatest(generation, url.path) else { return }
+            write(value)
+        }
         pending = item
         persistenceQueue.asyncAfter(deadline: .now() + delay, execute: item)
     }
@@ -94,6 +118,7 @@ final class JSONStore<T: Codable> {
     func saveNow(_ value: T) {
         pending?.cancel()
         pending = nil
+        _ = saveGenerations.next(url.path)
         persistenceQueue.sync { write(value) }
     }
 

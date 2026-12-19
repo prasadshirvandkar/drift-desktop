@@ -40,6 +40,7 @@ enum StoreTests {
         closeSuccessor()
         favoritesEmptyState()
         sharedFavorites()
+        releasedStoreSaveIsSuperseded()
         themePreview()
         try arcSpacesWithoutAThemeShareOneDefault()
         try arcItemListedTwice()
@@ -543,6 +544,19 @@ enum StoreTests {
         store.deleteSpace(space)
         store.deleteSpace(home)
         store.deleteProfile(work.id)
+    }
+
+    /// A store released with a debounced save still pending (kept so quitting loses nothing,
+    /// 278eaa19f) doesn't put its older copy back over a newer save of the same file: the theme
+    /// preview's saves were overwritten by an earlier test's store two seconds on.
+    private static func releasedStoreSaveIsSuperseded() {
+        var old: JSONStore<[String]>? = JSONStore("superseded.json")
+        old?.save(["old"], delay: 0.3)
+        old = nil
+        let new = JSONStore<[String]>("superseded.json")
+        new.save(["new"], delay: 0.05)
+        Thread.sleep(forTimeInterval: 0.6)
+        expect(new.load(or: { [] }) == ["new"], "an older pending save of a file doesn't overwrite a newer one")
     }
 
     // promise: #170
