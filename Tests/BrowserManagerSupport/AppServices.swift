@@ -49,6 +49,8 @@ enum TestRoot { case today }
         var siteAppearances: [String: SiteAppearance] = [:]
         /// The declared theme-color only: the harness answers no page-colour probe (SiteColor).
         var siteColorSource: SiteColorSource = .themeColor
+        var pinnedTabsAsApps = true
+        var blockAdsAndTrackers = true
     }
     func cookieBannerCSS(item: UUID) -> String? { settings.blockCookieBanners ? "#onetrust-banner-sdk { display: none !important; }" : nil }
     func themeDataCSS(item: UUID, systemDark: Bool) -> String? {
@@ -71,6 +73,11 @@ enum TestRoot { case today }
         return split.children.first { items[$0]?.tab?.activeTabBeforeCreationID == tabID }
     }
     func rootContainer(of: UUID) -> TestRoot? { nil }
+    /// Tabs a test put in Pinned or Favorites.
+    var pinnedItems: Set<UUID> = []
+    var favoriteItems: Set<UUID> = []
+    func isPinned(_ id: UUID) -> Bool { pinnedItems.contains(id) || favoriteItems.contains(id) }
+    func isFavorite(_ id: UUID) -> Bool { favoriteItems.contains(id) }
     func updateTab(_ id: UUID, url: String? = nil, title: String? = nil) {
         if let url { items[id]?.tab?.url = url }
         if let title { items[id]?.tab?.savedTitle = title }
@@ -139,4 +146,15 @@ final class WebKitBrowser: DriftBrowser {
         self.init(frame: frame, url: url, delegate: delegate, incognito: incognito, profilePath: profilePath)
         savedInteractionState = interactionState
     }
+}
+/// Edit ▸ Hide Anything and the ad-block lists (Sources/Drift/Services/HideAnything.swift,
+/// FilterLists.swift): the pages they touch are recorded, nothing is injected.
+@MainActor enum HideAnything {
+    static var applied: [String] = []
+    static func apply(_ browser: DriftBrowser, url: String) { applied.append(url) }
+}
+@MainActor final class FilterLists {
+    static let shared = FilterLists()
+    var applied: [(url: String, enabled: Bool)] = []
+    func apply(_ browser: DriftBrowser, url: String, enabled: Bool) { applied.append((url, enabled)) }
 }

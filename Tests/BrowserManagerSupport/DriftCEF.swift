@@ -8,6 +8,11 @@ public protocol DriftBrowserDelegate: AnyObject {
     func browser(_ browser: DriftBrowser, didChangeURL url: String)
     func browser(_ browser: DriftBrowser, didChangeTitle title: String)
     func browser(_ browser: DriftBrowser, didChangeLoading loading: Bool, canGoBack: Bool, canGoForward: Bool)
+    func browser(_ browser: DriftBrowser, didChangeCommittedLoad committed: Bool)
+}
+/// Optional in DriftCEF.h, as most of the delegate is.
+public extension DriftBrowserDelegate {
+    func browser(_ browser: DriftBrowser, didChangeCommittedLoad committed: Bool) {}
 }
 
 public final class DriftDownloadInfo {}
@@ -24,6 +29,9 @@ open class DriftBrowser {
     public var isCreated = true
     public var isClosed = false
     public var isLoading = false
+    /// The main frame committed a load (DriftCEF.h). The stand-in's pages are committed, as the tests'
+    /// pages were before PageCaptureReadiness asked (#1554); a test sets it to false for a download or a 204.
+    public var hasCommittedLoad = true
     public var isInPictureInPicture = false
     public var isPictureInPicturePlaying = false
     public var isCapturingMedia = false
